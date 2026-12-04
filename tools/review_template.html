@@ -1,0 +1,255 @@
+<title>Karty przetargowe</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: phone-first list of decision cards (collapsed summary → details + verdict form); report as second tab. */
+:root {
+  --paper: #f6f7f9; --sheet: #ffffff; --ink: #18202b; --muted: #5a6574; --rule: #d9dee6;
+  --seal: #1d4f8c; --seal-soft: #e6eef8;
+  --ok: #2f7a4f; --ok-soft: #e5f3ea; --warn: #9a5b00; --warn-soft: #fbf0dc; --stop: #a3302a; --stop-soft: #f9e5e3;
+  --f-display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Source Serif 4", Georgia, serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #10151c; --sheet: #161d26; --ink: #e4e9f0; --muted: #9aa6b5; --rule: #2a3442; --seal: #7fb0ec; --seal-soft: #1a2a3f;
+  --ok: #6cc893; --ok-soft: #15291e; --warn: #e6b45c; --warn-soft: #2e2412; --stop: #ef8a82; --stop-soft: #331a18; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --paper: #10151c; --sheet: #161d26; --ink: #e4e9f0; --muted: #9aa6b5; --rule: #2a3442; --seal: #7fb0ec; --seal-soft: #1a2a3f;
+  --ok: #6cc893; --ok-soft: #15291e; --warn: #e6b45c; --warn-soft: #2e2412; --stop: #ef8a82; --stop-soft: #331a18; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 50rem; margin: 0 auto; padding-block: 20px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 1.7rem; font-weight: 800; }
+.sig { font-family: var(--f-mono); font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+a { color: var(--seal); }
+button, textarea, select { font: inherit; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+.tabs { display: flex; gap: 8px; border-bottom: 2px solid var(--ink); }
+.tabs button { background: none; border: 0; padding: 8px 4px; font-family: var(--f-display); font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--seal); }
+.summary { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--f-display); font-size: 0.85rem; color: var(--muted); }
+.status { font-family: var(--f-display); font-size: 0.85rem; padding: 8px 12px; background: var(--seal-soft); color: var(--seal); }
+.status.bad { background: var(--warn-soft); color: var(--warn); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button { border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); padding: 5px 10px; border-radius: 999px; font-family: var(--f-display); font-size: 0.82rem; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--seal); color: var(--sheet); border-color: var(--seal); }
+.list { display: grid; gap: 10px; }
+details.card { background: var(--sheet); border: 1px solid var(--rule); }
+details.card[data-verdict="good"] { border-left: 4px solid var(--ok); }
+details.card[data-verdict="bad"] { border-left: 4px solid var(--stop); opacity: 0.75; }
+summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; gap: 6px; }
+summary::-webkit-details-marker { display: none; }
+.row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; justify-content: space-between; }
+.title { font-family: var(--f-display); font-weight: 700; font-size: 1rem; }
+.pill { display: inline-block; font-family: var(--f-display); font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.go { background: var(--ok-soft); color: var(--ok); } .rozwaz, .do_oceny { background: var(--warn-soft); color: var(--warn); }
+.no_go { background: var(--stop-soft); color: var(--stop); } .pool { background: var(--seal-soft); color: var(--seal); }
+.meta { font-family: var(--f-display); font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.body { padding: 0 14px 14px; display: grid; gap: 14px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+.num { background: var(--sheet); padding: 8px 10px; display: grid; gap: 2px; min-width: 0; }
+.num .k { font-family: var(--f-display); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.num .v { font-family: var(--f-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.num .s { font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.estl { font-weight: 500; color: var(--warn); font-size: 0.75em; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.sec h4 { font-size: 0.85rem; margin-bottom: 4px; }
+.cond { font-size: 0.88rem; background: var(--paper); padding: 8px 10px; border-left: 3px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere; }
+form.verdict { display: grid; gap: 10px; background: var(--paper); padding: 12px; border: 1px solid var(--rule); }
+.vbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.vbtns button { flex: 1 1 8rem; padding: 10px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); font-family: var(--f-display); font-weight: 700; cursor: pointer; }
+.vbtns button[aria-pressed="true"][data-v="good"] { background: var(--ok); color: var(--sheet); border-color: var(--ok); }
+.vbtns button[aria-pressed="true"][data-v="bad"] { background: var(--stop); color: var(--sheet); border-color: var(--stop); }
+textarea { width: 100%; min-height: 4.5rem; padding: 8px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px dashed var(--rule); background: var(--sheet); color: var(--ink); padding: 4px 8px; font-family: var(--f-mono); font-size: 0.75rem; cursor: pointer; }
+.chip[data-mode="exclude"] { border: 1px solid var(--stop); color: var(--stop); text-decoration: line-through; }
+.chip[data-mode="boost"] { border: 1px solid var(--ok); color: var(--ok); font-weight: 600; }
+.save { justify-self: start; padding: 9px 18px; background: var(--seal); color: var(--sheet); border: 0; font-family: var(--f-display); font-weight: 700; cursor: pointer; }
+.save:disabled { opacity: 0.5; cursor: default; }
+.saved { font-family: var(--f-display); font-size: 0.8rem; color: var(--ok); }
+.report { display: grid; gap: 10px; font-size: 0.92rem; }
+.report h2 { font-size: 1.25rem; margin-top: 12px; } .report h3 { font-size: 1.05rem; margin-top: 8px; } .report h4 { font-size: 0.95rem; }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); background: var(--sheet); }
+table { border-collapse: collapse; font-size: 0.8rem; min-width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+th { font-family: var(--f-display); font-size: 0.72rem; color: var(--muted); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <div class="sig">Silnik przetargowy · przebieg {{RUN_ID}}</div>
+    <h1>Karty do oceny</h1>
+    <div class="summary" id="summary"></div>
+  </header>
+  <div class="status" id="status">Łączenie z zapisem ocen…</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-cards" aria-selected="true">Karty</button>
+    <button role="tab" id="tab-report" aria-selected="false">Raport nisz</button>
+    <button role="tab" id="tab-help" aria-selected="false">Jak oceniać</button>
+  </nav>
+  <section id="view-cards" style="display:grid;gap:12px">
+    <div class="filters" id="filters"></div>
+    <div class="list" id="list"></div>
+  </section>
+  <section id="view-report" class="report" hidden><!--REPORT_HTML--></section>
+  <section id="view-help" class="report" hidden>
+    <p>Każda karta to jedno otwarte postępowanie z BZP. Liczby mają źródło pod spodem; „szacunek” oznacza wyliczenie z historii albo ocenę modelu, nie fakt z ogłoszenia.</p>
+    <ul>
+      <li><strong>Trafne</strong> — chcesz takie karty widzieć. Postępowanie wróci w kolejnych przebiegach, dopóki jest otwarte.</li>
+      <li><strong>Nietrafne</strong> — to postępowanie nie wróci. Wpisz powód: trafi do modelu przy kolejnych ocenach.</li>
+      <li><strong>Szybkie reguły</strong> — kliknij element raz, żeby go wykluczać na stałe (przekreślony), drugi raz, żeby go wzmacniać (zielony), trzeci raz, żeby wyczyścić. Reguły działają od następnego przebiegu i są wypisane w changes.md.</li>
+      <li>Ocena zapisuje się po kliknięciu „Zapisz ocenę”. Możesz ją zmienić później; liczy się ostatnia.</li>
+    </ul>
+    <p class="muted">Decyzje: <span class="pill go">idź</span> brak twardych przeszkód i dobre dopasowanie · <span class="pill rozwaz">rozważ</span> są wątpliwości, w tym brak pasującej referencji (da się to obejść: doświadczenie innej firmy, art. 118 Pzp, albo konsorcjum) · <span class="pill do_oceny">do oceny</span> model nie ocenił.</p>
+  </section>
+</div>
+
+<script>
+const DATA = /*CARDS_JSON*/null;
+const LABEL = { go: "idź", rozwaz: "rozważ", no_go: "nie idź", do_oceny: "do oceny" };
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const docId = id => id.replace(/[^A-Za-z0-9_-]/g, "_");
+const fmt = v => typeof v === "number" ? v.toLocaleString("pl-PL", { maximumFractionDigits: 1 }) : Array.isArray(v) ? v.map(fmt).join("–") : (v ?? "—");
+const UNIT = { PLN: " zł", "%": "%", h: " h", days: " dni", pts: " pkt", count: "", "0-10": "/10" };
+let db = null, saved = {}, filter = "all";
+
+function setStatus(msg, bad) { const s = $("#status"); s.textContent = msg; s.classList.toggle("bad", !!bad); }
+
+function num(label, n) {
+  if (!n) return "";
+  const v = n.value == null ? "—" : fmt(n.value) + (UNIT[n.unit] ?? (n.unit ? " " + n.unit : ""));
+  return `<div class="num"><span class="k">${esc(label)}</span><span class="v">${esc(v)}${n.estimate && n.value != null ? ' <span class="estl">· szacunek</span>' : ""}</span><span class="s">${esc(n.src)}</span></div>`;
+}
+
+function cardHtml(c) {
+  const m = c.metrics || {}, d = c.decision || {};
+  const dl = (c.deadline_utc || "").replace("T", " ").replace(":00Z", " UTC");
+  const crit = (c.criteria || []).map(k => `<li>${c.criteria.some(x => x.part !== c.criteria[0].part) ? "cz. " + esc(k.part) + ": " : ""}${esc(k.name)} — ${esc(fmt(k.weight?.value))}${esc(UNIT[k.weight?.unit] ?? "")} <span class="muted" style="font-size:.75em">(${esc(k.weight?.src)})</span></li>`).join("");
+  const parts = (c.parts || []).length > 1 ? `<div class="sec"><h4>Części</h4><ul>${c.parts.map(p => `<li>cz. ${esc(p.part)}: szacunek ${p.estimate.value == null ? "—" : esc(fmt(p.estimate.value)) + " zł"} (${esc(p.estimate.src)})${p.above_cap ? " — powyżej limitu" : ""}</li>`).join("")}</ul></div>` : "";
+  const safeUrl = /^https?:\/\//i.test(c.platform_url || "") ? c.platform_url : null;
+  const list = (arr, f) => (arr || []).length ? `<ul>${arr.map(f).join("")}</ul>` : '<p class="muted">—</p>';
+  const chips = Object.entries(c.chips || {}).flatMap(([kind, vals]) => (vals || []).map(v => ({ kind, v })));
+  return `<details class="card" id="c-${docId(c.card_id)}">
+  <summary>
+    <div class="row"><span class="title">${esc(c.title)}</span><span class="pill ${esc(d.value)}">${esc(LABEL[d.value] || d.value)}</span></div>
+    <div class="meta"><span>${esc(c.buyer?.name)}</span><span title="${esc(m.days_left?.src)}">termin: ${esc(dl)} (${esc(fmt(m.days_left?.value))} dni)</span><span>${esc(c.order_type)}</span><span class="pill pool">${esc(c.pool)}</span><span class="vstate"></span></div>
+  </summary>
+  <div class="body">
+    <div class="nums">
+      ${num("Szacunek zamawiającego", m.estimate)}${num("Przedział cen zwycięskich", m.price_band)}${num("Oczekiwane oferty", m.offers_expected)}
+      ${num("Punkty poza ceną", m.nonprice_points)}${num("Pracochłonność", m.hours)}${num("Koszt przy stawce", m.cost)}
+      ${num("Marża", m.margin_pct)}${num("Dopasowanie", m.fit)}${num("Ciekawość", m.interest)}${num("Szansa", m.chance_pct)}${num("Okres realizacji", m.duration)}
+    </div>
+    <div class="sec"><h4>Dlaczego taka decyzja</h4>${list(d.reasons, r => `<li>${esc(r)}</li>`)}</div>
+    <div class="sec"><h4>Zakres</h4>${list(c.scope, r => `<li>${esc(r)}</li>`)}</div>
+    ${parts}<div class="sec"><h4>Kryteria oceny ofert</h4>${crit ? `<ul>${crit}</ul>` : '<p class="muted">—</p>'}</div>
+    <div class="sec"><h4>Jak zdobyć punkty poza ceną</h4>${list(c.nonprice_advice, a => `<li><strong>${esc(a.criterion)}</strong>: ${esc(a.how)}</li>`)}</div>
+    <div class="sec"><h4>Ryzyka</h4>${list(c.risks, r => `<li>${esc(r)}</li>`)}</div>
+    <div class="sec"><h4>Warunki udziału (${esc(c.conditions?.status)})</h4><div class="cond">${esc(c.conditions?.text || "—")}</div></div>
+    ${c.wadium?.required ? `<div class="sec"><h4>Wadium</h4><p>${esc(c.wadium.amount ? fmt(c.wadium.amount.value) + " zł (" + c.wadium.amount.src + ")" : c.wadium.text)}</p></div>` : ""}
+    <p class="meta">${safeUrl ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener">Dokumenty i SWZ na platformie</a>` : `<span>platforma: ${esc(c.platform_url || "brak linku")}</span>`}<span>${esc(c.bzp_number)}</span><span>CPV ${esc(c.main_cpv)}</span><span>model: ${esc(c.llm_status)}</span>${c.previous_verdict ? `<span>poprzednio: ${esc(c.previous_verdict)}</span>` : ""}</p>
+    <form class="verdict" data-card="${esc(c.card_id)}">
+      <div class="vbtns"><button type="button" data-v="good" aria-pressed="false">Trafne</button><button type="button" data-v="bad" aria-pressed="false">Nietrafne</button></div>
+      <label class="sig" for="r-${docId(c.card_id)}">Powód (opcjonalnie)</label>
+      <textarea id="r-${docId(c.card_id)}" placeholder="np. to dostawa sprzętu, nie wdrożenie; za daleko; świetne, bo…"></textarea>
+      ${chips.length ? `<div class="sig">Szybkie reguły (klik: wyklucz → wzmocnij → wyczyść)</div><div class="chips">${chips.map(x => `<button type="button" class="chip" data-kind="${esc(x.kind)}" data-v="${esc(x.v)}" data-mode="">${esc(x.kind)}: ${esc(x.v)}</button>`).join("")}</div>` : ""}
+      <div class="row"><button type="submit" class="save" disabled>Zapisz ocenę</button><span class="saved" aria-live="polite"></span></div>
+    </form>
+  </div>
+</details>`;
+}
+
+function render() {
+  const cards = DATA.cards.filter(c => filter === "all" || (filter === "todo" ? !saved[docId(c.card_id)] : c.decision?.value === filter || c.pool === filter));
+  $("#list").innerHTML = cards.length ? cards.map(cardHtml).join("") : '<p class="muted">Brak kart w tym filtrze.</p>';
+  document.querySelectorAll("form.verdict").forEach(wire);
+  applySaved();
+}
+
+function wire(form) {
+  const id = docId(form.dataset.card), save = $(".save", form);
+  let verdict = null;
+  const sync = () => { save.disabled = !verdict || !db; };
+  form.querySelectorAll(".vbtns button").forEach(b => b.addEventListener("click", () => {
+    verdict = b.dataset.v;
+    form.querySelectorAll(".vbtns button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    sync();
+  }));
+  form.querySelectorAll(".chip").forEach(ch => ch.addEventListener("click", () => {
+    ch.dataset.mode = { "": "exclude", exclude: "boost", boost: "" }[ch.dataset.mode];
+  }));
+  form._set = v => { verdict = v; sync(); };
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!db || !verdict) return;
+    const rules = { exclude: { cpv: [], buyer_id: [], keyword: [] }, boost: { cpv: [], buyer_id: [], keyword: [] } };
+    form.querySelectorAll(".chip").forEach(ch => { if (ch.dataset.mode) (rules[ch.dataset.mode][ch.dataset.kind] ||= []).push(ch.dataset.v); });
+    const doc = { card_id: form.dataset.card, run_id: DATA.run_id, verdict, reason: $("textarea", form).value.trim(), at: new Date().toISOString(), exclude: rules.exclude, boost: rules.boost };
+    save.disabled = true; $(".saved", form).textContent = "Zapisywanie…";
+    try { await db.collection("feedback").doc(id).set(doc); $(".saved", form).textContent = "Zapisano"; }
+    catch (err) { $(".saved", form).textContent = "Nie zapisano: " + (err?.message || err?.code || "błąd") + ". Spróbuj ponownie."; }
+    sync();
+  });
+}
+
+function applySaved() {
+  document.querySelectorAll("form.verdict").forEach(form => {
+    const id = docId(form.dataset.card), s = saved[id], card = form.closest("details");
+    if (!s) return;
+    card.dataset.verdict = s.verdict;
+    $(".vstate", card).textContent = s.verdict === "good" ? "✓ trafne" : "✗ nietrafne";
+    if (document.activeElement && form.contains(document.activeElement)) return; // don't overwrite while typing
+    form.querySelectorAll(".vbtns button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === s.verdict)));
+    $("textarea", form).value = s.reason || "";
+    form.querySelectorAll(".chip").forEach(ch => {
+      const k = ch.dataset.kind, v = ch.dataset.v;
+      ch.dataset.mode = (s.exclude?.[k] || []).includes(v) ? "exclude" : (s.boost?.[k] || []).includes(v) ? "boost" : "";
+    });
+    form._set(s.verdict);
+    $(".saved", form).textContent = "Zapisano " + new Date(s.at).toLocaleString("pl-PL");
+  });
+  const n = Object.keys(saved).length;
+  $("#summary").lastElementChild.textContent = `ocenione: ${n} z ${DATA.cards.length}`;
+}
+
+function header() {
+  const dec = {}; DATA.cards.forEach(c => dec[c.decision?.value] = (dec[c.decision?.value] || 0) + 1);
+  const excl = Object.values(DATA.excluded_counts || {}).reduce((a, b) => a + b, 0);
+  $("#summary").innerHTML = [`${DATA.cards.length} kart`, ...Object.entries(dec).map(([k, v]) => `${LABEL[k] || k}: ${v}`),
+    `odrzucone automatycznie: ${excl}`, `dane do ${esc((DATA.data_as_of || "").slice(0, 16).replace("T", " "))} UTC`, `ocenione: 0 z ${DATA.cards.length}`].map(s => `<span>${s}</span>`).join("");
+  const opts = [["all", "wszystkie"], ["todo", "nieocenione"], ["go", "idź"], ["rozwaz", "rozważ"], ["core", "IT"], ["explore", "nowe branże"]];
+  $("#filters").innerHTML = opts.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${l}</button>`).join("");
+  $("#filters").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    filter = b.dataset.f; $("#filters").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); render();
+  }));
+}
+
+["cards", "report", "help"].forEach(t => $("#tab-" + t).addEventListener("click", () => {
+  ["cards", "report", "help"].forEach(u => { $("#tab-" + u).setAttribute("aria-selected", String(u === t)); $("#view-" + u).hidden = u !== t; });
+}));
+
+header(); render();
+
+(async () => {
+  const timer = setTimeout(() => setStatus("Zapis ocen jest teraz niedostępny. Karty możesz przeglądać; spróbuj odświeżyć później.", true), 10000);
+  try { db = window.claude?.use ? await window.claude.use("db") : null; } catch { db = null; }
+  if (!db) { clearTimeout(timer); setStatus("Zapis ocen jest niedostępny w tym widoku. Karty możesz przeglądać.", true); return; }
+  db.collection("feedback").onSnapshot(snap => {
+    clearTimeout(timer);
+    saved = {}; snap.docs.forEach(d => { saved[d.id] = d.data(); });
+    setStatus("Oceny zapisują się na bieżąco. Trafią do systemu, gdy poprosisz Claude o wczytanie ocen (tools/pull_feedback.md).");
+    document.querySelectorAll("form.verdict").forEach(f => { const b = $(".vbtns [aria-pressed=true]", f); f._set(b ? b.dataset.v : null); });
+    applySaved();
+  }, err => { clearTimeout(timer); setStatus("Nie udało się wczytać ocen (" + (err?.code || "błąd") + "). Odśwież stronę.", true); });
+})();
+</script>

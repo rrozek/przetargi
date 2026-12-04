@@ -1,0 +1,19 @@
+[project]
+name = "przetargi"
+version = "0.1.0"
+description = "BZP niche report and decision cards for open tenders"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+przetargi = "przetargi.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

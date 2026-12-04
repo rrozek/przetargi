@@ -1,0 +1,242 @@
+# Architecture
+
+How przetargi works, and the rules the code and tests hold it to. User-facing docs: `README.md`. Facts about the BZP API
+and notice formats: `docs/data-sources.md`.
+
+## Decisions
+
+1. **Raw page files are the source of truth; SQLite is derived and rebuildable.** `fetch` stores verbatim BZP API pages
+   under `data/raw/bzp/<NoticeType>/<YYYY-MM-DD>/page-NNN.json.gz`, newest day first, with a `.done` file per completed past
+   UTC day. `ingest` walks the store into `data/przetargi.db`. An explicit `fetch --since` is remembered in
+   `data/raw/fetch.since` (written once the fetch holds its lock); without it a fetch goes back to the oldest day already
+   in the store, else 2021-01-01.
+2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
+   Konkurencyjności is not fetched yet.
+3. **Parse once at ingest, deterministically.** Metadata from JSON for every notice; `htmlBody` parsed only for notices the
+   profile keeps (pool CPV prefix or keyword). Numbers never come from the LLM: every number on a card has a source.
+4. **Report** = CPV4 × province and CPV4 × buyer, with n, offers, winner-is-lowest rate by price-weight bucket,
+   winning/estimate with its own n, criteria weights; n<5 suppressed. Opens with „Wnioski”: one computed sentence per
+   topic (offers, cheapest wins, winning/estimate, declared criteria, 5 least-contested niches n≥10, top-winner share) for
+   core services and its „w Twojej skali” segment (estimate ≤ `max_contract_pln` netto, else winning ≤ cap × 1,23).
+5. **Cards** for open contract notices in two pools, core and explore, split by `share`, at most `max_cards`. One
+   `claude -p` call per card, for judgement only, with a hard cap per run.
+6. **Feedback** = append-only `data/feedback.jsonl` with structured chips; the next run folds it into the effective
+   profile and writes `changes.md`. Code never edits `profile.toml`.
+7. **Zero external writes:** the only network code is a curl GET to the BZP endpoint and `claude -p` with all tools and
+   MCP servers disabled.
+8. **One person per checkout.** `profile.toml` (the person's own words, limits, pools) is gitignored, and so are
+   `private/`, `data/` and `out/`. `profile.example.toml` is tracked, documents every key, and is what the tests read
+   (`tests/conftest.py`), so a fresh clone is green. `profile.validate` checks every key the code reads on each load; the
+   CLI loads the profile before any fetch. The entry point for a new person is a `claude` session in the repo:
+   `CLAUDE.md` routes to the onboarding interview (`.claude/skills/konfiguracja/`), which writes the profile, gets the
+   data and tunes keywords with `tools/preview_pools.py`. `tools/export.sh` makes a one-commit copy for sharing and
+   refuses on any word from `private/denylist.txt`.
+
+## Profile: pools, screening and rank
+
+A notice enters a pool if its main or any CPV (main only for `main_cpv_only = true`) starts with a pool prefix or a pool
+keyword hits the title (lower-case word-beginning match; descriptions matched IT words in road maintenance, cleaning,
+social integration, so titles only); core is checked first. Screen order: `bad` verdict (`cards.select`) → order type
+(Delivery only without a pool main CPV) → excluded main CPV → feedback rules → no pool → „poza profilem” → licence
+phrase → „uprawnienia: <label>” (so that count holds only notices that would otherwise be shown).
+Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1, `penalty_order_types` −1,
+`penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
+Quota = share × max_cards; an underfull pool hands its slots to the other.
+
+## Modules (`src/przetargi/`, stdlib only; dev dep `pytest`)
+
+| File | Owns (the one home of…) | LOC |
+|---|---|---|
+| `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
+| `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN and result parsers, PL money (deadline from JSON, already UTC) | 260 |
+| `profile.py` | load `profile.toml`, fold feedback, `keeps(meta)`, `screen(notice) → (pool, excluded_reason)` | 120 |
+| `db.py` | schema, `ingest(raw_root, profile)`, views `result_lot` | 150 |
+| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
+| `llm.py` | `ask(prompt, schema) → dict` — the one swappable call; cap, cache, breaker | 60 |
+| `cards.py` | `Num`, `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
+| `cli.py` | `przetargi check|fetch|ingest|report|cards|run` | 110 |
+| `profile.toml` (repo root, gitignored; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
+
+Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
+→ `profile.toml` + feedback, read only by `profile.py`; which LLM → `llm.py`; network/read-only boundary → `fetch.py`.
+
+## Data model and join keys (`data/przetargi.db`, gitignored)
+
+```
+ingested(path TEXT PK, rows INT, day_done INT)        -- page file already ingested; done-day files never re-read
+meta(key TEXT PK, value TEXT)                         -- 'keep_hash' = hash of every pool key but share; mismatch → full re-parse
+notice(bzp_number TEXT PK,                            -- '2026/BZP 00388815'; latest publishedAt wins on conflict
+  notice_type TEXT NOT NULL CHECK(notice_type IN ('ContractNotice','TenderResultNotice','NoticeUpdateNotice')),
+  tender_id TEXT NOT NULL,                            -- 'ocds-148610-…' JOIN KEY CN↔result↔update (DS §1)
+  object_id TEXT NOT NULL, published_at TEXT NOT NULL,
+  deadline_utc TEXT,                                  -- CN JSON submittingOffersDate (current at fetch time); never HTML 8.1
+  order_type TEXT, main_cpv TEXT, cpvs TEXT,          -- 8-digit codes, space-joined, main first
+  buyer_name TEXT, buyer_id TEXT, province TEXT, title TEXT,
+  parsed INT NOT NULL DEFAULT 0,                      -- 1 when htmlBody parsed (profile keeps it)
+  platform_url TEXT, description TEXT, conditions_text TEXT,
+  conditions_status TEXT CHECK(conditions_status IN ('stated','pointer_only','none')),
+  wadium_required INT, wadium_text TEXT, wadium_pln REAL, page_path TEXT NOT NULL,
+  duration_days INT)                                  -- CN 4.2.10 „N dni|N miesiące|do D|od D do D” (month = 30 d; „do D”
+                                                      -- from the offer deadline); added by ALTER, filled by ingest --rebuild
+lot(bzp_number TEXT, part_no INT,                     -- part_no = 1 when not multi-part
+  estimate_pln REAL,                                  -- CN 4.1.5/4.2.5; result 4.5.5 per part, else 4.3.1, else 4.3
+  price_weight REAL, weight_mode TEXT,                                                    -- CN
+  outcome TEXT CHECK(outcome IN ('award','cancelled','unresolved')), cancel_reason TEXT,  -- result
+  offers INT, lowest_pln REAL, winning_pln REAL,
+  winner_name TEXT, winner_id TEXT, contract_pln REAL, PRIMARY KEY(bzp_number, part_no))
+criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_price INT, PRIMARY KEY(bzp_number, part_no, idx))
+llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + schema + prompt)
+```
+- **Result → CN:** `notice.tender_id` equal and `notice_type='ContractNotice'`; lots on `part_no`; if the CN has exactly one
+  part, its criteria apply to every result part, **prices never cross parts**. A result without a CN in the DB stays in offer
+  and price statistics (CPV/buyer are in its own JSON); it lacks criteria only. `2.14.) Numer ogłoszenia` is parsed
+  (normalised to the 17-char number, "/01" dropped) and used only for the report's "join check" count: the notice it names
+  (CN or its update) has the same `tender_id`, not string equality with the joined CN. View `result_lot` is the only join.
+- `result_lot.estimate_pln` = COALESCE(CN part estimate, result part estimate), `estimate_src` = 'cn' | 'result' | NULL
+  (CNs publish an estimate on ~10% of joined lots, the result notice on most).
+  The result's own estimate obeys I9 too: 4.5.5 of the same part only; 4.3/4.3.1 only for a lot with no parts.
+- `result_lot` has one row per (`tender_id`, `part_no`): the latest result notice (`published_at`, then `bzp_number`);
+  an earlier one (often "unresolved") is superseded.
+- Ingest: pages in `.done` day dirs are read once (`ingested`); pages in non-done dirs (today, or a day the backfill is still
+  writing) are re-read every ingest; an undecodable page in a non-done dir is skipped and counted, in a done dir it raises.
+- Money: `449519,49 PLN`, `999999 PLN`, `2 500,00 zł`, `5 000,00 (słownie: … złotych 00/100)`, NBSP stripped, comma
+  decimal; non-PLN → NULL + counted (`notice.non_pln`); a wadium with `wadium_required=1` and no PLN amount stays NULL and
+  is counted by the report as `wadium_required=1 AND wadium_pln IS NULL AND non_pln=0`.
+
+## Invariants (impossible states)
+
+| # | Invariant | Enforced at (single point) | Test that fails |
+|---|---|---|---|
+| I1 | No card for a closed tender: open ⇔ `deadline_utc > now` ∧ no TenderResultNotice with the same `tender_id`. Source of truth: `notice` as ingested this run; card shows `data_as_of` | `cards.is_open`, called by selection and re-asserted in `write_cards` (raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result) |
+| I2 | No number on a card without a source | `Num.__post_init__` raises on empty `src`; card metrics are only `Num` | `test_cards::num_requires_src` + `::every_number_in_cards_json_has_src` (walks the JSON) |
+| I3 | Estimates are labelled | `Num.estimate` has no default; LLM and derived values pass `True`; md renders `≈ … (szacunek)` | `test_cards::llm_and_derived_are_estimates` |
+| I4 | No external writes in v1 | `fetch.curl_argv` builds GET-only argv to one URL; `llm.CMD` disables tools/MCP | `test_architecture` R1–R4 |
+| I5 | Fetch never re-downloads a stored page | `fetch.fetch_day` returns before any request when `.done` exists | `test_fetch::done_day_makes_no_request` (curl stub raises) |
+| I6 | A failed read never overwrites known state | page written `.tmp` → `os.replace` only after the body parses as a JSON list; `.done` only after the last page and only for a past UTC day | `test_fetch::failure_mid_day_leaves_no_done`, `::today_never_done` |
+| I7 | Excluded tenders are counted, never silently dropped | `profile.screen` returns a reason; `cards.select` counts every open CN by reason into `excluded_counts` — among in-profile candidates, before the card limit, also „duplikat ogłoszenia” (same `buyer_id` + casefolded, whitespace-collapsed title; newest `published_at` kept) and „za mało czasu (< `min_days_left` dni)” | `test_cards::open_cns_equal_candidates_plus_excluded`, `test_cards::republished_cn_same_buyer_and_title_carded_once`, `test_cards::deadline_under_3_days_excluded_before_card_limit` |
+| I8 | LLM calls ≤ `max_llm_calls` | counter in `llm.ask` (cache hits not counted) raises `CapReached` | `test_llm::cap_raises_after_n_real_calls` |
+| I9 | Prices join only within the same part | view `result_lot`; result estimate in `bzp.parse_result` | `test_db::multipart_prices_stay_in_part` (result 00516446), `::single_part_cn_estimate_not_onto_result_part_3`, `test_bzp::result_estimate_per_part_never_whole_order_value` |
+| I10 | A bad verdict hides that tender for good — its `tender_id` and any CN with the same duplicate key (buyer + normalised title); latest line per `card_id` wins | `profile.fold_feedback` (latest), `cards.select` (hide) | `test_profile::feedback_last_verdict_per_card_wins`, `test_cards::bad_verdict_hides_republished_notice_and_same_tender` |
+| I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; card prints „warunki: w SWZ, niezweryfikowane” | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
+
+Domain rules have one implementation: open-ness only in `is_open`, exclusion only in `profile.screen`, money only in
+`bzp.parse_pln`, comparables only in `report.comparables`; `profile.screen` holds the profile's exclusions, `cards.select`
+the ones needing the DB or the open set (bad verdict, cap via `cards._in_cap`, duplicate, days left); SQL stores results, never re-implements them.
+
+## Architecture rules (`tests/test_architecture.py`)
+
+All run in `uv run pytest`; there is no CI, so run the tests before every commit.
+- **R1** AST scan of `src/przetargi/*.py`: `subprocess` imported only by `fetch.py` and `llm.py`; no module imports `smtplib`,
+  `socket`, `http.client`, `urllib.request`, `requests`, `httpx`, `boto3`, `webbrowser`, `ftplib`.
+- **R2** every string literal starting with `http://`/`https://` in `src/` equals `fetch.URL`
+  (`https://ezamowienia.gov.pl/mo-board/api/v1/notice`).
+- **R3** `fetch.curl_argv({...})` contains none of `-X --request -d --data --data-raw --data-binary -F --form -T --upload-file`
+  and its URL starts with `fetch.URL + "?"`.
+- **R4** `llm.CMD` contains, in order-independent form: `-p`, `--output-format json`, `--tools ""`, `--strict-mcp-config`,
+  `--mcp-config {"mcpServers":{}}`, `--no-session-persistence`, `--disable-slash-commands`, `--safe-mode`; and not `--bare`.
+- **R5** import graph: `fetch`, `bzp`, `profile`, `llm` import no `przetargi` module; `db` imports only `bzp`, `profile`;
+  `report` imports only `db`, `profile`; `cards` imports only `db`, `profile`, `report`, `llm`; only `cli` imports `fetch`.
+  `gzip` imported only by `fetch` and `db` (raw store read only by ingest).
+- **R6** no string literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in `profile.toml`).
+Each rule carries a self-test: the checker is run on a planted violating snippet and must report it (a vacuous checker fails).
+
+## `out/<run_id>/cards.json` (schema 1)
+
+`Num` = `{"value": number|[number,number]|null, "unit": "PLN|h|%|count|days|pts|0-10", "src": "<non-empty>", "estimate": bool}`;
+`value: null` is allowed only with `src` starting `brak:` (why it is missing).
+```
+{"schema": 1, "run_id": "20261107T1800Z", "generated_at": "<ISO UTC>", "data_as_of": "<max published_at ingested>",
+ "llm": {"calls": int, "cache_hits": int, "errors": int, "cap": int},
+ "excluded_counts": {"<reason>": int},
+ "cards": [{
+   "card_id": "bzp:2026/BZP 00517340", "bzp_number": str, "tender_id": str, "rank": int, "pool": "core|explore",
+   "title": str, "buyer": {"name": str, "id": str, "province": str}, "order_type": str, "main_cpv": str, "cpvs": [str],
+   "match": ["cpv:72", "kw:integracj"], "deadline_utc": str, "platform_url": str|null,
+   "conditions": {"status": "stated|pointer_only|none", "text": str},   // text ≤ 500 chars
+   "wadium": {"required": bool|null, "text": str|null, "amount": Num|null},
+   "criteria": [{"part": int, "name": str, "weight": Num, "is_price": bool}],
+   "parts": [{"part": int, "estimate": Num, "above_cap": bool}],   // above_cap: netto estimate > max_contract_pln
+   "metrics": {"days_left": Num, "estimate": Num, "duration": Num, "fit": Num, "offers_expected": Num, "price_band": Num,
+               "hours": Num, "cost": Num, "margin_pct": Num, "nonprice_points": Num, "chance_pct": Num},
+   "scope": [str], "nonprice_advice": [{"criterion": str, "how": str}], "risks": [str],
+   "decision": {"value": "go|rozwaz|do_oceny|no_go", "reasons": [str]},
+   "llm_status": "ok|cached|error:<msg>|skipped:cap|skipped:breaker",
+   "previous_verdict": "good"|null,
+   "chips": {"cpv": [str], "buyer_id": [str], "keyword": [str]}  // main CPV4, buyer id, ≤2 title keywords
+ }]}
+```
+Sources: facts `src` = `"<bzp_number> §<label>"` (e.g. `2026/BZP 00515030 §4.1.5`); history = `"comparables CPV 7226, n=12,
+2024-11..2026-11"`; LLM = `"szacunek LLM (claude -p sonnet, <date>)"`; derived names its inputs. Metric rules:
+`offers_expected` = median offers of the priced comparables at the person's size (`report.in_scale`, the report's „w Twojej
+skali”: estimate ≤ max_contract_pln netto, without an estimate winning ≤ cap × `report.VAT` brutto), all sizes when fewer
+than 5 (src says which) (estimate); `price_band` uses only those comparables: estimate × p25/p75 of winning/estimate (ratios
+within `report.RATIO_OK`) when the CN has an estimate and n ≥ 5, else p25/p75 of those winning prices (estimate); fewer than
+5 such comparables while ≥ 5 have a known price, or a band starting above the brutto cap (× the number of estimated parts
+for an estimate band: each part is its own contract) → soft `rozwaz` reason; `hours` = LLM [low, high];
+`cost` = mid hours × `rate_pln_h`; `margin_pct` = (estimate − cost)/estimate, only from the notice's own netto estimate
+(a band is brutto history, not this contract's price), else null; `estimate` = sum of the parts within the cap;
+`duration` = `duration_days` (fact); `nonprice_points` = 100 − price weight (fact; only
+`Procentowo`); `chance_pct` = null, src „brak: brak wiarygodnego modelu szansy — patrz oczekiwane oferty” (100/(offers+1) only relabelled
+offers as a probability). A `[rank] penalty_title_keywords` hit (none when a `penalty_unless_title_keywords` stem is
+in the title) adds the soft reason „odsprzedaż/serwis cudzego produktu? (<kw>)”.
+cards.md shows per card one line „ocena: `<card_id>` · chipy: …”; numbers with a decimal comma, each followed by its
+`src` (I2).
+**Decision** (deterministic, `cards.decide`; a missing reference or a weak fit is still worth a cheap try, so nothing soft blocks a card): no LLM answer → `do_oceny`; else a soft item → `rozwaz` — fit < 6, hours high > `hours_per_month` × duration
+months (duration unknown → 1 month), `references_fit = nie` (with or without a quote; the reason names art. 118 Pzp and a
+consortium as the ways around it); else `go`. `no_go` is kept in the schema for a future hard blocker but is not produced
+now: licence, every part's estimate > `max_contract_pln` netto and days_left < `min_days_left` exclude the notice before
+any card. The LLM's hours are for the executor described in `[company] executor`; a team larger than the executor's goes to
+`risks`, not into the hours. Reasons list every hit. The price
+band is information only, never a reason. Cards are ordered by fit + interest (descending; go/rozwaz is only a label), `do_oceny` last, then rank.
+Rate never filters. `cards.md` = same content for reading, plus a „co odpadło” table (counts + 3 examples per reason).
+
+## `data/feedback.jsonl` (written by Claude from the person's ratings; one JSON object per line, append-only)
+
+```
+{"card_id": "bzp:2026/BZP 00517340", "run_id": "20261107T1800Z", "verdict": "good|bad", "reason": "<free text, may be empty>",
+ "at": "<ISO with offset>", "exclude": {"cpv": [str], "buyer_id": [str], "keyword": [str]},
+ "boost": {"cpv": [str], "buyer_id": [str], "keyword": [str]}}
+```
+`card_id`, `run_id`, `verdict`, `reason`, `at` required; `exclude`/`boost` optional, values taken from the card's `chips`.
+Next run (`profile.fold_feedback`): latest line per `card_id` wins; `bad` → tender never carded again (counted as
+„odrzucone przez Ciebie”); `good` → shown again while open with `previous_verdict`; each `exclude` value → exclusion rule
+`ocena <card_id>: <reason>`; each `boost` value → +1 rank score; the 20 newest reasons go into the LLM prompt; free text never
+changes rules by itself. Malformed line → run stops before any work, naming the line number. `profile.toml` is never edited by
+code. `changes.md`: verdicts read, rules added (with the card and reason that caused each), cards gone since the previous run with
+why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
+
+## LLM usage
+
+The one command line (`llm.CMD`):
+```
+claude --dangerously-skip-permissions -p --output-format json --model sonnet --tools "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
+       --no-session-persistence --disable-slash-commands --safe-mode --json-schema '<schema>'   # prompt on stdin
+```
+`--safe-mode` keeps the person's global ~/.claude config (CLAUDE.md + imports, hooks, plugins, skills) out of
+the call; the empty cwd only stops project files. Subscription auth still works with it.
+Run with `cwd` = a fresh empty temp dir, timeout 300 s. Read `structured_output` from the envelope; require `is_error == false`
+and `subtype == "success"`. `--bare` is forbidden: it reads only `ANTHROPIC_API_KEY`, never the subscription OAuth.
+Schema (card call): `fit` int 0–10 (skills, not references), `fit_why` str (quotes the notice), `interest` int 0–10 + `interest_why` (from `[company] interests`, the person's own words), `scope` [str ≤3], `hours_low`, `hours_high` int,
+`hours_assumptions` str, `nonprice_advice` [{criterion, how}], `risks` [str], `requires_license` {value bool, quote str},
+`references_fit` {value tak|nie|niejasne|brak_warunku, quote, why} (`brak_warunku` = no experience condition). No money field. Tender text has „<ogloszenie” neutralised before it is
+embedded in the untrusted block; conditions are cut from the sentence naming „doświadczen…”. Prompt inputs: title, buyer, order type, days left, description ≤3 000 chars, conditions ≤2 000 chars + status,
+criteria table, estimate or „brak”, comparables summary (n, median offers, band), profile competences and references verbatim, 20 newest feedback reasons (in their own untrusted `<oceny>` block).
+Cap: `max_llm_calls` (40) real calls per run; cache hits free. Candidates are ranked deterministically before calling.
+Failure: nonzero exit, timeout, `is_error`, schema miss → no retry, card keeps deterministic fields, `decision=do_oceny`,
+`llm_status=error:<msg>`; 3 consecutive failures (usage limit) → no more calls this run (`skipped:breaker`); `claude` missing →
+same path. The run never aborts because of the LLM. Swap point: `llm.ask(prompt, schema) -> dict` only.
+
+## Known limitations
+
+- **TED absent**: revisit if the contract cap rises above EU thresholds.
+- **Deadline extensions after a day is `.done`** are invisible (the contract notice JSON is as of fetch); update notices
+  are stored but not parsed, so an extended tender can be missed, never carded while closed.
+- **Conditions often live only in the SWZ** on the buyer's platform, which is not fetched; the card says „warunki tylko
+  w SWZ” and the person's exclude chips are the backstop.
+- **Estimates are rare in open notices**, so price bands mostly come from the spread of winning prices and are wide; the
+  card shows n and the source of each number.
+- **Duplicate key hides repeats**: a bad verdict hides that buyer's later tenders with the same generic title too.
+- **Yesterday's `.done`** is written right after UTC midnight; notices BZP indexes late for that day would be missed.
+- **No CI**: run `uv run pytest` before every commit.
+- **Automated `claude -p` on a subscription**: check that your plan's terms allow it; `llm.ask(prompt, schema)` is the one
+  swap point for another provider.

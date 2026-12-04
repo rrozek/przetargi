@@ -1,0 +1,76 @@
+# Example profile: a one-person IT company that also wants to try 3D printing, automation and carpentry jobs.
+# Your own profile is profile.toml (not in git). Easiest: run `claude` in this folder and type /konfiguracja,
+# or copy this file to profile.toml and edit it. `uv run przetargi check` tells you whether it is valid.
+# The tests read this file, so keep it valid when you change it.
+# Changing pool CPVs, keywords or main_cpv_only makes the next `przetargi ingest` re-read every page (a few minutes).
+
+[limits]
+max_contract_pln = 100000   # net value per contract (= per part); notices with every part above it are dropped
+rate_pln_h = 150            # your hourly rate; only used to price the LLM's hour estimate, never to filter
+hours_per_month = 160       # your capacity; more estimated hours than this per month of the contract → „rozwaz”
+min_days_left = 3           # fewer days to the offer deadline → no card (no time to prepare an offer)
+max_cards = 40              # cards per run
+max_llm_calls = 40          # LLM calls per run (cached answers are free)
+
+# Pools: what you look at. A notice is in a pool if its CPV starts with a pool prefix or a keyword hits its title;
+# core is checked first. Keywords are lower-case word beginnings matched in the TITLE only: each word matches a word
+# starting with it („stron internetow” hits „Stron internetowych”). main_cpv_only = only the notice's main CPV counts
+# (side CPVs pull in unrelated work, e.g. geodesy listing 72 as a side code).
+[pools.core]                # what you do best
+share = 0.5                 # share of the cards
+main_cpv_only = true
+cpv = ["72", "48"]          # IT services, software
+keywords = ["integracj", "wdrożeni", "system informatyczn", "oprogramowani", "aplikacj", "stron internetow", "portal",
+            "audyt", "sztuczn inteligencj", "uczenie maszynow", "automatyzacj procesów"]
+
+[pools.explore]             # new areas to try
+share = 0.5
+main_cpv_only = true
+cpv = ["73", "7135"]        # research and development; technical/scientific services (building design 7132 left out:
+                            # it needs uprawnienia)
+keywords = ["druk 3d", "drukark 3d", "modelowani 3d", "skan 3d", "prototyp", "automatyk", "plc", "scada",
+            "sterownik", "stolar", "mebl na wymiar", "hydraul"]
+
+# Ranking inside a pool: each hit below is −1 rank score, so the notice is still shown, just after the others.
+[rank]
+penalty_cpv = ["80", "79"]          # main CPV: 80 training, 79 business services/consulting
+penalty_order_types = ["Delivery"]  # deliveries (hardware, licences) after services and implementation
+# title words that usually mean reselling or servicing someone else's product; the card says which word hit.
+# Word beginnings as in the pools: „nadz autorsk” hits „nadzór autorski”, „nadzoru autorskiego”, „nadzorem autorskim”.
+# Bare „serwis”/„wsparci” are left out on purpose: they hit „serwisu internetowego” and plain IT support.
+penalty_title_keywords = ["licencj", "subskrypc", "przedłużeni", "odnowieni", "producent", "nadz autorsk", "zakup",
+                          "usług serwisow", "opiek serwisow", "serwis techniczn", "serwis urządzeń", "dostęp do",
+                          "dostęp dla"]
+# ...unless the title also names own work: „Zakup i wdrożenie systemu”, „Zakup usługi wykonania aplikacji”, „Odnowienie
+# strony internetowej” rank like any job.
+penalty_unless_title_keywords = ["wdroż", "wykonani", "budow", "stworzeni", "opracowani", "zaprojektowani",
+                                 "stron internetow"]
+
+[exclude]                   # never carded; each one counted under its reason in „Co odpadło”
+order_types = ["Works"]     # construction works
+order_types_unless_main_cpv_in_pool = ["Delivery"]   # deliveries, unless the MAIN CPV is a pool CPV
+                                                     # (keeps „dostawa i wdrożenie systemu” with main CPV 72/48)
+main_cpv = ["45"]           # construction
+
+# Licence/regulated-activity phrases, checked only for notices already in a pool, in title + description + conditions.
+# Left: the label shown as „uprawnienia: <label>”; right: regex, case-insensitive ('…' = no escaping).
+# A hit up to 60 characters after „nie stawia” / „nie wymaga” is ignored („Zamawiający nie stawia warunku…”).
+[exclude.phrases]
+"uprawnienia budowlane" = 'uprawnie\w* budowlan'
+"uprawnienia do projektowania" = 'uprawnie\w* do projektowania'
+"świadectwo kwalifikacyjne" = 'świadectw\w* kwalifikacyjn'
+"SEP" = '\bSEP\b'
+"UDT" = '\bUDT\b'
+"koncesja" = 'koncesj'
+"działalność regulowana" = 'działalności regulowanej'
+"geodezja i kartografia" = 'geodezj\w* i kartografi|\bEGiB\b|ewidencj\w* gruntów|zasob\w* geodezyjn'
+"radca prawny / adwokat" = 'radc\w* prawn|adwokat'
+
+[company]                   # your own words; the LLM gets them as they are. References: no contract values.
+# who does the work and how: the LLM estimates hours for exactly this
+executor = "jednoosobowa działalność, jedna doświadczona osoba, która pisze kod i dokumenty z narzędziami AI (przy dzisiejszych narzędziach typowy system webowy to ok. miesiąc budowy + miesiąc wdrożenia, nie rok); bez zespołu"
+competences = "programowanie i integracje systemów 9/10, aplikacje webowe i mobilne 8/10, audyty IT 6/10, szkolenia niechętnie"
+# what makes a project exciting or boring; the LLM scores „ciekawość” from it
+interests = "ciekawe: aplikacje i prototypy budowane od zera, druk 3D, automatyka; nudne: utrzymanie cudzych systemów, odsprzedaż sprzętu i licencji"
+references = ["Sklep internetowy z integracją z systemem magazynowym dla firmy handlowej (wykonanie i utrzymanie)",
+              "Aplikacja do rezerwacji wizyt dla gabinetu (wykonanie i wdrożenie)"]

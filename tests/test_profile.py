@@ -1,0 +1,233 @@
+"""profile.py on the tracked profile.example.toml. Each test name says the regression it catches."""
+
+import json
+
+import pytest
+
+from przetargi import profile
+
+CN = {"bzp_number": "2026/BZP 00517340", "order_type": "Services", "main_cpv": "72000000-5", "cpvs": "72000000-5",
+      "buyer_id": "b1", "title": "Usługa", "description": None, "conditions_text": None}
+
+
+@pytest.fixture
+def prof(tmp_path):
+    return profile.load(feedback=tmp_path / "none.jsonl")
+
+
+def fb(tmp_path, *lines):
+    p = tmp_path / "feedback.jsonl"
+    p.write_text("".join((l if isinstance(l, str) else json.dumps(l)) + "\n" for l in lines))
+    return p
+
+
+def verdict(card, v, reason="", **chips):
+    return {"card_id": card, "run_id": "20261107T1800Z", "verdict": v, "reason": reason,
+            "at": "2026-11-07T19:00:00+01:00", **chips}
+
+
+def test_works_and_delivery_excluded_with_reason_not_silently_dropped(prof):
+    assert profile.screen(CN | {"order_type": "Works"}, prof) == (None, "rodzaj zamówienia: Works")
+    hw = {"order_type": "Delivery", "main_cpv": "30200000-1", "cpvs": "30200000-1 48000000-8",
+          "title": "Dostawa laptopów z oprogramowaniem"}  # pool CPV and keyword, but hardware is the main CPV
+    assert profile.screen(CN | hw, prof) == (None, "rodzaj zamówienia: Delivery")
+    assert profile.screen(CN, prof) == ("core", None)
+    assert profile.screen(CN | {"main_cpv": "79000000-4", "cpvs": "79000000-4"}, prof) == (None, "poza profilem")
+
+
+def test_regulated_phrase_in_conditions_excludes_with_phrase(prof):
+    n = CN | {"conditions_text": "Wykonawca dysponuje osobą posiadającą uprawnienia budowlane w specjalności…"}
+    assert profile.screen(n, prof) == (None, "uprawnienia: uprawnienia budowlane")
+    n = CN | {"conditions_text": "Uprawnienia budowlane w specjalności drogowej."}  # sentence start, capitalised
+    assert profile.screen(n, prof) == (None, "uprawnienia: uprawnienia budowlane")
+
+
+def test_phrase_on_out_of_profile_notice_counts_as_poza_profilem_not_uprawnienia(prof):
+    n = CN | {"main_cpv": "79710000-4", "cpvs": "79710000-4", "title": "Ochrona mienia", "conditions_text": "koncesja MSWiA"}
+    assert profile.screen(n, prof) == (None, "poza profilem")
+
+
+def test_negated_phrase_does_not_exclude(prof):
+    n = CN | {"conditions_text": "Zamawiający nie stawia warunku w zakresie zezwolenia, licencji, koncesji."}
+    assert profile.screen(n, prof) == ("core", None)
+
+
+def test_delivery_with_pool_cpv_kept(prof):
+    n = CN | {"order_type": "Delivery", "main_cpv": "48000000-8", "cpvs": "48000000-8", "title": "Dostawa i wdrożenie ERP"}
+    assert profile.screen(n, prof) == ("core", None)
+
+
+def test_keyword_in_description_only_does_not_enter_pool(prof):
+    n = CN | {"main_cpv": "90620000-9", "cpvs": "90620000-9", "title": "Zimowe utrzymanie dróg",
+              "description": "zgłoszenia przez aplikację mobilną"}
+    assert profile.screen(n, prof) == (None, "poza profilem")
+
+
+def test_training_main_cpv_ranked_below_unboosted(prof):
+    assert profile.boost(CN | {"main_cpv": "80500000-9", "title": "Szkolenie z wdrożenia systemu"}, prof) == -1
+    assert profile.boost(CN, prof) == 0
+
+
+def test_delivery_ranked_below_services_reseller_cards_first(prof):
+    assert profile.boost(CN | {"order_type": "Delivery", "title": "Dostawa oprogramowania"}, prof) == -1
+
+
+def test_keyword_outside_pool_cpvs_goes_to_explore_multiword_stem(prof):
+    n = CN | {"main_cpv": "39100000-3", "cpvs": "39100000-3", "title": "Wykonanie mebli na wymiar do szkoły"}
+    assert profile.screen(n, prof) == ("explore", None)
+    assert profile.matches(n, prof["pools"]["explore"]) == ["kw:mebl na wymiar"]
+
+
+def test_keeps_pool_cpv_or_keyword(prof):
+    assert profile.keeps({"main_cpv": "48000000-8", "cpvs": "48000000-8", "title": "x"}, prof)
+    assert profile.keeps({"cpvs": "", "title": "Modernizacja systemu informatycznego"}, prof)
+    assert not profile.keeps({"cpvs": "71320000-7", "title": "Projekt budowlany"}, prof)
+
+
+def test_feedback_last_verdict_per_card_wins(tmp_path, prof):  # I10; hiding is test_cards::bad_verdict_hides_…
+    a, b = "bzp:2026/BZP 00517340", "bzp:2026/BZP 00000001"
+    p = profile.fold_feedback(prof, fb(tmp_path, verdict(a, "good"), verdict(b, "bad"), verdict(a, "bad"),
+                                       verdict(b, "good")))
+    assert p["feedback"]["verdicts"] == {a: "bad", b: "good"}
+
+
+def test_exclude_chip_becomes_rule_with_origin(tmp_path, prof):
+    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "bad", "to szpital", exclude={"buyer_id": ["b1"]})))
+    assert profile.screen(CN, p) == (None, "ocena bzp:X: to szpital")
+
+
+def test_boost_chip_adds_one(tmp_path, prof):
+    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "good", boost={"cpv": ["7200"], "keyword": ["usług"]})))
+    assert profile.boost(CN, p) == 2
+    assert profile.boost(CN | {"main_cpv": "48000000-8", "title": "x"}, p) == 0
+
+
+def test_chips_from_superseded_line_dropped(tmp_path, prof):
+    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "bad", "x", exclude={"buyer_id": ["b1"]},
+                                                         boost={"cpv": ["72"]}), verdict("bzp:X", "good")))
+    assert profile.screen(CN, p) == ("core", None)
+    assert profile.boost(CN, p) == 0
+
+
+@pytest.mark.parametrize("bad", ["{not json", json.dumps(verdict("bzp:X", "meh")), json.dumps({"card_id": "bzp:X"}),
+                                 json.dumps(verdict("bzp:X", "good", boost=["72"])),
+                                 json.dumps(verdict("bzp:X", "good", exclude=None))])
+def test_malformed_line_names_line_number(tmp_path, prof, bad):
+    with pytest.raises(ValueError, match=r"feedback\.jsonl:2:"):
+        profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:Y", "good"), bad))
+
+
+def test_explore_secondary_cpv_and_egib_not_carded(prof):
+    """Review 9 item 10: chimney sweeping entered explore via a side CPV 7135; EGiB geodesy slipped the phrase."""
+    sweep = {"main_cpv": "90915000-4", "cpvs": "90915000-4 71356000-8", "title": "Czyszczenie przewodów kominowych"}
+    assert profile.screen(CN | sweep, prof) == (None, "poza profilem")
+    assert profile.screen(CN | sweep | {"main_cpv": "71356000-8"}, prof) == ("explore", None)
+    egib = CN | {"main_cpv": "73000000-2", "cpvs": "73000000-2", "title": "Modernizacja EGiB dla obrębu Zalesie"}
+    assert profile.screen(egib, prof) == (None, "uprawnienia: geodezja i kartografia")
+
+
+def test_resale_title_ranked_below_but_kept(prof):
+    """Round B: 1/3 of the cards were licence/subscription/vendor-support resale, ranked like implementation work."""
+    n = CN | {"title": "Przedłużenie subskrypcji Veeam i wsparcia producenta"}
+    assert profile.screen(n, prof) == ("core", None) and profile.boost(n, prof) == -1
+    assert profile.penalty_keyword(n, prof) == "subskrypc" and profile.penalty_keyword(CN, prof) is None
+    assert profile.penalty_keyword(CN | {"title": "Usługi serwisowe wraz z nadzorem autorskim AMMS"}, prof) == "nadz autorsk"
+    assert profile.penalty_keyword(CN | {"title": "Wykonanie serwisu internetowego"}, prof) is None  # a website job
+
+
+@pytest.mark.parametrize("title", ["Zakup i wdrożenie systemu elektronicznego obiegu dokumentów",
+                                   "Zakup usługi wykonania aplikacji mobilnej", "Odnowienie strony internetowej gminy",
+                                   "Zapewnienie dostępu do platformy e-learningowej wraz z wdrożeniem"])
+def test_own_work_title_with_penalty_word_not_penalised(prof, title):
+    """Review fixrounds M1: „zakup”, „odnowieni”, „dostęp do” hit the user's own programming and website jobs."""
+    n = CN | {"title": title}
+    assert profile.penalty_keyword(n, prof) is None and profile.boost(n, prof) == 0
+
+
+def test_websites_keyword_hits_plural_title(prof):
+    """Round B: „strona internetow” never matched „stron internetowych” (52 titles, 2 hits)."""
+    n = CN | {"main_cpv": "79340000-9", "cpvs": "79340000-9", "title": "Modernizacja stron internetowych gminy"}
+    assert profile.screen(n, prof) == ("core", None)
+
+
+def test_core_secondary_cpv_and_geodesy_resource_not_carded(prof):
+    """Round B: „zasobu geodezyjnego… BDOT500” entered core through a side CPV 7231 and slipped the geodesy phrase."""
+    geo = CN | {"main_cpv": "71300000-1", "cpvs": "71300000-1 72310000-1", "title": "Przetworzenie danych BDOT500"}
+    assert profile.screen(geo, prof) == (None, "poza profilem")
+    geo |= {"main_cpv": "72310000-1", "description": "Przetworzenie zasobu geodezyjnego i kartograficznego do BDOT500"}
+    assert profile.screen(geo, prof) == (None, "uprawnienia: geodezja i kartografia")
+
+
+def test_services_with_main_cpv_45_excluded_as_construction(prof):
+    """Test audit 6: the „CPV 45*” reason was shadowed by Works in every test."""
+    n = CN | {"main_cpv": "45000000-7", "cpvs": "45000000-7 72000000-5", "title": "Wdrożenie systemu i roboty"}
+    assert profile.screen(n, prof) == (None, "CPV 45*")
+
+
+def test_core_checked_before_explore(prof):
+    """Test audit 13: a CPV 72 notice with the explore keyword „prototyp” landed in explore."""
+    assert profile.screen(CN | {"title": "Prototyp aplikacji"}, prof) == ("core", None)
+
+
+def test_keyword_stem_matches_word_start_not_inside_word(prof):
+    """Test audit 13: without the word boundary „hydraul” hit „elektrohydraulicznych”."""
+    n = CN | {"main_cpv": "50000000-5", "cpvs": "50000000-5"}
+    assert profile.matches(n | {"title": "Naprawa urządzeń elektrohydraulicznych"}, prof["pools"]["explore"]) == []
+    assert profile.matches(n | {"title": "Naprawa instalacji hydraulicznej"}, prof["pools"]["explore"]) == ["kw:hydraul"]
+
+
+def test_feedback_reasons_are_newest_20(tmp_path, prof):
+    p = profile.fold_feedback(prof, fb(tmp_path, *(verdict(f"bzp:{i}", "good", f"r{i}") for i in range(25))))
+    assert p["feedback"]["reasons"] == [f"r{i}" for i in range(5, 25)]
+
+
+def test_boost_counts_every_card_with_the_chip(tmp_path, prof):
+    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "good", boost={"cpv": ["72"]}),
+                                       verdict("bzp:Y", "good", boost={"cpv": ["72"]})))
+    assert profile.boost(CN, p) == 2
+
+
+def test_example_profile_is_valid_and_complete():
+    """The example drifts from the code (a key the code reads goes missing) and every newcomer copies a broken file."""
+    import tomllib
+
+    profile.validate(tomllib.loads(profile.EXAMPLE.read_text()))
+
+
+def test_missing_profile_names_the_interview(tmp_path):
+    """A fresh clone without profile.toml crashed with FileNotFoundError instead of saying how to make one."""
+    with pytest.raises(ValueError, match="/konfiguracja"):
+        profile.load(tmp_path / "profile.toml", feedback=tmp_path / "none.jsonl")
+
+
+def test_validate_lists_every_problem_at_once(tmp_path):
+    """A hand-written profile failed with a KeyError deep in cards, one missing key per run."""
+    import tomllib
+
+    p = tomllib.loads(profile.EXAMPLE.read_text())
+    del p["company"]["executor"]
+    p["limits"]["max_cards"] = "40"
+    p["pools"]["core"]["cpv"] = "72"
+    p["exclude"]["phrases"]["zły"] = "uprawnie(nia"
+    p["limits"]["max_llm_calls"] = True  # bool is an int subclass in Python
+    with pytest.raises(ValueError) as e:
+        profile.validate(p)
+    for part in ("[limits] max_llm_calls: zły typ", "[company] executor: brak", "[limits] max_cards: zły typ", "[pools.core] cpv: zły typ", "'zły': zły regex"):
+        assert part in str(e.value)
+
+
+def test_toml_syntax_error_is_a_value_error_with_file_name(tmp_path):
+    """Broken TOML from the interview escaped as TOMLDecodeError, which the CLI did not turn into a message."""
+    bad = tmp_path / "profile.toml"
+    bad.write_text("[limits\n")
+    with pytest.raises(ValueError, match="profile.toml: błąd składni"):
+        profile.load(bad, feedback=tmp_path / "none.jsonl")
+
+
+def test_non_table_exclude_is_reported_not_a_traceback():
+    """`exclude = "x"` crashed validate with AttributeError instead of naming the section."""
+    import tomllib
+
+    p = tomllib.loads(profile.EXAMPLE.read_text()) | {"exclude": "x"}
+    with pytest.raises(ValueError, match=r"brak sekcji \[exclude\]"):
+        profile.validate(p)

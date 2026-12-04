@@ -1,0 +1,178 @@
+"""The one reader of profile.toml and data/feedback.jsonl: effective profile, keep-set, screening (docs/architecture.md)."""
+
+import json
+import re
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROFILE = ROOT / "profile.toml"  # the person's own, not in git
+EXAMPLE = ROOT / "profile.example.toml"
+FEEDBACK = ROOT / "data" / "feedback.jsonl"
+POOLS = ("core", "explore")  # core is checked first
+CHIPS = ("cpv", "buyer_id", "keyword")
+REJECTED = "odrzucone przez Ciebie"
+OUT_OF_PROFILE = "poza profilem"
+NEGATION = re.compile(r"nie (stawia|wymaga)", re.I)  # a licence phrase within 60 chars after this is not a requirement
+
+
+def load(path=None, feedback=None):
+    """profile.toml + folded feedback = the effective profile for this run. Raises ValueError naming the fix."""
+    path = Path(path or PROFILE)
+    if not path.exists():
+        raise ValueError(f"brak {path.name}: uruchom `claude` w katalogu repo i wpisz /konfiguracja "
+                         f"(albo skopiuj {EXAMPLE.name} do {path.name} i popraw)")
+    try:
+        p = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"{path.name}: błąd składni TOML: {e}") from None
+    validate(p, path.name)
+    return fold_feedback(p, feedback or FEEDBACK)
+
+
+_STRS, _NUM = "list of strings", (int, float)
+SPEC = {  # section → key → type; every key the code reads
+    "limits": {"max_contract_pln": _NUM, "rate_pln_h": _NUM, "hours_per_month": _NUM, "min_days_left": int,
+               "max_cards": int, "max_llm_calls": int},
+    **{f"pools.{p}": {"share": _NUM, "main_cpv_only": bool, "cpv": _STRS, "keywords": _STRS} for p in POOLS},
+    "rank": {"penalty_cpv": _STRS, "penalty_order_types": _STRS, "penalty_title_keywords": _STRS,
+             "penalty_unless_title_keywords": _STRS},
+    "exclude": {"order_types": _STRS, "order_types_unless_main_cpv_in_pool": _STRS, "main_cpv": _STRS, "phrases": dict},
+    "company": {"executor": str, "competences": str, "interests": str, "references": _STRS},
+}
+
+
+def validate(p, name="profile"):
+    """Every key the code reads, with its type; one ValueError listing all problems."""
+    errs = []
+    for section, keys in SPEC.items():
+        sec = p
+        for part in section.split("."):
+            sec = sec.get(part) if isinstance(sec, dict) else None
+        if not isinstance(sec, dict):
+            errs.append(f"brak sekcji [{section}]")
+            continue
+        for k, t in keys.items():
+            v = sec.get(k)
+            ok = (isinstance(v, list) and all(isinstance(x, str) for x in v)) if t == _STRS else \
+                isinstance(v, t) and (t is bool or not isinstance(v, bool))
+            if not ok:
+                errs.append(f"[{section}] {k}: " + ("brak" if v is None else f"zły typ, oczekiwano {'liczby' if t is _NUM else getattr(t, '__name__', t)}"))
+    phrases = p.get("exclude", {}).get("phrases") if isinstance(p.get("exclude"), dict) else None
+    for label, rx in (phrases if isinstance(phrases, dict) else {}).items():
+        try:
+            re.compile(rx)
+        except (re.error, TypeError) as e:
+            errs.append(f"[exclude.phrases] {label!r}: zły regex ({e})")
+    if errs:
+        raise ValueError(f"{name}: " + "; ".join(errs))
+
+
+def fold_feedback(profile, path):
+    """Adds profile["feedback"] (latest line per card_id wins), exclusion rules and boosts. Raises on a malformed line."""
+    latest = {}
+    p = Path(path)
+    for no, line in enumerate(p.read_text().splitlines() if p.exists() else [], 1):
+        if not line.strip():
+            continue
+        try:
+            v = json.loads(line)
+            _check(v)
+        except (ValueError, TypeError, KeyError) as e:
+            raise ValueError(f"{path}:{no}: malformed feedback line: {e}") from None
+        latest.pop(v["card_id"], None)  # re-insert so dict order = order of each card's latest line
+        latest[v["card_id"]] = v
+    rules, boost = [], {k: {} for k in CHIPS}
+    for v in latest.values():
+        for kind, values in v.get("exclude", {}).items():
+            rules += [{"kind": kind, "value": x, "origin": f"ocena {v['card_id']}" + (f": {v['reason']}" if v["reason"] else "")} for x in values]
+        for kind, values in v.get("boost", {}).items():
+            for x in values:
+                boost[kind][x] = boost[kind].get(x, 0) + 1
+    return profile | {"feedback": {"verdicts": {c: v["verdict"] for c, v in latest.items()},
+                                   "reasons": [v["reason"] for v in latest.values() if v["reason"]][-20:]},
+                      "rules": rules, "boost": boost}
+
+
+def _check(v):
+    for k in ("card_id", "run_id", "verdict", "reason", "at"):
+        if not isinstance(v[k], str):
+            raise TypeError(f"{k} must be a string")
+    if v["verdict"] not in ("good", "bad"):
+        raise ValueError(f"verdict {v['verdict']!r} not good|bad")
+    for group in ("exclude", "boost"):
+        if not isinstance(v.get(group, {}), dict):
+            raise TypeError(f"{group} must be an object")
+        for kind, values in v.get(group, {}).items():
+            if kind not in CHIPS or not isinstance(values, list) or not all(isinstance(x, str) for x in values):
+                raise ValueError(f"{group}.{kind} must be one of {CHIPS} with a list of strings")
+
+
+def _stem(kw):
+    return re.compile(r"\b" + r"\w*\s+".join(map(re.escape, kw.lower().split())))
+
+
+def _hit(n, kind, value):
+    """A feedback chip on a notice: CPV prefix of the main CPV, exact buyer id, or keyword stem in the title."""
+    if kind == "cpv":
+        return (n.get("main_cpv") or "").startswith(value)
+    if kind == "buyer_id":
+        return n.get("buyer_id") == value
+    return bool(_stem(value).search((n.get("title") or "").lower()))
+
+
+def matches(n, pool):
+    """Match tags of a notice for one pool config: "cpv:<prefix>" (any CPV, or the main one when `main_cpv_only`),
+    "kw:<stem>" (title only)."""
+    cpvs = [n.get("main_cpv") or ""] if pool.get("main_cpv_only") else (n.get("cpvs") or "").split()
+    text = (n.get("title") or "").lower()
+    return ([f"cpv:{p}" for p in pool["cpv"] if any(c.startswith(p) for c in cpvs)]
+            + [f"kw:{k}" for k in pool["keywords"] if _stem(k).search(text)])
+
+
+def keeps(meta, profile):
+    """Ingest parses htmlBody only for these: any pool CPV or keyword hit on the JSON metadata."""
+    return any(matches(meta, profile["pools"][p]) for p in POOLS)
+
+
+def screen(n, profile):
+    """(pool, None) or (None, reason) — the one home of the profile's exclusions (order type, CPV, feedback chips, pool,
+    licence phrases), shared by report and cards. cards.select adds the rules that need the open-notice set or the DB:
+    bad verdict (I10), estimate cap, duplicate, too few days; the report applies only this."""
+    ex = profile["exclude"]
+    pool_main_cpv = any(_hit(n, "cpv", c) for p in POOLS for c in profile["pools"][p]["cpv"])
+    if n.get("order_type") in ex["order_types"] or (n.get("order_type") in ex["order_types_unless_main_cpv_in_pool"]
+                                                    and not pool_main_cpv):
+        return None, f"rodzaj zamówienia: {n['order_type']}"
+    for p in ex["main_cpv"]:
+        if (n.get("main_cpv") or "").startswith(p):
+            return None, f"CPV {p}*"
+    for r in profile["rules"]:
+        if _hit(n, r["kind"], r["value"]):
+            return None, r["origin"]
+    pool = next((p for p in POOLS if matches(n, profile["pools"][p])), None)
+    if pool is None:  # before phrases, so "uprawnienia" counts only notices we would otherwise have shown
+        return None, OUT_OF_PROFILE
+    text = " ".join(filter(None, (n.get("title"), n.get("description"), n.get("conditions_text"))))
+    for label, ph in ex["phrases"].items():
+        if any(not NEGATION.search(text, max(0, m.start() - 60), m.start()) for m in re.finditer(ph, text, re.I)):
+            return None, f"uprawnienia: {label}"
+    return pool, None
+
+
+def penalty_keyword(n, profile):
+    """The first [rank] penalty_title_keywords stem in the title (resale/service of someone else's product), else None;
+    None also when a penalty_unless_title_keywords stem (own work: wdrożenie, wykonanie, …) is in the title."""
+    rank = profile["rank"]
+    if any(_hit(n, "keyword", k) for k in rank["penalty_unless_title_keywords"]):
+        return None
+    return next((k for k in rank["penalty_title_keywords"] if _hit(n, "keyword", k)), None)
+
+
+def boost(n, profile):
+    """Rank score: +1 per matching boost chip from feedback, −1 if the main CPV starts with a [rank] penalty_cpv prefix,
+    −1 if the order type is in [rank] penalty_order_types, −1 if a penalty_title_keywords stem hits the title."""
+    return (sum(c for kind, vals in profile["boost"].items() for x, c in vals.items() if _hit(n, kind, x))
+            - any(_hit(n, "cpv", p) for p in profile["rank"]["penalty_cpv"])
+            - (n.get("order_type") in profile["rank"]["penalty_order_types"])
+            - (penalty_keyword(n, profile) is not None))

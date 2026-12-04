@@ -1,0 +1,16 @@
+[Unit]
+Description=przetargi: daily BZP run (fetch -> ingest -> report -> cards)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# deploy.sh rewrites this line when remote_dir is not the default
+WorkingDirectory=%h/przetargi
+# uv and claude are user installs in ~/.local/bin; a user unit does not read the login shell PATH
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# --frozen: run from uv.lock as deployed, no re-resolve against PyPI at each start
+ExecStart=%h/.local/bin/uv run --frozen przetargi run
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=6h

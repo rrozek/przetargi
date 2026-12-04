@@ -1,0 +1,10 @@
+[Unit]
+Description=przetargi: daily at 06:30 Warsaw time
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 Europe/Warsaw
+# catch up a run missed while the machine was off
+Persistent=true
+
+[Install]
+WantedBy=timers.target
