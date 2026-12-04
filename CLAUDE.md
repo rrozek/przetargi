@@ -31,6 +31,7 @@ card scoring (no tools, see `src/przetargi/llm.py`).
 
 `README.md` (for people: why, what, how), `setup.sh` (installs uv, Claude Code, deps), `profile.example.toml` (every key, commented; tests read it),
 `docs/architecture.md` (the contract: invariants, rules, card and feedback formats), `private/` and `profile.toml` are the
-owner's and never leave this machine (`tools/export.sh` refuses them).
+owner's and never leave this machine (`tools/hooks/pre-commit` and `tools/export.sh` refuse them; a blocked commit
+means removing the private word, never bypassing the hook).
 
 Tests: `uv run pytest`. They read `profile.example.toml`, so they pass on a fresh clone.

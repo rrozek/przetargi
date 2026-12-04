@@ -1,4 +1,4 @@
-"""tools/export.sh on a throwaway repo. Each test name says the regression it catches."""
+"""tools/export.sh and tools/hooks/pre-commit on a throwaway repo. Each test name says the regression it catches."""
 
 import shutil
 import subprocess
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "export.sh"
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 
 
 def git(cwd, *args):
@@ -17,7 +17,9 @@ def git(cwd, *args):
 def repo(tmp_path):
     r = tmp_path / "repo"
     (r / "tools").mkdir(parents=True)
-    shutil.copy(SCRIPT, r / "tools" / "export.sh")
+    for f in ("export.sh", "privacy_scan.py", "hooks/pre-commit"):
+        (r / "tools" / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(TOOLS / f, r / "tools" / f)
     (r / "README.md").write_text("Narzędzie do projektów i przetargów.\n")  # whole words only: „projektów” must not hit a denylisted word inside it
     (r / ".gitignore").write_text("profile.toml\nprivate/\n")
     git(r, "init", "-q", "-b", "main")
@@ -65,7 +67,7 @@ def test_tracked_profile_stops_export(repo, tmp_path):
     git(repo, "add", "-f", "profile.toml")
     git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "oops")
     r = export(repo, tmp_path / "out")
-    assert r.returncode == 3 and "profile.toml is tracked" in r.stderr
+    assert r.returncode == 3 and "profile.toml: private path" in r.stderr
 
 
 @pytest.mark.parametrize("text, listed", [
@@ -97,3 +99,26 @@ def test_unreadable_denylist_refuses(repo, tmp_path):
     (repo / "private" / "denylist.txt").write_bytes(b"# only comments\n\n")
     r = export(repo, tmp_path / "out")
     assert r.returncode == 2 and "no words" in r.stderr and not (tmp_path / "out").exists()
+
+
+def test_pre_commit_hook_blocks_a_denylisted_word_and_passes_clean_commits(repo):
+    """Commits now go straight to the public repo; a client name in a staged file was committed and pushed."""
+    git(repo, "config", "core.hooksPath", "tools/hooks")
+    git(repo, "config", "user.name", "t")
+    git(repo, "config", "user.email", "t@t")
+    (repo / "ok.md").write_text("notatki\n")
+    git(repo, "add", "ok.md")
+    git(repo, "commit", "-q", "-m", "clean")
+    (repo / "docs.md").write_text("Referencja od ACME.\n")
+    git(repo, "add", "docs.md")
+    r = subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "leak"], capture_output=True, text=True)
+    assert r.returncode != 0 and "docs.md:1" in r.stderr and "commit blocked" in r.stderr
+
+
+def test_pre_commit_hook_is_inert_without_a_denylist(repo):
+    """Everyone else (no private/ folder) could not commit at all."""
+    (repo / "private" / "denylist.txt").unlink()
+    git(repo, "config", "core.hooksPath", "tools/hooks")
+    (repo / "docs.md").write_text("Referencja od ACME.\n")
+    git(repo, "add", "docs.md")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fine")

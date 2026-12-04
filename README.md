@@ -120,9 +120,10 @@ After a change to pools or keywords, the next `ingest` re-reads every stored pag
 
 ## Sharing your setup
 
-`profile.toml`, `private/`, `data/` and `out/` are gitignored. `tools/export.sh DEST` makes a one-commit copy of the
-committed tree for someone else, and refuses if any word from `private/denylist.txt` (your clients' names, your name)
-appears in a file.
+`profile.toml`, `private/`, `data/` and `out/` are gitignored. Put words that must never be committed (your clients'
+names, your name) in `private/denylist.txt`, one per line: the pre-commit hook that `setup.sh` enables
+(`tools/hooks/pre-commit`) then blocks any commit containing them, and `tools/export.sh DEST` refuses to make a
+one-commit copy of the repo that contains them.
 
 ## Limits
 
@@ -140,3 +141,7 @@ appears in a file.
 `src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (SQLite), `profile`, `report`, `llm`, `cards`, `cli`.
 `tools/`: phone review page, feedback import, keyword preview, export. `referencje/`: how to get references that public
 buyers accept. `CLAUDE.md` and `.claude/skills/konfiguracja/`: instructions for Claude and the interview.
+
+## License
+
+MIT, see `LICENSE`.

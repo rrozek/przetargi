@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Blocks a commit whose tree holds private data (tools/privacy_scan.py). Active only where private/denylist.txt exists,
+# i.e. in the owner's checkout; enabled by setup.sh (git config core.hooksPath tools/hooks).
+set -euo pipefail
+top="$(git rev-parse --show-toplevel)"
+deny="$top/private/denylist.txt"
+[[ -f "$deny" ]] || exit 0
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+git archive "$(git write-tree)" | tar -x -C "$tmp"      # exactly what this commit will contain
+python3 -I "$top/tools/privacy_scan.py" "$deny" "$tmp" || { echo "pre-commit: commit blocked (see above)" >&2; exit 1; }

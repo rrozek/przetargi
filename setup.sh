@@ -42,6 +42,10 @@ fi
 say "Zależności Pythona (uv sync; uv sam pobierze Pythona 3.12+, jeśli trzeba)"
 uv sync
 
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  git config core.hooksPath tools/hooks   # pre-commit privacy scan; inert without private/denylist.txt
+fi
+
 say "Testy"
 uv run pytest -q
 
