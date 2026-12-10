@@ -80,3 +80,4 @@ def panel_page(view):
 
 
 PANEL_JS = (HERE / "panel.js").read_bytes()
+FONTS = {p.name: p.read_bytes() for p in (HERE / "fonts").glob("*.woff2")}  # /fonts/<name>: only these names

@@ -38,18 +38,20 @@ GONE = "To konto zostało usunięte; nic nie zapisano."
 render = service.render
 TOOLS = (service.search_tenders, service.tender_details, service.niche_stats, service.get_profile,
          service.update_profile, service.recommendations, service.submit_assessment, service.record_feedback)
-# the static pages: no script, no outside resource, only their own <style> block
-PAGE_HEADERS = {"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
-                                           "form-action 'none'; frame-ancestors 'none'",
+# the static pages: no script, no outside resource, only their own <style> block and the fonts under /fonts
+PAGE_HEADERS = {"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; "
+                                           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
                 "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"}
 # the panel: its one script from this origin (no inline script), fetch only back to it, never stored by a cache
 PANEL_HEADERS = PAGE_HEADERS | {
     "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; "
-                               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                               "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "cache-control": "no-store",
     # origin only, never the path, as on the auth pages (their forms need it: under no-referrer a form POST carries
     # `Origin: null`). The panel's fetch() calls keep their Origin under any policy
     "referrer-policy": "strict-origin"}
+# a font never changes under its name (web/fonts/README.md): cached for a year, never revalidated
+FONT_HEADERS = {"cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff"}
 MAX_BODY = 16 * 1024  # a panel POST: one rating (the auth service's bound)
 FEEDBACK_KEYS = ("card_id", "verdict", "reason", "exclude", "boost")  # what the panel may set; run_id and at are ours
 REFUSED_STATUS = {GONE: 403, BUSY_USER: 429, BUSY: 503, TOO_LONG: 503}  # a panel refusal's status; others 400
@@ -198,6 +200,12 @@ def app(pool=None):
         return Response(web.PANEL_JS, media_type="text/javascript",
                         headers={"x-content-type-options": "nosniff", "cache-control": "no-cache"})
 
+    async def font_file(request):  # the auth service's pages use these too: same origin behind the proxy
+        body = web.FONTS.get(request.path_params["name"])
+        if body is None:
+            return Response("Not found", status_code=404, headers={"x-content-type-options": "nosniff"})
+        return Response(body, media_type="font/woff2", headers=FONT_HEADERS)
+
     async def panel_api(request):
         """POST /panel/api/feedback (one rating, JSON) and /panel/api/recommendations; a foreign Origin never gets here
         (_Origin)."""
@@ -232,6 +240,7 @@ def app(pool=None):
     asgi.router.routes += [Route("/privacy", privacy_page, methods=["GET"]), Route("/", landing_page, methods=["GET"]),
                            Route("/panel", panel_page, methods=["GET"]),
                            Route("/panel/panel.js", panel_script, methods=["GET"]),
+                           Route("/fonts/{name}", font_file, methods=["GET"]),
                            Route("/panel/api/feedback", panel_api, methods=["POST"]),
                            Route("/panel/api/recommendations", panel_api, methods=["POST"])]
     parsed = urllib.parse.urlsplit(s["BASE_URL"])

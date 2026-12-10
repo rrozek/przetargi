@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import hmac
 import json
+import re
 import threading
 import time
 import tomllib
@@ -18,7 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
-from przetargi import auth, bzp, cards, config, db, profile, server, service, store
+from przetargi import auth, bzp, cards, config, db, profile, server, service, store, web
 from test_auth import CAPTURE
 from test_db import rec
 
@@ -193,10 +194,29 @@ def panel(client, user, path="/panel", body=None, **headers):
 
 
 def test_landing_shows_this_deployments_mcp_url(client):
-    """The landing page names a hard-coded host instead of BASE_URL's MCP endpoint, or loses its strict CSP."""
+    """The landing page names a hard-coded host instead of BASE_URL's MCP endpoint, loses its strict CSP, or tells a
+    person to connect a client the auth service refuses (only ALLOWED_CLIENT_HOSTS: claude.ai, not Claude Code)."""
     res = client.get("/")
     assert res.status_code == 200 and res.headers["content-security-policy"].startswith("default-src 'none';")
-    assert f"claude mcp add --transport http przetargi {BASE}/mcp" in res.text and res.text.count(f"{BASE}/mcp") == 2
+    assert f"<pre>{BASE}/mcp</pre>" in res.text and res.text.count(f"{BASE}/mcp") == 1
+    assert "claude mcp add" not in res.text and "Claude Code" not in res.text
+
+
+def test_fonts_served_from_this_origin_and_cached(client):
+    """A page names a font the app does not serve (the CSP allows only font-src 'self'), a font is revalidated on every
+    page view, or the route serves anything beyond the font files."""
+    names = set(re.findall(r"url\(/fonts/([\w.-]+)\)", client.get("/").text))
+    assert names and names <= set(web.FONTS)
+    for path in ("/", "/privacy"):
+        assert "font-src 'self'" in client.get(path).headers["content-security-policy"]
+    for name in names:
+        res = client.get(f"/fonts/{name}")
+        assert res.status_code == 200 and res.content[:4] == b"wOF2", name
+        assert res.headers["content-type"] == "font/woff2" and res.headers["x-content-type-options"] == "nosniff"
+        assert res.headers["cache-control"] == "public, max-age=31536000, immutable"
+    for bad in ("/fonts/README.md", "/fonts/OFL-Fraunces.txt", "/fonts/..%2Fpanel.js", "/fonts/../web/panel.js",
+                "/fonts/"):
+        assert client.get(bad).status_code == 404, bad
 
 
 def test_panel_needs_a_session_and_shows_only_its_users_data(client, dsn, sessions):
