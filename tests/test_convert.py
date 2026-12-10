@@ -6,6 +6,8 @@ import base64
 import gzip
 import io
 import json
+import sys
+import tarfile
 import zipfile
 
 import pytest
@@ -15,14 +17,15 @@ from przetargi import convert
 MB = 2**20
 
 
-def listing(*entries, physical=1000):
-    """A `7z l -slt` listing: entries are (path, size) or dicts of extra fields."""
+def listing(*entries, header=""):
+    """A `7z l -slt` listing: entries are (path, size) or dicts of extra fields; `header` goes where 7-Zip prints a
+    zip's comment."""
     blocks = []
     for e in entries:
         e = {"Path": e[0], "Folder": "-", "Size": str(e[1]), "Attributes": " -rw-r--r--"} if isinstance(e, tuple) else e
         blocks.append("\n".join(f"{k} = {v}" for k, v in e.items()))
     return ("7-Zip 25.01\n\nListing archive: a.zip\n\n--\nPath = a.zip\nType = zip\n"
-            f"Physical Size = {physical}\n\n----------\n" + "\n\n".join(blocks) + "\n\n")
+            f"Physical Size = 1000\n{header}\n----------\n" + "\n\n".join(blocks) + "\n\n")
 
 
 def zipped(**members):
@@ -81,42 +84,50 @@ def xades(payload=None):
 # convert.bounded (D7)
 
 def test_bounded_accepts_an_ordinary_archive():
-    assert convert.bounded(listing({"Path": "SWZ", "Folder": "+", "Attributes": "D"}, ("SWZ/Zał 1.pdf", 5 * MB),
-                                   physical=4 * MB)) is None
+    assert convert.bounded(listing({"Path": "SWZ", "Folder": "+", "Attributes": "D"}, ("SWZ/Zał 1.pdf", 5 * MB)),
+                           4 * MB) is None
 
 
 def test_bounded_members_counted_per_set():
-    assert convert.bounded(listing(*[(f"{i}.pdf", 10) for i in range(501)])) == "members"
-    assert convert.bounded(listing(("a.pdf", 10), ("b.pdf", 10)), members=499) == "members"  # earlier archives count
-    assert convert.bounded(listing(("a.pdf", 10)), members=499) is None
+    assert convert.bounded(listing(*[(f"{i}.pdf", 10) for i in range(501)]), 1000) == "members"
+    assert convert.bounded(listing(("a.pdf", 10), ("b.pdf", 10)), 1000, members=499) == "members"  # earlier ones count
+    assert convert.bounded(listing(("a.pdf", 10)), 1000, members=499) is None
 
 
 def test_bounded_unpacked_size_per_set_and_entry_size():
-    assert convert.bounded(listing(*[(f"{i}.pdf", 199 * MB) for i in range(3)], physical=600 * MB)) == "unpacked"
-    assert convert.bounded(listing(("a.pdf", 10 * MB), physical=10 * MB), unpacked=495 * MB) == "unpacked"
-    assert convert.bounded(listing(("a.pdf", 201 * MB), physical=201 * MB)) == "entry"
-    assert convert.bounded(listing({"Path": "a.pdf", "Folder": "-", "Size": ""})) == "size"  # unbounded if unknown
+    assert convert.bounded(listing(("a.pdf", 199 * MB), ("b.pdf", 52 * MB)), 251 * MB) == "unpacked"
+    assert convert.bounded(listing(("a.pdf", 10 * MB)), 10 * MB, unpacked=245 * MB) == "unpacked"
+    assert convert.bounded(listing(("a.pdf", 10 * MB)), 10 * MB, unpacked=240 * MB) is None
+    assert convert.bounded(listing(("a.pdf", 201 * MB)), 201 * MB) == "entry"
+    assert convert.bounded(listing({"Path": "a.pdf", "Folder": "-", "Size": ""}), 1000) == "size"  # unknown: unbounded
 
 
 def test_bounded_ratio_over_100_above_one_megabyte():
-    assert convert.bounded(listing(("zeros.txt", 20 * MB), physical=20_503)) == "ratio"
-    assert convert.bounded(listing(("a.xml", 900_000), physical=2_000)) is None  # small text compresses well
+    assert convert.bounded(listing(("zeros.txt", 20 * MB)), 20_503) == "ratio"
+    assert convert.bounded(listing(("a.xml", 900_000)), 2_000) is None  # small text compresses well
+
+
+def test_bounded_ratio_ignores_a_physical_size_forged_in_the_comment():
+    forged = listing(("zeros.txt", 20 * MB), header="Comment = \n{\nx\nPhysical Size = 999999999\n}\n")
+    assert convert.parse_listing(forged)[0]["Physical Size"] == "999999999"  # what 7-Zip prints for such a zip
+    assert convert.bounded(forged, 20_503) == "ratio"
 
 
 def test_bounded_depth():
-    assert convert.bounded(listing(("a.pdf", 10)), depth=3) is None
-    assert convert.bounded(listing(("a.pdf", 10)), depth=4) == "depth"
+    assert convert.bounded(listing(("a.pdf", 10)), 1000, depth=3) is None
+    assert convert.bounded(listing(("a.pdf", 10)), 1000, depth=4) == "depth"
 
 
 @pytest.mark.parametrize("path", ["../etc/passwd", "a/../../b", "/etc/passwd", "a\\..\\..\\b", "C:\\x.pdf", ""])
 def test_bounded_refuses_traversal(path):
-    assert convert.bounded(listing((path, 10))) == "path"
+    assert convert.bounded(listing((path, 10)), 1000) == "path"
 
 
 def test_bounded_refuses_links():
-    assert convert.bounded(listing({"Path": "l", "Folder": "-", "Size": "11", "Attributes": " lrwxr-xr-x"})) == "link"
-    assert convert.bounded(listing({"Path": "l", "Folder": "-", "Size": "1", "Symbolic Link": "/etc/passwd"})) == "link"
-    assert convert.bounded(listing({"Path": "l", "Folder": "-", "Size": "1", "Attributes": "A -rw-r--r--"})) is None
+    link = lambda **e: convert.bounded(listing({"Path": "l", "Folder": "-", "Size": "1", **e}), 1000)
+    assert link(Attributes=" lrwxr-xr-x") == "link"
+    assert link(**{"Symbolic Link": "/etc/passwd"}) == "link"
+    assert link(Attributes="A -rw-r--r--") is None  # an MS-DOS-host link looks like this: the walk after 7z x stops it
 
 
 # convert.sniff: magic bytes, never the name
@@ -138,6 +149,17 @@ def test_bounded_refuses_links():
 ])
 def test_sniff_by_magic_bytes(data, kind):
     assert convert.sniff(data) == kind
+
+
+@pytest.mark.parametrize("data, atype", [(b"PK\x03\x04", "zip"), (b"7z\xbc\xaf\x27\x1c\x00", "7z"),
+                                         (b"Rar!\x1a\x07\x00", "rar"), (b"Rar!\x1a\x07\x01\x00", "rar5"),
+                                         (b"ustar", None)])
+def test_archive_handler_pinned_to_the_magic(data, atype):
+    assert convert.archive_type(data) == atype
+
+
+def test_sniff_on_a_head_cut_inside_a_utf8_character():
+    assert convert.sniff("zażółć".encode()[:-1], whole=b"") == "text"
 
 
 def test_xades_enveloping_payload_detached_none_plain_xml_refused():
@@ -176,22 +198,108 @@ def test_run_writes_pages_and_files_then_deletes_in(tmp_path):
     assert counts == {"sets": 1, "sets_failed": 0, "text:ok": 1, "signature:signature": 1, "unknown:unknown": 1}
 
 
-def test_run_skips_converted_sets_and_survives_a_failed_set(tmp_path):
+def test_run_skips_converted_sets_and_downloads_in_progress(tmp_path):
     done = pending(tmp_path, "ocds-1", "a", **{"1-a.txt": b"x"})
     (done / "pages.jsonl.gz").write_bytes(b"")
-    broken = pending(tmp_path, "ocds-2", "b", **{"1-b.txt": b"x"})
-    (broken / "in").chmod(0)
+    partial = pending(tmp_path, "ocds-2", ".tmp-123", **{"1-b.txt": b"x"})  # docs._download before its rename
     ok = pending(tmp_path, "ocds-3", "c", **{"1-c.txt": b"short"})
-    try:
-        counts = convert.run(tmp_path)
-    finally:
-        (broken / "in").chmod(0o755)
-    assert counts == {"sets": 1, "sets_failed": 1, "text:ok": 1}
-    assert (done / "in").exists() and (broken / "in").exists() and not (ok / "in").exists()
+    assert convert.run(tmp_path) == {"sets": 1, "sets_failed": 0, "text:ok": 1}
+    assert (done / "in").exists() and (partial / "in").exists() and not (ok / "in").exists()
     assert outputs(ok)[0]["1-c.txt"]["no_text_pages"] == 1  # under 20 non-space characters
+    assert not (ok / convert.STATE).exists() and not (ok / convert.CURRENT).exists()
+
+
+def test_text_over_the_file_cap_is_limit_text_and_the_next_set_converts(tmp_path):
+    big = pending(tmp_path, "ocds-1", "a", **{"1-big.txt": "Zażółć ".encode() * (convert.MAX_FILE_TEXT // 10),
+                                              "2-nul.txt": b"\0" * (convert.MAX_FILE_TEXT + 1),
+                                              "3-ok.txt": b"Opis przedmiotu zamowienia"})
+    nxt = pending(tmp_path, "ocds-2", "b", **{"1-c.txt": b"Opis przedmiotu zamowienia"})
+    counts = convert.run(tmp_path)
+    files, pages = outputs(big)
+    assert files["1-big.txt"]["status"] == files["2-nul.txt"]["status"] == "limit:text"
+    assert [p["file"] for p in pages] == ["3-ok.txt"]
+    assert counts["sets"] == 2 and counts["text:limit:text"] == 2 and outputs(nxt)[0]["1-c.txt"]["status"] == "ok"
+
+
+def test_text_over_the_set_cap_is_limit_text(tmp_path, monkeypatch):
+    monkeypatch.setattr(convert, "MAX_SET_TEXT", 100)
+    s = pending(tmp_path, "ocds-1", "a", **{"1-a.txt": b"a" * 60, "2-b.txt": b"b" * 60, "3-c.txt": b"c" * 40})
+    files = convert.convert_set(s)
+    assert [files[f]["status"] for f in ("1-a.txt", "2-b.txt", "3-c.txt")] == ["ok", "limit:text", "ok"]
+    assert [p["file"] for p in outputs(s)[1]] == ["1-a.txt", "3-c.txt"]
+
+
+def test_control_characters_stripped_from_labels(tmp_path):
+    s = pending(tmp_path, "ocds-1", "a", **{"1-b\x1b[31mred.txt": b"Opis przedmiotu zamowienia"})
+    convert.run(tmp_path)
+    assert list(outputs(s)[0]) == ["1-b[31mred.txt"]
+
+
+KILLER = """import os, sys
+from przetargi import convert
+real = convert.Set.convert
+def convert_(self, label, path, depth=1):  # a document that runs the worker out of memory
+    if label == "1-oom.txt":
+        os.kill(os.getpid(), 9)
+    return real(self, label, path, depth)
+convert.Set.convert = convert_
+convert.main()
+"""
+
+
+def test_a_killed_worker_fails_its_file_and_the_run_goes_on(tmp_path):
+    (tmp_path / "killer.py").write_text(KILLER)
+    s = pending(tmp_path / "docs", "ocds-1", "a", **{"1-oom.txt": b"x", "2-ok.txt": b"Opis przedmiotu zamowienia"})
+    nxt = pending(tmp_path / "docs", "ocds-2", "b", **{"1-c.txt": b"Opis przedmiotu zamowienia"})
+    counts = convert.run(tmp_path / "docs", worker=[sys.executable, str(tmp_path / "killer.py")])
+    assert counts == {"sets": 2, "sets_failed": 0, "unknown:failed:killed": 1, "text:ok": 2}
+    files, pages = outputs(s)
+    assert files["1-oom.txt"]["status"] == "failed:killed" and [p["file"] for p in pages] == ["2-ok.txt"]
+    assert not (s / "in").exists() and not (nxt / "in").exists()
+
+
+def test_a_set_whose_worker_keeps_failing_is_given_up(tmp_path):
+    s = pending(tmp_path, "ocds-1", "a", **{"1-a.txt": b"x"})
+    crash = [sys.executable, "-c", "import sys; sys.exit(3)"]
+    for _ in range(convert.MAX_ATTEMPTS):
+        assert convert.run(tmp_path, worker=crash) == {"sets": 0, "sets_failed": 1}
+    assert convert._state(s) == {"attempts": convert.MAX_ATTEMPTS, "failed": "failed:crash"}
+    assert convert.run(tmp_path) == {"sets": 0, "sets_failed": 0, "sets_given_up": 1}
+    assert (s / "in").exists() and not (s / "pages.jsonl.gz").exists()
+
+
+def test_run_deadline_defers_the_remaining_sets(tmp_path):
+    pending(tmp_path, "ocds-1", "a", **{"1-a.txt": b"x"})
+    assert convert.run(tmp_path, run_s=0) == {"sets": 0, "sets_failed": 0, "sets_deferred": 1}
 
 
 # In the convert image: LibreOffice, pdftotext, 7z
+
+def zip_with(entries, comment=b""):
+    """A zip of (name, data, create_system, external_attr) entries, as other tools than Python's write them."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data, system, attr in entries:
+            zi = zipfile.ZipInfo(name)
+            zi.create_system, zi.external_attr, zi.compress_type = system, attr, zipfile.ZIP_DEFLATED
+            z.writestr(zi, data)
+        z.comment = comment
+    return buf.getvalue()
+
+
+def tar_named_like_a_zip():
+    """A tar whose first member's name starts with the zip magic: it sniffs as an archive, 7-Zip must not open it."""
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as t:
+        data = b"Opis przedmiotu zamowienia w tarze"
+        info = tarfile.TarInfo("PK\x03\x04a.txt")
+        info.size = len(data)
+        t.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+NORM = ("norm.txt", b"Opis przedmiotu zamowienia obok linku", 3, 0o100644 << 16)
+
 
 @pytest.fixture(scope="module")
 def converted(tmp_path_factory):
@@ -204,29 +312,37 @@ def converted(tmp_path_factory):
             "Przedmiar robot koszenie trawnikow 12000 m2")})}),
         "4-bomb.zip": bomb,
         "5-SWZ.pdf.xades": xades(pdf("Podpisany dokument z trescia specyfikacji")),
+        # an MS-DOS-host symlink: no `l` in the listing's Attributes, so only 7z's -snl- and the walk stop it
+        "6-doslink.zip": zip_with([("passwd", "/etc/passwd", 0, (0o120777 << 16) | 0x20),
+                                   ("docs", "../../../../app/data/docs", 0, (0o120777 << 16) | 0x20), NORM]),
+        "7-unixlink.zip": zip_with([("passwd", "/etc/passwd", 3, 0o120777 << 16), NORM]),
+        "8-traversal.zip": zip_with([("../../escaped.txt", "Opis przedmiotu zamowienia", 3, 0o100644 << 16)]),
+        "9-comment.zip": zip_with([("zeros.txt", b"\0" * (20 * MB), 3, 0o100644 << 16)],
+                                  comment=b"x\nPhysical Size = 999999999\n"),
+        "a-poly.tar": tar_named_like_a_zip(),
     })
     counts = convert.run(root)
     files, pages = outputs(s)
-    return counts, files, {(p["file"], p["page"]): p["text"] for p in pages}
+    return counts, files, {(p["file"], p["page"]): p["text"] for p in pages}, root
 
 
 @pytest.mark.convert
 def test_docx_converted_through_libreoffice(converted):
-    _, files, pages = converted
+    _, files, pages, _ = converted
     assert files["1-Zał 2.docx"]["kind"] == "office" and files["1-Zał 2.docx"]["status"] == "ok"
     assert "Formularz ofertowy wykonawcy" in pages[("1-Zał 2.docx", 1)]
 
 
 @pytest.mark.convert
 def test_pdf_pages_split_on_form_feed(converted):
-    _, files, pages = converted
+    _, files, pages, _ = converted
     assert files["2-SWZ.pdf"]["pages"] == 2 and files["2-SWZ.pdf"]["no_text_pages"] == 0
     assert "warunki udzialu" in pages[("2-SWZ.pdf", 1)] and "wadium 5000" in pages[("2-SWZ.pdf", 2)]
 
 
 @pytest.mark.convert
 def test_nested_zip_members_named_by_their_path(converted):
-    _, files, pages = converted
+    _, files, pages, _ = converted
     member = "3-dokumentacja.zip/inner.zip/Przedmiar/przedmiar.pdf"
     assert files[member]["status"] == "ok" and "koszenie trawnikow" in pages[(member, 1)]
     assert files["3-dokumentacja.zip"]["kind"] == files["3-dokumentacja.zip/inner.zip"]["kind"] == "archive"
@@ -234,7 +350,7 @@ def test_nested_zip_members_named_by_their_path(converted):
 
 @pytest.mark.convert
 def test_zip_bomb_fails_only_that_archive(converted):
-    counts, files, _ = converted
+    counts, files, _, _ = converted
     assert files["4-bomb.zip"]["status"] == "limit:ratio"
     assert not any(f.startswith("4-bomb.zip/") for f in files)
     assert counts["sets"] == 1 and counts["sets_failed"] == 0
@@ -242,6 +358,29 @@ def test_zip_bomb_fails_only_that_archive(converted):
 
 @pytest.mark.convert
 def test_xades_wrapped_pdf_converted_under_its_name(converted):
-    _, files, pages = converted
+    _, files, pages, _ = converted
     assert files["5-SWZ.pdf.xades"]["kind"] == "pdf" and files["5-SWZ.pdf.xades"]["status"] == "ok"
     assert "Podpisany dokument" in pages[("5-SWZ.pdf.xades", 1)]
+
+
+@pytest.mark.convert
+def test_real_7z_creates_no_link_whatever_host_wrote_it(converted):
+    _, files, _, root = converted
+    assert files["6-doslink.zip"]["status"] == "ok"
+    assert [f for f in files if f.startswith("6-doslink.zip/")] == ["6-doslink.zip/norm.txt"]
+    assert files["7-unixlink.zip"]["status"] == "limit:link"
+    assert not any(p.is_symlink() for p in root.rglob("*"))
+
+
+@pytest.mark.convert
+def test_real_7z_listing_traversal_and_forged_comment(converted):
+    _, files, _, root = converted
+    assert files["8-traversal.zip"]["status"] == "limit:path" and not list(root.parent.rglob("escaped.txt"))
+    assert files["9-comment.zip"]["status"] == "limit:ratio"  # the comment's Physical Size is not read
+
+
+@pytest.mark.convert
+def test_7z_handler_pinned_to_the_sniffed_magic(converted):
+    _, files, _, _ = converted
+    assert files["a-poly.tar"]["kind"] == "archive" and files["a-poly.tar"]["status"] == "failed:7z"
+    assert not any(f.startswith("a-poly.tar/") for f in files)

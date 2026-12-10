@@ -119,11 +119,15 @@ services:
     user: "${PRZETARGI_UID:?set PRZETARGI_UID in .env}:${PRZETARGI_GID:?set PRZETARGI_GID in .env}"
     command: ["przetargi", "docs-convert"]
     restart: "no"
+    init: true  # reaps what a killed tool group leaves behind
     network_mode: none
     read_only: true
+    # tmpfs pages count against mem_limit: 400m holds convert.MAX_UNPACKED (250 MB) and LibreOffice's PDF, and leaves
+    # room for LibreOffice (~360 MB RSS) and the two Pythons; no swap, so the limit means what it says
     tmpfs:
-      - /tmp:size=1g
+      - /tmp:size=400m
     mem_limit: 900m
+    memswap_limit: 900m
     pids_limit: 256
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
