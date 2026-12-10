@@ -29,7 +29,11 @@ BUDGET_USD = 50.0  # owner decision 2026-12-10: the monthly extraction budget
 LOCK = 0x646F6373  # advisory lock key of the extract step ("docs")
 
 
-class BudgetReached(Exception):
+class Stopped(Exception):
+    """The extract step ends: nothing more is sent this run."""
+
+
+class BudgetReached(Stopped):
     pass
 
 
@@ -215,8 +219,9 @@ def month_usd(conn, now):
 
 def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None):
     """Extracts every converted document set without a row for `model` and the current extract.SCHEMA_ID, once
-    (D10), under one lock. Before each tender: this month's spend + its worst case ≤ `budget`, else BudgetReached
-    (nothing sent). A transient API error writes nothing (retried next run); a billed failure writes its row."""
+    (D10), under one lock; an `api_error` row is not final and is retried, its spend added up. Before each tender:
+    this month's spend + its worst case ≤ `budget`, else BudgetReached (nothing sent). An API error before any billed
+    call writes nothing (retried next run); a refused key stops the step (Stopped); a billed failure writes its row."""
     if ex is None:
         from przetargi import extract as ex
     model = model or ex.MODEL
@@ -227,7 +232,8 @@ def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex
             SELECT t.tender_id, t.set_sha FROM doc.tender t
             WHERE t.set_sha IS NOT NULL AND (%(bzp)s::text[] IS NULL OR t.bzp_number = ANY(%(bzp)s))
               AND NOT EXISTS (SELECT 1 FROM doc.extraction e WHERE e.tender_id = t.tender_id AND e.set_sha = t.set_sha
-                              AND e.model = %(model)s AND e.schema_id = %(sid)s)
+                              AND e.model = %(model)s AND e.schema_id = %(sid)s
+                              AND e.status <> 'api_error')
             ORDER BY t.checked_at""", {"bzp": bzp_numbers, "model": model, "sid": ex.SCHEMA_ID}).fetchall()
         for tender_id, set_sha in rows:
             pages = _pages(root, tender_id, set_sha)
@@ -246,8 +252,10 @@ def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex
                     raise BudgetReached(f"{spent:.2f} USD spent this month + {worst:.2f} USD worst case > {budget} USD")
                 try:
                     res = ex.extract(text, model=model, client=client)
-                except Exception as e:  # API down, rate limited after the SDK's retries: nothing billed is stored
-                    stats[f"api error {type(e).__name__}"] += 1
+                except ex.KeyRefused as e:
+                    raise Stopped(f"the API refused the key: {e}") from None
+                except ex.ApiError as e:  # API down, rate limited after the SDK's retries, before any billed call
+                    stats[f"api error {str(e).split()[0]}"] += 1
                     continue
             conn.execute("""
                 INSERT INTO doc.extraction (tender_id, set_sha, model, status, schema_id, fields, dropped, pages,

@@ -101,7 +101,7 @@ publish no rule against them.
 | D7 | An archive unpacked past the bounds | `convert.bounded` + tmpfs + timeouts | `test_convert::bounded_*` |
 | D8 | Two requests in flight, or under 2 s apart, to one platform | `Http` gap per registrable domain | `test_http::subdomains_share_gap_and_retry_after` |
 | D9 | The API key in a tracked file, log, fixture or row | key only in the `job` service env; errors print class/status/request id | `test_extract::api_key_not_in_output_or_rows` |
-| D10 | One `(tender, document set, model)` paid twice | PK `doc.extraction(tender_id, set_sha, model)` | `test_docs::second_extract_run_pays_nothing` |
+| D10 | One `(tender, document set, model)` paid twice, except a set cut short by an API error after a billed call (`api_error`: retried, its spend added up) | PK `doc.extraction(tender_id, set_sha, model)` | `test_docs::second_extract_run_pays_nothing`, `::api_error_row_keeps_its_spend_and_is_retried` |
 | D11 | A request to a URL its host's robots.txt disallows for us, or faster than its Crawl-delay | `Http` robots check | `test_http::robots_disallow_raises_before_request_and_crawl_delay_sets_gap` |
 | R7 | A request or redirect hop to a host outside the adapters' domains, or not https | `Http` hop check | `test_http::foreign_host_and_redirect_refused` |
 

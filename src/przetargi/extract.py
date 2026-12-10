@@ -17,7 +17,10 @@ MODEL = HAIKU
 # pricing, "Model pricing", read 2026-12-10). Haiku 5.5 bills a prompt over 100 000 tokens at the higher pair.
 PRICES = {HAIKU: (0.10, 0.50), SONNET: (2.00, 10.00)}
 LONG_PROMPT = {HAIKU: (100_000, (0.50, 2.50))}
-MAX_TOKENS = 8000
+MAX_TOKENS = 16_000
+# verbatim extraction into a fixed schema: low effort keeps thinking short (Haiku 5.5 defaults to medium)
+EFFORT = "low"
+_FRAMING = 1_000  # tokens the API adds around a request (roles, output-format instructions) in `worst_case`
 MAX_CALLS, CHUNK_TOKENS = 4, 80_000  # estimated tokens = chars / 2 (measured 2.16 chars per token on SWZ text)
 
 _ITEM = {"type": "object", "additionalProperties": False, "required": ["tekst", "cytat", "plik", "strona"],
@@ -29,8 +32,13 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": list(CAPS
           "properties": {k: {"type": "array", "items": _ITEM, "maxItems": n} for k, n in CAPS.items()}}
 SCHEMA_ID = hashlib.sha256(json.dumps(SCHEMA, sort_keys=True).encode()).hexdigest()[:16]
 _VALID = jsonschema.Draft202012Validator(SCHEMA)
-# the API refuses length and count bounds in an output schema: the SDK moves them into descriptions; `_VALID` holds them
+# the API refuses length, count and minimum bounds in an output schema: the SDK moves them into descriptions. `_SHAPE`
+# checks the structure the API was asked for (keys, types); an item over a bound is dropped alone (`_ITEM_VALID`), a
+# list over its cap is cut (`_merge`), so stored fields still validate against SCHEMA (D6)
 WIRE = anthropic.transform_schema(SCHEMA)
+_SHAPE = jsonschema.Draft202012Validator(WIRE)
+_ITEM_VALID = jsonschema.Draft202012Validator(_ITEM)
+MIN_QUOTE = 20  # normalised characters: a shorter quote ("wadium", "nie") grounds nothing (D4)
 
 SYSTEM = """Wyciągasz informacje z dokumentów jednego postępowania o udzielenie zamówienia publicznego (SWZ, wzór umowy, \
 opis przedmiotu zamówienia, przedmiar). Strony dokumentów dostajesz w blokach <strona plik="…" nr="N">.
@@ -97,24 +105,37 @@ def cost(model, tin, tout):
 
 
 def worst_case(model, chunk):
-    """USD of one call at most: estimated input (system, schema, pages) and the whole `MAX_TOKENS` of output."""
-    return cost(model, _estimate(SYSTEM + json.dumps(WIRE) + _content(chunk)), MAX_TOKENS)
+    """USD of one call at most: its input tokens bounded by the UTF-8 bytes of system, schema and pages, plus
+    `_FRAMING` tokens, and the whole `MAX_TOKENS` of output, all at the model's highest price pair."""
+    # Claude's tokenizer is byte-level BPE, so every token covers at least one byte: bytes bound the tokens whatever the
+    # text (digit tables, garbled extraction), where `_estimate` (chars / 2) can under-count. The bound can cross
+    # LONG_PROMPT while the real prompt does not, so the higher pair is applied unconditionally.
+    tin = len((SYSTEM + json.dumps(WIRE) + _content(chunk)).encode()) + _FRAMING
+    pin, pout = LONG_PROMPT[model][1] if model in LONG_PROMPT else PRICES[model]
+    return (tin * pin + MAX_TOKENS * pout) / 1_000_000
 
 
 class ApiError(Exception):
     """An API call that failed after the SDK's retries: only the error class, HTTP status and request id."""
 
 
+class KeyRefused(Exception):
+    """The API refused the key (401 authentication, 403 permission): every further call fails the same way."""
+
+
 def call(client, model, chunk):
     """One Messages API call for one chunk: (answer or None, status, (input_tokens, output_tokens)). status: ok |
-    invalid (not JSON, or the schema fails at any depth) | refusal | truncated (max_tokens). No tools are sent (D6)."""
+    invalid (not JSON, or the structure fails the schema) | refusal | truncated (max_tokens). No tools are sent (D6)."""
     try:
         msg = client.messages.create(model=model, max_tokens=MAX_TOKENS, system=SYSTEM,
                                      messages=[{"role": "user", "content": _content(chunk)}],
-                                     output_config={"format": {"type": "json_schema", "schema": WIRE}})
+                                     output_config={"effort": EFFORT,
+                                                    "format": {"type": "json_schema", "schema": WIRE}})
     except anthropic.APIError as e:  # the request and its headers (the key) never reach a message or a traceback (D9)
-        raise ApiError(f"{type(e).__name__} status={getattr(e, 'status_code', None)} "
-                       f"request_id={getattr(e, 'request_id', None)}") from None
+        refused = isinstance(e, anthropic.AuthenticationError | anthropic.PermissionDeniedError)
+        kind = KeyRefused if refused else ApiError
+        raise kind(f"{type(e).__name__} status={getattr(e, 'status_code', None)} "
+                   f"request_id={getattr(e, 'request_id', None)}") from None
     usage = (msg.usage.input_tokens, msg.usage.output_tokens)
     if msg.stop_reason == "refusal":
         return None, "refusal", usage
@@ -124,20 +145,22 @@ def call(client, model, chunk):
         answer = json.loads(next(b.text for b in msg.content if b.type == "text"))
     except (StopIteration, ValueError):
         return None, "invalid", usage
-    if not _VALID.is_valid(answer):
+    if not _SHAPE.is_valid(answer):
         return None, "invalid", usage
     return answer, "ok", usage
 
 
 def norm(text):
-    """Quote comparison: fenced like the sent page, casefolded, line-end hyphenation joined, whitespace collapsed."""
-    text = re.sub(r"-[ \t]*\n\s*", "", fence(text).casefold())
-    return re.sub(r"\s+", " ", text).strip()
+    r"""Quote comparison: fenced like the sent page, casefolded, every whitespace and hyphen-like character removed, so
+    a line-end break ("zamó-\nwienia") and a real hyphen ("biało-\nczerwony", "2027-\n01-31") compare equal on both
+    sides."""
+    return re.sub(r"[\s\-\u2010\u2011\u2013]+", "", fence(text).casefold())
 
 
 def grounded(answer, chunk_pages):
-    """Items whose `plik` is a file sent in the chunk, `strona` a page sent for it, and whose quote occurs on that page
-    (D4), with `plik` as the file's own name. Returns (fields, dropped)."""
+    """Items within `_ITEM`'s bounds whose `plik` is a file sent in the chunk, `strona` a page sent for it, whose quote
+    of at least `MIN_QUOTE` characters occurs on that page and holds every number of `tekst` (D4), with `plik` as the
+    file's own name. Returns (fields, dropped)."""
     files = {fence(p["file"]): p["file"] for p in chunk_pages}
     texts = {(p["file"], p["page"]): norm(p["text"]) for p in chunk_pages}
     fields, dropped = {k: [] for k in CAPS}, 0
@@ -145,7 +168,9 @@ def grounded(answer, chunk_pages):
         for item in answer[key]:
             name = files.get(item["plik"])
             quote = norm(item["cytat"])
-            if quote and quote in texts.get((name, item["strona"]), ""):
+            if (_ITEM_VALID.is_valid(item) and len(quote) >= MIN_QUOTE
+                    and quote in texts.get((name, item["strona"]), "")
+                    and all(n in quote for n in re.findall(r"\d+", item["tekst"]))):
                 fields[key].append(item | {"plik": name})
             else:
                 dropped += 1
@@ -164,13 +189,20 @@ def _merge(into, fields):
 
 def extract(pages, model=MODEL, client=None):
     """Fields of one document set. Stops at the first call that is not ok (it is billed; the rest are not made).
-    Raises `ApiError` on an API failure after the SDK's retries."""
-    client = client or anthropic.Anthropic(max_retries=2)  # the key: ANTHROPIC_API_KEY, read by the SDK
+    An API failure after the SDK's retries raises `ApiError` or `KeyRefused` when no call was billed yet; after a billed
+    call it ends the set with status `api_error`, keeping the spend of the calls made."""
+    client = client or anthropic.Anthropic()  # the key: ANTHROPIC_API_KEY, read by the SDK
     chunks, truncated = pack(pages)
     out = {"status": "ok", "fields": {k: [] for k in CAPS}, "dropped": 0, "calls": 0, "input_tokens": 0,
            "output_tokens": 0, "usd": 0.0, "truncated_pages": truncated}
     for chunk in chunks:
-        answer, status, (tin, tout) = call(client, model, chunk)
+        try:
+            answer, status, (tin, tout) = call(client, model, chunk)
+        except (ApiError, KeyRefused):
+            if not out["calls"]:
+                raise
+            out["status"] = "api_error"
+            break
         out["calls"] += 1
         out["input_tokens"] += tin
         out["output_tokens"] += tout

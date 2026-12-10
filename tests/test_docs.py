@@ -10,6 +10,7 @@ import pytest
 
 from conftest import example
 from przetargi import docs, platforms, store
+from przetargi import extract as real_ex
 from przetargi.platforms import Doc, Found, Unsupported
 from przetargi.platforms.http import Disallowed, Transient
 from test_cards import CORE, EXPLORE, NOW, OPEN, cn, update
@@ -141,10 +142,11 @@ def test_failed_refetch_and_failed_extract_keep_fields(conn, tender, tmp_path):
 class FakeEx:
     """The extract module's surface, counting paid calls."""
     MODEL, SCHEMA_ID = "m", "s1"
+    ApiError, KeyRefused = real_ex.ApiError, real_ex.KeyRefused
     FIELDS = {"wadium": [{"tekst": "5 000 zł", "cytat": "wadium 5 000 zł", "plik": "SWZ.pdf", "strona": 1}]}
 
-    def __init__(self, status="ok", usd=0.01):
-        self.status, self.usd, self.calls = status, usd, 0
+    def __init__(self, status="ok", usd=0.01, raises=None):
+        self.status, self.usd, self.raises, self.calls = status, usd, raises, 0
 
     def pack(self, pages):
         return [pages], 0
@@ -154,6 +156,8 @@ class FakeEx:
 
     def extract(self, pages, model, client=None):
         self.calls += 1
+        if self.raises:
+            raise self.raises
         return {"status": self.status, "fields": self.FIELDS if self.status == "ok" else None, "dropped": 0,
                 "calls": 1, "input_tokens": 1000, "output_tokens": 100, "usd": self.usd, "truncated_pages": 0}
 
@@ -186,6 +190,31 @@ def test_second_extract_run_pays_nothing(conn, tender, tmp_path):
     docs.extract(conn, "m", root=tmp_path, ex=failed)
     docs.extract(conn, "m", root=tmp_path, ex=failed)
     assert failed.calls == 1 and docs.for_tender(conn, tid, "m")["fields"] is None
+
+
+def test_api_error_row_keeps_its_spend_and_is_retried(conn, tender, tmp_path):
+    # B1: a set cut short by an API error after a billed call counts in the month and is paid for again next run
+    tid, sha = fetched(conn, tender, tmp_path)
+    now = dt.datetime.now(dt.UTC)
+    docs.extract(conn, "m", root=tmp_path, ex=FakeEx(status="api_error", usd=0.02))
+    assert docs.month_usd(conn, now) == pytest.approx(0.02) and docs.for_tender(conn, tid, "m")["fields"] is None
+    retry = FakeEx()
+    docs.extract(conn, "m", root=tmp_path, ex=retry)
+    assert retry.calls == 1 and docs.month_usd(conn, now) == pytest.approx(0.03)
+    assert docs.for_tender(conn, tid, "m")["fields"] == FakeEx.FIELDS
+
+
+def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp_path):
+    # S5: only the SDK's API errors are transient; a refused key ends the step; a programming error propagates
+    fetched(conn, tender, tmp_path)
+    stats = docs.extract(conn, "m", root=tmp_path, ex=FakeEx(raises=real_ex.ApiError("OverloadedError status=529")))
+    assert stats["api error OverloadedError"] == 1
+    assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
+    with pytest.raises(docs.Stopped, match="refused the key"):
+        docs.extract(conn, "m", root=tmp_path, ex=FakeEx(raises=real_ex.KeyRefused("AuthenticationError status=401")))
+    with pytest.raises(KeyError):
+        docs.extract(conn, "m", root=tmp_path, ex=FakeEx(raises=KeyError("tekst")))
+    assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
 
 
 def test_budget_reached_makes_no_call(conn, tender, tmp_path):

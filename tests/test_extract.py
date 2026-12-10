@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 
 import anthropic
-import httpx2
+import httpx2  # the SDK's own HTTP library (anthropic 1.x), which its mock transport must come from
 import pytest
 
 from przetargi import extract as x
@@ -55,24 +55,34 @@ def test_request_has_no_tools_and_has_schema():  # D6
     x.extract(PAGES, client=serving(MESSAGE, sent))
     [body] = sent
     assert "tools" not in body and "tool_choice" not in body
-    assert body["output_config"] == {"format": {"type": "json_schema", "schema": x.WIRE}}
-    assert (body["model"], body["max_tokens"], body["system"]) == (x.HAIKU, 8000, x.SYSTEM)
+    assert body["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": x.WIRE}}
+    assert (body["model"], body["max_tokens"], body["system"]) == (x.HAIKU, 16_000, x.SYSTEM)
     assert all(f'<strona plik="swz-1401150.pdf" nr="{p["page"]}">' in body["messages"][0]["content"] for p in PAGES)
 
 
 @pytest.mark.parametrize("break_it", [
-    lambda a: a["termin_realizacji"][0].update(strona=0),
-    lambda a: a["warunki_udzialu"][0].update(tekst="x" * 301),
     lambda a: a["wadium"][0].update(kwota="1000 zł"),
-    lambda a: a.update(gwarancja=[a["wadium"][0]] * 6),
+    lambda a: a["wadium"][0].update(strona="17"),
     lambda a: a.pop("przedmiar"),
 ])
-def test_invalid_at_depth_is_not_stored(break_it):  # D6
+def test_invalid_structure_is_not_stored(break_it):  # D6
     answer = answer_of(MESSAGE)
     break_it(answer)
     out = x.extract(PAGES, client=serving(with_answer(answer)))
     assert out["status"] == "invalid" and not any(out["fields"].values())
     assert out["usd"] > 0  # billed all the same
+
+
+def test_item_over_a_bound_is_dropped_alone():  # S3, and what is stored still validates (D6)
+    answer = answer_of(MESSAGE)
+    answer["termin_realizacji"][0]["strona"] = 0
+    answer["warunki_udzialu"][0]["tekst"] = "x" * 301
+    answer["gwarancja"] = [answer["wadium"][0]] * 6
+    out = x.extract(PAGES, client=serving(with_answer(answer)))
+    assert (out["status"], out["dropped"]) == ("ok", 2)
+    assert out["fields"]["termin_realizacji"] == [] and len(out["fields"]["warunki_udzialu"]) == 1
+    assert out["fields"]["wadium"] == answer["wadium"] and len(out["fields"]["gwarancja"]) == 1  # the same quote once
+    assert x._VALID.is_valid(out["fields"])
 
 
 @pytest.mark.parametrize("stop, status", [("refusal", "refusal"), ("max_tokens", "truncated")])
@@ -88,13 +98,25 @@ def test_ungrounded_item_dropped():  # D4
     page_not_sent = good | {"strona": 18}
     quote_from_other_page = good | {"strona": 6}
     empty_quote = good | {"cytat": "  "}
-    variant = term | {"cytat": "TERMIN wykonania  zamó-\n   wienia:\tod dnia 1 stycznia"}
+    trivial_quote = good | {"tekst": "Wadium wynosi 50 000 zł", "cytat": "wadium"}  # on the page, says nothing
+    number_not_quoted = term | {"tekst": "Od 1 stycznia 2026 r."}  # the quote says 2027
+    variant = term | {"tekst": "Od 1 stycznia", "cytat": "TERMIN wykonania  zamó-\n   wienia:\tod dnia 1 stycznia"}
     answer = {k: [] for k in x.CAPS} | {
-        "wadium": [other_file, page_not_sent, quote_from_other_page, empty_quote, good],
-        "termin_realizacji": [variant]}
+        "wadium": [other_file, page_not_sent, quote_from_other_page, empty_quote, trivial_quote, good],
+        "termin_realizacji": [number_not_quoted, variant, term]}
     fields, dropped = x.grounded(answer, PAGES)
-    assert dropped == 4
-    assert fields["wadium"] == [good] and fields["termin_realizacji"] == [variant]
+    assert dropped == 6
+    assert fields["wadium"] == [good] and fields["termin_realizacji"] == [variant, term]
+
+
+def test_real_hyphens_and_line_breaks_compare_equal():  # norm on both sides
+    page = {"file": "swz.pdf", "page": 1,
+            "text": "Flaga biało-\nczerwona do dnia 2027-\n01-31 włącznie, oraz zamó-\nwienie"}
+    items = [{"tekst": t, "cytat": c, "plik": "swz.pdf", "strona": 1} for t, c in (
+        ("Flaga", "Flaga biało-czerwona do dnia"), ("Do 2027-01-31", "do dnia 2027-01-31 włącznie"),
+        ("Zamówienie", "włącznie, oraz zamówienie"))]
+    fields, dropped = x.grounded({k: [] for k in x.CAPS} | {"gwarancja": items}, [page])
+    assert (fields["gwarancja"], dropped) == (items, 0)
 
 
 def test_merge_across_chunks_dedupes_and_caps():
@@ -149,7 +171,28 @@ def test_api_key_not_in_output_or_rows(monkeypatch, capsys):  # D9
     assert FAKE_KEY not in text and "Bearer" not in text
     out, errors = capsys.readouterr()
     assert FAKE_KEY not in out + errors
-    assert FAKE_KEY not in json.dumps(x.extract(PAGES, client=serving(MESSAGE)))
+
+
+def overloaded(request):
+    return httpx2.Response(529, json={"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})
+
+
+def test_api_error_after_a_billed_call_keeps_its_cost():  # B1: the first chunk is paid, the second fails
+    big = [p | {"text": p["text"] + "\n" + "x" * 110_000} for p in PAGES]  # one page a chunk
+    responses = iter([lambda r: httpx2.Response(200, json=MESSAGE), overloaded])
+    out = x.extract(big, client=client(lambda r: next(responses)(r)))
+    usage = MESSAGE["usage"]
+    assert (out["status"], out["calls"]) == ("api_error", 1)
+    assert out["usd"] == pytest.approx(x.cost(x.MODEL, usage["input_tokens"], usage["output_tokens"]))
+    with pytest.raises(x.ApiError, match="^OverloadedError status=529"):  # nothing billed yet: nothing to keep
+        x.extract(big, client=client(overloaded))
+
+
+def test_refused_key_is_its_own_error():  # S5: a revoked key is not retried as transient
+    def unauthorized(request):
+        return httpx2.Response(401, json={"type": "error", "error": {"type": "authentication_error", "message": "x"}})
+    with pytest.raises(x.KeyRefused, match="^AuthenticationError status=401"):
+        x.extract(PAGES, client=client(unauthorized))
 
 
 def test_cost_arithmetic():
@@ -157,9 +200,12 @@ def test_cost_arithmetic():
     assert x.cost(x.HAIKU, 100_000, 8000) == pytest.approx(0.01 + 0.004)
     assert x.cost(x.HAIKU, 100_001, 8000) == pytest.approx(100_001 * 0.50e-6 + 0.02)
     assert x.cost(x.SONNET, 200_000, 8000) == pytest.approx(0.40 + 0.08)
-    chunk = [{"file": "swz.pdf", "page": 1, "text": "a" * 30_000}]
-    est = len(x.SYSTEM + json.dumps(x.WIRE) + x._content(chunk)) // 2
-    assert x.worst_case(x.SONNET, chunk) == pytest.approx(est * 2e-6 + 8000 * 10e-6)
+    # worst case: UTF-8 bytes bound the tokens, priced at the higher pair even under 100 000 tokens
+    chunk = [{"file": "swz.pdf", "page": 1, "text": "ą" * 30_000}]
+    tin = len((x.SYSTEM + json.dumps(x.WIRE) + x._content(chunk)).encode()) + x._FRAMING
+    assert tin < 100_000
+    assert x.worst_case(x.HAIKU, chunk) == pytest.approx(tin * 0.50e-6 + 16_000 * 2.50e-6)
+    assert x.worst_case(x.SONNET, chunk) == pytest.approx(tin * 2e-6 + 16_000 * 10e-6)
 
 
 def test_schema_id_is_pinned():  # a changed SCHEMA re-pays every stored extraction: change this value on purpose

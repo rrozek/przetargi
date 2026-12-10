@@ -122,6 +122,8 @@ def _docs_extract(args):
         stats = docs.extract(db.connect(), model, budget, bzp_numbers=args.bzp)
     except docs.BudgetReached as e:
         sys.exit(f"docs-extract: budget reached, nothing more sent this month: {e}")
+    except docs.Stopped as e:
+        sys.exit(f"docs-extract: stopped, nothing more sent: {e}")
     print("docs-extract:", json.dumps(stats, sort_keys=True))
 
 
