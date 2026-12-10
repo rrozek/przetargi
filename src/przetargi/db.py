@@ -17,6 +17,7 @@ from psycopg.types.numeric import FloatLoader
 from przetargi import bzp
 
 SCHEMA = Path(__file__).with_name("schema.sql")
+APP = Path(__file__).with_name("app.sql")  # per-user schema `app`: never rebuilt, so not in the fingerprint
 LOCK = 0x70727a74  # pg_advisory_lock key of the one bzp writer (schema apply, ingest, refresh, rebuild swap)
 NEXT = "bzp_next"  # a rebuild is written here; only a finished one replaces `bzp` (I6)
 OLD = "bzp_old"  # the replaced index until it is dropped
@@ -71,11 +72,13 @@ def _fingerprint():
 
 
 def apply_schema(conn, schema="bzp"):
-    """schema.sql, with its fingerprint as the schema's comment (`ingest` rebuilds an index built from another)."""
+    """schema.sql, with its fingerprint as the schema's comment (`ingest` rebuilds an index built from another), then
+    app.sql (forward-only, idempotent; changing it never rebuilds the index)."""
     with conn.transaction():
         conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {0}; SET LOCAL search_path TO {0}").format(
             sql.Identifier(schema)))
         conn.execute(SCHEMA.read_text())
+        conn.execute(APP.read_text())
         conn.execute(sql.SQL("COMMENT ON SCHEMA {} IS {}").format(sql.Identifier(schema), sql.Literal(_fingerprint())))
 
 

@@ -27,7 +27,20 @@ def load(path=None, feedback=None):
     except tomllib.TOMLDecodeError as e:
         raise ValueError(f"{path.name}: błąd składni TOML: {e}") from None
     validate(p, path.name)
-    return fold_feedback(p, feedback or FEEDBACK)
+    return fold_feedback(p, _read_feedback(Path(feedback or FEEDBACK)))
+
+
+def _read_feedback(path):
+    """The lines of data/feedback.jsonl, each checked; raises naming the line."""
+    rows = []
+    for no, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+                check_feedback(rows[-1])
+            except ValueError as e:
+                raise ValueError(f"{path}:{no}: malformed feedback line: {e}") from None
+    return rows
 
 
 _STRS, _NUM = "list of strings", (int, float)
@@ -40,11 +53,17 @@ SPEC = {  # section → key → type; every key the code reads
     "exclude": {"order_types": _STRS, "order_types_unless_main_cpv_in_pool": _STRS, "main_cpv": _STRS, "phrases": dict},
     "company": {"executor": str, "competences": str, "interests": str, "references": _STRS},
 }
+# Bounds that keep one profile from stalling the shared process (ADR 0001 S7); max_cards: the product's „up to 40 cards”
+BOUNDS = {("limits", "max_cards"): (1, 40), **{(f"pools.{p}", "share"): (0, 1) for p in POOLS}}
+MAX_PHRASES, MAX_PHRASE_LEN = 30, 200
+QUANTIFIED_GROUP = re.compile(r"(?<!\\)(?:\\\\)*\)[*+{]")  # an unescaped `)` followed by *, + or {n}: backtracking blow-up
+# (?x) / (?x:…) drop whitespace and comments, so `(a+) +b` is `(a+)+b` and slips past QUANTIFIED_GROUP
+VERBOSE = re.compile(r"(?<!\\)(?:\\\\)*\(\?[aiLmsu]*x")
 
 
 def validate(p, name="profile"):
     """Every key the code reads, with its type; one ValueError listing all problems."""
-    errs = []
+    errs, shares = [], []
     for section, keys in SPEC.items():
         sec = p
         for part in section.split("."):
@@ -58,28 +77,37 @@ def validate(p, name="profile"):
                 isinstance(v, t) and (t is bool or not isinstance(v, bool))
             if not ok:
                 errs.append(f"[{section}] {k}: " + ("brak" if v is None else f"zły typ, oczekiwano {'liczby' if t is _NUM else getattr(t, '__name__', t)}"))
+            elif (section, k) in BOUNDS and not BOUNDS[section, k][0] <= v <= BOUNDS[section, k][1]:
+                errs.append(f"[{section}] {k}: poza zakresem {BOUNDS[section, k][0]}–{BOUNDS[section, k][1]}")
+            elif k == "share":
+                shares.append(v)
+    if round(sum(shares), 9) > 1:  # each share is a part of max_cards; a sum above 1 lets a set outgrow max_cards
+        errs.append(f"[pools] suma share: {sum(shares):g}, najwyżej 1")
     phrases = p.get("exclude", {}).get("phrases") if isinstance(p.get("exclude"), dict) else None
-    for label, rx in (phrases if isinstance(phrases, dict) else {}).items():
+    phrases = phrases if isinstance(phrases, dict) else {}
+    if len(phrases) > MAX_PHRASES:
+        errs.append(f"[exclude.phrases]: {len(phrases)} fraz, najwyżej {MAX_PHRASES}")
+    for label, rx in phrases.items():
         try:
             re.compile(rx)
         except (re.error, TypeError) as e:
             errs.append(f"[exclude.phrases] {label!r}: zły regex ({e})")
+            continue
+        if len(rx) > MAX_PHRASE_LEN:
+            errs.append(f"[exclude.phrases] {label!r}: dłuższa niż {MAX_PHRASE_LEN} znaków")
+        if VERBOSE.search(rx):
+            errs.append(f"[exclude.phrases] {label!r}: tryb (?x) niedozwolony")
+        if QUANTIFIED_GROUP.search(rx):
+            errs.append(f"[exclude.phrases] {label!r}: grupa z powtórzeniem, np. (…)* (…)+ (…){{n}}, niedozwolona")
     if errs:
         raise ValueError(f"{name}: " + "; ".join(errs))
 
 
-def fold_feedback(profile, path):
-    """Adds profile["feedback"] (latest line per card_id wins), exclusion rules and boosts. Raises on a malformed line."""
+def fold_feedback(profile, rows):
+    """Adds profile["feedback"] (latest line per card_id wins), exclusion rules and boosts. `rows`: feedback lines,
+    oldest first, each already passed `check_feedback`."""
     latest = {}
-    p = Path(path)
-    for no, line in enumerate(p.read_text().splitlines() if p.exists() else [], 1):
-        if not line.strip():
-            continue
-        try:
-            v = json.loads(line)
-            _check(v)
-        except (ValueError, TypeError, KeyError) as e:
-            raise ValueError(f"{path}:{no}: malformed feedback line: {e}") from None
+    for v in rows:
         latest.pop(v["card_id"], None)  # re-insert so dict order = order of each card's latest line
         latest[v["card_id"]] = v
     rules, boost = [], {k: {} for k in CHIPS}
@@ -94,15 +122,18 @@ def fold_feedback(profile, path):
                       "rules": rules, "boost": boost}
 
 
-def _check(v):
+def check_feedback(v):
+    """A feedback line as docs/architecture.md defines it, else ValueError naming the problem."""
+    if not isinstance(v, dict):
+        raise ValueError("not an object")
     for k in ("card_id", "run_id", "verdict", "reason", "at"):
-        if not isinstance(v[k], str):
-            raise TypeError(f"{k} must be a string")
+        if not isinstance(v.get(k), str):
+            raise ValueError(f"{k} must be a string")
     if v["verdict"] not in ("good", "bad"):
         raise ValueError(f"verdict {v['verdict']!r} not good|bad")
     for group in ("exclude", "boost"):
         if not isinstance(v.get(group, {}), dict):
-            raise TypeError(f"{group} must be an object")
+            raise ValueError(f"{group} must be an object")
         for kind, values in v.get(group, {}).items():
             if kind not in CHIPS or not isinstance(values, list) or not all(isinstance(x, str) for x in values):
                 raise ValueError(f"{group}.{kind} must be one of {CHIPS} with a list of strings")

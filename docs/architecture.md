@@ -53,8 +53,9 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 |---|---|---|
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
-| `profile.py` | load `profile.toml`, fold feedback, `screen(notice) → (pool, excluded_reason)` | 120 |
-| `db.py` | `connect`, `apply_schema` (`schema.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
+| `profile.py` | load `profile.toml`, `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
+| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports) and `invite` | 90 |
+| `db.py` | `connect`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`), card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
 | `cli.py` | `przetargi check|fetch|ingest|report` | 80 |
@@ -105,6 +106,13 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   second ingest waits.
 - Ingest: pages in `.done` day dirs are read once (`ingested`); pages in non-done dirs (today, or a day the backfill is still
   writing) are re-read every ingest; an undecodable page in a non-done dir is skipped and counted, in a done dir it raises.
+- Schema `app` (`app.sql`, applied by `apply_schema` after `schema.sql` under the same lock, qualified names; source of
+  truth, never rebuilt, so not in the fingerprint: changes are forward-only and idempotent, appended, never edited;
+  `app` never references a `bzp` object, the rebuild swap drops `bzp_old` CASCADE): `invite` (sha256 of a one-time
+  code, its email, `used_at`), `profile` (versions), `feedback` (lines as in § feedback), `assessment` (the agent's
+  answer under `bzp_number`, `company_sha`, `basis_published_at`), `card_set` (the set served per UTC day), `report`.
+  Every key but the invite's starts with `user_id`, and only `store.py` reads or writes them. Role `auth`, when
+  it exists, gets `SELECT` and `UPDATE (used_at)` on `app.invite` only.
 - Money: `449519,49 PLN`, `999999 PLN`, `2 500,00 zł`, `5 000,00 (słownie: … złotych 00/100)`, NBSP stripped, comma
   decimal; non-PLN → NULL + counted (`notice.non_pln`); a wadium with `wadium_required=1` and no PLN amount stays NULL and
   is counted by the report as `wadium_required=1 AND wadium_pln IS NULL AND non_pln=0`.

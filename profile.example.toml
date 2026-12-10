@@ -9,14 +9,14 @@ max_contract_pln = 100000   # net value per contract (= per part); notices with 
 rate_pln_h = 150            # your hourly rate; only used to price the agent's hour estimate, never to filter
 hours_per_month = 160       # your capacity; more estimated hours than this per month of the contract → „rozwaz”
 min_days_left = 3           # fewer days to the offer deadline → no card (no time to prepare an offer)
-max_cards = 40              # cards per run
+max_cards = 40              # cards per run, 1–40
 
 # Pools: what you look at. A notice is in a pool if its CPV starts with a pool prefix or a keyword hits its title;
 # core is checked first. Keywords are lower-case word beginnings matched in the TITLE only: each word matches a word
 # starting with it („stron internetow” hits „Stron internetowych”). main_cpv_only = only the notice's main CPV counts
 # (side CPVs pull in unrelated work, e.g. geodesy listing 72 as a side code).
 [pools.core]                # what you do best
-share = 0.5                 # share of the cards
+share = 0.5                 # share of the cards, 0–1; the pools' shares sum to at most 1
 main_cpv_only = true
 cpv = ["72", "48"]          # IT services, software
 keywords = ["integracj", "wdrożeni", "system informatyczn", "oprogramowani", "aplikacj", "stron internetow", "portal",
@@ -53,6 +53,7 @@ main_cpv = ["45"]           # construction
 
 # Licence/regulated-activity phrases, checked only for notices already in a pool, in title + description + conditions.
 # Left: the label shown as „uprawnienia: <label>”; right: regex, case-insensitive ('…' = no escaping).
+# At most 30 phrases of up to 200 characters; a repeated group such as (…)*, (…)+ or (…){2,} is refused.
 # A hit up to 60 characters after „nie stawia” / „nie wymaga” is ignored („Zamawiający nie stawia warunku…”).
 [exclude.phrases]
 "uprawnienia budowlane" = 'uprawnie\w* budowlan'

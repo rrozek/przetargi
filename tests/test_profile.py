@@ -80,25 +80,24 @@ def test_keyword_outside_pool_cpvs_goes_to_explore_multiword_stem(prof):
 
 def test_feedback_last_verdict_per_card_wins(tmp_path, prof):  # I10; hiding is test_cards::bad_verdict_hides_…
     a, b = "bzp:2026/BZP 00517340", "bzp:2026/BZP 00000001"
-    p = profile.fold_feedback(prof, fb(tmp_path, verdict(a, "good"), verdict(b, "bad"), verdict(a, "bad"),
-                                       verdict(b, "good")))
+    p = profile.fold_feedback(prof, [verdict(a, "good"), verdict(b, "bad"), verdict(a, "bad"), verdict(b, "good")])
     assert p["feedback"]["verdicts"] == {a: "bad", b: "good"}
 
 
 def test_exclude_chip_becomes_rule_with_origin(tmp_path, prof):
-    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "bad", "to szpital", exclude={"buyer_id": ["b1"]})))
+    p = profile.fold_feedback(prof, [verdict("bzp:X", "bad", "to szpital", exclude={"buyer_id": ["b1"]})])
     assert profile.screen(CN, p) == (None, "ocena bzp:X: to szpital")
 
 
 def test_boost_chip_adds_one(tmp_path, prof):
-    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "good", boost={"cpv": ["7200"], "keyword": ["usług"]})))
+    p = profile.fold_feedback(prof, [verdict("bzp:X", "good", boost={"cpv": ["7200"], "keyword": ["usług"]})])
     assert profile.boost(CN, p) == 2
     assert profile.boost(CN | {"main_cpv": "48000000-8", "title": "x"}, p) == 0
 
 
 def test_chips_from_superseded_line_dropped(tmp_path, prof):
-    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "bad", "x", exclude={"buyer_id": ["b1"]},
-                                                         boost={"cpv": ["72"]}), verdict("bzp:X", "good")))
+    p = profile.fold_feedback(prof, [verdict("bzp:X", "bad", "x", exclude={"buyer_id": ["b1"]}, boost={"cpv": ["72"]}),
+                                     verdict("bzp:X", "good")])
     assert profile.screen(CN, p) == ("core", None)
     assert profile.boost(CN, p) == 0
 
@@ -106,9 +105,9 @@ def test_chips_from_superseded_line_dropped(tmp_path, prof):
 @pytest.mark.parametrize("bad", ["{not json", json.dumps(verdict("bzp:X", "meh")), json.dumps({"card_id": "bzp:X"}),
                                  json.dumps(verdict("bzp:X", "good", boost=["72"])),
                                  json.dumps(verdict("bzp:X", "good", exclude=None))])
-def test_malformed_line_names_line_number(tmp_path, prof, bad):
+def test_malformed_line_names_line_number(tmp_path, bad):
     with pytest.raises(ValueError, match=r"feedback\.jsonl:2:"):
-        profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:Y", "good"), bad))
+        profile.load(feedback=fb(tmp_path, verdict("bzp:Y", "good"), bad))
 
 
 def test_explore_secondary_cpv_and_egib_not_carded(prof):
@@ -171,13 +170,13 @@ def test_keyword_stem_matches_word_start_not_inside_word(prof):
 
 
 def test_feedback_reasons_are_newest_20(tmp_path, prof):
-    p = profile.fold_feedback(prof, fb(tmp_path, *(verdict(f"bzp:{i}", "good", f"r{i}") for i in range(25))))
+    p = profile.fold_feedback(prof, [verdict(f"bzp:{i}", "good", f"r{i}") for i in range(25)])
     assert p["feedback"]["reasons"] == [f"r{i}" for i in range(5, 25)]
 
 
 def test_boost_counts_every_card_with_the_chip(tmp_path, prof):
-    p = profile.fold_feedback(prof, fb(tmp_path, verdict("bzp:X", "good", boost={"cpv": ["72"]}),
-                                       verdict("bzp:Y", "good", boost={"cpv": ["72"]})))
+    p = profile.fold_feedback(prof, [verdict("bzp:X", "good", boost={"cpv": ["72"]}),
+                                     verdict("bzp:Y", "good", boost={"cpv": ["72"]})])
     assert profile.boost(CN, p) == 2
 
 
@@ -216,6 +215,36 @@ def test_toml_syntax_error_is_a_value_error_with_file_name(tmp_path):
     bad.write_text("[limits\n")
     with pytest.raises(ValueError, match="profile.toml: błąd składni"):
         profile.load(bad, feedback=tmp_path / "none.jsonl")
+
+
+def test_validate_bounds_limits_and_rejects_quantified_groups():
+    """ADR 0001 S7: one user's profile must not stall the shared process (40 000 cards, a catastrophic regex)."""
+    import tomllib
+
+    p = tomllib.loads(profile.EXAMPLE.read_text())
+    p["limits"]["max_cards"] = 41
+    p["pools"]["core"]["share"] = 1.5
+    p["exclude"]["phrases"] = {"star": "(a|aa)*b", "plus": "(\\w+\\s?)+x", "count": "(ab){3,}", "long": "a" * 201,
+                               "escaped": "\\(a\\)+", "optional": "(a)?b", "verbose": "(?x)(a+) +b",
+                               "verbose_comment": "(?x)(a+)#c\n+b", "verbose_scoped": "(?ix:(a+) +b)",
+                               "verbose_off": "(?-x:a)b", "escaped_paren": "\\(?x"}
+    with pytest.raises(ValueError) as e:
+        profile.validate(p)
+    for part in ("[limits] max_cards: poza zakresem 1–40", "[pools.core] share: poza zakresem 0–1", "'star': grupa",
+                 "'plus': grupa", "'count': grupa", "'long': dłuższa niż 200", "'verbose': tryb (?x)",
+                 "'verbose_comment': tryb (?x)", "'verbose_scoped': tryb (?x)"):
+        assert part in str(e.value)
+    for allowed in ("'escaped'", "'optional'", "'verbose_off'", "'escaped_paren'"):  # literal „)+” and „\\(”, (…)?, (?-x:…)
+        assert allowed not in str(e.value)
+    p = tomllib.loads(profile.EXAMPLE.read_text())
+    p["pools"]["core"]["share"], p["pools"]["explore"]["share"] = 1, 1  # each in range, 80 cards together
+    with pytest.raises(ValueError, match=r"suma share: 2, najwyżej 1"):
+        profile.validate(p)
+    p["pools"]["core"]["share"], p["pools"]["explore"]["share"] = 0.7, 0.3
+    profile.validate(p)
+    p["exclude"]["phrases"] = {f"p{i}": "x" for i in range(31)}
+    with pytest.raises(ValueError, match=r"31 fraz, najwyżej 30"):
+        profile.validate(p)
 
 
 def test_non_table_exclude_is_reported_not_a_traceback():

@@ -159,7 +159,7 @@ def test_corrupt_page_skipped_in_non_done_day_raises_in_done_day(tmp_path, conn)
 def test_failed_rebuild_keeps_index(tmp_path, database):
     """ADR 0001 T24, on committed state: a rebuild that clears or swaps `bzp` before every page is read leaves a partial
     index when a done-day page turns out corrupt; a DROP of the old index inside the swap leaves every new reader
-    waiting behind one long reader; a rebuild needs an existing `bzp`."""
+    waiting behind one long reader; a rebuild needs an existing `bzp`; a rebuild touches schema `app` (user data)."""
     page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
     page(tmp_path, "TenderResultNotice", "2026-11-02", [rec(RESULT)])
     dsn = database("_t24")
@@ -170,6 +170,7 @@ def test_failed_rebuild_keeps_index(tmp_path, database):
                "AND query LIKE 'DROP SCHEMA%%'"
     with db.connect(dsn) as writer, db.connect(dsn) as reader:
         db.ingest(writer, tmp_path, rebuild_all=True)  # the first index of a fresh database
+        writer.execute("INSERT INTO app.report VALUES ('u', 1, 'raport', now())")
         before = rows(reader, index)
         assert before == [(2, 2, 2, 1)]
         bad = page(tmp_path, "NoticeUpdateNotice", "2026-11-03", [])  # read after the CN page, before the result page
@@ -192,6 +193,7 @@ def test_failed_rebuild_keeps_index(tmp_path, database):
                 assert not rebuild.done()
             assert rebuild.result(timeout=30)["files"] == 3
         assert rows(writer, schemas, "bzp%") == [("bzp",)]
+        assert rows(writer, "SELECT md FROM app.report") == [("raport",)]
 
 
 def test_non_pln_amount_counted_not_dropped(tmp_path, conn):
@@ -356,3 +358,16 @@ def test_session_timezone_is_utc_whatever_the_server_default(database):
     with db.connect(dsn) as c:
         assert c.execute("SHOW timezone").fetchone()[0] == "UTC"
         assert c.execute("SELECT '2026-01-01T23:30:00Z'::timestamptz::date").fetchone()[0] == dt.date(2026, 1, 1)
+
+
+def test_changed_app_sql_is_applied_without_a_rebuild(tmp_path, conn, monkeypatch):
+    """The `app` DDL sat in the fingerprinted schema.sql: an additive `app` change cost a ~40 min index rebuild and
+    took the service down for it (review commits 7-8, M1)."""
+    page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
+    assert db.ingest(conn, tmp_path)["rebuild"] is False
+    changed = tmp_path / "app.sql"
+    changed.write_text(db.APP.read_text() + "ALTER TABLE app.report ADD COLUMN IF NOT EXISTS probe int;\n")
+    monkeypatch.setattr(db, "APP", changed)
+    assert db.ingest(conn, tmp_path)["rebuild"] is False
+    assert rows(conn, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'app' "
+                      "AND table_name = 'report' AND column_name = 'probe'") == [(1,)]
