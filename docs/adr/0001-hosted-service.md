@@ -59,8 +59,9 @@ owner's dev stack.
   compose one-shot `ingest` has completed (`depends_on: condition: service_completed_successfully`).
 - **Refresh** is concurrent when the view is populated and plain when it is not (bootstrap, rebuild into `bzp_next`).
   That is a branch on the state of the data, which both production paths reach. Tests stay inside the plain path by
-  rolling back, so no test-only flag exists (§ 7). A changed view definition needs `ingest --rebuild`, because
-  `CREATE … IF NOT EXISTS` never replaces it.
+  rolling back, so no test-only flag exists (§ 7). `apply_schema` records the sha256 of `schema.sql` as the schema's
+  comment, and `ingest` rebuilds (into `bzp_next`, then the swap) when `bzp` carries another one, since `CREATE … IF NOT
+  EXISTS` never replaces a table, a CHECK or the view (review round 1, decision O4).
 - **Cards on demand** through `service.recommendations` (owner decision 2026-12-09: on demand; the wait may last
   minutes and may run in the background, the user being told the results will follow). Cost per set: [measured, commit-4 gate: `cards.make` with no LLM, 40 cards, dev index, now 2026-11-08T12:00Z, 8 warm runs per profile, median (range): example profile 0.68 s (0.66–0.75), CPV 33 Delivery 1.24 s (1.20–1.34), CPV 45 Works 4.16 s (4.07–4.29); first call after a db restart 2.12 / 1.73 / 4.54 s; `select` (one open-ness statement over 5,481 open CNs) 0.32 / 0.42–0.48 / 0.87–0.89 s of it, the rest is 40 × `report.comparables`]. Synchronous while the
   commit-10 gate shows p95 within the MCP tool budget; above it, the call starts a background computation and returns
@@ -188,8 +189,8 @@ is checked with `git show` plus its gate.
    the swap in `db` under the lock, T17, T24. **Gate:** pytest including `-m s3` against the test prefix.
 6. `Index once on compose up, then daily`. Adds the one-shot `ingest` service (the schema owner), the `job` service,
    `deploy/daily.sh` (order in § 3, S9), `przetargi-compose.service`, `przetargi-daily.{service,timer}`. **Gate:** on
-   the dev stack, `daily.sh` started during `compose up -d` (both finish, the second waits on the lock, logged), and a
-   compose restart on an up-to-date volume.
+   the dev stack, `daily.sh` started during `compose up -d` (both finish, the second waits on the lock, logged), a
+   compose restart on an up-to-date volume, and `uv run --env-file .env pytest -m s3` (T17, deselected by default).
 
 **Stage 2 (one MR; spike S1 runs inside commit 9)**
 
@@ -254,8 +255,9 @@ Integration on the compose Postgres:
 - T18 `test_db::concurrent_ingests_serialise`: two processes ingest the same fixture store at once on committed
   state, both succeed, the counts equal one ingest, and the second refresh runs `CONCURRENTLY`. Catches: a missing
   lock (unique violation or deadlock on `lot`) and a broken concurrent refresh path.
-- T24 `test_db::failed_rebuild_keeps_index`: a corrupt done-day page during `--rebuild` raises, and `bzp` is unchanged.
-  Catches: a swap before success.
+- T24 `test_db::failed_rebuild_keeps_index`: a corrupt done-day page during `--rebuild` raises, and `bzp` is unchanged;
+  while the swap's DROP waits on a long reader, a new reader reads the new index. Catches: a swap before success, and
+  a DROP that makes every new reader queue behind one long reader.
 - T25 `test_db::ingest_cli_runs_without_profile_toml`. Catches: the profile creeping back into ingest (B2).
 - `.env` hook test in `test_export`. Catches: a committed secrets file.
 
@@ -362,6 +364,14 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 18. **Served-set day boundary**: membership accepts the latest two sets. A session spanning two midnights still
     fails.
 19. **A boot refresh** re-reads non-done days and refreshes (~5.5 min) on every compose restart.
+20. **Leftover `bzp_next`** (commit 5): a failed rebuild keeps its partial `bzp_next` (~6 GB on the VPS) until the next
+    rebuild drops it (also a `bzp_old` left by a crash between the swap's commit and its DROP).
+21. **Grants across the swap** (commit 5, to settle in commit 9): the rebuilt `bzp` is a new schema, so grants and
+    default privileges given on the old one are lost. They belong in `schema.sql`, with a test that the app role reads
+    `bzp` after a rebuild.
+22. **A long reader stalls the writer during the swap's DROP** (commit 5): the renames commit first, so new readers
+    read the new index at once (T24 proves it) and only the writer, holding the lock, waits for old readers to finish.
+    Stage 2: prepared generic plans across a swap; one T24-style test when `server.py` holds a pool (commit 10).
 
 ## 11. Owner questions (answered 2026-12-09: all yes; R10 with the background-computation amendment in § 2)
 

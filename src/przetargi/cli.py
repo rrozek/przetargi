@@ -12,7 +12,7 @@ def main(argv=None):
     p.add_argument("command", choices=COMMANDS)
     p.add_argument("--since", type=dt.date.fromisoformat, help="fetch: oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)")
     p.add_argument("--root", type=Path, help="fetch, ingest: raw store root (default data/raw/bzp)")
-    p.add_argument("--rebuild", action="store_true", help="ingest: drop derived rows and re-read every page")
+    p.add_argument("--rebuild", action="store_true", help="ingest: re-read every page into a new schema, then swap it in")
     p.add_argument("--now", type=dt.datetime.fromisoformat, help="cards: moment for open-ness (default now, UTC)")
     p.add_argument("--llm-cap", type=int, help="cards: real LLM calls this run (default profile max_llm_calls)")
     p.add_argument("--offline", action="store_true", help="run: skip fetch, use the raw store as it is")
@@ -81,7 +81,7 @@ def _ingest(args):
 
     t0, conn = time.monotonic(), db.connect()
     stats = db.ingest(conn, args.root or fetch.ROOT, args.rebuild)
-    print(f"ingest: {stats['files']} pages read, {stats['skipped']} undecodable pages skipped (non-done days), "
+    print(f"ingest{' (full rebuild)' if stats['rebuild'] else ''}: {stats['files']} pages read, {stats['skipped']} undecodable pages skipped (non-done days), "
           f"records {stats['rows']}, result_lot refresh: {stats['refresh']}, {time.monotonic() - t0:.0f} s")
     for t, n, parsed, foreign in conn.execute("SELECT notice_type, count(*), sum(parsed), sum(non_pln) FROM notice "
                                               "GROUP BY 1 ORDER BY 1"):

@@ -9,7 +9,10 @@ and notice formats: `docs/data-sources.md`.
    under `data/raw/bzp/<NoticeType>/<YYYY-MM-DD>/page-NNN.json.gz`, newest day first, with a `.done` file per completed past
    UTC day. `ingest` walks the store into schema `bzp` (`schema.sql`; compose service `db`, DSN in `.env`). An explicit `fetch --since` is remembered in
    `data/raw/fetch.since` (written once the fetch holds its lock); without it a fetch goes back to the oldest day already
-   in the store, else 2021-01-01.
+   in the store, else 2021-01-01. `deploy/sync_raw.sh up|down` copies the store to or from S3 on the host under the same
+   lock, pages first and `.done` last, so the copy is never ahead with a `.done`. `ingest --rebuild` reads every page
+   into schema `bzp_next` and renames it to `bzp` only when that succeeded, so a failed rebuild keeps the index; a plain
+   `ingest` does the same when `bzp` was built from another `schema.sql` (its sha256 is the schema's comment).
 2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
    Konkurencyjności is not fetched yet.
 3. **Parse once at ingest, deterministically.** Every notice is parsed (JSON metadata and `htmlBody`), whatever the
@@ -22,8 +25,8 @@ and notice formats: `docs/data-sources.md`.
    `claude -p` call per card, for judgement only, with a hard cap per run.
 6. **Feedback** = append-only `data/feedback.jsonl` with structured chips; the next run folds it into the effective
    profile and writes `changes.md`. Code never edits `profile.toml`.
-7. **Zero external writes:** the only network code is a curl GET to the BZP endpoint and `claude -p` with all tools and
-   MCP servers disabled.
+7. **No external writes from the Python package (`src/`):** its only network code is a curl GET to the BZP endpoint and
+   `claude -p` with all tools and MCP servers disabled. The S3 copy is `deploy/sync_raw.sh` on the host.
 8. **One person per checkout.** `profile.toml` (the person's own words, limits, pools) is gitignored, and so are
    `private/`, `data/` and `out/`. `profile.example.toml` is tracked, documents every key, and is what the tests read
    (`tests/conftest.py`), so a fresh clone is green. `profile.validate` checks every key the code reads on each load; the
@@ -50,7 +53,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
 | `profile.py` | load `profile.toml`, fold feedback, `screen(notice) → (pool, excluded_reason)` | 120 |
-| `db.py` | `connect`, `apply_schema` (`schema.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` | 150 |
+| `db.py` | `connect`, `apply_schema` (`schema.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
 | `llm.py` | `ask(prompt, schema) → dict` — the one swappable call; cap, cache, breaker | 60 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
@@ -98,7 +101,8 @@ llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + sc
 - `result_lot` has one row per (`tender_id`, `part_no`): the latest result notice (`published_at`, then `bzp_number`);
   an earlier one (often "unresolved") is superseded. It is a materialised view: ingest refreshes it at the end of every
   run (CONCURRENTLY once populated); a reader between runs sees the last refreshed rows.
-- One writer: `db.exclusive` (a Postgres advisory lock) covers schema apply, ingest and refresh; a second ingest waits.
+- One writer: `db.exclusive` (a Postgres advisory lock) covers schema apply, ingest, refresh and the rebuild swap; a
+  second ingest waits.
 - Ingest: pages in `.done` day dirs are read once (`ingested`); pages in non-done dirs (today, or a day the backfill is still
   writing) are re-read every ingest; an undecodable page in a non-done dir is skipped and counted, in a done dir it raises.
 - Money: `449519,49 PLN`, `999999 PLN`, `2 500,00 zł`, `5 000,00 (słownie: … złotych 00/100)`, NBSP stripped, comma
@@ -112,7 +116,7 @@ llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + sc
 | I1 | No card for a closed tender: open ⇔ the tender's deadline `> now` ∧ no TenderResultNotice with the same `tender_id`. The tender's deadline is the one of its latest-published CN or NoticeUpdateNotice that states one, so an update extends or shortens it (latest published wins, not the latest date). One SQL statement decides it (`cards.OPEN`), over `timestamptz` columns. Source of truth: `notice` as ingested this run; card shows `data_as_of` and the tender's deadline | `cards.open_cns` (all open CNs for selection; one tender for `cards.is_open`, re-asserted in `write_cards`, raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result), `test_cards::extended_tender_open_shortened_tender_closed`, `test_cards::open_cns_boundaries_and_update_deadlines` (the `deadline_utc > now` prefilter keeps every open CN, also one open only through an update) |
 | I2 | No number on a card without a source | `Num.__post_init__` raises on empty `src`; card metrics are only `Num` | `test_cards::num_requires_src` + `::every_number_in_cards_json_has_src` (walks the JSON) |
 | I3 | Estimates are labelled | `Num.estimate` has no default; LLM and derived values pass `True`; md renders `≈ … (szacunek)` | `test_cards::llm_and_derived_are_estimates` |
-| I4 | No external writes in v1 | `fetch.curl_argv` builds GET-only argv to one URL; `llm.CMD` disables tools/MCP | `test_architecture` R1–R4 |
+| I4 | No external writes from `src/` (the S3 copy is `deploy/sync_raw.sh` on the host) | `fetch.curl_argv` builds GET-only argv to one URL; `llm.CMD` disables tools/MCP | `test_architecture` R1–R4 |
 | I5 | Fetch never re-downloads a stored page | `fetch.fetch_day` returns before any request when `.done` exists | `test_fetch::done_day_makes_no_request` (curl stub raises) |
 | I6 | A failed read never overwrites known state | page written `.tmp` → `os.replace` only after the body parses as a JSON list; `.done` only after the last page and only for a past UTC day | `test_fetch::failure_mid_day_leaves_no_done`, `::today_never_done` |
 | I7 | Excluded tenders are counted, never silently dropped | `profile.screen` returns a reason; `cards.select` counts every open CN by reason into `excluded_counts` — among in-profile candidates, before the card limit, also „duplikat ogłoszenia” (same `buyer_id` + casefolded, whitespace-collapsed title; newest `published_at` kept) and „za mało czasu (< `min_days_left` dni)” | `test_cards::open_cns_equal_candidates_plus_excluded`, `test_cards::republished_cn_same_buyer_and_title_carded_once`, `test_cards::deadline_under_3_days_excluded_before_card_limit` |
@@ -121,7 +125,7 @@ llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + sc
 | I10 | A bad verdict hides that tender for good — its `tender_id` and any CN with the same duplicate key (buyer + normalised title); latest line per `card_id` wins | `profile.fold_feedback` (latest), `cards.select` (hide) | `test_profile::feedback_last_verdict_per_card_wins`, `test_cards::bad_verdict_hides_republished_notice_and_same_tender` |
 | I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; card prints „warunki: w SWZ, niezweryfikowane” | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
 
-Domain rules have one implementation: open-ness only in `is_open`, exclusion only in `profile.screen`, money only in
+Domain rules have one implementation: open-ness only in `cards.OPEN` (`open_cns`; `is_open` is its per-tender form), exclusion only in `profile.screen`, money only in
 `bzp.parse_pln`, comparables only in `report.comparables`; `profile.screen` holds the profile's exclusions, `cards.select`
 the ones needing the DB or the open set (bad verdict, cap via `cards._in_cap`, duplicate, days left); SQL stores results, never re-implements them.
 

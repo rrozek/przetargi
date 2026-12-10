@@ -1,8 +1,4 @@
--- The tender index (schema bzp): derived from the raw pages, rebuildable (docs/architecture.md). Idempotent: applied by
--- `przetargi ingest` under db.exclusive. A changed view definition needs `ingest --rebuild` (IF NOT EXISTS never
--- replaces it). Money is numeric(15,2): exact grosze (ADR 0001 § 2.1).
-CREATE SCHEMA IF NOT EXISTS bzp;
-SET LOCAL search_path TO bzp;
+-- Applied into the schema on the search_path (bzp or bzp_next); a changed file rebuilds the index on the next `ingest`.
 
 CREATE TABLE IF NOT EXISTS ingested(path text PRIMARY KEY, rows int, day_done int);
 CREATE TABLE IF NOT EXISTS notice(bzp_number text PRIMARY KEY,

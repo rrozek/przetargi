@@ -36,4 +36,5 @@ owner's and never leave this machine (`tools/hooks/pre-commit`, `tools/hooks/pre
 them, and both hooks run gitleaks; a blocked commit or push means removing the private word, never bypassing the hook).
 
 Tests: `uv run pytest`, on the compose Postgres (`cp .env.example .env`, `docker compose up -d db`). They read
-`profile.example.toml`, never the person's profile.
+`profile.example.toml`, never the person's profile. The S3 sync test is deselected by default; run it before a push
+that touches `deploy/sync_raw.sh`: `uv run --env-file .env pytest -m s3` (needs `PRZETARGI_TEST_S3` and AWS credentials).

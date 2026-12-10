@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psycopg
@@ -155,6 +156,47 @@ def test_corrupt_page_skipped_in_non_done_day_raises_in_done_day(tmp_path, conn)
         db.ingest(conn, tmp_path)
 
 
+def test_failed_rebuild_keeps_index(tmp_path, database):
+    """ADR 0001 T24, on committed state: a rebuild that clears or swaps `bzp` before every page is read leaves a partial
+    index when a done-day page turns out corrupt; a DROP of the old index inside the swap leaves every new reader
+    waiting behind one long reader; a rebuild needs an existing `bzp`; the swap loses llm_cache."""
+    page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
+    page(tmp_path, "TenderResultNotice", "2026-11-02", [rec(RESULT)])
+    dsn = database("_t24")
+    index = "SELECT (SELECT count(*) FROM ingested), (SELECT count(*) FROM notice), (SELECT count(*) FROM lot), " \
+            "(SELECT count(*) FROM result_lot)"
+    schemas = "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s ORDER BY 1"
+    dropping = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' " \
+               "AND query LIKE 'DROP SCHEMA%%'"
+    with db.connect(dsn) as writer, db.connect(dsn) as reader:
+        db.ingest(writer, tmp_path, rebuild_all=True)  # the first index of a fresh database
+        writer.execute("CREATE TABLE llm_cache(key text PRIMARY KEY, response text, at text)")
+        writer.execute("INSERT INTO llm_cache VALUES ('k', 'r', 'a')")
+        before = rows(reader, index)
+        assert before == [(2, 2, 2, 1)]
+        bad = page(tmp_path, "NoticeUpdateNotice", "2026-11-03", [])  # read after the CN page, before the result page
+        (bad / "page-000.json.gz").write_bytes(b"\x1f\x8bnot gzip")
+        with pytest.raises((OSError, EOFError, zlib.error, ValueError)):
+            db.ingest(writer, tmp_path, rebuild_all=True)
+        assert rows(reader, index) == before and rows(writer, "SHOW search_path") == [("bzp",)]
+        page(tmp_path, "NoticeUpdateNotice", "2026-11-03", [rec("notice_update_notice_deadline_2026-BZP-00514628")])
+        with ThreadPoolExecutor(1) as pool:
+            with reader.transaction():  # a long reader holds the old index through the swap
+                assert rows(reader, "SELECT count(*) FROM lot") == [(2,)]
+                rebuild = pool.submit(db.ingest, writer, tmp_path, rebuild_all=True)
+                with db.connect(dsn) as probe:
+                    deadline = time.monotonic() + 30
+                    while not rows(probe, dropping)[0][0] and time.monotonic() < deadline and not rebuild.done():
+                        time.sleep(0.05)
+                    assert rows(probe, dropping) == [(1,)]  # the writer waits on the reader's old tables
+                    probe.execute("SET statement_timeout = '2s'")
+                    assert rows(probe, index) == [(3, 3, 2, 1)]  # a new reader does not queue behind the DROP
+                assert not rebuild.done()
+            assert rebuild.result(timeout=30)["files"] == 3
+        assert rows(writer, schemas, "bzp%") == [("bzp",)]
+        assert rows(writer, "SELECT key FROM llm_cache") == [("k",)]
+
+
 def test_non_pln_amount_counted_not_dropped(tmp_path, conn):
     r = rec(RESULT)
     r["htmlBody"] = r["htmlBody"].replace("449519,49 PLN", "449519,49 EUR")
@@ -242,6 +284,27 @@ def test_concurrent_ingests_serialise(tmp_path, conn, database):
 
 
 
+def test_fingerprint_read_and_swap_happen_under_the_writer_lock(tmp_path, database, conn):
+    """Two ingests started after a schema.sql change (the boot ingest and the daily timer) both read the old
+    fingerprint before the lock and both rebuilt the index, ~40 min each (review round 2, A6); a swap outside the
+    lock let a plain ingest queued behind the rebuild write into the old index during the DROP (round 2, C7)."""
+    page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
+    dsn = database("_a6")
+    with db.connect(dsn) as holder, db.connect(dsn) as writer, ThreadPoolExecutor(1) as pool:
+        db.ingest(holder, tmp_path, rebuild_all=True)
+        holder.execute("COMMENT ON SCHEMA bzp IS 'an older schema.sql'")
+        with db.exclusive(holder):  # a rebuild runs
+            late = pool.submit(db.ingest, writer, tmp_path)
+            deadline = time.monotonic() + 30
+            while not _waiting_on_lock(holder) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert _waiting_on_lock(holder) == 1
+            holder.execute(f"COMMENT ON SCHEMA bzp IS '{db._fingerprint()}'")  # the rebuild is done
+        assert late.result(timeout=30)["rebuild"] is False
+    with pytest.raises(RuntimeError, match="writer lock"):
+        db._swap(conn)
+
+
 def test_refresh_catches_up_after_a_run_that_died_before_it(tmp_path, conn, monkeypatch):
     """Review of ADR 0001 commit 3: a run that committed pages and died before its refresh left result_lot behind the
     tables for good, because the next run read no page and skipped the refresh; and an ingest of an empty store left
@@ -262,6 +325,26 @@ def test_refresh_catches_up_after_a_run_that_died_before_it(tmp_path, conn, monk
     monkeypatch.setattr(db, "refresh", refresh)
     assert db.ingest(conn, tmp_path)["files"] == 0
     assert rows(conn, "SELECT bzp_number FROM result_lot") == [("2026/BZP 00514730",)]
+
+
+def test_changed_schema_rebuilds_the_index(tmp_path, conn, monkeypatch):
+    """CREATE … IF NOT EXISTS never replaced a changed view, table or CHECK, so a deployed index silently kept the old
+    definition (review round 1, X4); an index from before the fingerprint was never rebuilt either."""
+    page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
+    page(tmp_path, "TenderResultNotice", "2026-11-02", [rec(RESULT)])
+    assert db.ingest(conn, tmp_path)["rebuild"] is False
+    before = rows(conn, "SELECT * FROM result_lot")
+    changed = tmp_path / "schema.sql"
+    changed.write_text(db.SCHEMA.read_text().replace("SELECT r.bzp_number, r.tender_id,", "SELECT r.bzp_number, "
+                                                     "r.tender_id, 1 AS changed_column,"))
+    monkeypatch.setattr(db, "SCHEMA", changed)
+    stats = db.ingest(conn, tmp_path)
+    assert stats["rebuild"] is True and stats["files"] == 2
+    assert "changed_column" in rows(conn, "SELECT pg_get_viewdef('result_lot')")[0][0]
+    assert [r[:2] + r[3:] for r in rows(conn, "SELECT * FROM result_lot")] == before
+    assert db.ingest(conn, tmp_path)["rebuild"] is False
+    conn.execute("COMMENT ON SCHEMA bzp IS NULL")
+    assert db.ingest(conn, tmp_path)["rebuild"] is True
 
 
 def test_session_timezone_is_utc_whatever_the_server_default(database):

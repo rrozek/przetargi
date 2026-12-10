@@ -20,3 +20,6 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `-m s3` runs only the S3 tests (real bucket, PRZETARGI_TEST_S3); a later -m replaces this default
+addopts = "-m 'not s3'"
+markers = ["s3: writes to the real S3 test prefix (PRZETARGI_TEST_S3); deselected unless -m s3"]

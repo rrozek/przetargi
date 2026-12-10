@@ -23,15 +23,20 @@ def example_profile(monkeypatch, tmp_path):
     monkeypatch.delenv("PRZETARGI_DSN", raising=False)  # a test that reaches db.connect() never writes the real index
 
 
-def server_dsn():
-    dsn = os.environ.get("PRZETARGI_TEST_DSN")
-    if not dsn and (ROOT / ".env").exists():
+def setting(key, hint):
+    """A test setting from the environment, else from the repo's .env; missing or empty fails hard."""
+    value = os.environ.get(key)
+    if not value and (ROOT / ".env").exists():
         env = dict(line.split("=", 1) for line in (ROOT / ".env").read_text().splitlines()
                    if "=" in line and not line.lstrip().startswith("#"))
-        dsn = env.get("PRZETARGI_TEST_DSN")
-    if not dsn:
-        raise RuntimeError("PRZETARGI_TEST_DSN is not set: cp .env.example .env && docker compose up -d db")
-    return dsn
+        value = env.get(key)
+    if not value:
+        raise RuntimeError(f"{key} is not set: {hint}")
+    return value
+
+
+def server_dsn():
+    return setting("PRZETARGI_TEST_DSN", "cp .env.example .env && docker compose up -d db")
 
 
 @pytest.fixture(scope="session")

@@ -99,6 +99,7 @@ uv run --env-file .env przetargi run                # fetch new days → ingest 
 uv run --env-file .env przetargi run --offline      # no fetching, use the stored data
 uv run --env-file .env przetargi run --llm-cap 0    # no LLM: cards from rules only (decision „do_oceny” where the LLM would judge)
 uv run pytest                                       # tests (need `docker compose up -d db`)
+uv run --env-file .env pytest -m s3                 # the S3 sync test (deploy/sync_raw.sh), deselected by default
 ```
 
 Single steps: `fetch [--since 2024-12-01]` (the date is remembered for later runs), `ingest [--rebuild]`, `report`,

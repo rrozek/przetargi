@@ -1,21 +1,25 @@
 """Postgres schema `bzp`, derived from the raw BZP store (rebuildable): `ingest(raw_root)`, materialised view
-`result_lot`, one writer lock (docs/architecture.md, ADR 0001)."""
+`result_lot`, one writer lock, `--rebuild` into `bzp_next` then a swap (docs/architecture.md, ADR 0001)."""
 
 import contextlib
 import datetime as dt
 import gzip
+import hashlib
 import json
 import os
 import zlib
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 from psycopg.types.numeric import FloatLoader
 
 from przetargi import bzp
 
 SCHEMA = Path(__file__).with_name("schema.sql")
-LOCK = 0x70727a74  # pg_advisory_lock key of the one bzp writer (schema apply, ingest, refresh)
+LOCK = 0x70727a74  # pg_advisory_lock key of the one bzp writer (schema apply, ingest, refresh, rebuild swap)
+NEXT = "bzp_next"  # a rebuild is written here; only a finished one replaces `bzp` (I6)
+OLD = "bzp_old"  # the replaced index until it is dropped
 
 NOTICE = ["bzp_number", "notice_type", "tender_id", "object_id", "published_at", "deadline_utc", "order_type",
           "main_cpv", "cpvs", "buyer_name", "buyer_id", "province", "title", "parsed",
@@ -24,7 +28,6 @@ NOTICE = ["bzp_number", "notice_type", "tender_id", "object_id", "published_at",
 LOT = ["bzp_number", "part_no", "estimate_pln", "price_weight", "weight_mode", "outcome", "cancel_reason",
        "offers", "lowest_pln", "winning_pln", "winner_name", "winner_id", "contract_pln"]
 CRITERION = ["bzp_number", "part_no", "idx", "name", "weight", "is_price"]
-DATA = ("ingested", "notice", "lot", "criterion", "cpv")  # llm_cache belongs to llm.py and survives --rebuild
 UPSERT = (f"INSERT INTO notice({','.join(NOTICE)}) VALUES ({','.join(['%s'] * len(NOTICE))}) "
           f"ON CONFLICT (bzp_number) DO UPDATE SET ({','.join(NOTICE[1:])}) = "
           f"({','.join('EXCLUDED.' + k for k in NOTICE[1:])}) "
@@ -50,8 +53,8 @@ def iso(t):
 
 @contextlib.contextmanager
 def exclusive(conn):
-    """The one writer of `bzp` (schema apply, ingest, view refresh): a second caller waits; released on exit or
-    disconnect."""
+    """The one writer of `bzp` (schema apply, ingest, view refresh, rebuild swap): a second caller waits; released on
+    exit or disconnect."""
     conn.execute("SELECT pg_advisory_lock(%s)", (LOCK,))
     try:
         yield
@@ -63,9 +66,17 @@ def exclusive(conn):
     conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
 
 
-def apply_schema(conn):
+def _fingerprint():
+    return hashlib.sha256(SCHEMA.read_bytes()).hexdigest()
+
+
+def apply_schema(conn, schema="bzp"):
+    """schema.sql, with its fingerprint as the schema's comment (`ingest` rebuilds an index built from another)."""
     with conn.transaction():
+        conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {0}; SET LOCAL search_path TO {0}").format(
+            sql.Identifier(schema)))
         conn.execute(SCHEMA.read_text())
+        conn.execute(sql.SQL("COMMENT ON SCHEMA {} IS {}").format(sql.Identifier(schema), sql.Literal(_fingerprint())))
 
 
 def _populated(conn):
@@ -79,8 +90,19 @@ def refresh(conn):
     return "concurrent" if populated else "plain"
 
 
-def rebuild(conn):
-    conn.execute(f"TRUNCATE {', '.join(DATA)}")
+def _swap(conn):
+    """The finished rebuild replaces `bzp` in one committed rename (llm_cache, not derived, moves along); the DROP runs
+    after it, so only this writer waits for readers still holding the old tables. Only the writer lock's holder swaps:
+    a plain ingest let in during the DROP would write into `bzp_old` and lose its pages."""
+    held = conn.execute("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND classid = 0 "
+                        "AND objid::bigint = %s AND objsubid = 1 AND pid = pg_backend_pid()", (LOCK,)).fetchone()[0]
+    if not held:
+        raise RuntimeError("_swap outside the writer lock (db.exclusive)")
+    with conn.transaction():
+        conn.execute(f"ALTER TABLE IF EXISTS bzp.llm_cache SET SCHEMA {NEXT}")
+        conn.execute(f"ALTER SCHEMA bzp RENAME TO {OLD}")
+        conn.execute(f"ALTER SCHEMA {NEXT} RENAME TO bzp")
+    conn.execute(f"DROP SCHEMA {OLD} CASCADE")
 
 
 def _parse(rec):
@@ -118,43 +140,58 @@ def _store(conn, page):
 
 
 def ingest(conn, raw_root, rebuild_all=False):
-    """Walk <raw_root>/<NoticeType>/<day>/page-NNN.json.gz into the DB under the writer lock: schema first, one
-    transaction per page, then the `result_lot` refresh. Done-day pages are read once; pages of a non-done day are
-    re-read every time (the fetcher may still be writing it). Read-only on the raw store.
-    Returns {"files": read, "skipped": undecodable non-done pages, "rows": {type: records read},
-    "refresh": refresh mode}."""
+    """Raw pages not yet read → `bzp` under the writer lock, then the `result_lot` refresh; a rebuild (asked, or
+    `bzp` built from another schema.sql) fills `bzp_next` and swaps it in only on success (I6)."""
+    with exclusive(conn):
+        stored = conn.execute("SELECT obj_description(oid, 'pg_namespace') FROM pg_namespace "
+                              "WHERE nspname = 'bzp'").fetchone()
+        rebuild_all = rebuild_all or (stored is not None and stored[0] != _fingerprint())
+        if not rebuild_all:
+            apply_schema(conn)
+            return _ingest(conn, Path(raw_root)) | {"rebuild": False}
+        # the old index only has to exist for the swap; a changed schema.sql may not apply to it
+        conn.execute("CREATE SCHEMA IF NOT EXISTS bzp")
+        conn.execute(f"DROP SCHEMA IF EXISTS {NEXT}, {OLD} CASCADE")  # left by a failed rebuild or a crash before DROP
+        apply_schema(conn, NEXT)
+        try:
+            conn.execute(f"SET search_path TO {NEXT}")
+            stats = _ingest(conn, Path(raw_root)) | {"rebuild": True}
+        finally:
+            with contextlib.suppress(psycopg.Error):  # a broken connection: keep the real error
+                if not conn.closed:
+                    conn.execute("SET search_path TO bzp")
+        _swap(conn)
+    return stats
+
+
+def _ingest(conn, root):
+    """Every page not yet read into the schema on the search_path, then its refresh."""
     stats = {"files": 0, "skipped": 0,
              "rows": {t: 0 for t in ("ContractNotice", "TenderResultNotice", "NoticeUpdateNotice")}}
-    with exclusive(conn):
-        apply_schema(conn)
-        conn.execute("SET synchronous_commit = off")  # derived data: a crash loses only the last pages, re-read next run
-        if rebuild_all:
-            with conn.transaction():
-                rebuild(conn)
-        done_paths = {p for (p,) in conn.execute("SELECT path FROM ingested WHERE day_done = 1")}
-        root = Path(raw_root)
-        for day in sorted(root.glob("*/*/")):
-            done = (day / ".done").exists()  # checked before listing: a done day's page set is final
-            for page in sorted(day.glob("page-*.json.gz")):
-                rel = page.relative_to(root).as_posix()
-                if rel in done_paths:
-                    continue
-                try:
-                    recs = json.loads(gzip.decompress(page.read_bytes()))
-                except (OSError, EOFError, zlib.error, ValueError):
-                    if done:
-                        raise
-                    stats["skipped"] += 1  # a non-done day: counted, retried on the next ingest
-                    continue
-                parsed = []
-                for rec in recs:
-                    notice, lots, criteria = _parse(rec)
-                    parsed.append((notice | {"page_path": rel}, lots, criteria))
-                    stats["rows"][notice["notice_type"]] += 1
-                with conn.transaction():  # one transaction per page: an interrupted ingest resumes at the next page
-                    _store(conn, parsed)
-                    conn.execute("INSERT INTO ingested VALUES (%s, %s, %s) ON CONFLICT (path) DO UPDATE "
-                                 "SET rows = EXCLUDED.rows, day_done = EXCLUDED.day_done", (rel, len(recs), int(done)))
-                stats["files"] += 1
-        stats["refresh"] = refresh(conn)
+    conn.execute("SET synchronous_commit = off")  # derived data: a crash loses only the last pages, re-read next run
+    done_paths = {p for (p,) in conn.execute("SELECT path FROM ingested WHERE day_done = 1")}
+    for day in sorted(root.glob("*/*/")):
+        done = (day / ".done").exists()  # checked before listing: a done day's page set is final
+        for page in sorted(day.glob("page-*.json.gz")):
+            rel = page.relative_to(root).as_posix()
+            if rel in done_paths:
+                continue
+            try:
+                recs = json.loads(gzip.decompress(page.read_bytes()))
+            except (OSError, EOFError, zlib.error, ValueError):
+                if done:
+                    raise
+                stats["skipped"] += 1  # a non-done day: counted, retried on the next ingest
+                continue
+            parsed = []
+            for rec in recs:
+                notice, lots, criteria = _parse(rec)
+                parsed.append((notice | {"page_path": rel}, lots, criteria))
+                stats["rows"][notice["notice_type"]] += 1
+            with conn.transaction():  # one transaction per page: an interrupted ingest resumes at the next page
+                _store(conn, parsed)
+                conn.execute("INSERT INTO ingested VALUES (%s, %s, %s) ON CONFLICT (path) DO UPDATE "
+                             "SET rows = EXCLUDED.rows, day_done = EXCLUDED.day_done", (rel, len(recs), int(done)))
+            stats["files"] += 1
+    stats["refresh"] = refresh(conn)
     return stats
