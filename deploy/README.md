@@ -13,7 +13,7 @@ Jeden `compose.yaml` to i produkcja na VPS, i stos deweloperski: `docker compose
 4. `.env` w checkoucie (z `.env.example`): hasło bazy (bez znaków specjalnych URL, trafia do DSN), `PRZETARGI_S3`,
    `PRZETARGI_UID`/`PRZETARGI_GID` = `id -u`/`id -g` użytkownika `przetargi`.
 5. **Nie instaluj** starych `deploy/przetargi.service` i `przetargi.timer` (niżej, deploy jednoosobowy) obok nowych
-   unitów: mają tę samą godzinę 06:30 i uruchamiają `przetargi run` na hoście. Odchodzą w commicie 13.
+   unitów: mają tę samą godzinę 06:30 i uruchamiają `przetargi run`, którego już nie ma. Odchodzą w commicie 13.
 
 ## Pierwszy deploy: sprawdź przed `enable`
 
@@ -49,7 +49,8 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer
   aż `db` będzie gotowa (pomija `depends_on`), więc `ingest` może wystartować przed bazą.
 - Logi: `journalctl -u przetargi-compose.service -u przetargi-daily.service`, `docker compose logs ingest`.
 
-Poniżej stary deploy jednoosobowy (do usunięcia w commicie 13).
+Poniżej stary deploy jednoosobowy (do usunięcia w commicie 13). Już nie działa: jego `przetargi.service` uruchamia
+`przetargi run`, a polecenia `run` i `cards` usunął commit 7 (karty bez `claude -p`).
 
 # Deploy na VPS (Ubuntu/Debian, systemd)
 

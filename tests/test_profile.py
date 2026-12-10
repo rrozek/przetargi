@@ -203,10 +203,10 @@ def test_validate_lists_every_problem_at_once(tmp_path):
     p["limits"]["max_cards"] = "40"
     p["pools"]["core"]["cpv"] = "72"
     p["exclude"]["phrases"]["zły"] = "uprawnie(nia"
-    p["limits"]["max_llm_calls"] = True  # bool is an int subclass in Python
+    p["limits"]["min_days_left"] = True  # bool is an int subclass in Python
     with pytest.raises(ValueError) as e:
         profile.validate(p)
-    for part in ("[limits] max_llm_calls: zły typ", "[company] executor: brak", "[limits] max_cards: zły typ", "[pools.core] cpv: zły typ", "'zły': zły regex"):
+    for part in ("[limits] min_days_left: zły typ", "[company] executor: brak", "[limits] max_cards: zły typ", "[pools.core] cpv: zły typ", "'zły': zły regex"):
         assert part in str(e.value)
 
 

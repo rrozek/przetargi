@@ -3,7 +3,7 @@
 Usage: uv run python tools/preview_pools.py [--days 90] [--profile profile.toml] [--root data/raw/bzp]
 Prints, per pool, how many notices of the last N days it catches, how many each CPV/keyword catches, and sample titles.
 Used by the onboarding interview to tune keywords in seconds.
-Pool membership only: exclusions and licence phrases are applied by `przetargi cards`.
+Pool membership only: exclusions and licence phrases are applied by `cards.select`.
 """
 import argparse
 import collections

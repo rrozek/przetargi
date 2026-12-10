@@ -6,11 +6,10 @@
 
 [limits]
 max_contract_pln = 100000   # net value per contract (= per part); notices with every part above it are dropped
-rate_pln_h = 150            # your hourly rate; only used to price the LLM's hour estimate, never to filter
+rate_pln_h = 150            # your hourly rate; only used to price the agent's hour estimate, never to filter
 hours_per_month = 160       # your capacity; more estimated hours than this per month of the contract → „rozwaz”
 min_days_left = 3           # fewer days to the offer deadline → no card (no time to prepare an offer)
 max_cards = 40              # cards per run
-max_llm_calls = 40          # LLM calls per run (cached answers are free)
 
 # Pools: what you look at. A notice is in a pool if its CPV starts with a pool prefix or a keyword hits its title;
 # core is checked first. Keywords are lower-case word beginnings matched in the TITLE only: each word matches a word
@@ -66,11 +65,11 @@ main_cpv = ["45"]           # construction
 "geodezja i kartografia" = 'geodezj\w* i kartografi|\bEGiB\b|ewidencj\w* gruntów|zasob\w* geodezyjn'
 "radca prawny / adwokat" = 'radc\w* prawn|adwokat'
 
-[company]                   # your own words; the LLM gets them as they are. References: no contract values.
-# who does the work and how: the LLM estimates hours for exactly this
+[company]                   # your own words; the agent gets them as they are. References: no contract values.
+# who does the work and how: the agent estimates hours for exactly this
 executor = "jednoosobowa działalność, jedna doświadczona osoba, która pisze kod i dokumenty z narzędziami AI (przy dzisiejszych narzędziach typowy system webowy to ok. miesiąc budowy + miesiąc wdrożenia, nie rok); bez zespołu"
 competences = "programowanie i integracje systemów 9/10, aplikacje webowe i mobilne 8/10, audyty IT 6/10, szkolenia niechętnie"
-# what makes a project exciting or boring; the LLM scores „ciekawość” from it
+# what makes a project exciting or boring; the agent scores „ciekawość” from it
 interests = "ciekawe: aplikacje i prototypy budowane od zera, druk 3D, automatyka; nudne: utrzymanie cudzych systemów, odsprzedaż sprzętu i licencji"
 references = ["Sklep internetowy z integracją z systemem magazynowym dla firmy handlowej (wykonanie i utrzymanie)",
               "Aplikacja do rezerwacji wizyt dla gabinetu (wykonanie i wdrożenie)"]

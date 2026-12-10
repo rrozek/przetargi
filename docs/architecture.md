@@ -17,17 +17,17 @@ and notice formats: `docs/data-sources.md`.
 2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
    Konkurencyjności is not fetched yet.
 3. **Parse once at ingest, deterministically.** Every notice is parsed (JSON metadata and `htmlBody`), whatever the
-   profile; ingest reads no profile. Numbers never come from the LLM: every number on a card has a source.
+   profile; ingest reads no profile. Numbers never come from the agent: every number on a card has a source.
 4. **Report** = CPV4 × province and CPV4 × buyer, with n, offers, winner-is-lowest rate by price-weight bucket,
    winning/estimate with its own n, criteria weights; n<5 suppressed. Opens with „Wnioski”: one computed sentence per
    topic (offers, cheapest wins, winning/estimate, declared criteria, 5 least-contested niches n≥10, top-winner share) for
    core services and its „w Twojej skali” segment (estimate ≤ `max_contract_pln` netto, else winning ≤ cap × 1,23).
-5. **Cards** for open contract notices in two pools, core and explore, split by `share`, at most `max_cards`. One
-   `claude -p` call per card, for judgement only, with a hard cap per run.
+5. **Cards** for open contract notices in two pools, core and explore, split by `share`, at most `max_cards`. The
+   judgement on a card (fit, interest, hours, risks) is the person's own agent's stored answer; no LLM call.
 6. **Feedback** = append-only `data/feedback.jsonl` with structured chips; the next run folds it into the effective
    profile and writes `changes.md`. Code never edits `profile.toml`.
-7. **No external writes from the Python package (`src/`):** its only network code is a curl GET to the BZP endpoint and
-   `claude -p` with all tools and MCP servers disabled. The S3 copy is `deploy/sync_raw.sh` on the host.
+7. **No external writes from the Python package (`src/`):** its only network code is a curl GET to the BZP endpoint.
+   The S3 copy is `deploy/sync_raw.sh` on the host.
 8. **One person per checkout.** `profile.toml` (the person's own words, limits, pools) is gitignored, and so are
    `private/`, `data/` and `out/`. `profile.example.toml` is tracked, documents every key, and is what the tests read
    (`tests/conftest.py`), so a fresh clone is green. `profile.validate` checks every key the code reads on each load; the
@@ -47,7 +47,7 @@ Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
 Quota = share × max_cards; an underfull pool hands its slots to the other.
 
-## Modules (`src/przetargi/`, stdlib + `psycopg`; dev dep `pytest`)
+## Modules (`src/przetargi/`, stdlib + `psycopg`, `jsonschema`; dev dep `pytest`)
 
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
@@ -56,13 +56,13 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `profile.py` | load `profile.toml`, fold feedback, `screen(notice) → (pool, excluded_reason)` | 120 |
 | `db.py` | `connect`, `apply_schema` (`schema.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
-| `llm.py` | `ask(prompt, schema) → dict` — the one swappable call; cap, cache, breaker | 60 |
-| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
-| `cli.py` | `przetargi check|fetch|ingest|report|cards|run` | 110 |
+| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`), card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
+| `cli.py` | `przetargi check|fetch|ingest|report` | 80 |
 | `profile.toml` (repo root, gitignored; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
-→ `profile.toml` + feedback, read only by `profile.py`; which LLM → `llm.py`; network/read-only boundary → `fetch.py`.
+→ `profile.toml` + feedback, read only by `profile.py`; the agent's answer or none → the `answer` argument of `cards.build`;
+network/read-only boundary → `fetch.py`.
 
 ## Data model and join keys (`src/przetargi/schema.sql`, schema `bzp`; money is `numeric(15,2)`, shown here as REAL)
 
@@ -89,7 +89,6 @@ lot(bzp_number TEXT, part_no INT,                     -- part_no = 1 when not mu
   offers INT, lowest_pln REAL, winning_pln REAL,
   winner_name TEXT, winner_id TEXT, contract_pln REAL, PRIMARY KEY(bzp_number, part_no))
 criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_price INT, PRIMARY KEY(bzp_number, part_no, idx))
-llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + schema + prompt)
 ```
 - **Result → CN:** `notice.tender_id` equal and `notice_type='ContractNotice'`; lots on `part_no`; if the CN has exactly one
   part, its criteria apply to every result part, **prices never cross parts**. A result without a CN in the DB stays in offer
@@ -116,12 +115,12 @@ llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + sc
 |---|---|---|---|
 | I1 | No card for a closed tender: open ⇔ the tender's deadline `> now` ∧ no TenderResultNotice with the same `tender_id`. The tender's deadline is the one of its latest-published CN or NoticeUpdateNotice that states one, so an update extends or shortens it (latest published wins, not the latest date). One SQL statement decides it (`cards.OPEN`), over `timestamptz` columns. Source of truth: `notice` as ingested this run; card shows `data_as_of` and the tender's deadline | `cards.open_cns` (all open CNs for selection; one tender for `cards.is_open`, re-asserted in `write_cards`, raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result), `test_cards::extended_tender_open_shortened_tender_closed`, `test_cards::open_cns_boundaries_and_update_deadlines` (the `deadline_utc > now` prefilter keeps every open CN, also one open only through an update) |
 | I2 | No number on a card without a source | `Num.__post_init__` raises on empty `src`; card metrics are only `Num` | `test_cards::num_requires_src` + `::every_number_in_cards_json_has_src` (walks the JSON) |
-| I3 | Estimates are labelled | `Num.estimate` has no default; LLM and derived values pass `True`; md renders `≈ … (szacunek)` | `test_cards::llm_and_derived_are_estimates` |
-| I4 | No external writes from `src/` (the S3 copy is `deploy/sync_raw.sh` on the host) | `fetch.curl_argv` builds GET-only argv to one URL; `llm.CMD` disables tools/MCP | `test_architecture` R1–R4 |
+| I3 | Estimates are labelled, and agent values name the agent | `Num.estimate` has no default; agent and derived values pass `True`; `cards.build` labels agent values `szacunek agenta (<client>, <date>)`; md renders `≈ … (szacunek)` | `test_cards::agent_and_derived_are_estimates` |
+| I4 | No external writes from `src/` (the S3 copy is `deploy/sync_raw.sh` on the host) | `fetch.curl_argv` builds GET-only argv to one URL | `test_architecture` R1–R3 |
 | I5 | Fetch never re-downloads a stored page | `fetch.fetch_day` returns before any request when `.done` exists | `test_fetch::done_day_makes_no_request` (curl stub raises) |
 | I6 | A failed read never overwrites known state | page written `.tmp` → `os.replace` only after the body parses as a JSON list; `.done` only after the last page and only for a past UTC day | `test_fetch::failure_mid_day_leaves_no_done`, `::today_never_done` |
 | I7 | Excluded tenders are counted, never silently dropped | `profile.screen` returns a reason; `cards.select` counts every open CN by reason into `excluded_counts` — among in-profile candidates, before the card limit, also „duplikat ogłoszenia” (same `buyer_id` + casefolded, whitespace-collapsed title; newest `published_at` kept) and „za mało czasu (< `min_days_left` dni)” | `test_cards::open_cns_equal_candidates_plus_excluded`, `test_cards::republished_cn_same_buyer_and_title_carded_once`, `test_cards::deadline_under_3_days_excluded_before_card_limit` |
-| I8 | LLM calls ≤ `max_llm_calls` | counter in `llm.ask` (cache hits not counted) raises `CapReached` | `test_llm::cap_raises_after_n_real_calls` |
+| I8 | (deleted with `llm.py`, ADR 0001: the package calls no LLM) | — | — |
 | I9 | Prices join only within the same part | view `result_lot`; result estimate in `bzp.parse_result` | `test_db::multipart_prices_stay_in_part` (result 00516446), `::single_part_cn_estimate_not_onto_result_part_3`, `test_bzp::result_estimate_per_part_never_whole_order_value` |
 | I10 | A bad verdict hides that tender for good — its `tender_id` and any CN with the same duplicate key (buyer + normalised title); latest line per `card_id` wins | `profile.fold_feedback` (latest), `cards.select` (hide) | `test_profile::feedback_last_verdict_per_card_wins`, `test_cards::bad_verdict_hides_republished_notice_and_same_tender` |
 | I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; card prints „warunki: w SWZ, niezweryfikowane” | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
@@ -133,27 +132,26 @@ the ones needing the DB or the open set (bad verdict, cap via `cards._in_cap`, d
 ## Architecture rules (`tests/test_architecture.py`)
 
 All run in `uv run pytest`; there is no CI, so run the tests before every commit.
-- **R1** AST scan of `src/przetargi/*.py`: `subprocess` imported only by `fetch.py` and `llm.py`; no module imports `smtplib`,
+- **R1** AST scan of `src/przetargi/*.py`: `subprocess` imported only by `fetch.py`; no module imports `smtplib`,
   `socket`, `http.client`, `urllib.request`, `requests`, `httpx`, `boto3`, `webbrowser`, `ftplib`.
 - **R2** every string literal starting with `http://`/`https://` in `src/` equals `fetch.URL`
   (`https://ezamowienia.gov.pl/mo-board/api/v1/notice`).
 - **R3** `fetch.curl_argv({...})` contains none of `-X --request -d --data --data-raw --data-binary -F --form -T --upload-file`
   and its URL starts with `fetch.URL + "?"`.
-- **R4** `llm.CMD` contains, in order-independent form: `-p`, `--output-format json`, `--tools ""`, `--strict-mcp-config`,
-  `--mcp-config {"mcpServers":{}}`, `--no-session-persistence`, `--disable-slash-commands`, `--safe-mode`; and not `--bare`.
-- **R5** import graph: `fetch`, `bzp`, `profile`, `llm` import no `przetargi` module; `db` imports only `bzp`, `profile`;
-  `report` imports only `db`, `profile`; `cards` imports only `db`, `profile`, `report`, `llm`; only `cli` imports `fetch`.
+- **R4** deleted with `llm.py` (ADR 0001).
+- **R5** import graph: `fetch`, `bzp`, `profile` import no `przetargi` module; `db` imports only `bzp`, `profile`;
+  `report` imports only `db`, `profile`; `cards` imports only `db`, `profile`, `report`; only `cli` imports `fetch`.
   `gzip` imported only by `fetch` and `db` (raw store read only by ingest).
 - **R6** no string literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in `profile.toml`).
 Each rule carries a self-test: the checker is run on a planted violating snippet and must report it (a vacuous checker fails).
 
-## `out/<run_id>/cards.json` (schema 1)
+## `out/<run_id>/cards.json` (schema 2)
 
 `Num` = `{"value": number|[number,number]|null, "unit": "PLN|h|%|count|days|pts|0-10", "src": "<non-empty>", "estimate": bool}`;
 `value: null` is allowed only with `src` starting `brak:` (why it is missing).
 ```
-{"schema": 1, "run_id": "20261107T1800Z", "generated_at": "<ISO UTC>", "data_as_of": "<max published_at ingested>",
- "llm": {"calls": int, "cache_hits": int, "errors": int, "cap": int},
+{"schema": 2, "run_id": "20261107T1800Z", "generated_at": "<ISO UTC>", "data_as_of": "<max published_at ingested>",
+ "judgements": {"assessed": int, "awaiting": int},   // cards with and without the agent's answer
  "excluded_counts": {"<reason>": int},
  "cards": [{
    "card_id": "bzp:2026/BZP 00517340", "bzp_number": str, "tender_id": str, "rank": int, "pool": "core|explore",
@@ -164,24 +162,24 @@ Each rule carries a self-test: the checker is run on a planted violating snippet
    "criteria": [{"part": int, "name": str, "weight": Num, "is_price": bool}],
    "parts": [{"part": int, "estimate": Num, "above_cap": bool}],   // above_cap: netto estimate > max_contract_pln
    "updates": [{"bzp_number": str, "published_at": str, "text": str}],  // the tender's update notices, oldest first;
-                                                                    // text = change rows, ≤ 2000 chars; also in the prompt
+                                                                    // text = change rows, ≤ 2000 chars; also in the brief
    "metrics": {"days_left": Num, "estimate": Num, "duration": Num, "fit": Num, "offers_expected": Num, "price_band": Num,
                "hours": Num, "cost": Num, "margin_pct": Num, "nonprice_points": Num, "chance_pct": Num},
    "scope": [str], "nonprice_advice": [{"criterion": str, "how": str}], "risks": [str],
    "decision": {"value": "go|rozwaz|do_oceny|no_go", "reasons": [str]},
-   "llm_status": "ok|cached|error:<msg>|skipped:cap|skipped:breaker",
+   "judgement": "agent|awaiting_agent",
    "previous_verdict": "good"|null,
    "chips": {"cpv": [str], "buyer_id": [str], "keyword": [str]}  // main CPV4, buyer id, ≤2 title keywords
  }]}
 ```
 Sources: facts `src` = `"<bzp_number> §<label>"` (e.g. `2026/BZP 00515030 §4.1.5`); history = `"comparables CPV 7226, n=12,
-2024-11..2026-11"`; LLM = `"szacunek LLM (claude -p sonnet, <date>)"`; derived names its inputs. Metric rules:
+2024-11..2026-11"`; agent = `"szacunek agenta (<client>, <date of the answer>)"`; derived names its inputs. Metric rules:
 `offers_expected` = median offers of the priced comparables at the person's size (`report.in_scale`, the report's „w Twojej
 skali”: estimate ≤ max_contract_pln netto, without an estimate winning ≤ cap × `report.VAT` brutto), all sizes when fewer
 than 5 (src says which) (estimate); `price_band` uses only those comparables: estimate × p25/p75 of winning/estimate (ratios
 within `report.RATIO_OK`) when the CN has an estimate and n ≥ 5, else p25/p75 of those winning prices (estimate); fewer than
 5 such comparables while ≥ 5 have a known price, or a band starting above the brutto cap (× the number of estimated parts
-for an estimate band: each part is its own contract) → soft `rozwaz` reason; `hours` = LLM [low, high];
+for an estimate band: each part is its own contract) → soft `rozwaz` reason; `hours` = the agent's [low, high];
 `cost` = mid hours × `rate_pln_h`; `margin_pct` = (estimate − cost)/estimate, only from the notice's own netto estimate
 (a band is brutto history, not this contract's price), else null; `estimate` = sum of the parts within the cap;
 `duration` = `duration_days` (fact); `nonprice_points` = 100 − price weight (fact; only
@@ -190,11 +188,11 @@ offers as a probability). A `[rank] penalty_title_keywords` hit (none when a `pe
 in the title) adds the soft reason „odsprzedaż/serwis cudzego produktu? (<kw>)”.
 cards.md shows per card one line „ocena: `<card_id>` · chipy: …”; numbers with a decimal comma, each followed by its
 `src` (I2).
-**Decision** (deterministic, `cards.decide`; a missing reference or a weak fit is still worth a cheap try, so nothing soft blocks a card): no LLM answer → `do_oceny`; else a soft item → `rozwaz` — fit < 6, hours high > `hours_per_month` × duration
+**Decision** (deterministic, `cards.decide`; a missing reference or a weak fit is still worth a cheap try, so nothing soft blocks a card): no agent answer → `do_oceny`; else a soft item → `rozwaz` — fit < 6, hours high > `hours_per_month` × duration
 months (duration unknown → 1 month), `references_fit = nie` (with or without a quote; the reason names art. 118 Pzp and a
 consortium as the ways around it); else `go`. `no_go` is kept in the schema for a future hard blocker but is not produced
 now: licence, every part's estimate > `max_contract_pln` netto and days_left < `min_days_left` exclude the notice before
-any card. The LLM's hours are for the executor described in `[company] executor`; a team larger than the executor's goes to
+any card. The agent's hours are for the executor described in `[company] executor`; a team larger than the executor's goes to
 `risks`, not into the hours. Reasons list every hit. The price
 band is information only, never a reason. Cards are ordered by fit + interest (descending; go/rozwaz is only a label), `do_oceny` last, then rank.
 Rate never filters. `cards.md` = same content for reading, plus a „co odpadło” table (counts + 3 examples per reason).
@@ -209,31 +207,25 @@ Rate never filters. `cards.md` = same content for reading, plus a „co odpadło
 `card_id`, `run_id`, `verdict`, `reason`, `at` required; `exclude`/`boost` optional, values taken from the card's `chips`.
 Next run (`profile.fold_feedback`): latest line per `card_id` wins; `bad` → tender never carded again (counted as
 „odrzucone przez Ciebie”); `good` → shown again while open with `previous_verdict`; each `exclude` value → exclusion rule
-`ocena <card_id>: <reason>`; each `boost` value → +1 rank score; the 20 newest reasons go into the LLM prompt; free text never
+`ocena <card_id>: <reason>`; each `boost` value → +1 rank score; the 20 newest reasons go into the agent's brief; free text never
 changes rules by itself. Malformed line → run stops before any work, naming the line number. `profile.toml` is never edited by
 code. `changes.md`: verdicts read, rules added (with the card and reason that caused each), cards gone since the previous run with
 why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
 
-## LLM usage
+## Agent judgement
 
-The one command line (`llm.CMD`):
-```
-claude --dangerously-skip-permissions -p --output-format json --model sonnet --tools "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
-       --no-session-persistence --disable-slash-commands --safe-mode --json-schema '<schema>'   # prompt on stdin
-```
-`--safe-mode` keeps the person's global ~/.claude config (CLAUDE.md + imports, hooks, plugins, skills) out of
-the call; the empty cwd only stops project files. Subscription auth still works with it.
-Run with `cwd` = a fresh empty temp dir, timeout 300 s. Read `structured_output` from the envelope; require `is_error == false`
-and `subtype == "success"`. `--bare` is forbidden: it reads only `ANTHROPIC_API_KEY`, never the subscription OAuth.
-Schema (card call): `fit` int 0–10 (skills, not references), `fit_why` str (quotes the notice), `interest` int 0–10 + `interest_why` (from `[company] interests`, the person's own words), `scope` [str ≤3], `hours_low`, `hours_high` int,
+The package calls no LLM. The person's own agent reads a card's brief (`cards.prompt`: the tender inside an untrusted
+`<ogloszenie>` block, the profile's words, comparables) and answers in `cards.SCHEMA`; the stored answer (`answer`,
+`client` = the agent's id, `at`) enters `cards.build(conn, n, pool, profile, answer, now)`, which computes cost, margin,
+scope and sources from it before `cards.decide`; no answer → `do_oceny`, `judgement=awaiting_agent`. `cards.make(conn,
+profile, answers, now, run_id)` takes the answers keyed by `bzp_number`. The answer is checked against `cards.SCHEMA`
+(`jsonschema`) where it is stored (ADR 0001).
+Schema: `fit` int 0–10 (skills, not references), `fit_why` str (quotes the notice), `interest` int 0–10 + `interest_why` (from `[company] interests`, the person's own words), `scope` [str ≤3], `hours_low`, `hours_high` int,
 `hours_assumptions` str, `nonprice_advice` [{criterion, how}], `risks` [str], `requires_license` {value bool, quote str},
 `references_fit` {value tak|nie|niejasne|brak_warunku, quote, why} (`brak_warunku` = no experience condition). No money field. Tender text has „<ogloszenie” neutralised before it is
-embedded in the untrusted block; conditions are cut from the sentence naming „doświadczen…”. Prompt inputs: title, buyer, order type, days left, description ≤3 000 chars, conditions ≤2 000 chars + status,
+embedded in the untrusted block; conditions are cut from the sentence naming „doświadczen…”. Brief inputs: title, buyer, order type, days left, description ≤3 000 chars, conditions ≤2 000 chars + status,
 criteria table, estimate or „brak”, comparables summary (n, median offers, band), profile competences and references verbatim, 20 newest feedback reasons (in their own untrusted `<oceny>` block).
-Cap: `max_llm_calls` (40) real calls per run; cache hits free. Candidates are ranked deterministically before calling.
-Failure: nonzero exit, timeout, `is_error`, schema miss → no retry, card keeps deterministic fields, `decision=do_oceny`,
-`llm_status=error:<msg>`; 3 consecutive failures (usage limit) → no more calls this run (`skipped:breaker`); `claude` missing →
-same path. The run never aborts because of the LLM. Swap point: `llm.ask(prompt, schema) -> dict` only.
+A `requires_license` answer with `value: true` excludes the card („uprawnienia (agent): <quote>”).
 
 ## Known limitations
 
@@ -249,5 +241,3 @@ same path. The run never aborts because of the LLM. Swap point: `llm.ask(prompt,
 - **Duplicate key hides repeats**: a bad verdict hides that buyer's later tenders with the same generic title too.
 - **Yesterday's `.done`** is written right after UTC midnight; notices BZP indexes late for that day would be missed.
 - **No CI**: run `uv run pytest` before every commit.
-- **Automated `claude -p` on a subscription**: check that your plan's terms allow it; `llm.ask(prompt, schema)` is the one
-  swap point for another provider.

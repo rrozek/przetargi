@@ -24,7 +24,9 @@ answers most of these questions, but nobody reads it by hand. This tool does, an
 
 ## What it makes
 
-Each run writes `out/<run_id>/`:
+`przetargi report` writes the report to `out/<run_id>/`. Cards are computed from your profile and judged by your own
+agent, which hands its assessment back (`docs/adr/0001-hosted-service.md`); the MCP server that serves them is being
+built, and until it lands no command writes cards.
 
 | file | what is in it |
 |---|---|
@@ -33,9 +35,9 @@ Each run writes `out/<run_id>/`:
 | `changes.md` | what changed since the last run: new cards, cards gone (and why), rules learnt from your ratings |
 
 You rate cards („trafne” / „nietrafne”, with optional chips: exclude or boost this CPV, buyer or keyword). The next run
-hides what you rejected, ranks up what you boosted, and passes your reasons to the LLM.
+hides what you rejected, ranks up what you boosted, and passes your reasons to the agent that judges the cards.
 
-The tool never sends anything and never logs in anywhere: it only reads the public BZP API and calls your local `claude`.
+The tool never sends anything and never logs in anywhere: it only reads the public BZP API.
 You prepare and submit every offer yourself.
 
 ## How it works
@@ -48,16 +50,16 @@ BZP API ──fetch──▶ data/raw/bzp (verbatim pages, newest day first, res
                    │                    │
                 report              cards: open tenders → screen (exclusions, licences, value cap, deadline)
           (history stats)                → rank by pools, penalties, your ratings → top N
-                                         → one `claude -p` call per card (fit, interest, hours, risks; no tools)
+                                         → your agent's stored judgement per card (fit, interest, hours, risks)
                                          → deterministic decision + numbers from the history, each with its source
 ```
 
 - **Profile** (`profile.toml`, yours, not in git): two pools, `core` (what you do best) and `explore` (new areas), each
   with CPV prefixes and title keywords; exclusions; ranking penalties; limits (contract value, hours per month, rate);
-  and your own words about who you are, what you can do, what interests you, and your references. The LLM reads those
-  words; the numbers never come from the LLM.
-- **LLM**: `claude -p` from [Claude Code](https://claude.com/claude-code), on your subscription, with every tool and MCP
-  server disabled, a per-run cap (`max_llm_calls`) and a cache, so re-running on the same notices costs nothing.
+  and your own words about who you are, what you can do, what interests you, and your references. The agent reads those
+  words; the numbers never come from the agent.
+- **Judgement**: the tool calls no LLM. Your own agent reads a card's brief and returns fit, interest, hours and risks
+  in a fixed schema; the card labels those values with the agent's name and date.
 - **Design and rules**: `docs/architecture.md` (invariants, architecture tests, card and feedback formats);
   BZP API facts: `docs/data-sources.md`.
 
@@ -86,8 +88,7 @@ already has the data, copying their `data/raw/bzp` is faster.
 
 In a `claude` session in the repo, say:
 
-- **„zrób przebieg”**: fetches new days, rebuilds the report and cards, and summarises the top cards. With the claude.ai
-  artifacts connector, Claude also publishes a private phone page for rating cards (`tools/review_page.py`).
+- **„zrób przebieg”**: fetches new days and rebuilds the index and the report. Cards come back with the MCP server.
 - **„wczytaj oceny”**: pulls your ratings into `data/feedback.jsonl` (`tools/pull_feedback.md`).
 - **„zmień profil”**: changes the profile through the interview's edit mode (it backs up the old one to `private/`).
 
@@ -95,26 +96,26 @@ Without Claude, the CLI does the same:
 
 ```
 uv run przetargi check              # is profile.toml valid? prints the pools and limits
-uv run --env-file .env przetargi run                # fetch new days → ingest → report → cards; prints out/<run_id>/
-uv run --env-file .env przetargi run --offline      # no fetching, use the stored data
-uv run --env-file .env przetargi run --llm-cap 0    # no LLM: cards from rules only (decision „do_oceny” where the LLM would judge)
+uv run --env-file .env przetargi fetch              # new days into data/raw/bzp
+uv run --env-file .env przetargi ingest             # parse them into the index
+uv run --env-file .env przetargi report             # niche report; prints its out/<run_id>/ path
 uv run pytest                                       # tests (need `docker compose up -d db`)
 uv run --env-file .env pytest -m s3                 # the S3 sync test (deploy/sync_raw.sh), deselected by default
 ```
 
-Single steps: `fetch [--since 2024-12-01]` (the date is remembered for later runs), `ingest [--rebuild]`, `report`,
-`cards [--now 2026-11-07T18:00Z]`. `deploy/` has scripts for a daily run on a VPS (systemd timer); see `deploy/README.md`.
+Options: `fetch [--since 2024-12-01]` (the date is remembered for later runs), `ingest [--rebuild]`. `deploy/` has the
+compose deploy with a daily timer; see `deploy/README.md`.
 
 ## Tuning
 
 `profile.example.toml` documents every key. The code never edits `profile.toml`; you do, or Claude does with you.
 
-- `[limits]`: max net value per contract, hourly rate, hours per month, number of cards, LLM calls per run.
+- `[limits]`: max net value per contract, hourly rate, hours per month, days left to the deadline, number of cards.
 - `[pools.core]`, `[pools.explore]`: CPV prefixes and title keywords (lower-case word beginnings: „stolar” matches
   „stolarka”, „stolarskich”). `share` is each pool's share of the cards.
 - `[rank]`: penalties: the card stays but ranks lower (e.g. trainings, deliveries, „licencj”, „zakup”).
 - `[exclude]`, `[exclude.phrases]`: never shown, counted by reason in the „Co odpadło” section of `cards.md`.
-- `[company]`: `executor` (who works and how; the LLM estimates hours for exactly this), `competences`, `interests`,
+- `[company]`: `executor` (who works and how; the agent estimates hours for exactly this), `competences`, `interests`,
   `references`, in your own words.
 
 A change to pools or keywords needs no new `ingest` (every notice is parsed); check keywords with
@@ -136,12 +137,10 @@ secret found by gitleaks, and `tools/export.sh DEST` refuses to make a one-commi
   are wide; every card shows n and the source of each number.
 - Deadline changes published as update notices are used (the latest published wins). Not seen: 2021 updates (a
   free-text template), and 12 tenders where the contract notice's data is later than every update show closed.
-- Automated `claude -p` runs on your subscription: check that your plan's terms allow it. `src/przetargi/llm.py` is the
-  one place to swap in another provider.
 
 ## Layout
 
-`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`), `profile`, `report`, `llm`, `cards`, `cli`.
+`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`), `profile`, `report`, `cards`, `cli`.
 `tools/`: phone review page, feedback import, keyword preview, export. `referencje/`: how to get references that public
 buyers accept. `CLAUDE.md` and `.claude/skills/konfiguracja/`: instructions for Claude and the interview.
 

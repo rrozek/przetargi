@@ -91,15 +91,14 @@ def refresh(conn):
 
 
 def _swap(conn):
-    """The finished rebuild replaces `bzp` in one committed rename (llm_cache, not derived, moves along); the DROP runs
-    after it, so only this writer waits for readers still holding the old tables. Only the writer lock's holder swaps:
-    a plain ingest let in during the DROP would write into `bzp_old` and lose its pages."""
+    """The finished rebuild replaces `bzp` in one committed rename; the DROP runs after it, so only this writer waits for
+    readers still holding the old tables. Only the writer lock's holder swaps: a plain ingest let in during the DROP
+    would write into `bzp_old` and lose its pages."""
     held = conn.execute("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND classid = 0 "
                         "AND objid::bigint = %s AND objsubid = 1 AND pid = pg_backend_pid()", (LOCK,)).fetchone()[0]
     if not held:
         raise RuntimeError("_swap outside the writer lock (db.exclusive)")
     with conn.transaction():
-        conn.execute(f"ALTER TABLE IF EXISTS bzp.llm_cache SET SCHEMA {NEXT}")
         conn.execute(f"ALTER SCHEMA bzp RENAME TO {OLD}")
         conn.execute(f"ALTER SCHEMA {NEXT} RENAME TO bzp")
     conn.execute(f"DROP SCHEMA {OLD} CASCADE")

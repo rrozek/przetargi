@@ -6,7 +6,7 @@ Na razie przenosi je Claude, na Twoją prośbę („wczytaj oceny z artefaktu ka
 
 1. Odczyt kolekcji `feedback` artefaktu (narzędzie ArtifactData, akcja `list`).
 2. Dopisanie każdego dokumentu jako jednej linii do `data/feedback.jsonl`. Pola zgodne z `docs/architecture.md`: `card_id`, `run_id`, `verdict`, `reason`, `at`, `exclude`, `boost`. Linie, które już są w pliku, zostają bez zmian.
-3. `uv run --env-file .env przetargi run --offline` (albo pełny `run`). Plik `changes.md` w nowym `out/<run_id>/` pokazuje, które reguły powstały z Twoich ocen.
+3. `uv run przetargi check` pokazuje liczbę wczytanych ocen. Karty z regułami z Twoich ocen wrócą razem z serwerem MCP (ADR 0001); polecenia `run` i `cards` już nie ma.
 
 Pliku `profile.toml` kod nigdy nie zmienia. Oceny działają przez `data/feedback.jsonl`, a stałe zmiany profilu robisz sam albo z Claude („zmień profil”, skill `konfiguracja`).
 

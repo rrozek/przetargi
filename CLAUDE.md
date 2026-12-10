@@ -14,16 +14,14 @@ Run `uv run przetargi check` first.
 - **Both present** → the user wants a run, a look at cards, or to change the profile; the branches below.
 
 Prerequisites: Docker with `docker compose up -d db` running (the index; settings in `.env`, from `.env.example`),
-`uv` (https://docs.astral.sh/uv/) and this `claude` CLI logged in; the tool calls `claude -p` for card scoring (no
-tools, see `src/przetargi/llm.py`).
+`uv` (https://docs.astral.sh/uv/) and this `claude` CLI logged in (for the interview). The tool calls no LLM: cards are
+judged by the user's own agent through the MCP server of ADR 0001, which is not built yet.
 
 ## Daily branches
 
-- **Przebieg** („zrób przebieg”, „pokaż nowe przetargi”): `uv run --env-file .env przetargi run`; the last line printed is
-  `out/<run_id>/`. Summarise `cards.md` (top cards, decision, why) and `changes.md`. A run without `--offline` fetches
-  new days first (minutes). When the artifacts connector is available, build the phone page with
-  `uv run python tools/review_page.py out/<run_id>` and publish `out/<run_id>/review.html` as a private artifact; without it,
-  the user rates cards in chat and you write the lines yourself (format in `tools/pull_feedback.md`).
+- **Przebieg** („zrób przebieg”, „pokaż nowe przetargi”): `uv run --env-file .env przetargi fetch`, then `ingest`, then
+  `report`; the last line printed is the report's path in `out/<run_id>/`. Summarise `report.md`. No command writes cards
+  any more (`run` and `cards` were removed with `claude -p`); say they come back with the MCP server.
 - **Oceny** („wczytaj oceny”): follow `tools/pull_feedback.md`.
 - **Profile change** („nie pokazuj mi X”, „chcę więcej Y”): one-off card verdicts go to `data/feedback.jsonl`;
   lasting changes go to `profile.toml` through the `konfiguracja` skill's edit mode (backup first, then `check`).

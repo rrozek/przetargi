@@ -159,7 +159,7 @@ def test_corrupt_page_skipped_in_non_done_day_raises_in_done_day(tmp_path, conn)
 def test_failed_rebuild_keeps_index(tmp_path, database):
     """ADR 0001 T24, on committed state: a rebuild that clears or swaps `bzp` before every page is read leaves a partial
     index when a done-day page turns out corrupt; a DROP of the old index inside the swap leaves every new reader
-    waiting behind one long reader; a rebuild needs an existing `bzp`; the swap loses llm_cache."""
+    waiting behind one long reader; a rebuild needs an existing `bzp`."""
     page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
     page(tmp_path, "TenderResultNotice", "2026-11-02", [rec(RESULT)])
     dsn = database("_t24")
@@ -170,8 +170,6 @@ def test_failed_rebuild_keeps_index(tmp_path, database):
                "AND query LIKE 'DROP SCHEMA%%'"
     with db.connect(dsn) as writer, db.connect(dsn) as reader:
         db.ingest(writer, tmp_path, rebuild_all=True)  # the first index of a fresh database
-        writer.execute("CREATE TABLE llm_cache(key text PRIMARY KEY, response text, at text)")
-        writer.execute("INSERT INTO llm_cache VALUES ('k', 'r', 'a')")
         before = rows(reader, index)
         assert before == [(2, 2, 2, 1)]
         bad = page(tmp_path, "NoticeUpdateNotice", "2026-11-03", [])  # read after the CN page, before the result page
@@ -194,7 +192,6 @@ def test_failed_rebuild_keeps_index(tmp_path, database):
                 assert not rebuild.done()
             assert rebuild.result(timeout=30)["files"] == 3
         assert rows(writer, schemas, "bzp%") == [("bzp",)]
-        assert rows(writer, "SELECT key FROM llm_cache") == [("k",)]
 
 
 def test_non_pln_amount_counted_not_dropped(tmp_path, conn):

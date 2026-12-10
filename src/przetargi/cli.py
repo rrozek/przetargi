@@ -3,7 +3,7 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-COMMANDS = ["check", "fetch", "ingest", "report", "cards", "run"]
+COMMANDS = ["check", "fetch", "ingest", "report"]
 OUT = Path(__file__).resolve().parents[2] / "out"  # out/<run_id>/
 
 
@@ -13,11 +13,8 @@ def main(argv=None):
     p.add_argument("--since", type=dt.date.fromisoformat, help="fetch: oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)")
     p.add_argument("--root", type=Path, help="fetch, ingest: raw store root (default data/raw/bzp)")
     p.add_argument("--rebuild", action="store_true", help="ingest: re-read every page into a new schema, then swap it in")
-    p.add_argument("--now", type=dt.datetime.fromisoformat, help="cards: moment for open-ness (default now, UTC)")
-    p.add_argument("--llm-cap", type=int, help="cards: real LLM calls this run (default profile max_llm_calls)")
-    p.add_argument("--offline", action="store_true", help="run: skip fetch, use the raw store as it is")
     args = p.parse_args(argv)
-    if args.command in ("check", "report", "cards", "run"):  # a broken profile fails before hours of fetching or any LLM call
+    if args.command in ("check", "report"):  # a broken profile fails before any work
         from przetargi import profile
 
         try:
@@ -35,20 +32,6 @@ def main(argv=None):
         _ingest(args)
     elif args.command == "report":
         print(_report(out))
-    elif args.command == "cards":
-        print(_cards(args, run, out))
-    elif args.command == "run":
-        if not args.offline:
-            from przetargi.fetch import FetchError
-
-            try:
-                _fetch(args)
-            except FetchError as e:  # BZP outage or a held lock: stored data is still worth a report
-                print(f"WARN: fetch failed ({e}); continuing on stored data, cards may miss today's notices", flush=True)
-        _ingest(args)
-        print(_report(out))
-        print(_cards(args, run, out))
-        print(out)
     else:
         sys.exit(f"przetargi {args.command}: not implemented yet")
 
@@ -94,13 +77,3 @@ def _report(out):
     from przetargi import db, profile, report
 
     return report.write(db.connect(), profile.load(), out)
-
-
-def _cards(args, run, out):
-    from przetargi import cards, db, llm, profile
-
-    conn, prof = db.connect(), profile.load()
-    now = args.now.astimezone(dt.UTC) if args.now else run
-    doc, reasons = cards.make(conn, prof, llm.Llm(conn, args.llm_cap if args.llm_cap is not None
-                                                  else prof["limits"]["max_llm_calls"]), now, out.name)
-    return f"{cards.write_cards(conn, doc, reasons, out, now, prof)} {len(doc['cards'])} cards, llm {doc['llm']}"

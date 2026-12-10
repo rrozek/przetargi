@@ -6,7 +6,7 @@ description: Onboarding interview that writes the person's profile.toml (what te
 # Konfiguracja: wywiad → profile.toml → dane → pierwszy przebieg
 
 Talk Polish, one question per message, plain words (the person may not know what CPV is). The person's answers go into
-`[company]` **verbatim**: the scoring LLM reads them as the person's own words; your translation into CPV codes and
+`[company]` **verbatim**: the agent that judges the cards reads them as the person's own words; your translation into CPV codes and
 keywords goes into the other sections. `profile.example.toml` is the template: every key, commented.
 
 ## 0. Tryb
@@ -27,7 +27,7 @@ Ask these in order; follow up until the answer is concrete. Done when every row 
 
 | ask | goes to |
 |---|---|
-| Kim jesteś zawodowo i jak pracujesz: sama/sam czy z zespołem, jaka forma działalności, jakich narzędzi używasz (np. AI)? Ile trwa u Ciebie typowe zlecenie? | `[company] executor` (the LLM estimates hours from this) |
+| Kim jesteś zawodowo i jak pracujesz: sama/sam czy z zespołem, jaka forma działalności, jakich narzędzi używasz (np. AI)? Ile trwa u Ciebie typowe zlecenie? | `[company] executor` (the agent estimates hours from this) |
 | Co umiesz robić dobrze? Oceń każdą rzecz 0–10. | `[company] competences` |
 | Jakie zlecenia byłyby ciekawe, a jakie nudne, nawet jeśli dobrze płatne? | `[company] interests` |
 | Czego na pewno nie chcesz (branże, rodzaje prac, np. roboty budowlane, dostawy sprzętu, szkolenia)? Co tylko „raczej nie”? | hard no → `[exclude]`; soft no → `[rank]` penalties |
@@ -72,9 +72,9 @@ hits is either fixed or kept on purpose.
 ## 5. Pierwszy przebieg
 
 When the fetch has finished (or the store was copied): `docker compose up -d db`, then
-`uv run --env-file .env przetargi run --offline`. The first `ingest` reads
-every page (about 40 minutes for the full 2021– store, once); the cards call `claude -p` up to `max_llm_calls` times on the person's subscription. Summarise
-`out/<run_id>/cards.md`: the top cards, decision, and why. Ask which cards are on target; record verdicts as in
-`tools/pull_feedback.md`, or publish the phone review page (CLAUDE.md, „Przebieg”).
+`uv run --env-file .env przetargi ingest` and `uv run --env-file .env przetargi report`. The first `ingest` reads
+every page (about 40 minutes for the full 2021– store, once). Summarise `out/<run_id>/report.md`: the niches worth a
+look. Cards are not written by any command now: they come back with the MCP server (ADR 0001), judged by the
+person's own agent; say so.
 
-Close with the daily commands: „zrób przebieg” (or `uv run --env-file .env przetargi run`), „wczytaj oceny”, „zmień profil”.
+Close with the daily commands: „zrób przebieg” (CLAUDE.md, „Przebieg”), „zmień profil”.

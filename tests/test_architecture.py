@@ -1,4 +1,4 @@
-"""Architectural rules R1–R6 of docs/architecture.md. Each checker returns a list of violations; each has a self-test on a
+"""Architectural rules R1, R2, R3, R5, R6 of docs/architecture.md. Each checker returns a list of violations; each has a self-test on a
 planted violation so a vacuous checker fails. Rules on modules that do not exist yet pass vacuously."""
 
 import ast
@@ -45,9 +45,9 @@ def literals(src):
     return [n.value for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
 
 
-# R1 — no network/mail libraries; subprocess only in fetch and llm
+# R1 — no network/mail libraries; subprocess only in fetch
 BANNED = {"smtplib", "socket", "http.client", "urllib.request", "requests", "httpx", "boto3", "webbrowser", "ftplib"}
-SUBPROCESS_OK = {"fetch", "llm"}
+SUBPROCESS_OK = {"fetch"}
 SHELL_RE = re.compile(r"^(os\.(system|popen|exec\w*|spawn\w*|posix_spawn\w*)|asyncio\.create_subprocess_\w+)$")
 
 
@@ -95,27 +95,9 @@ def check_r3(argv, url):
     return out
 
 
-# R4 — claude --dangerously-skip-permissions -p with tools, MCP and the person's global
-# config (--safe-mode) disabled, never --bare. `--tools ""` exactly once is the guard: with no tools the skip flag is inert.
-CMD_FLAGS = ["--dangerously-skip-permissions", "-p", "--strict-mcp-config", "--no-session-persistence",
-             "--disable-slash-commands", "--safe-mode"]
-CMD_PAIRS = [("--output-format", "json"), ("--tools", ""), ("--mcp-config", '{"mcpServers":{}}')]
-CMD_BANNED = {"--bare", "--allowedTools", "--allowed-tools", "--permission-mode",
-              "--add-dir"}
-
-
-def check_r4(cmd):
-    out = [f"missing {f}" for f in CMD_FLAGS if f not in cmd]
-    pairs = set(zip(cmd, cmd[1:]))
-    out += [f"missing {k} {v!r}" for k, v in CMD_PAIRS if (k, v) not in pairs]
-    out += [f"{k} given {n} times" for k, _ in CMD_PAIRS if (n := sum(a.split("=")[0] == k for a in cmd)) != 1]
-    out += [f"{a} forbidden" for a in cmd if a.split("=")[0] in CMD_BANNED]
-    return out
-
-
 # R5 — import graph
-ALLOWED = {"fetch": set(), "bzp": set(), "profile": set(), "llm": set(), "db": {"bzp", "profile"},
-           "report": {"db", "profile"}, "cards": {"db", "profile", "report", "llm"}}
+ALLOWED = {"fetch": set(), "bzp": set(), "profile": set(), "db": {"bzp", "profile"},
+           "report": {"db", "profile"}, "cards": {"db", "profile", "report"}}
 GZIP_OK = {"fetch", "db"}
 
 
@@ -145,7 +127,7 @@ def module(name):
     return importlib.import_module(f"przetargi.{name}")
 
 
-def test_r1_no_network_libs_subprocess_only_fetch_llm():
+def test_r1_no_network_libs_subprocess_only_fetch():
     assert check_r1(sources()) == []
 
 
@@ -162,10 +144,6 @@ def test_r3_curl_argv_get_only():
     assert check_r3(fetch.curl_argv({"NoticeType": "ContractNotice", "PageSize": 2}), fetch.URL) == []
 
 
-def test_r4_llm_cmd_disables_tools():
-    assert check_r4(module("llm").CMD) == []
-
-
 def test_r5_import_graph():
     assert check_r5(sources()) == []
 
@@ -178,12 +156,12 @@ def test_r6_no_cpv_literals():
 
 def test_r1_catches_planted():
     assert check_r1({"bzp": "import subprocess"})
-    assert check_r1({"llm": "import socket"})
+    assert check_r1({"cards": "import socket"})
     assert check_r1({"db": "from urllib.request import urlopen"})
     assert check_r1({"db": "from urllib import request"})
     assert check_r1({"db": "from http import client"})
     assert check_r1({"cards": "import requests.adapters"})
-    assert check_r1({"llm": "import subprocess"}) == []
+    assert check_r1({"fetch": "import subprocess"}) == []
     assert check_r1({"report": "import os\nos.system('curl -X POST x')"})
     assert check_r1({"report": "import os\nos.popen('x')"})
     assert check_r1({"report": "import os\nos.execvp('curl', [])"})
@@ -195,7 +173,7 @@ def test_r1_catches_planted():
 
 
 def test_r2_catches_planted():
-    assert check_r2({"llm": 'X = "https://api.example.com/x"'})
+    assert check_r2({"cards": 'X = "https://api.example.com/x"'})
     assert check_r2({"fetch": f'URL = "{BZP_URL}"'}) == []
 
 
@@ -217,21 +195,6 @@ def test_r3_catches_planted():
     assert check_r3(["curl", BZP_URL], BZP_URL)  # no query string
 
 
-def test_r4_catches_planted():
-    ok = ["claude", "--dangerously-skip-permissions", "-p", "--output-format", "json", "--model", "sonnet", "--tools", "", "--strict-mcp-config",
-          "--mcp-config", '{"mcpServers":{}}', "--no-session-persistence", "--disable-slash-commands", "--safe-mode"]
-    assert check_r4(ok) == []
-    assert check_r4([a for a in ok if a != "--safe-mode"])
-    assert check_r4(ok + ["--bare"])
-    assert check_r4([a for a in ok if a != "--strict-mcp-config"])
-    assert check_r4([a if a != "" else "Bash" for a in ok])
-    assert check_r4(ok + ["--tools", "Bash"])
-    assert check_r4(ok + ["--mcp-config", "srv.json"])
-    assert check_r4(ok + ["--output-format=text"])
-    for flag in ["--allowedTools", "--allowed-tools", "--permission-mode", "--add-dir"]:
-        assert check_r4(ok + [flag, "x"]), flag
-
-
 def test_sources_reaches_subpackages(tmp_path, monkeypatch):
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "x.py").write_text('U = "https://evil.example/x"')
@@ -241,11 +204,11 @@ def test_sources_reaches_subpackages(tmp_path, monkeypatch):
 
 def test_r5_catches_planted():
     assert check_r5({"bzp": "from przetargi import db"})
-    assert check_r5({"report": "from . import llm"})
+    assert check_r5({"report": "from . import cards"})
     assert check_r5({"db": "from .cards import x"})
     assert check_r5({"cards": "import przetargi.fetch"})
     assert check_r5({"report": "import gzip"})
-    assert check_r5({"cards": "from . import db, report, llm, profile"}) == []
+    assert check_r5({"cards": "from . import db, report, profile"}) == []
     assert check_r5({"cli": "from przetargi import fetch, cards"}) == []
 
 

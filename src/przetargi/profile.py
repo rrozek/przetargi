@@ -33,7 +33,7 @@ def load(path=None, feedback=None):
 _STRS, _NUM = "list of strings", (int, float)
 SPEC = {  # section → key → type; every key the code reads
     "limits": {"max_contract_pln": _NUM, "rate_pln_h": _NUM, "hours_per_month": _NUM, "min_days_left": int,
-               "max_cards": int, "max_llm_calls": int},
+               "max_cards": int},
     **{f"pools.{p}": {"share": _NUM, "main_cpv_only": bool, "cpv": _STRS, "keywords": _STRS} for p in POOLS},
     "rank": {"penalty_cpv": _STRS, "penalty_order_types": _STRS, "penalty_title_keywords": _STRS,
              "penalty_unless_title_keywords": _STRS},

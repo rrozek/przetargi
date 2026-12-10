@@ -1,5 +1,5 @@
 """Decision cards for open contract notices (docs/architecture.md § cards.json): `Num`, `is_open`, selection + quota, card build,
-decision rule, `cards.json`, `cards.md`, `changes.md`. Money on a card comes from parsing or arithmetic, never the LLM."""
+decision rule, `cards.json`, `cards.md`, `changes.md`. Money on a card comes from parsing or arithmetic, never the agent."""
 
 import datetime as dt
 import json
@@ -9,13 +9,13 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from przetargi import db, llm as llm_mod, profile as prof, report
+from przetargi import db, profile as prof, report
 
 MAX_CONDITIONS = 500  # chars of conditions text on a card
 MAX_UPDATE = 2000  # chars of one update notice's change text on a card
 OUT_RANKED = "poza limitem kart"
 DUPLICATE = "duplikat ogłoszenia"
-NO_LLM = "brak: brak odpowiedzi LLM"
+NO_ANSWER = "brak: brak oceny agenta"
 DECISIONS = ("go", "rozwaz", "do_oceny", "no_go")  # also the final card order
 
 
@@ -133,7 +133,7 @@ def select(conn, profile, now):
     return selected, reasons
 
 
-# --- LLM (judgement only; no money field) ---
+# --- agent judgement (no money field): the brief `prompt` and the answer's `SCHEMA` ---
 
 SCHEMA = {"type": "object", "additionalProperties": False,
           "required": ["fit", "fit_why", "interest", "interest_why", "scope", "hours_low", "hours_high", "hours_assumptions", "nonprice_advice", "risks",
@@ -308,8 +308,10 @@ def metrics_from_history(est, comp, src_est, cap, n_parts=1):
     return off, band, warn
 
 
-def build(conn, n, pool, profile, llm, now):
-    """One card dict: deterministic fields first, then one LLM call for judgement; the LLM never sets money."""
+def build(conn, n, pool, profile, answer, now):
+    """One card dict: deterministic fields first, then the agent's judgement, which never sets money. `answer` is the
+    stored assessment (`answer`: a dict valid against SCHEMA, `client`: the agent's id, `at`: when it was given) or
+    None (the card waits for one: do_oceny)."""
     b, lim = n["bzp_number"], profile["limits"]
     cap = lim["max_contract_pln"]
     parts = [{"part": x["part_no"], "above_cap": not _in_cap(x, cap),
@@ -364,29 +366,21 @@ def build(conn, n, pool, profile, llm, now):
                   "keyword": (kws + [w for w in title_words if w not in kws])[:2]},
     }
     m = card["metrics"]
-    hits = llm.cache_hits
-    try:
-        a = llm.ask(prompt(n, profile, card, comp), SCHEMA)
-        card["llm_status"] = "cached" if llm.cache_hits > hits else "ok"
-    except llm_mod.CapReached:
-        a, card["llm_status"] = None, "skipped:cap"
-    except llm_mod.LlmUnavailable:
-        a, card["llm_status"] = None, "skipped:breaker"
-    except llm_mod.LlmError as e:
-        a, card["llm_status"] = None, f"error:{e}"
-    if a is None:
-        m |= {k: Num(None, u, NO_LLM, True) for k, u in (("fit", "0-10"), ("interest", "0-10"), ("hours", "h"), ("cost", "PLN"), ("margin_pct", "%"))}
+    card["judgement"] = "awaiting_agent" if answer is None else "agent"
+    if answer is None:
+        m |= {k: Num(None, u, NO_ANSWER, True) for k, u in (("fit", "0-10"), ("interest", "0-10"), ("hours", "h"), ("cost", "PLN"), ("margin_pct", "%"))}
         card["decision"] = decide(m, lim, warn=warn)
         return card, None
-    src = f"szacunek LLM (claude -p {llm_mod.MODEL}, {now:%Y-%m-%d})"
+    a = answer["answer"]
+    src = f"szacunek agenta ({answer['client']}, {answer['at']:%Y-%m-%d})"
     lo, hi = sorted((a["hours_low"], a["hours_high"]))
     m["fit"] = Num(a["fit"], "0-10", src, True)
     m["interest"] = Num(a["interest"], "0-10", f"{src}; {a['interest_why']}", True)
     m["hours"] = Num([lo, hi], "h", f"{src}; założenia: {a['hours_assumptions']}", True)
     cost = (lo + hi) / 2 * lim["rate_pln_h"]
-    m["cost"] = Num(round(cost, 2), "PLN", f"średnia godzin z szacunku LLM × {lim['rate_pln_h']} zł/h", True)
+    m["cost"] = Num(round(cost, 2), "PLN", f"średnia godzin z szacunku agenta × {lim['rate_pln_h']} zł/h", True)
     est = m["estimate"].value  # the notice's own netto estimate; a history band is brutto and not this contract's price
-    m["margin_pct"] = Num(round((est - cost) / est * 100, 1), "%", "(szacunek zamawiającego − koszt z godzin LLM) / szacunek", True) if est \
+    m["margin_pct"] = Num(round((est - cost) / est * 100, 1), "%", "(szacunek zamawiającego − koszt z godzin agenta) / szacunek", True) if est \
         else Num(None, "%", "brak: brak szacunku w ogłoszeniu", True)
     ref = a["references_fit"]
     card |= {"scope": a["scope"][:3], "nonprice_advice": a["nonprice_advice"],
@@ -394,19 +388,19 @@ def build(conn, n, pool, profile, llm, now):
                                     + (f" (warunek: „{ref['quote']}”)" if ref["quote"] else "")]}
     card["decision"] = decide(m, lim, ref, a["fit_why"], warn)
     lic = a["requires_license"]
-    return card, (f"uprawnienia (LLM): {lic['quote'] or 'bez cytatu'}" if lic["value"] else None)
+    return card, (f"uprawnienia (agent): {lic['quote'] or 'bez cytatu'}" if lic["value"] else None)
 
 
 def decide(m, lim, ref=None, fit_why=None, warn=()):
     """architecture.md § Decision (a soft item never blocks: worth a cheap try): no_go only for a hard blocker (none
-    left: a missing reference is soft); do_oceny without an LLM
+    left: a missing reference is soft); do_oceny without an agent
     answer; rozwaz for a soft item (`warn`: deterministic ones from build); else go. Licence, „every part above the cap” and
     < min_days_left exclude the notice before this."""
     soft = list(warn)
     if m["fit"].value is None:
-        return {"value": "do_oceny", "reasons": ["brak oceny LLM"] + soft}
+        return {"value": "do_oceny", "reasons": ["brak oceny agenta"] + soft}
     if ref["value"] == "nie":  # a missing reference is worth a cheap try (art. 118, consortium), not a no_go
-        soft.append(f"brak pasującej referencji (LLM): {ref['why']}"
+        soft.append(f"brak pasującej referencji (agent): {ref['why']}"
                     + (f" — „{ref['quote']}”" if ref["quote"] else " — bez cytatu")
                     + "; opcje: doświadczenie innej firmy, która wykona tę część (art. 118 Pzp), albo konsorcjum")
     if m["fit"].value < 6:
@@ -419,25 +413,27 @@ def decide(m, lim, ref=None, fit_why=None, warn=()):
     return {"value": "rozwaz" if soft else "go", "reasons": soft + [f"dopasowanie: {fit_why}"]}
 
 
-def make(conn, profile, llm, now, run_id):
-    """(cards.json document, {bzp_number: reason} of every open CN without a card) for this run."""
+def make(conn, profile, answers, now, run_id):
+    """(cards.json document, {bzp_number: reason} of every open CN without a card) for this run; `answers` maps a
+    bzp_number to its stored assessment (see `build`), a CN without one gets a card awaiting the agent."""
     selected, reasons = select(conn, profile, now)
     cards = []
     for pool, n in selected:
-        card, excluded = build(conn, n, pool, profile, llm, now)
+        card, excluded = build(conn, n, pool, profile, answers.get(n["bzp_number"]), now)
         if excluded:
             reasons[n["bzp_number"]] = excluded
         else:
             cards.append(card)
     # fit + interest first, go/rozwaz only a label (a dull go card helps less than an interesting
-    # rozwaz, which is still worth a cheap try); cards without an LLM answer last; stable: rank
+    # rozwaz, which is still worth a cheap try); cards without an agent answer last; stable: rank
     cards.sort(key=lambda c: (c["decision"]["value"] == "do_oceny",
                               -((c["metrics"]["fit"].value or 0) + (c["metrics"]["interest"].value or 0))))
     for i, c in enumerate(cards, 1):
         c["rank"] = i
-    return {"schema": 1, "run_id": run_id, "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+    assessed = sum(c["judgement"] == "agent" for c in cards)
+    return {"schema": 2, "run_id": run_id, "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
             "data_as_of": db.iso(conn.execute("SELECT max(published_at) FROM notice").fetchone()[0]),
-            "llm": {"calls": llm.calls, "cache_hits": llm.cache_hits, "errors": llm.errors, "cap": llm.cap},
+            "judgements": {"assessed": assessed, "awaiting": len(cards) - assessed},
             "excluded_counts": dict(Counter(reasons.values()).most_common()), "cards": cards}, reasons
 
 
@@ -495,12 +491,12 @@ LABELS = [("days_left", "dni do terminu"), ("estimate", "szacunek zamawiającego
 
 def cards_md(doc, reasons, titles):
     md = [f"# Karty przetargów — {doc['run_id']}", "",
-          f"Dane z BZP do {doc['data_as_of'][:16]}; LLM: {doc['llm']['calls']} wywołań (limit {doc['llm']['cap']}), "
-          f"{doc['llm']['cache_hits']} z pamięci, {doc['llm']['errors']} błędów. Wartości oznaczone „szacunek” są "
-          "szacunkami (LLM albo wyliczenie z historii), pozostałe liczby pochodzą z ogłoszenia.", "",
+          f"Dane z BZP do {doc['data_as_of'][:16]}; ocenione przez agenta: {doc['judgements']['assessed']}, "
+          f"czeka na ocenę: {doc['judgements']['awaiting']}. Wartości oznaczone „szacunek” są "
+          "szacunkami (agent albo wyliczenie z historii), pozostałe liczby pochodzą z ogłoszenia.", "",
           "Decyzja: **go** — startuj; **rozwaz** — bez twardej przeszkody, ale coś wymaga sprawdzenia (powody na karcie); "
-          "**do_oceny** — brak oceny LLM (brak pasującej referencji to **rozwaz**: art. 118 Pzp albo konsorcjum). "
-          "Kolejność: według sumy dopasowania i ciekawości (go i rozwaz razem), karty bez oceny LLM na końcu.", ""]
+          "**do_oceny** — brak oceny agenta (brak pasującej referencji to **rozwaz**: art. 118 Pzp albo konsorcjum). "
+          "Kolejność: według sumy dopasowania i ciekawości (go i rozwaz razem), karty bez oceny agenta na końcu.", ""]
     for c in doc["cards"]:
         cond = {"pointer_only": "warunki: w SWZ, niezweryfikowane", "none": "warunki: brak"}.get(c["conditions"]["status"])
         md += [f"## {c['rank']}. {c['title']}", "",
@@ -521,7 +517,7 @@ def cards_md(doc, reasons, titles):
         md += [f"- {cond}" if cond else f"- warunki: {c['conditions']['text']}"]
         md += [f"- zakres: {s}" for s in c["scope"]] + [f"- jak punktować „{a['criterion']}”: {a['how']}" for a in
                                                         c["nonprice_advice"]]
-        md += [f"- ryzyko: {r}" for r in c["risks"]] + [f"- LLM: {c['llm_status']}", ""]
+        md += [f"- ryzyko: {r}" for r in c["risks"]] + [f"- osąd: {c['judgement']}", ""]
     md += ["## Co odpadło", "", "Otwarte ogłoszenia bez karty, według powodu (z przykładami).", "",
            "| powód | n | przykłady |", "|---|---|---|"]
     ex = {}

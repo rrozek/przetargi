@@ -95,7 +95,7 @@ uv run pytest -q
 say "Gotowe."
 if [[ -f profile.toml ]]; then
   uv run przetargi check || true
-  echo "Dalej: uv run --env-file .env przetargi run   (albo: claude, a w nim „zrób przebieg”)"
+  echo "Dalej: uv run --env-file .env przetargi report   (albo: claude, a w nim „zrób przebieg”)"
 else
   cat <<'EOF'
 Dalej:
