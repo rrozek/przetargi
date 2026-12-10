@@ -1,0 +1,162 @@
+"""platforms.http.Http (ADR 0002 D8, D11, R7, D2 walls): on a scripted transport and a clock that moves only when the
+client sleeps, so every gap is exact."""
+
+import httpx
+import pytest
+
+from przetargi.platforms import Unsupported
+from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, Transient, allowed, robots
+
+DOMAINS = ("logintrade.net", "eb2b.com.pl", "opennexus.com")
+
+
+def client(answer, deadline=float("inf")):
+    """Http whose transport answers `answer(request)`; returns (http, log of (time, url))."""
+    now, log = [0.0], []
+
+    def handler(request):
+        log.append((now[0], str(request.url)))
+        return answer(request)
+    http = Http(DOMAINS, deadline=deadline, transport=httpx.MockTransport(handler), clock=lambda: now[0],
+                sleep=lambda s: now.__setitem__(0, now[0] + s))
+    return http, log
+
+
+def no_robots(request, then=lambda r: httpx.Response(200, text="ok")):
+    return httpx.Response(404) if request.url.path == "/robots.txt" else then(request)
+
+
+def test_subdomains_share_gap_and_retry_after():
+    # D8: two buyer subdomains of one platform share one clock; a 429's Retry-After pushes the next request back
+    hits = []
+
+    def answer(r):
+        if r.url.path == "/robots.txt":
+            return httpx.Response(404)
+        hits.append(r.url.path)
+        return httpx.Response(429, headers={"retry-after": "30"}) if hits == ["/a"] else httpx.Response(200)
+    http, log = client(answer)
+    http.get("https://a.logintrade.net/a")
+    http.get("https://b.logintrade.net/b")
+    times = [t for t, _ in log]
+    assert all(b - a >= GAP_S for a, b in zip(times, times[1:]))
+    retry = [t for t, u in log if u.endswith("/a")]
+    assert retry[1] - retry[0] >= 30
+
+
+def test_robots_disallow_raises_before_request_and_crawl_delay_sets_gap():
+    # D11: a disallowed URL is never requested; Crawl-delay widens the domain's gap
+    def answer(r):
+        if r.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nCrawl-delay: 900\nDisallow: /DocumentService\n")
+        return httpx.Response(200)
+    http, log = client(answer)
+    with pytest.raises(Disallowed):
+        http.get("https://x.logintrade.net/DocumentService,getAttachmentUnlogged,abc.html")
+    assert [u for _, u in log] == ["https://x.logintrade.net/robots.txt"]
+    http.get("https://x.logintrade.net/rejestracja/ustawowe.html")
+    assert log[-1][0] - log[0][0] >= 900
+
+
+def test_foreign_host_and_redirect_refused():
+    # R7: a buyer-written platform_url or a redirect cannot reach a host outside the adapters' domains, nor plain http
+    http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(302, headers={"location": "https://169.254.169.254/"})))
+    with pytest.raises(OffDomain):
+        http.get("https://a.eb2b.com.pl/x")
+    with pytest.raises(OffDomain):
+        http.get("http://a.eb2b.com.pl/x")
+    with pytest.raises(OffDomain):
+        http.get("https://eb2b.com.pl.evil.example/x")
+    assert not any("169.254" in u or "evil" in u for _, u in log)
+
+
+def test_cookie_kept_across_redirect_hops():
+    # the anonymous SSO bounce sets a session cookie the next hop must carry
+    def answer(r):
+        if r.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if r.url.path == "/start":
+            return httpx.Response(302, headers={"location": "https://accounts.opennexus.com/back",
+                                                "set-cookie": "S=1; Path=/; Domain=eb2b.com.pl"})
+        if r.url.path == "/back":
+            return httpx.Response(302, headers={"location": "https://a.eb2b.com.pl/end"})
+        return httpx.Response(200, text=r.headers.get("cookie", ""))
+    http, _ = client(answer)
+    assert http.get("https://a.eb2b.com.pl/start").text == "S=1"
+
+
+@pytest.mark.parametrize("final", [
+    httpx.Response(401),
+    httpx.Response(200, headers={"content-type": "text/html"}, text='<div class="g-recaptcha"></div>'),
+])
+def test_walls_are_unsupported(final):
+    # D2: a login or CAPTCHA on the final answer ends the tender, it is never worked around
+    http, _ = client(lambda r: no_robots(r, lambda r: final))
+    with pytest.raises(Unsupported) as e:
+        http.get("https://a.eb2b.com.pl/x")
+    assert e.value.reason in ("login", "captcha")
+
+
+def test_redirect_to_login_page_is_login():
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(302, headers={"location": "/app/login/"})
+                                         if r.url.path == "/x" else httpx.Response(200)))
+    with pytest.raises(Unsupported) as e:
+        http.get("https://a.eb2b.com.pl/x")
+    assert e.value.reason == "login"
+
+
+def test_deadline_defers_without_request():
+    http, log = client(no_robots, deadline=1.0)  # robots.txt at 0 s, the page's slot at 2 s: past the deadline
+    with pytest.raises(Deferred):
+        http.get("https://a.eb2b.com.pl/x")
+    assert [u for _, u in log] == ["https://a.eb2b.com.pl/robots.txt"]
+
+
+def test_transient_after_attempts_and_4xx_returned():
+    http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(503) if r.url.path == "/down"
+                                           else httpx.Response(403)))
+    assert http.get("https://a.eb2b.com.pl/refused").status_code == 403
+    with pytest.raises(Transient):
+        http.get("https://a.eb2b.com.pl/down")
+    assert sum(u.endswith("/down") for _, u in log) == 4
+    assert sum(u.endswith("/refused") for _, u in log) == 1
+
+
+def test_download_streams_to_file(tmp_path):
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(200, content=b"%PDF-1.7 x")))
+    assert http.download("https://a.eb2b.com.pl/f", tmp_path / "f.pdf") == 10
+    assert (tmp_path / "f.pdf").read_bytes() == b"%PDF-1.7 x"
+    assert list(tmp_path.iterdir()) == [tmp_path / "f.pdf"]
+
+
+PZ_ROBOTS = "User-agent: *\nCrawl-delay: 900\nAllow: /\nDisallow: /file/get_new/*\n\nUser-agent: AhrefsBot\nDisallow: /\n"
+
+
+@pytest.mark.parametrize("path, ok", [
+    ("/file/get_new/abc.pdf", False),  # longest match wins over the earlier `Allow: /` (urllib's first match did not)
+    ("/transakcja/1408541", True),
+    ("/DocumentService,getAttachmentUnlogged,x.html", True),
+])
+def test_robots_longest_match_and_wildcards(path, ok):
+    rules, delay = robots(PZ_ROBOTS)
+    assert allowed(rules, path) is ok and delay == 900
+
+
+def test_robots_own_group_end_anchor_and_empty_disallow():
+    rules, delay = robots("User-agent: przetargi\nDisallow: /*.pdf$\n\nUser-agent: *\nDisallow: /\n")
+    assert (allowed(rules, "/a.pdf"), allowed(rules, "/a.pdf?x=1"), allowed(rules, "/b"), delay) == (False, True, True, 0)
+    assert allowed(robots("User-agent: *\nDisallow:\n")[0], "/anything")
+
+
+def test_invisible_recaptcha_is_not_a_wall():
+    page = '<div class="g-recaptcha" data-size="invisible" data-sitekey="k"></div><table id="allAttachmentsTable">'
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(200, headers={"content-type": "text/html"}, text=page)))
+    assert "allAttachmentsTable" in http.get("https://a.eb2b.com.pl/x").text
+
+
+def test_gzip_answer_decoded_once():
+    # eb2b compresses every answer; the rebuilt response must not decode the body a second time
+    import gzip
+    body = gzip.compress(b'{"data": []}')
+    http, _ = client(lambda r: httpx.Response(200, headers={"content-encoding": "gzip"}, content=body))
+    assert http.get("https://a.eb2b.com.pl/x").json() == {"data": []}

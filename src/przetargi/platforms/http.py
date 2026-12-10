@@ -1,0 +1,193 @@
+"""The platform network boundary (ADR 0002): GET only, no credentials, one anonymous cookie jar per run.
+Every request and redirect hop is https on a host under `domains` (R7); robots.txt is read per host before the first
+request to it and a disallowed URL is never requested (D11); one request at a time, at least GAP_S (or the host's
+Crawl-delay) between request starts per politeness domain (D8); 429/5xx/timeouts retried with backoff, every other
+status returned to the adapter; a wait past the run's deadline raises Deferred instead of waiting."""
+
+import os
+import re
+import time
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit, urlunsplit
+
+import httpx
+
+from przetargi import fetch
+from przetargi.platforms import Unsupported, host_in
+
+GAP_S = 2.0
+ATTEMPTS = 4
+RETRY_AFTER_CAP_S = 120
+TIMEOUT_S = 60
+MAX_PAGE = 8 * 2**20  # bytes of a listing page or JSON answer
+MAX_FILE = 200 * 2**20  # bytes of one downloaded document
+MAX_HOPS = 5
+UA = "przetargi/0.1 (dokumenty publicznych przetargow; " + os.environ.get("BASE_URL", "bez adresu") + ")"
+LOGIN_PATH = re.compile(r"/(login|logowanie|signin|sign-in)\b", re.I)
+CAPTCHA = (b"h-captcha", b"cf-turnstile", b"cf-challenge")
+# a visible reCAPTCHA widget; an invisible one (data-size="invisible") guards a form, not the page [recon]
+RECAPTCHA = re.compile(rb"<[^>]*\bclass=[\"'][^\"']*\bg-recaptcha\b[^>]*>", re.I)
+AGENT = "przetargi"  # our product token in robots.txt groups
+
+
+def robots(text):
+    """RFC 9309: the rules [(allow, pattern)] and Crawl-delay of the group naming our product token, else of `*`."""
+    groups, agents, in_rules = [], [], False
+    for line in text.splitlines():
+        key, _, value = line.split("#", 1)[0].partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if key == "user-agent":
+            if in_rules or not groups:
+                groups.append(([], [], [0.0]))
+                in_rules = False
+            groups[-1][0].append(value.lower())
+        elif key in ("allow", "disallow") and groups:
+            in_rules = True
+            if value:  # an empty Disallow allows everything
+                groups[-1][1].append((key == "allow", value))
+        elif key == "crawl-delay" and groups:
+            in_rules = True
+            try:
+                groups[-1][2][0] = float(value)
+            except ValueError:
+                pass
+    for token in (AGENT, "*"):
+        mine = [g for g in groups if token in g[0]]
+        if mine:
+            return [r for g in mine for r in g[1]], max(g[2][0] for g in mine)
+    return [], 0.0
+
+
+def allowed(rules, path):
+    """The longest matching rule wins, Allow on a tie; `*` matches any run, a final `$` the end (RFC 9309 2.2.2)."""
+    best = None
+    for allow, pattern in rules:
+        rx = "".join(".*" if c == "*" else re.escape(c) for c in pattern.rstrip("$")) + ("$" if pattern.endswith("$") else "")
+        if re.match(rx, path) and (best is None or (len(pattern), allow) > best):
+            best = (len(pattern), allow)
+    return best is None or best[1]
+
+
+class Transient(Exception):
+    """Retries exhausted (429, 5xx, timeout, connection): try the tender again on a later run."""
+
+
+class Deferred(Exception):
+    """The run's deadline would pass before the domain's next request slot: nothing was sent."""
+
+
+class Disallowed(Exception):
+    """robots.txt disallows the URL for our user agent: nothing was sent."""
+
+
+class TooLarge(Exception):
+    """A page or document over its byte limit: the rest is not read."""
+
+
+class OffDomain(Exception):
+    """A URL or redirect hop outside the allowed domains, or not https (R7)."""
+
+
+class Http:
+    def __init__(self, domains, *, deadline=float("inf"), transport=None, clock=time.monotonic, sleep=time.sleep):
+        self.domains, self.deadline, self.clock, self.sleep = tuple(domains), deadline, clock, sleep
+        self.client = httpx.Client(transport=transport, follow_redirects=False, timeout=TIMEOUT_S,
+                                   headers={"User-Agent": UA})
+        self.gap, self.last, self.robots = {}, {}, {}  # domain -> s; domain -> last start; host -> parser|None
+        self.requests = 0
+
+    def get(self, url, params=None):
+        """The final response after redirects (body read, ≤ MAX_PAGE). Raises Unsupported on a login or CAPTCHA wall."""
+        r = self._follow(url, params, None, MAX_PAGE)
+        if r.status_code == 401 or "www-authenticate" in r.headers or LOGIN_PATH.search(r.url.path):
+            raise Unsupported("login", str(r.url))
+        if "html" in r.headers.get("content-type", "") and (
+                any(m in r.content for m in CAPTCHA) or
+                any(b"invisible" not in m for m in RECAPTCHA.findall(r.content))):
+            raise Unsupported("captcha", str(r.url))
+        return r
+
+    def download(self, url, dest: Path) -> int:
+        """Stream the document to `dest` (written .tmp, renamed when complete); bytes written. A non-200 raises."""
+        dest = Path(dest)
+        tmp = dest.with_name(dest.name + ".tmp")
+        try:
+            with open(tmp, "wb") as f:
+                r = self._follow(url, None, f, MAX_FILE)
+            if r.status_code != 200:
+                raise Transient(f"HTTP {r.status_code} for {url}") if r.status_code >= 500 else \
+                    Unsupported("not_found", f"HTTP {r.status_code} for {url}")
+            os.replace(tmp, dest)
+            return dest.stat().st_size
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def _domain(self, url):
+        u = urlsplit(url)
+        d = host_in(u.hostname or "", self.domains)
+        if u.scheme != "https" or d is None:
+            raise OffDomain(url)
+        return d
+
+    def _allowed(self, url):
+        host = urlsplit(url).hostname
+        if host not in self.robots:
+            r = self._send(urlunsplit(("https", host, "/robots.txt", "", "")), None, None, MAX_PAGE)
+            if r.status_code >= 500:
+                raise Transient(f"robots.txt of {host}: HTTP {r.status_code}")
+            rules, delay = robots(r.text) if r.status_code == 200 else ([], 0.0)  # 4xx: no rules (RFC 9309 2.3.1.3)
+            d = self._domain(url)
+            self.gap[d] = max(self.gap.get(d, GAP_S), delay)
+            self.robots[host] = rules
+        u = urlsplit(url)
+        if not allowed(self.robots[host], u.path + ("?" + u.query if u.query else "")):
+            raise Disallowed(url)
+
+    def _follow(self, url, params, sink, cap):
+        for _ in range(MAX_HOPS + 1):
+            self._domain(url)
+            self._allowed(url)
+            r = self._send(url, params, sink, cap)
+            if not r.is_redirect:
+                return r
+            url, params = urljoin(str(r.url), r.headers["location"]), None
+        raise Transient(f"more than {MAX_HOPS} redirects from {url}")
+
+    def _send(self, url, params, sink, cap):
+        d = self._domain(url)
+        for attempt in range(ATTEMPTS):
+            wait = max(0.0, self.last.get(d, -1e18) + self.gap.get(d, GAP_S) - self.clock())
+            if self.clock() + wait > self.deadline:
+                raise Deferred(d)
+            self.sleep(wait)
+            self.last[d] = self.clock()
+            self.requests += 1
+            retry_after = ""
+            try:
+                r = self._one(url, params, sink, cap)
+                if r.status_code != 429 and r.status_code < 500:
+                    return r
+                retry_after = r.headers.get("retry-after", "")
+                code = r.status_code
+            except httpx.TransportError as e:  # timeouts, connection errors
+                code = type(e).__name__
+            if attempt == ATTEMPTS - 1:
+                raise Transient(f"{code} for {url} after {ATTEMPTS} attempts")
+            ra = min(int(retry_after), RETRY_AFTER_CAP_S) if retry_after.strip().isdigit() else ""
+            self.last[d] = self.clock() + fetch.backoff(attempt, str(ra), base=GAP_S, cap=RETRY_AFTER_CAP_S)
+
+    def _one(self, url, params, sink, cap):
+        with self.client.stream("GET", url, params=params) as r:
+            n, chunks = 0, []
+            for b in r.iter_bytes():
+                n += len(b)
+                if n > cap:
+                    raise TooLarge(f"over {cap} bytes: {url}")
+                if sink is not None and r.status_code == 200:
+                    sink.write(b)
+                else:
+                    chunks.append(b)
+        # the body is decoded already: without these headers httpx would decode it a second time
+        headers = [(k, v) for k, v in r.headers.multi_items()
+                   if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")]
+        return httpx.Response(r.status_code, headers=headers, content=b"".join(chunks), request=r.request)
