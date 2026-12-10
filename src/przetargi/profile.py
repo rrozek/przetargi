@@ -1,4 +1,4 @@
-"""The one reader of profile.toml and data/feedback.jsonl: effective profile, keep-set, screening (docs/architecture.md)."""
+"""The one reader of profile.toml and data/feedback.jsonl: effective profile, screening (docs/architecture.md)."""
 
 import json
 import re
@@ -128,11 +128,6 @@ def matches(n, pool):
     text = (n.get("title") or "").lower()
     return ([f"cpv:{p}" for p in pool["cpv"] if any(c.startswith(p) for c in cpvs)]
             + [f"kw:{k}" for k in pool["keywords"] if _stem(k).search(text)])
-
-
-def keeps(meta, profile):
-    """Ingest parses htmlBody only for these: any pool CPV or keyword hit on the JSON metadata."""
-    return any(matches(meta, profile["pools"][p]) for p in POOLS)
 
 
 def screen(n, profile):

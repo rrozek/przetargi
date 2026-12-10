@@ -72,7 +72,7 @@ hits is either fixed or kept on purpose.
 ## 5. Pierwszy przebieg
 
 When the fetch has finished (or the store was copied): `uv run przetargi run --offline`. The first `ingest` reads
-every page (minutes); the cards call `claude -p` up to `max_llm_calls` times on the person's subscription. Summarise
+every page (about 40 minutes for the full 2021– store, once); the cards call `claude -p` up to `max_llm_calls` times on the person's subscription. Summarise
 `out/<run_id>/cards.md`: the top cards, decision, and why. Ask which cards are on target; record verdicts as in
 `tools/pull_feedback.md`, or publish the phone review page (CLAUDE.md, „Przebieg”).
 

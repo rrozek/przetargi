@@ -17,7 +17,7 @@ def main(argv=None):
     p.add_argument("--llm-cap", type=int, help="cards: real LLM calls this run (default profile max_llm_calls)")
     p.add_argument("--offline", action="store_true", help="run: skip fetch, use the raw store as it is")
     args = p.parse_args(argv)
-    if args.command != "fetch":  # a broken profile fails before hours of fetching or any LLM call
+    if args.command in ("check", "report", "cards", "run"):  # a broken profile fails before hours of fetching or any LLM call
         from przetargi import profile
 
         try:
@@ -77,10 +77,10 @@ def _fetch(args):
 def _ingest(args):
     import time
 
-    from przetargi import db, fetch, profile
+    from przetargi import db, fetch
 
     t0, conn = time.monotonic(), db.connect()
-    stats = db.ingest(conn, args.root or fetch.ROOT, profile.load(), args.rebuild)
+    stats = db.ingest(conn, args.root or fetch.ROOT, args.rebuild)
     print(f"ingest: {stats['files']} pages read, {stats['skipped']} undecodable pages skipped (non-done days), "
           f"records {stats['rows']}, {time.monotonic() - t0:.0f} s")
     for t, n, parsed, foreign in conn.execute("SELECT notice_type, count(*), sum(parsed), sum(non_pln) FROM notice "

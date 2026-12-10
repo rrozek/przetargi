@@ -12,8 +12,8 @@ and notice formats: `docs/data-sources.md`.
    in the store, else 2021-01-01.
 2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
    Konkurencyjności is not fetched yet.
-3. **Parse once at ingest, deterministically.** Metadata from JSON for every notice; `htmlBody` parsed only for notices the
-   profile keeps (pool CPV prefix or keyword). Numbers never come from the LLM: every number on a card has a source.
+3. **Parse once at ingest, deterministically.** Every notice is parsed (JSON metadata and `htmlBody`), whatever the
+   profile; ingest reads no profile. Numbers never come from the LLM: every number on a card has a source.
 4. **Report** = CPV4 × province and CPV4 × buyer, with n, offers, winner-is-lowest rate by price-weight bucket,
    winning/estimate with its own n, criteria weights; n<5 suppressed. Opens with „Wnioski”: one computed sentence per
    topic (offers, cheapest wins, winning/estimate, declared criteria, 5 least-contested niches n≥10, top-winner share) for
@@ -48,9 +48,9 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
-| `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN and result parsers, PL money (deadline from JSON, already UTC) | 260 |
-| `profile.py` | load `profile.toml`, fold feedback, `keeps(meta)`, `screen(notice) → (pool, excluded_reason)` | 120 |
-| `db.py` | schema, `ingest(raw_root, profile)`, views `result_lot` | 150 |
+| `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
+| `profile.py` | load `profile.toml`, fold feedback, `screen(notice) → (pool, excluded_reason)` | 120 |
+| `db.py` | schema, `ingest(raw_root, rebuild_all)`, views `result_lot` | 150 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
 | `llm.py` | `ask(prompt, schema) → dict` — the one swappable call; cap, cache, breaker | 60 |
 | `cards.py` | `Num`, `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
@@ -64,16 +64,16 @@ Where every variation lives: notice type → `bzp.py` parsers only (shared code 
 
 ```
 ingested(path TEXT PK, rows INT, day_done INT)        -- page file already ingested; done-day files never re-read
-meta(key TEXT PK, value TEXT)                         -- 'keep_hash' = hash of every pool key but share; mismatch → full re-parse
 notice(bzp_number TEXT PK,                            -- '2026/BZP 00388815'; latest publishedAt wins on conflict
   notice_type TEXT NOT NULL CHECK(notice_type IN ('ContractNotice','TenderResultNotice','NoticeUpdateNotice')),
   tender_id TEXT NOT NULL,                            -- 'ocds-148610-…' JOIN KEY CN↔result↔update (DS §1)
   object_id TEXT NOT NULL, published_at TEXT NOT NULL,
-  deadline_utc TEXT,                                  -- CN JSON submittingOffersDate (current at fetch time); never HTML 8.1
+  deadline_utc TEXT,                                  -- CN: JSON submittingOffersDate (current at fetch time), never HTML 8.1;
+                                                      -- update: its 8.1 change row „Po zmianie” (Warsaw → UTC), else NULL
   order_type TEXT, main_cpv TEXT, cpvs TEXT,          -- 8-digit codes, space-joined, main first
   buyer_name TEXT, buyer_id TEXT, province TEXT, title TEXT,
-  parsed INT NOT NULL DEFAULT 0,                      -- 1 when htmlBody parsed (profile keeps it)
-  platform_url TEXT, description TEXT, conditions_text TEXT,
+  parsed INT NOT NULL DEFAULT 0,                      -- 1 when htmlBody parsed (every ingested notice)
+  platform_url TEXT, description TEXT, conditions_text TEXT,  -- update: description = its change rows, joined
   conditions_status TEXT CHECK(conditions_status IN ('stated','pointer_only','none')),
   wadium_required INT, wadium_text TEXT, wadium_pln REAL, page_path TEXT NOT NULL,
   duration_days INT)                                  -- CN 4.2.10 „N dni|N miesiące|do D|od D do D” (month = 30 d; „do D”
@@ -230,7 +230,8 @@ same path. The run never aborts because of the LLM. Swap point: `llm.ask(prompt,
 
 - **TED absent**: revisit if the contract cap rises above EU thresholds.
 - **Deadline extensions after a day is `.done`** are invisible (the contract notice JSON is as of fetch); update notices
-  are stored but not parsed, so an extended tender can be missed, never carded while closed.
+  are parsed (their 8.1 deadline is stored) but `is_open` reads only the CN yet, so an extended tender can be missed,
+  never carded while closed.
 - **Conditions often live only in the SWZ** on the buyer's platform, which is not fetched; the card says „warunki tylko
   w SWZ” and the person's exclude chips are the backstop.
 - **Estimates are rare in open notices**, so price bands mostly come from the spread of winning prices and are wide; the

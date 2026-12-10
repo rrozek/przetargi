@@ -42,7 +42,7 @@ You prepare and submit every offer yourself.
 
 ```
 BZP API ──fetch──▶ data/raw/bzp (verbatim pages, newest day first, resumable)
-                        │ ingest (keeps what your profile's pools match; parses CPV, estimates, criteria, results)
+                        │ ingest (parses every notice: CPV, estimates, criteria, results, deadline changes)
                         ▼
                   data/przetargi.db (SQLite, rebuildable)
                    │                    │
@@ -115,7 +115,7 @@ Single steps: `fetch [--since 2024-12-01]` (the date is remembered for later run
 - `[company]`: `executor` (who works and how; the LLM estimates hours for exactly this), `competences`, `interests`,
   `references`, in your own words.
 
-After a change to pools or keywords, the next `ingest` re-reads every stored page (minutes); check keywords first with
+A change to pools or keywords needs no new `ingest` (every notice is parsed); check keywords with
 `uv run python tools/preview_pools.py --days 90` (seconds).
 
 ## Sharing your setup
@@ -132,7 +132,7 @@ one-commit copy of the repo that contains them.
   the card then says „warunki tylko w SWZ”, not „no conditions”.
 - Open notices rarely state the buyer's estimate, so price bands mostly come from the spread of past winning prices and
   are wide; every card shows n and the source of each number.
-- Deadline extensions published after a day was fetched are not seen yet (update notices are stored, not parsed).
+- Deadline extensions published after a day was fetched are not seen yet (update notices are parsed, but cards read only the contract notice's deadline yet).
 - Automated `claude -p` runs on your subscription: check that your plan's terms allow it. `src/przetargi/llm.py` is the
   one place to swap in another provider.
 

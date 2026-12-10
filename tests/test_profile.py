@@ -78,12 +78,6 @@ def test_keyword_outside_pool_cpvs_goes_to_explore_multiword_stem(prof):
     assert profile.matches(n, prof["pools"]["explore"]) == ["kw:mebl na wymiar"]
 
 
-def test_keeps_pool_cpv_or_keyword(prof):
-    assert profile.keeps({"main_cpv": "48000000-8", "cpvs": "48000000-8", "title": "x"}, prof)
-    assert profile.keeps({"cpvs": "", "title": "Modernizacja systemu informatycznego"}, prof)
-    assert not profile.keeps({"cpvs": "71320000-7", "title": "Projekt budowlany"}, prof)
-
-
 def test_feedback_last_verdict_per_card_wins(tmp_path, prof):  # I10; hiding is test_cards::bad_verdict_hides_…
     a, b = "bzp:2026/BZP 00517340", "bzp:2026/BZP 00000001"
     p = profile.fold_feedback(prof, fb(tmp_path, verdict(a, "good"), verdict(b, "bad"), verdict(a, "bad"),

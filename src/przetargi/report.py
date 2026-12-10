@@ -391,12 +391,11 @@ def _legend(rows, cap):
 
 def _coverage(conn, rows):
     md = ["## Zakres danych", "",
-          "Tabela mówi, jakie ogłoszenia są w bazie i z jakiego okresu; statystyki ofert i cen liczymy tylko dla "
-          "ogłoszeń pasujących do profilu, bo tylko te są czytane w całości.", "",
-          "| typ ogłoszenia | od | do | ogłoszeń | przeczytanych w całości |", "|---|---|---|---|---|"]
-    for t, lo, hi, n, parsed in conn.execute("SELECT notice_type, min(published_at), max(published_at), count(*), "
-                                             "sum(parsed) FROM notice GROUP BY 1 ORDER BY 1"):
-        md.append(f"| {t} | {lo[:10]} | {hi[:10]} | {n} | {parsed} |")
+          "Tabela mówi, jakie ogłoszenia są w bazie i z jakiego okresu.", "",
+          "| typ ogłoszenia | od | do | ogłoszeń |", "|---|---|---|---|"]
+    for t, lo, hi, n in conn.execute("SELECT notice_type, min(published_at), max(published_at), count(*) "
+                                     "FROM notice GROUP BY 1 ORDER BY 1"):
+        md.append(f"| {t} | {lo[:10]} | {hi[:10]} | {n} |")
     joined = [r for r in rows if r["cn_bzp_number"]]
     tender = dict(conn.execute("SELECT bzp_number, tender_id FROM notice WHERE bzp_number IN "  # architecture.md: same tender_id,
                                "(SELECT cn_number FROM notice WHERE cn_number IS NOT NULL)"))  # not string equality

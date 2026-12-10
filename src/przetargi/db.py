@@ -1,13 +1,12 @@
-"""SQLite derived from the raw BZP store (rebuildable): schema, `ingest(raw_root, profile)`, view `result_lot` (docs/architecture.md)."""
+"""SQLite derived from the raw BZP store (rebuildable): schema, `ingest(raw_root)`, view `result_lot` (docs/architecture.md)."""
 
 import gzip
-import hashlib
 import json
 import sqlite3
 import zlib
 from pathlib import Path
 
-from przetargi import bzp, profile as prof
+from przetargi import bzp
 
 DB = Path(__file__).resolve().parents[2] / "data" / "przetargi.db"
 
@@ -18,11 +17,10 @@ NOTICE = ["bzp_number", "notice_type", "tender_id", "object_id", "published_at",
 LOT = ["bzp_number", "part_no", "estimate_pln", "price_weight", "weight_mode", "outcome", "cancel_reason",
        "offers", "lowest_pln", "winning_pln", "winner_name", "winner_id", "contract_pln"]
 CRITERION = ["bzp_number", "part_no", "idx", "name", "weight", "is_price"]
-DATA = ("ingested", "meta", "notice", "lot", "criterion", "cpv")  # llm_cache belongs to llm.py and survives --rebuild
+DATA = ("ingested", "notice", "lot", "criterion", "cpv")  # llm_cache belongs to llm.py and survives --rebuild
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ingested(path TEXT PRIMARY KEY, rows INT, day_done INT);
-CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS notice(bzp_number TEXT PRIMARY KEY,
   notice_type TEXT NOT NULL CHECK(notice_type IN ('ContractNotice','TenderResultNotice','NoticeUpdateNotice')),
   tender_id TEXT NOT NULL, object_id TEXT NOT NULL, published_at TEXT NOT NULL, deadline_utc TEXT,
@@ -78,23 +76,17 @@ def connect(path=DB):
     return conn
 
 
-def keep_hash(profile):
-    """Hash of what `profile.keeps` reads: every pool key but `share` (cpv, keywords, main_cpv_only)."""
-    keep = {p: {k: v for k, v in profile["pools"][p].items() if k != "share"} for p in prof.POOLS}
-    return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-
-
 def rebuild(conn):
     for t in DATA:
         conn.execute(f"DELETE FROM {t}")
 
 
-def _parse(rec, profile):
-    meta = bzp.metadata(rec)
-    if not prof.keeps(meta, profile) or meta["notice_type"] == "NoticeUpdateNotice":
-        return meta, [], []
-    if meta["notice_type"] == "ContractNotice":
+def _parse(rec):
+    """Every notice is parsed; the type alone picks the parser (ADR 0001 § 2.1)."""
+    if rec["noticeType"] == "ContractNotice":
         return bzp.parse_cn(rec)
+    if rec["noticeType"] == "NoticeUpdateNotice":
+        return bzp.parse_update(rec), [], []
     notice, lots = bzp.parse_result(rec)
     return notice, lots, []
 
@@ -115,15 +107,12 @@ def _store(conn, notice, lots, criteria):
                      [[x[k] for k in CRITERION] for x in criteria])
 
 
-def ingest(conn, raw_root, profile, rebuild_all=False):
+def ingest(conn, raw_root, rebuild_all=False):
     """Walk <raw_root>/<NoticeType>/<day>/page-NNN.json.gz into the DB. Done-day pages are read once; pages of a non-done
     day are re-read every time (the fetcher may still be writing it). Read-only on the raw store.
     Returns {"files": read, "skipped": undecodable non-done pages, "rows": {type: records read}}."""
-    h = keep_hash(profile)
-    row = conn.execute("SELECT value FROM meta WHERE key = 'keep_hash'").fetchone()
-    if rebuild_all or not row or row[0] != h:  # changed keep-set → every page re-parsed
+    if rebuild_all:
         rebuild(conn)
-        conn.execute("INSERT INTO meta VALUES ('keep_hash', ?)", (h,))
         conn.commit()
     done_paths = {p for (p,) in conn.execute("SELECT path FROM ingested WHERE day_done = 1")}
     stats = {"files": 0, "skipped": 0, "rows": {t: 0 for t in ("ContractNotice", "TenderResultNotice", "NoticeUpdateNotice")}}
@@ -142,7 +131,7 @@ def ingest(conn, raw_root, profile, rebuild_all=False):
                 stats["skipped"] += 1  # a non-done day: counted, retried on the next ingest
                 continue
             for rec in recs:
-                notice, lots, criteria = _parse(rec, profile)
+                notice, lots, criteria = _parse(rec)
                 _store(conn, notice | {"page_path": rel}, lots, criteria)
                 stats["rows"][notice["notice_type"]] += 1
             conn.execute("INSERT OR REPLACE INTO ingested VALUES (?, ?, ?)", (rel, len(recs), int(done)))
