@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from przetargi import db, profile, report
+from przetargi import bzp, db, profile, report
 
 CPV = "72260000-5"
 
@@ -231,7 +231,7 @@ def test_join_check_is_same_tender_not_string_equality(conn):
     for i in range(3):
         seed(conn, i)
     conn.execute("INSERT INTO notice(bzp_number, notice_type, tender_id, object_id, published_at, page_path) "
-                 "VALUES ('U1', 'NoticeUpdateNotice', 't1', 'u', '2026-02-01T00:00:00Z', 'p')")
+                 "VALUES ('U1', 'NoticeUpdateNotice', 't1', 'u', '2026-02-01T00:00:00.0000000Z', 'p')")
     conn.execute("UPDATE notice SET cn_number = 'U1' WHERE bzp_number = 'R1'")  # the CN's update: same tender
     conn.execute("UPDATE notice SET cn_number = 'C0' WHERE bzp_number = 'R2'")  # another tender's CN
     db.refresh(conn)
@@ -243,7 +243,7 @@ def test_wadium_tak_without_pln_amount_counted(conn):
     """Test audit 17: the report's „wadium Tak bez kwoty PLN” query was untested."""
     for i, (req, pln, non_pln) in enumerate([(1, 2500.0, 0), (1, 1000.0, 0), (1, None, 0), (1, None, 1), (0, None, 0)]):
         conn.execute("INSERT INTO notice(bzp_number, notice_type, tender_id, object_id, published_at, page_path, "
-                     "wadium_required, wadium_pln, non_pln) VALUES (%s, 'ContractNotice', %s, 'o', '2026-01-01', 'p', %s, %s, %s)",
+                     "wadium_required, wadium_pln, non_pln) VALUES (%s, 'ContractNotice', %s, 'o', '2026-01-01T00:00:00.0000000Z', 'p', %s, %s, %s)",
                      (f"C{i}", f"t{i}", req, pln, non_pln))
     db.refresh(conn)
     md = "\n".join(report._coverage(conn, report.lots(conn)))

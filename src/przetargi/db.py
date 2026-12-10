@@ -2,6 +2,7 @@
 `result_lot`, one writer lock (docs/architecture.md, ADR 0001)."""
 
 import contextlib
+import datetime as dt
 import gzip
 import json
 import os
@@ -37,9 +38,14 @@ def connect(dsn=None):
     if not dsn:
         raise SystemExit("przetargi: PRZETARGI_DSN is not set; run `uv run --env-file .env przetargi …` "
                          "(copy .env.example to .env, then `docker compose up -d db`)")
-    conn = psycopg.connect(dsn, autocommit=True, options="-c search_path=bzp")
+    conn = psycopg.connect(dsn, autocommit=True, options="-c search_path=bzp -c timezone=UTC")
     conn.adapters.register_loader("numeric", FloatLoader)
     return conn
+
+
+def iso(t):
+    """A stored timestamp as cards.json prints it: UTC, `Z`, a fraction only when it has one. None stays None."""
+    return t and t.astimezone(dt.UTC).isoformat().replace("+00:00", "Z")
 
 
 @contextlib.contextmanager

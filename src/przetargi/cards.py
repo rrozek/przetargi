@@ -9,9 +9,10 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from przetargi import llm as llm_mod, profile as prof, report
+from przetargi import db, llm as llm_mod, profile as prof, report
 
 MAX_CONDITIONS = 500  # chars of conditions text on a card
+MAX_UPDATE = 2000  # chars of one update notice's change text on a card
 OUT_RANKED = "poza limitem kart"
 DUPLICATE = "duplikat ogłoszenia"
 NO_LLM = "brak: brak odpowiedzi LLM"
@@ -32,26 +33,34 @@ class Num:
             raise ValueError(f"Num value None needs src 'brak: …', got {self.src!r}")
 
 
-def _utc(s):
-    return dt.datetime.fromisoformat(s).astimezone(dt.UTC)
+OPEN = """SELECT c.*, d.deadline_utc AS tender_deadline FROM notice c JOIN (
+  SELECT DISTINCT ON (tender_id) tender_id, deadline_utc FROM notice
+  WHERE notice_type IN ('ContractNotice', 'NoticeUpdateNotice') AND deadline_utc IS NOT NULL
+    AND tender_id IN (SELECT tender_id FROM notice WHERE notice_type IN ('ContractNotice', 'NoticeUpdateNotice')
+                      AND deadline_utc > %(now)s{tender})
+  ORDER BY tender_id, published_at DESC, bzp_number DESC) d USING (tender_id)
+WHERE c.notice_type = 'ContractNotice' AND d.deadline_utc > %(now)s
+  AND NOT EXISTS (SELECT 1 FROM notice r WHERE r.tender_id = c.tender_id AND r.notice_type = 'TenderResultNotice')"""
+
+
+def open_cns(conn, now, tender_id=None):
+    """I1 + H10: open CNs (of one tender with `tender_id`), each with its tender's deadline in `deadline_utc`."""
+    rows = _rows(conn, OPEN.format(tender=" AND tender_id = %(tender)s" if tender_id else ""),
+                 {"now": now, "tender": tender_id})
+    for n in rows:
+        n["deadline_utc"] = n.pop("tender_deadline")
+    return rows
 
 
 def is_open(conn, n, now):
-    """I1: deadline in the future and no result notice for the same tender (the only home of open-ness)."""
-    if not n.get("deadline_utc") or _utc(n["deadline_utc"]) <= now:
-        return False
-    return not conn.execute("SELECT 1 FROM notice WHERE tender_id = %s AND notice_type = 'TenderResultNotice' LIMIT 1",
-                            (n["tender_id"],)).fetchone()
+    """I1 for one notice's tender, read from the index (never from a deadline carried in `n`)."""
+    return bool(open_cns(conn, now, n["tender_id"]))
 
 
 def _rows(conn, sql, args=()):
     cur = conn.execute(sql, args)
     cols = [c[0] for c in cur.description]
     return [dict(zip(cols, r)) for r in cur]
-
-
-def _lots(conn, bzp):
-    return _rows(conn, "SELECT * FROM lot WHERE bzp_number = %s ORDER BY part_no", (bzp,))
 
 
 def _key(n):
@@ -81,17 +90,27 @@ def select(conn, profile, now):
     bad = set()  # I10: a bad verdict hides its tender and any republished copy (same buyer + title), not just its number
     for r in _rows(conn, "SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number = ANY(%s)", (bad_ids,)):
         bad |= {r["tender_id"], _key(r)} - {None}
-    newest = {}  # (buyer, normalised title) -> newest candidate; republished copies of one notice waste card slots
-    for n in sorted((n for n in _rows(conn, "SELECT * FROM notice WHERE notice_type = 'ContractNotice'")
-                     if is_open(conn, n, now)), key=lambda n: (n["published_at"], n["bzp_number"]), reverse=True):
+    screened = []  # (pool, notice) of open CNs the profile wants, newest first
+    for n in sorted(open_cns(conn, now), key=lambda n: (n["published_at"], n["bzp_number"]), reverse=True):
         key = _key(n)
         pool, why = (None, prof.REJECTED) if n["tender_id"] in bad or key in bad else prof.screen(n, profile)
-        n["lots"] = _lots(conn, n["bzp_number"])
-        if pool and n["lots"] and not any(_in_cap(x, lim["max_contract_pln"]) for x in n["lots"]):  # no part fits
+        if pool:
+            screened.append((pool, n))
+        else:
+            reasons[n["bzp_number"]] = why
+    lots = {}  # only the screened-in CNs need their parts: one query
+    for x in _rows(conn, "SELECT * FROM lot WHERE bzp_number = ANY(%s) ORDER BY bzp_number, part_no",
+                   ([n["bzp_number"] for _, n in screened],)):
+        lots.setdefault(x["bzp_number"], []).append(x)
+    newest = {}  # (buyer, normalised title) -> newest candidate; republished copies of one notice waste card slots
+    for pool, n in screened:
+        key = _key(n)
+        n["lots"] = lots.get(n["bzp_number"], [])
+        if n["lots"] and not any(_in_cap(x, lim["max_contract_pln"]) for x in n["lots"]):  # no part fits
             pool, why = None, f"szacunek > {lim['max_contract_pln']} zł netto"
-        elif pool and key in newest:
+        elif key in newest:
             pool, why = None, DUPLICATE
-        elif pool and (_utc(n["deadline_utc"]) - now).days < lim["min_days_left"]:  # no time to prepare an offer
+        elif (n["deadline_utc"] - now).days < lim["min_days_left"]:  # no time to prepare an offer
             pool, why = None, f"za mało czasu (< {lim['min_days_left']} dni)"
         if pool:
             pools[pool].append(n)
@@ -101,8 +120,10 @@ def select(conn, profile, now):
             reasons[n["bzp_number"]] = why
     for p in pools:
         pools[p].sort(key=lambda n: _score(n, profile, p), reverse=True)
-    quota = {p: round(profile["pools"][p]["share"] * lim["max_cards"]) for p in prof.POOLS}
-    taken = {p: pools[p][:quota[p]] for p in prof.POOLS}
+    taken, left = {}, lim["max_cards"]
+    for p in prof.POOLS:  # each quota rounded, clamped to what is left: 1.5 + 3.5 rounds to 6 of 5
+        taken[p] = pools[p][:min(round(profile["pools"][p]["share"] * lim["max_cards"]), left)]
+        left -= len(taken[p])
     for p in prof.POOLS:  # an underfull pool hands its slots to the other
         free = lim["max_cards"] - sum(map(len, taken.values()))
         taken[p] += pools[p][len(taken[p]):len(taken[p]) + free]
@@ -176,6 +197,9 @@ Warunki udziału w postępowaniu (status: {conditions_status}):
 
 Kryteria oceny ofert (część; nazwa; waga; tryb wag):
 {criteria}
+
+Zmiany ogłoszenia (ogłoszenia o zmianie, od najnowszego):
+{updates}
 </ogloszenie>
 
 ## Historia podobnych zamówień (z bazy BZP)
@@ -226,7 +250,9 @@ def prompt(n, profile, card, comp):
     tender = dict(  # buyer text
         title=n["title"], buyer=n["buyer_name"], province=n["province"], order_type=n["order_type"], cpvs=n["cpvs"],
         description=(n["description"] or "brak")[:3000], conditions=_excerpt(n["conditions_text"], 2000) or "brak",
-        criteria=_criteria_text(card["criteria"]))
+        criteria=_criteria_text(card["criteria"]),
+        updates="\n".join(f"- {u['published_at'][:10]} ({u['bzp_number']}): {u['text']}" for u in reversed(card["updates"]))[:3000]
+        or "brak")
     return PROMPT.format(
         executor=c["executor"], competences=c["competences"], interests=c["interests"], references="\n".join(f"- {r}" for r in c["references"]),
         feedback=_fence("\n".join(f"- {r}" for r in profile["feedback"]["reasons"]) or "brak"),
@@ -304,14 +330,16 @@ def build(conn, n, pool, profile, llm, now):
                                                   max(len(ests), 1))
     resale = prof.penalty_keyword(n, profile)
     warn = [w for w in (band_warn, resale and f"odsprzedaż/serwis cudzego produktu? ({resale})") if w]
-    deadline = _utc(n["deadline_utc"])
+    due = n["deadline_utc"]
     title_words = sorted(set(re.findall(r"\w{6,}", (n["title"] or "").lower())), key=len, reverse=True)
     kws = [t[3:] for t in prof.matches(n, profile["pools"][pool]) if t.startswith("kw:")]
+    updates = _rows(conn, "SELECT bzp_number, published_at, description FROM notice WHERE tender_id = %s AND "
+                    "notice_type = 'NoticeUpdateNotice' ORDER BY published_at, bzp_number", (n["tender_id"],))
     card = {
         "card_id": f"bzp:{b}", "bzp_number": b, "tender_id": n["tender_id"], "rank": 0, "pool": pool,
         "title": n["title"], "buyer": {"name": n["buyer_name"], "id": n["buyer_id"], "province": n["province"]},
         "order_type": n["order_type"], "main_cpv": n["main_cpv"], "cpvs": (n["cpvs"] or "").split(),
-        "match": prof.matches(n, profile["pools"][pool]), "deadline_utc": n["deadline_utc"], "platform_url": n["platform_url"],
+        "match": prof.matches(n, profile["pools"][pool]), "deadline_utc": db.iso(due), "platform_url": n["platform_url"],
         "conditions": {"status": n["conditions_status"] or "none", "text": _excerpt(n["conditions_text"], MAX_CONDITIONS)},
         "wadium": {"required": None if n["wadium_required"] is None else bool(n["wadium_required"]), "text": n["wadium_text"],
                    "amount": Num(n["wadium_pln"], "PLN", f"{b} §Informacje dotyczące wadium", False)
@@ -320,8 +348,10 @@ def build(conn, n, pool, profile, llm, now):
                       "weight": Num(c["weight"], "%" if mode.get(c["part_no"]) == "Procentowo" else "pts", f"{b} §Waga", False)
                       if c["weight"] is not None else Num(None, "pts", "brak: waga nie podana", False)} for c in crit],
         "parts": parts,
+        "updates": [{"bzp_number": u["bzp_number"], "published_at": db.iso(u["published_at"]),
+                     "text": (u["description"] or "")[:MAX_UPDATE]} for u in updates],
         "metrics": {
-            "days_left": Num((deadline - now).days, "days", f"{b} termin składania ofert {n['deadline_utc']} − {now:%Y-%m-%dT%H:%MZ}",
+            "days_left": Num((due - now).days, "days", f"{b} termin składania ofert {db.iso(due)} − {now:%Y-%m-%dT%H:%MZ}",
                              False),
             "estimate": Num(round(sum(ests), 2), "PLN", src_est, False) if ests else Num(None, "PLN", "brak: szacunek nie podany", False),
             "duration": Num(n["duration_days"], "days", f"{b} §Okres realizacji zamówienia", False)
@@ -406,7 +436,7 @@ def make(conn, profile, llm, now, run_id):
     for i, c in enumerate(cards, 1):
         c["rank"] = i
     return {"schema": 1, "run_id": run_id, "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-            "data_as_of": conn.execute("SELECT max(published_at) FROM notice").fetchone()[0],
+            "data_as_of": db.iso(conn.execute("SELECT max(published_at) FROM notice").fetchone()[0]),
             "llm": {"calls": llm.calls, "cache_hits": llm.cache_hits, "errors": llm.errors, "cap": llm.cap},
             "excluded_counts": dict(Counter(reasons.values()).most_common()), "cards": cards}, reasons
 
@@ -419,7 +449,7 @@ def _plain(x):
 def write_cards(conn, doc, reasons, out_dir, now, profile):
     """Writes cards.json, cards.md, changes.md; re-asserts I1 on every card. Returns the cards.json path."""
     for c in doc["cards"]:
-        if not is_open(conn, {"deadline_utc": c["deadline_utc"], "tender_id": c["tender_id"]}, now):
+        if not is_open(conn, c, now):
             raise AssertionError(f"I1: card for a closed tender {c['bzp_number']}")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

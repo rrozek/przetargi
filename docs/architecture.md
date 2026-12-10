@@ -53,7 +53,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `db.py` | `connect`, `apply_schema` (`schema.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` | 150 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
 | `llm.py` | `ask(prompt, schema) → dict` — the one swappable call; cap, cache, breaker | 60 |
-| `cards.py` | `Num`, `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
+| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
 | `cli.py` | `przetargi check|fetch|ingest|report|cards|run` | 110 |
 | `profile.toml` (repo root, gitignored; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
@@ -67,8 +67,8 @@ ingested(path TEXT PK, rows INT, day_done INT)        -- page file already inges
 notice(bzp_number TEXT PK,                            -- '2026/BZP 00388815'; latest publishedAt wins on conflict
   notice_type TEXT NOT NULL CHECK(notice_type IN ('ContractNotice','TenderResultNotice','NoticeUpdateNotice')),
   tender_id TEXT NOT NULL,                            -- 'ocds-148610-…' JOIN KEY CN↔result↔update (DS §1)
-  object_id TEXT NOT NULL, published_at TEXT NOT NULL,
-  deadline_utc TEXT,                                  -- CN: JSON submittingOffersDate (current at fetch time), never HTML 8.1;
+  object_id TEXT NOT NULL, published_at TIMESTAMPTZ NOT NULL,  -- µs: BZP's 7th fraction digit is truncated
+  deadline_utc TIMESTAMPTZ,  -- CN: JSON submittingOffersDate (current at fetch time), never HTML 8.1;
                                                       -- update: its 8.1 change row „Po zmianie” (Warsaw → UTC), else NULL
   order_type TEXT, main_cpv TEXT, cpvs TEXT,          -- 8-digit codes, space-joined, main first
   buyer_name TEXT, buyer_id TEXT, province TEXT, title TEXT,
@@ -109,7 +109,7 @@ llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + sc
 
 | # | Invariant | Enforced at (single point) | Test that fails |
 |---|---|---|---|
-| I1 | No card for a closed tender: open ⇔ `deadline_utc > now` ∧ no TenderResultNotice with the same `tender_id`. Source of truth: `notice` as ingested this run; card shows `data_as_of` | `cards.is_open`, called by selection and re-asserted in `write_cards` (raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result) |
+| I1 | No card for a closed tender: open ⇔ the tender's deadline `> now` ∧ no TenderResultNotice with the same `tender_id`. The tender's deadline is the one of its latest-published CN or NoticeUpdateNotice that states one, so an update extends or shortens it (latest published wins, not the latest date). One SQL statement decides it (`cards.OPEN`), over `timestamptz` columns. Source of truth: `notice` as ingested this run; card shows `data_as_of` and the tender's deadline | `cards.open_cns` (all open CNs for selection; one tender for `cards.is_open`, re-asserted in `write_cards`, raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result), `test_cards::extended_tender_open_shortened_tender_closed`, `test_cards::open_cns_boundaries_and_update_deadlines` (the `deadline_utc > now` prefilter keeps every open CN, also one open only through an update) |
 | I2 | No number on a card without a source | `Num.__post_init__` raises on empty `src`; card metrics are only `Num` | `test_cards::num_requires_src` + `::every_number_in_cards_json_has_src` (walks the JSON) |
 | I3 | Estimates are labelled | `Num.estimate` has no default; LLM and derived values pass `True`; md renders `≈ … (szacunek)` | `test_cards::llm_and_derived_are_estimates` |
 | I4 | No external writes in v1 | `fetch.curl_argv` builds GET-only argv to one URL; `llm.CMD` disables tools/MCP | `test_architecture` R1–R4 |
@@ -153,11 +153,13 @@ Each rule carries a self-test: the checker is run on a planted violating snippet
  "cards": [{
    "card_id": "bzp:2026/BZP 00517340", "bzp_number": str, "tender_id": str, "rank": int, "pool": "core|explore",
    "title": str, "buyer": {"name": str, "id": str, "province": str}, "order_type": str, "main_cpv": str, "cpvs": [str],
-   "match": ["cpv:72", "kw:integracj"], "deadline_utc": str, "platform_url": str|null,
+   "match": ["cpv:72", "kw:integracj"], "deadline_utc": str, "platform_url": str|null,  // the tender's (I1), not the CN's own
    "conditions": {"status": "stated|pointer_only|none", "text": str},   // text ≤ 500 chars
    "wadium": {"required": bool|null, "text": str|null, "amount": Num|null},
    "criteria": [{"part": int, "name": str, "weight": Num, "is_price": bool}],
    "parts": [{"part": int, "estimate": Num, "above_cap": bool}],   // above_cap: netto estimate > max_contract_pln
+   "updates": [{"bzp_number": str, "published_at": str, "text": str}],  // the tender's update notices, oldest first;
+                                                                    // text = change rows, ≤ 2000 chars; also in the prompt
    "metrics": {"days_left": Num, "estimate": Num, "duration": Num, "fit": Num, "offers_expected": Num, "price_band": Num,
                "hours": Num, "cost": Num, "margin_pct": Num, "nonprice_points": Num, "chance_pct": Num},
    "scope": [str], "nonprice_advice": [{"criterion": str, "how": str}], "risks": [str],
@@ -231,9 +233,10 @@ same path. The run never aborts because of the LLM. Swap point: `llm.ask(prompt,
 ## Known limitations
 
 - **TED absent**: revisit if the contract cap rises above EU thresholds.
-- **Deadline extensions after a day is `.done`** are invisible (the contract notice JSON is as of fetch); update notices
-  are parsed (their 8.1 deadline is stored) but `is_open` reads only the CN yet, so an extended tender can be missed,
-  never carded while closed.
+- **Deadlines come from update notices' 8.1 rows**: an extension or shortening published as a NoticeUpdateNotice is
+  seen (latest published wins). Not seen: 2021 updates (a free-text template, not parsed; every 2021 tender is closed),
+  and a change BZP wrote only into the CN JSON after its day was `.done`. Where the stored CN JSON is later than every
+  8.1 change (12 tenders in 2021–2026), the update wins and the tender may show closed while BZP shows it open.
 - **Conditions often live only in the SWZ** on the buyer's platform, which is not fetched; the card says „warunki tylko
   w SWZ” and the person's exclude chips are the backstop.
 - **Estimates are rare in open notices**, so price bands mostly come from the spread of winning prices and are wide; the

@@ -1,5 +1,6 @@
 """db.ingest over a tmp raw tree built from verbatim fixtures (gzipped pages). Each test name says the regression it catches."""
 
+import datetime as dt
 import gzip
 import json
 import os
@@ -9,6 +10,7 @@ import time
 import zlib
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from przetargi import bzp, cli, db, profile
@@ -70,19 +72,37 @@ def test_single_part_cn_estimate_not_onto_result_part_3(tmp_path, conn):
 
 
 def test_only_latest_result_notice_per_tender_part(tmp_path, conn):
+    """Also within one second, for the result notice and the CN version it joins: the fraction decides, not the bzp
+    number (the earlier notice has the higher one)."""
     tid = rec(RESULT)["tenderId"]
-    early = rec("tender_result_notice_cancelled_2026-BZP-00516880", tenderId=tid, publicationDate="2026-10-01T00:00:00Z")
+    cancelled = "tender_result_notice_cancelled_2026-BZP-00516880"
+    early = rec(cancelled, tenderId=tid, publicationDate="2026-10-01T00:00:00Z")
     page(tmp_path, "TenderResultNotice", "2026-10-01", [early])
     page(tmp_path, "TenderResultNotice", "2026-11-02", [rec(RESULT)])
     db.ingest(conn, tmp_path)
     assert rows(conn, "SELECT bzp_number, outcome FROM result_lot") == [("2026/BZP 00514730", "award")]
+    stamp = "2026-11-05T10:00:00"
+    page(tmp_path, "TenderResultNotice", "2026-11-05", [
+        rec(cancelled, tenderId=tid, publicationDate=f"{stamp}Z", bzpNumber="2026/BZP 00600002"),
+        rec(RESULT, publicationDate=f"{stamp}.5Z", bzpNumber="2026/BZP 00600001")])
+    page(tmp_path, "ContractNotice", "2026-11-05", [
+        rec(CN, tenderId=tid, publicationDate=f"{stamp}Z", bzpNumber="2026/BZP 00388814"),
+        rec(CN, tenderId=tid, publicationDate=f"{stamp}.5Z", bzpNumber="2026/BZP 00388816")])
+    db.ingest(conn, tmp_path)
+    assert rows(conn, "SELECT bzp_number, outcome, cn_bzp_number FROM result_lot") == [
+        ("2026/BZP 00600001", "award", "2026/BZP 00388816")]
 
 
 def test_older_version_of_a_notice_ignored(tmp_path, conn):
+    """Also within one second: BZP sends 0–7 fraction digits, and as text `…:00Z` sorted after `…:00.2371758Z`."""
     page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN, orderObject="new")])
     page(tmp_path, "ContractNotice", "2026-08-13", [rec(CN, orderObject="old", publicationDate="2026-01-01T00:00:00Z")])
     db.ingest(conn, tmp_path)
     assert rows(conn, "SELECT title FROM notice") == [("new",)]
+    page(tmp_path, "ContractNotice", "2026-09-01", [rec(CN, orderObject="later", publicationDate="2026-09-01T10:00:00.2371758Z")])
+    page(tmp_path, "ContractNotice", "2026-09-02", [rec(CN, orderObject="same second", publicationDate="2026-09-01T10:00:00Z")])
+    db.ingest(conn, tmp_path)
+    assert rows(conn, "SELECT title FROM notice") == [("later",)]
 
 
 def test_result_without_cn_stays_in_result_lot(tmp_path, conn):
@@ -173,6 +193,11 @@ def test_same_number_twice_in_one_page_keeps_the_last(tmp_path, conn):
                                                     rec(CN, orderObject="older", publicationDate="2026-01-01T00:00:00Z")])
     db.ingest(conn, tmp_path)
     assert rows(conn, "SELECT title FROM notice") == [("second",)]
+    stamp = "2026-09-01T10:00:00"  # one second: a fraction is later than none
+    page(tmp_path, "ContractNotice", "2026-09-01", [rec(CN, orderObject="later", publicationDate=f"{stamp}.2371758Z"),
+                                                    rec(CN, orderObject="same second", publicationDate=f"{stamp}Z")])
+    db.ingest(conn, tmp_path)
+    assert rows(conn, "SELECT title FROM notice") == [("later",)]
     notice, lots, crit = bzp.parse_cn(rec(CN))
     assert rows(conn, "SELECT count(*) FROM lot") == [(len(lots),)]
     assert rows(conn, "SELECT count(*) FROM criterion") == [(len(crit),)]
@@ -237,3 +262,17 @@ def test_refresh_catches_up_after_a_run_that_died_before_it(tmp_path, conn, monk
     monkeypatch.setattr(db, "refresh", refresh)
     assert db.ingest(conn, tmp_path)["files"] == 0
     assert rows(conn, "SELECT bzp_number FROM result_lot") == [("2026/BZP 00514730",)]
+
+
+def test_session_timezone_is_utc_whatever_the_server_default(database):
+    """Reports print and cast dates in the session zone; on a Europe/Warsaw server a 23:30Z notice moved to the next
+    day and the comparables window shifted by 1-2 h (review round 2, F4)."""
+    dsn = database("_tz")
+    with psycopg.connect(dsn, autocommit=True) as admin:
+        admin.execute("DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET timezone = ''Europe/Warsaw''', "
+                      "current_database()); END $$")
+    with psycopg.connect(dsn) as plain:
+        assert plain.execute("SHOW timezone").fetchone()[0] == "Europe/Warsaw"
+    with db.connect(dsn) as c:
+        assert c.execute("SHOW timezone").fetchone()[0] == "UTC"
+        assert c.execute("SELECT '2026-01-01T23:30:00Z'::timestamptz::date").fetchone()[0] == dt.date(2026, 1, 1)

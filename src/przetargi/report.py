@@ -155,7 +155,7 @@ def comparables(conn, main_cpv, buyer_id, now=None, order_type=None):
         if len(found) >= MIN_N:
             kind = f" {order_type}" if order_type else ""
             return {"src": f"comparables CPV {prefix}{kind}, n={len(found)}, "
-                           f"{found[0]['published_at'][:10]}..{found[-1]['published_at'][:10]}",
+                           f"{found[0]['published_at']:%Y-%m-%d}..{found[-1]['published_at']:%Y-%m-%d}",
                     "n": len(found), "n_buyer": sum(r["buyer_id"] == buyer_id for r in found), "lots": found}
     return None
 
@@ -404,7 +404,7 @@ def _coverage(conn, rows):
           "| typ ogłoszenia | od | do | ogłoszeń |", "|---|---|---|---|"]
     for t, lo, hi, n in conn.execute("SELECT notice_type, min(published_at), max(published_at), count(*) "
                                      "FROM notice GROUP BY 1 ORDER BY 1"):
-        md.append(f"| {t} | {lo[:10]} | {hi[:10]} | {n} |")
+        md.append(f"| {t} | {lo:%Y-%m-%d} | {hi:%Y-%m-%d} | {n} |")
     joined = [r for r in rows if r["cn_bzp_number"]]
     tender = dict(conn.execute("SELECT bzp_number, tender_id FROM notice WHERE bzp_number IN "  # architecture.md: same tender_id,
                                "(SELECT cn_number FROM notice WHERE cn_number IS NOT NULL)"))  # not string equality

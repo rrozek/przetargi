@@ -7,7 +7,8 @@ SET LOCAL search_path TO bzp;
 CREATE TABLE IF NOT EXISTS ingested(path text PRIMARY KEY, rows int, day_done int);
 CREATE TABLE IF NOT EXISTS notice(bzp_number text PRIMARY KEY,
   notice_type text NOT NULL CHECK(notice_type IN ('ContractNotice','TenderResultNotice','NoticeUpdateNotice')),
-  tender_id text NOT NULL, object_id text NOT NULL, published_at text NOT NULL, deadline_utc text,
+  tender_id text NOT NULL, object_id text NOT NULL,
+  published_at timestamptz NOT NULL, deadline_utc timestamptz,
   order_type text, main_cpv text, cpvs text, buyer_name text, buyer_id text, province text, title text,
   parsed int NOT NULL DEFAULT 0, platform_url text, description text, conditions_text text,
   conditions_status text CHECK(conditions_status IN ('stated','pointer_only','none')),
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS notice(bzp_number text PRIMARY KEY,
   non_pln int NOT NULL DEFAULT 0, -- money fields in another currency (stored as NULL)
   page_path text NOT NULL);
 CREATE INDEX IF NOT EXISTS notice_tender ON notice(tender_id, notice_type, published_at);
+CREATE INDEX IF NOT EXISTS notice_deadline ON notice(notice_type, deadline_utc);  -- cards.open_cns
 CREATE TABLE IF NOT EXISTS lot(bzp_number text, part_no int, estimate_pln numeric(15,2), price_weight double precision,
   weight_mode text, outcome text CHECK(outcome IN ('award','cancelled','unresolved')), cancel_reason text,
   offers int, lowest_pln numeric(15,2), winning_pln numeric(15,2), winner_name text, winner_id text,

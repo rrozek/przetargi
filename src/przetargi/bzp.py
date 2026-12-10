@@ -124,7 +124,7 @@ DURATION = re.compile(r"^(\d+) (dni|miesiąc|miesiące|miesięcy)$|^(?:od (\d{4}
 
 
 def duration_days(text, start):
-    """Contract duration in days from 4.2.10 (a month = 30 days); "do <date>" counts from `start` (ISO date). None when
+    """Contract duration in days from 4.2.10 (a month = 30 days); "do <date>" counts from `start` (a datetime). None when
     unparsed or not positive."""
     m = DURATION.match(text or "")
     if not m:
@@ -132,7 +132,7 @@ def duration_days(text, start):
     if m[1]:
         days = int(m[1]) * (1 if m[2] == "dni" else 30)
     else:
-        days = (dt.date.fromisoformat(m[4]) - dt.date.fromisoformat(m[3] or start[:10])).days
+        days = (dt.date.fromisoformat(m[4]) - (dt.date.fromisoformat(m[3]) if m[3] else start.date())).days
     return days if days > 0 else None
 
 
@@ -156,13 +156,21 @@ def _num(s):
         return None
 
 
+def _stamp(s):
+    """BZP JSON timestamp → aware datetime. A value without an offset would be stored as UTC by the session zone."""
+    t = dt.datetime.fromisoformat(s)
+    if t.tzinfo is None:
+        raise ValueError(f"timestamp without a UTC offset: {s!r}")
+    return t
+
+
 def metadata(rec):
     """JSON record → `notice` columns; same shape for every notice type (DS §1 record fields)."""
     cpvs = list(dict.fromkeys(CPV.findall(rec.get("cpvCode") or "")))  # CPV names contain commas: never split on ","
     return {
         "bzp_number": rec["bzpNumber"], "notice_type": rec["noticeType"], "tender_id": rec["tenderId"],
-        "object_id": rec["objectId"], "published_at": rec["publicationDate"],
-        "deadline_utc": rec.get("submittingOffersDate"),  # tracks extensions; HTML 8.1 is as first published
+        "object_id": rec["objectId"], "published_at": _stamp(rec["publicationDate"]),
+        "deadline_utc": (d := rec.get("submittingOffersDate")) and _stamp(d),  # tracks extensions
         "order_type": rec.get("orderType"), "tender_type": rec.get("tenderType"),
         "main_cpv": cpvs[0] if cpvs else None, "cpvs": " ".join(cpvs),
         "buyer_name": rec.get("organizationName"),
@@ -324,13 +332,11 @@ WARSAW = ZoneInfo("Europe/Warsaw")
 
 
 def parse_update(rec):
-    """NoticeUpdateNotice record → notice row. `deadline_utc` = the first 8.1 change row's „Po zmianie” (Warsaw
-    local) in the 20-char `Z` form of `submittingOffersDate`, None when the deadline is not changed. No condition on
-    section 3.1: the pre-2026 template has no „Nazwa zmienianego ogłoszenia” row."""
+    """NoticeUpdateNotice record → notice row; `deadline_utc` = the first 8.1 change row's „Po zmianie” (Warsaw local)."""
     changes = [v for _, _, l, v in linearize(rec["htmlBody"]) if l == CHANGE]
     m = next(filter(None, map(DEADLINE_CHANGE.match, changes)), None)
     deadline = None
     if m:
         local = dt.datetime.strptime(f"{m[1]} {m[2]}", "%Y-%m-%d %H:%M").replace(tzinfo=WARSAW)
-        deadline = local.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        deadline = local.astimezone(dt.UTC)
     return metadata(rec) | {"parsed": 1, "deadline_utc": deadline, "description": "\n".join(changes) or None}

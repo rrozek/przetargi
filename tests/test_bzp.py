@@ -1,8 +1,11 @@
 """bzp.py on verbatim BZP fixtures. Each test name says the regression it catches."""
 
+import datetime as dt
 import json
 import re
 from pathlib import Path
+
+import pytest
 
 from przetargi import bzp
 
@@ -25,7 +28,7 @@ def test_criteria_link_and_deadline_from_json_not_stale_html():
                      "weight_mode": "Procentowo", "criteria_kind": "Kryterium ceny oraz kryteria jakościowe"}]
     assert notice["platform_url"] == ("https://ezamowienia.gov.pl/mp-client/search/list/"
                                       "ocds-148610-3fb2393d-2d0d-4606-95ee-51491eb54fea")
-    assert notice["deadline_utc"] == "2026-08-27T13:00:00Z"  # JSON tracks the extension
+    assert notice["deadline_utc"] == dt.datetime.fromisoformat("2026-08-27T13:00:00Z")  # JSON tracks the extension
     assert notice["deadline_local"] == "2026-08-24 15:00"  # HTML 8.1 as first published
 
 
@@ -120,6 +123,15 @@ def test_cpvs_by_regex_main_first_not_comma_split():
     assert bzp.metadata(rec("contract_notice_it72_criteria_2026-BZP-00388815"))["cpvs"] == "72000000-5"
 
 
+@pytest.mark.parametrize("key", ["publicationDate", "submittingOffersDate"])
+@pytest.mark.parametrize("stamp", ["2026-08-27T13:00:00", "2026-08-27"])
+def test_timestamp_without_offset_stops_the_parse(key, stamp):
+    """fromisoformat takes naive and date-only stamps; Warsaw local time would be stored as UTC, 1-2 h off."""
+    r = rec("contract_notice_it72_criteria_2026-BZP-00388815") | {key: stamp}
+    with pytest.raises(ValueError, match="offset"):
+        bzp.metadata(r)
+
+
 def test_cpv_names_keep_commas_and_nested_parentheses():
     page = json.loads((FIX / "list_contract_notice_2026-11-02_pagesize2_page2_searchafter.json").read_text())
     assert bzp.metadata(page[1])["cpv_names"] == {"64110000-0": "Usługi pocztowe",
@@ -141,22 +153,17 @@ def test_update_notice_metadata_without_cpv():
     assert m["parsed"] == 1
 
 
-UTC_Z = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")  # the text form the open-tender prefilter compares
-
-
 def test_update_notice_deadline_is_8_1_in_utc():
     """8.1 „Po zmianie: 2026-11-04 10:00” is CET; the 8.3 opening row (10:30) follows it in the same notice."""
     u = bzp.parse_update(rec("notice_update_notice_deadline_2026-BZP-00514628"))
-    assert u["deadline_utc"] == "2026-11-04T09:00:00Z"
+    assert u["deadline_utc"] == dt.datetime.fromisoformat("2026-11-04T09:00:00Z")
     assert u["description"].startswith("8.1. Termin składania ofert Przed zmianą: 2026-11-02 10:00")
-    cn = bzp.parse_cn(rec("contract_notice_it72_criteria_2026-BZP-00388815"))[0]
-    assert UTC_Z.fullmatch(cn["deadline_utc"])
 
 
 def test_update_without_section_3_1_still_parsed():
     """Pre-2026 template: no „Nazwa zmienianego ogłoszenia” row; 8.1 „2024-10-23 09:00” is CEST."""
     u = bzp.parse_update(rec("notice_update_notice_old_template_2024-BZP-00546502"))
-    assert u["deadline_utc"] == "2024-10-23T07:00:00Z"
+    assert u["deadline_utc"] == dt.datetime.fromisoformat("2024-10-23T07:00:00Z")
 
 
 def test_update_of_another_section_sets_no_deadline():
@@ -254,4 +261,5 @@ def test_contract_duration_all_live_forms_not_hours_per_contract():
         "contract_notice_value_wadium_2026-BZP-00515030",    # "od 2027-01-01 do 2028-12-31"
         "contract_notice_cpv73_2026-BZP-00517340")}          # "do 2027-12-31", deadline 2026-11-12
     assert list(days.values()) == [30, 180, 730, 414]
-    assert bzp.duration_days("do 2026-01-01", "2026-11-12T10:00:00Z") is None and bzp.duration_days("brak", "x") is None
+    assert bzp.duration_days("do 2026-01-01", dt.datetime.fromisoformat("2026-11-12T10:00:00Z")) is None
+    assert bzp.duration_days("brak", "x") is None

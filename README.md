@@ -133,7 +133,8 @@ secret found by gitleaks, and `tools/export.sh DEST` refuses to make a one-commi
   the card then says „warunki tylko w SWZ”, not „no conditions”.
 - Open notices rarely state the buyer's estimate, so price bands mostly come from the spread of past winning prices and
   are wide; every card shows n and the source of each number.
-- Deadline extensions published after a day was fetched are not seen yet (update notices are parsed, but cards read only the contract notice's deadline yet).
+- Deadline changes published as update notices are used (the latest published wins). Not seen: 2021 updates (a
+  free-text template), and 12 tenders where the contract notice's data is later than every update show closed.
 - Automated `claude -p` runs on your subscription: check that your plan's terms allow it. `src/przetargi/llm.py` is the
   one place to swap in another provider.
 

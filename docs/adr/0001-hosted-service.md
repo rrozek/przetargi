@@ -49,7 +49,7 @@ has an owner role, and the app role has no grant on `auth`. Better Auth runs as 
 one point: an EdDSA JWT checked against its JWKS. One docker compose is both production on the owner's VPS and the
 owner's dev stack.
 
-- **Ingest** parses every notice. NoticeUpdateNotice changes to the 8.1 deadline row feed `cards.deadline`, so I1 holds
+- **Ingest** parses every notice. NoticeUpdateNotice changes to the 8.1 deadline row feed the tender's deadline in `cards.open_cns`, so I1 holds
   for extended and shortened tenders. Ingest no longer reads a profile. `result_lot` keeps its single SQL text and
   becomes a materialised view (M8/M9 → M11: 40 cards' comparables take 17.6 s on the plain view and 0.32 s
   materialised, measured by a scratch script).
@@ -62,7 +62,7 @@ owner's dev stack.
   rolling back, so no test-only flag exists (§ 7). A changed view definition needs `ingest --rebuild`, because
   `CREATE … IF NOT EXISTS` never replaces it.
 - **Cards on demand** through `service.recommendations` (owner decision 2026-12-09: on demand; the wait may last
-  minutes and may run in the background, the user being told the results will follow). Synchronous while the
+  minutes and may run in the background, the user being told the results will follow). Cost per set: [measured, commit-4 gate: `cards.make` with no LLM, 40 cards, dev index, now 2026-11-08T12:00Z, 8 warm runs per profile, median (range): example profile 0.68 s (0.66–0.75), CPV 33 Delivery 1.24 s (1.20–1.34), CPV 45 Works 4.16 s (4.07–4.29); first call after a db restart 2.12 / 1.73 / 4.54 s; `select` (one open-ness statement over 5,481 open CNs) 0.32 / 0.42–0.48 / 0.87–0.89 s of it, the rest is 40 × `report.comparables`]. Synchronous while the
   commit-10 gate shows p95 within the MCP tool budget; above it, the call starts a background computation and returns
   „pending” at once, and the next call (or the panel) serves the finished set. No push channel in stages 1–3
   (notifications are stage 5). The niche report stays a nightly batch. Each
@@ -100,7 +100,7 @@ the fallback if spike S1 (commit 9) fails.
 | B2 ingest needs `profile.toml` | `cli.main` calls `profile.load()` for every command but `fetch`. `cli._ingest` passes it to `db.ingest` | Commit 2 changes the signature to `db.ingest(conn, root, rebuild_all)` and loads the profile only for `check`/`report`/`cards`/`run`. Test `test_db::ingest_cli_runs_without_profile_toml` |
 | B3 concurrent ingest/refresh/schema | `db.connect` uses `timeout=30` and `db.ingest` takes no lock. `deploy/przetargi.timer:7` has `Persistent=true`. Non-done days are re-read on every run (`db.ingest` docstring) | One advisory lock around schema apply, ingest, refresh and swap (`db.exclusive`). `ingest` is the only schema applier and `app` depends on its completion. Test `test_db::concurrent_ingests_serialise`. Corrected claim: every boot does re-read non-done days and refresh (≤ 2 refreshes a day) |
 | S1 fence wraps instructions | `cards.PROMPT` ends in `## Zadanie … schemacie JSON`. `_fence` neutralises only `ogloszenie\|oceny` | `server.tool()` emits `instructions`/`brief`/`schema`/onboarding outside `<dane_bzp>` and BZP-derived values inside it. `_fence` also covers `dane_bzp`. Test 15 asserts both sides |
-| S2 "1.2 s" | `cards.select` runs `_lots` for every open CN, before screening. `comparables` uses `SELECT *` | Labelled [estimate]. Commit 4 fetches lots only for screened-in candidates in one `= ANY` query. The gate (commit 4, then commit 10) times the real `service.recommendations` with the example profile plus worst cases (CPV 33 Delivery, 45 Works) and 5 concurrent users |
+| S2 "1.2 s" | `cards.select` runs `_lots` for every open CN, before screening. `comparables` uses `SELECT *` | Was an [estimate]; replaced by the commit-4 measurement in § 2 (warm median 0.68 s for the example profile, 4.16 s for CPV 45 Works). Commit 4 fetches lots only for screened-in candidates in one `= ANY` query. The gate (commit 4, then commit 10) times the real `service.recommendations` with the example profile plus worst cases (CPV 33 Delivery, 45 Works) and 5 concurrent users |
 | S3 no concurrency model | — (new code) | `psycopg_pool.ConnectionPool` (bounded, checked on checkout, so it reconnects after a db restart). `service.*` runs in `anyio.to_thread` with a limiter equal to the pool size. Token checks stay on the loop. Measured in the commit-10 gate |
 | S4 index miss on `left(main_cpv, $1)` | `report.comparables` loops `k in (4, 2)` with a bound length | Two statements with the literal lengths 4 and 2. [assumption] until the commit-3 gate runs `EXPLAIN` on the real function after more than 5 executions (psycopg auto-prepare) on the dev volume |
 | S5 report RAM | `report.lots` returns a list. `write` passes `rows` to `_coverage` and `_legend` | `przetargi reports` streams `result_lot` once per batch (server-side cursor), screens each row against every user's profile, keeps only pool members, and accumulates the profile-independent coverage/legend counters once. [estimate] until the commit-10 gate measures time and peak RSS through the real function |
@@ -110,7 +110,7 @@ the fallback if spike S1 (commit 9) fails.
 | S9 S3 sync inside the container | — | `deploy/daily.sh` on the host, in this order: `compose run --rm job przetargi fetch` → host `sync_raw.sh up` → `compose run --rm job przetargi ingest` → `compose run --rm job przetargi reports` |
 | S10 `.env` and JWTs | `privacy_scan.PRIVATE = ("profile.toml", "private", "data", "out")`. `.gitignore` lacks `.env` | Commit 3 adds `.env` to `PRIVATE` and `.gitignore`, with a hook test. S1 fixtures store only decoded header/claims with a placeholder host, never raw tokens |
 | S11 Origin | — | An absent `Origin` is allowed. A present one must be the origin of `BASE_URL`, otherwise 403. Test 12 replays the headers captured from claude.ai and Claude Code in S1 |
-| Notes N1–N9 | — | N1 → R10 gated (commit 10). N2: the process pool is dropped (≈ 39 min once, M3 [estimate]) and ingest sets `synchronous_commit = off`. N3: labels fixed here, and bootstrap uses the plain refresh. N4: rebuild note in § 2. N5: risk 7. N6: membership accepts the latest two served sets. N7: JWKS refetch at most once per 60 s, and `azp` comes from the S1 capture. N8: test 1 also pins the `parse_cn` deadline form. N9: no action |
+| Notes N1–N9 | — | N1 → R10 gated (commit 10). N2: the process pool is dropped (≈ 39 min once, M3 [estimate]) and ingest sets `synchronous_commit = off`. N3: labels fixed here, and bootstrap uses the plain refresh. N4: rebuild note in § 2. N5: risk 7. N6: membership accepts the latest two served sets. N7: JWKS refetch at most once per 60 s, and `azp` comes from the S1 capture. N8: void, timestamps are `timestamptz` (risk 12). N9: no action |
 
 ## 4. Invariants
 
@@ -119,7 +119,7 @@ Each invariant has one enforcement point and one test that fails when it is viol
 
 | # | Invariant (status) | Single enforcement point | Source of truth / atomicity | Test that turns red |
 |---|---|---|---|---|
-| I1 + H10 | No card for a closed tender. Deadline = the latest-published deadline-bearing CN or update (changed) | `cards.deadline` inside `cards.is_open`, re-asserted on every served card in `service.recommendations` | `bzp.notice`, written only by ingest from raw pages | `test_cards::closed_never_carded`, T9, T10 |
+| I1 + H10 | No card for a closed tender. Deadline = the latest-published deadline-bearing CN or update (changed) | one statement, `cards.open_cns` (all open CNs for `select`, one tender for `cards.is_open`), re-asserted on every served card in `service.recommendations` | `bzp.notice`, written only by ingest from raw pages | `test_cards::closed_never_carded`, T9, T10 |
 | I2 | Every number has a source (kept) | `Num.__post_init__` | — | `test_cards::every_number_in_cards_json_has_src`, T15 (walker over every tool result) |
 | I3 + H5 | Estimates are labelled, and agent values name the agent (kept) | `cards.build` sets `src = "szacunek agenta (<azp>, <date>)"`, `estimate=True` | — | `test_cards::llm_and_derived_are_estimates` (renamed `agent_and_derived_…`), T15 |
 | I4 | No external writes (**deleted**: the service is a network server). Replaced by H9 and "user data leaves the host only as the encrypted backup" | — | — | — |
@@ -180,7 +180,7 @@ is checked with `git show` plus its gate.
    **Gate:** `schema.sql` applied to a fresh database built from `main` (duration reported). Full ingest on the dev
    volume compared with the SQLite file: counts per type, open count at a fixed `now`, `result_lot` rows. `EXPLAIN` of
    the real `report.comparables` after 6 calls shows the partial index (S4).
-4. `Use the latest deadline-bearing notice for open-ness; prefilter candidates in SQL`. Adds `cards.deadline`, the
+4. `Use the latest deadline-bearing notice for open-ness; prefilter candidates in SQL`. Adds `cards.open_cns` (the tender's deadline; was `cards.deadline`), the
    superset prefilter, lots fetched only for screened-in candidates, and `updates` on the card and in the prompt. T9,
    T10; I1 text and the Known limitation updated. **Gate:** the real `cards.make(answers={})` timed on the dev volume
    for the example profile and the two worst-case profiles. The numbers go in the MR and replace the 1.2 s [estimate].
@@ -233,8 +233,7 @@ is checked with `git show` plus its gate.
 ## 7. Test list (each with the regression it catches)
 
 Unit:
-- T1 `test_bzp::update_notice_deadline_is_8_1_in_utc`, which also pins `parse_cn`'s 20-char `Z` form. Catches:
-  Warsaw time stored as UTC, the 8.3 row taken, or a format the text prefilter would compare wrongly.
+- T1 `test_bzp::update_notice_deadline_is_8_1_in_utc`. Catches: Warsaw time stored as UTC, or the 8.3 row taken.
 - T2 `test_bzp::update_without_section_3_1_still_parsed` (verbatim pre-2026 template). Catches: a 3.1 condition
   that drops ~110k updates (M15).
 - T3 `test_bzp::update_of_another_section_sets_no_deadline` (verbatim wadium change). Catches: matching the phrase „składania ofert” (or the 8.3 row) instead of the 8.1 label.
@@ -247,7 +246,7 @@ Integration on the compose Postgres:
 - T8 `test_db::same_number_twice_in_one_page_keeps_the_last`. Catches: a batched writer inserting both versions.
 - T9 `test_cards::extended_tender_open_shortened_tender_closed`. Catches: `is_open` reading only the CN, or `max`
   instead of latest published.
-- T10 `test_cards::candidate_query_superset_of_is_open`. Catches: an over-tight prefilter.
+- T10 `test_cards::open_cns_boundaries_and_update_deadlines`. Catches: an over-tight prefilter.
 - T11: every existing `test_db`/`test_report`/`test_cards` scenario, unchanged, on Postgres. Catches: a port that
   changes meaning (`substr`→`left`, `sum(bool)`, upsert, row-value comparison, a view not refreshed).
 - T17 `test_sync::done_uploaded_after_pages` (marker `s3`, test prefix from env; fails hard when selected without
@@ -326,7 +325,9 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 1. **Refresh grows with history**: build 298 s, concurrent refresh 333 s (M11), ≤ 2 a day. Revisit above ~10 % of the
    daily job: maintain `result_lot` per page as a table, tested equal to the view.
 2. **Report batch**: one streamed pass + users × screen [estimate]. Revisit at ~20 users.
-3. **On-demand cards**: only an [estimate] until the commit-4/10 gates. The fallback is a background computation with a „pending” answer.
+3. **On-demand cards**: one set costs 0.68 s (example) to 4.16 s (CPV 45 Works) warm median, up to 4.54 s cold, on the
+   dev machine (commit-4 gate, § 2): the CPV 45 worst case already exceeds the 3 s of R10. The commit-10 gate decides synchronous vs the
+   background computation with a „pending” answer. The rest of the time is the 40 × `report.comparables`, not `select`.
 4. **Better Auth assumptions**: `cimd()` advertises `none`; tokens carry `typ`/`azp`/`sub`; clients send `resource`;
    `search_path=auth` is honoured for a dedicated role; the invite hook runs inside the sign-up transaction; the
    `get-session` shape. All are checked in S1.
@@ -344,14 +345,18 @@ company-search tool), index retention = as long as BZP publishes it, user data u
     labelled as an estimate. **Stale assessment edge:** a brief fetched before an update and submitted after it gets
     the new basis.
 11. **Tests need a running Postgres**: a bare clone fails `uv run pytest` until `docker compose up -d db`.
-12. **Text timestamps**: the prefilter relies on the 20-char UTC form (M14), pinned for `parse_update` and `parse_cn`.
+12. **Timestamps** are `timestamptz`, parsed once by Python's `datetime.fromisoformat`. A value it rejects stops the
+    ingest at that page, and every later page (all result notices sort after updates) waits until the parser is fixed;
+    the unit fails (no alerting yet, see the MR). Precision is µs: the 7th fraction digit of `publicationDate` is
+    truncated, and a sub-µs tie between two versions falls to `bzp_number DESC` (review round 1, decision O5).
 13. **Update residue** [measured, commit-1 gate, 2021–2026]: 150,452 of 153,390 tenders agree with the CN JSON, 2,914
     have a later update deadline (H10), 24 an earlier one: 12 where BZP's JSON kept an earlier extension over a later
     shortening, 12 where the JSON is later than every 8.1 change (latest-published-wins shows them closed). 2021 updates
     use a free-text template that is not parsed (16 deadlines; every 2021 tender is closed).
 14. **VPS sizing** [assumption]: ~6 GB Postgres + 5.8 GB raw. The one-process bootstrap takes ≈ 39 min + view build
     [estimate].
-15. **`numeric(15,2)` overflow** on a typo ≥ 10¹³ stops its done-day page. Revisit on the first one.
+15. **`numeric(15,2)` overflow** on a typo ≥ 10¹³ stops the ingest at its page (every later page waits). Revisit on
+    the first one.
 16. **No DCR**: only CIMD clients connect.
 17. **Environment facts**: S3 credentials on the host, `tzdata` in slim images. Checked on the host in commit 6.
 18. **Served-set day boundary**: membership accepts the latest two sets. A session spanning two midnights still
@@ -371,6 +376,6 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 | R7 | `uv run pytest` requires the compose Postgres (no SQLite fallback)? | Yes | A bare clone cannot run tests without Docker |
 | R8 | Winners only in aggregate contexts, no company search, objections and erasure handled by hand in the beta? | Yes | A suppression list becomes a ticket on the first request |
 | R9 | A nightly niche report per user in the panel, with its profile version, and no MCP tool for it? | Yes | The report lags a profile change by up to a day |
-| R10 | Recommendations on demand, **reversing approved Q7** (batch), with a fallback to batch if the measured p95 ≥ 3 s? | Yes | ~1–2 s of server time per call [estimate]. Load needs a look at ~100 active users/min |
+| R10 | Recommendations on demand, **reversing approved Q7** (batch), with a fallback to batch if the measured p95 ≥ 3 s? | Yes | 0.68–4.16 s of server time per call warm (median, example to CPV 45 Works), up to 4.54 s cold [measured, commit-4 gate, § 2]; the CPV 45 worst case is above 3 s. Load needs a look at ~100 active users/min |
 | R11 | Hosted profile bounds: `max_cards` ≤ 40, ≤ 30 phrases of ≤ 200 chars, no quantified groups in phrases? | Yes | A user cannot write `(a\|b)+`-style phrases |
 | R12 | Keep R2 (only the BZP URL literal in `src/`) instead of deleting it? | Yes | Every URL comes from env, and a missing key fails at start |
