@@ -1,0 +1,28 @@
+[
+ {
+  "url": "https://skierniewice.logintrade.net/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://skierniewice.logintrade.net/rejestracja/ustawowe.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:36 GMT; Max-Age=63158400; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:36 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "01.html"
+ },
+ {
+  "url": "https://skierniewice.logintrade.net/zapytania_email,247898,c211ab5422bb538ea49e10192e669104.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "LOGINTRADE_LANG=x; expires=Sun, 10 Dec 2028 22:56:38 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:38 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "02.html"
+ }
+]

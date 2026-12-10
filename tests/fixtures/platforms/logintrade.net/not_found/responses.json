@@ -1,0 +1,29 @@
+[
+ {
+  "url": "https://uek-krakow.logintrade.net/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/zapytania_email,247012,00000000000000000000000000000000.html",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "/",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:32 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:32 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": null
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "LOGINTRADE_LANG=x; expires=Sun, 10 Dec 2028 22:56:34 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:34 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "02.html"
+ }
+]
