@@ -56,8 +56,10 @@ owner's dev stack.
   materialised, measured by a scratch script).
 - **One advisory lock.** `db.exclusive(conn)` takes `pg_advisory_lock(<constant>)` for the whole of a schema apply,
   ingest, view refresh and rebuild swap. A second ingest waits for the first. **One schema owner:** only
-  `przetargi ingest` applies `schema.sql`, always under the lock. `serve` never applies it and starts only after the
-  compose one-shot `ingest` has completed (`depends_on: condition: service_completed_successfully`).
+  `przetargi ingest` applies `schema.sql`, always under the lock. `serve` never applies it. It starts beside the compose
+  one-shot `ingest` (`depends_on: condition: service_started`), as it runs beside the daily ingest: waiting for it
+  kept the service down for the whole startup refresh of `result_lot` after every reboot or deploy (10+ min on the
+  2 GB host). On a fresh volume the tools fail until the first ingest has applied the schema.
 - **Refresh** is concurrent when the view is populated and plain when it is not (bootstrap, rebuild into `bzp_next`).
   That is a branch on the state of the data, which both production paths reach. Tests stay inside the plain path by
   rolling back, so no test-only flag exists (§ 7). `apply_schema` records the sha256 of `schema.sql` as the schema's

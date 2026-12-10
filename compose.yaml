@@ -148,8 +148,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # started, not completed: on a populated volume the startup ingest (a refresh of result_lot, ~10 min on a
+      # 2 GB host) runs beside the app as the daily one does; on a fresh volume the tools fail until it finishes
       ingest:
-        condition: service_completed_successfully
+        condition: service_started
       auth:
         condition: service_healthy
     # healthy once `serve` answers: przetargi-compose.service waits for it, so an app that cannot start (a missing

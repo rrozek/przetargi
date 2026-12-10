@@ -84,7 +84,9 @@ im dostęp: `auth` do `app.invite`, `serve` do odczytu indeksu i zapisu w `app` 
 każde zapytanie `serve` przerywane po 30 s). Serwer aplikacji łączy
 się jako `serve` (DSN `x-serve-dsn` w `compose.yaml`), nigdy jako właściciel, który jest superużytkownikiem. Błąd
 `dbinit` (też hasło-zaślepka) zatrzymuje `compose up` (i `przetargi-compose.service`): `docker compose logs dbinit`.
-Na świeżym wolumenie rejestracja działa dopiero po pierwszym `ingest` (wcześniej nie ma `app.invite`).
+Na świeżym wolumenie rejestracja i narzędzia działają dopiero po pierwszym `ingest` (wcześniej nie ma `app.invite` ani
+indeksu). `app` startuje obok `ingest`, nie czeka na jego koniec: po restarcie hosta serwis działa od razu, a
+odświeżenie `result_lot` idzie w tle.
 
 ## Usługa kont (`auth`, Better Auth)
 
