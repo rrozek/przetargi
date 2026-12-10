@@ -1,0 +1,335 @@
+
+<!DOCTYPE html>
+<html lang="pl" >
+    <head>
+	    <title>
+					Platforma Marketplanet
+        </title>
+    </head>
+<body data-szafirsdk-ready="yes">
+<div id="basic-color-light"></div>
+<div id="basic-color-dark"></div>
+<div id="loadingOverlay">
+	<div class="loadersmall"></div>
+	<div class="loaderbig"></div>
+</div>
+<div id="grayOverlay" class="hidden">
+	<div id="grayOverlayHeader"><span class="ico_close big_icon_plus"></span></div>
+	<div id="grayOverlayContent"></div>
+</div>
+<div class="ie-fix-wrapper">
+<main>
+ <section id="big-header">
+	<h2 class="hidden">Platforma Marketplanet</h2>
+ 	  <header id="header">
+		    <div class="platformLogo"><a title="Powrót do strony głównej" href="https://kul.ezamawiajacy.pl/app/kul/dashboard"></a></div>
+						<span id="checkBrowser" class="browserNotRecommended hide">
+				Przeglądarka z której korzystasz nie jest wspierana przez System.
+			</span>
+		    <ul id="flags-user-menu">
+				<li class="infolinia">Zgłoszenia można kierować pod numerami infolinii
+Zamawiający: 000 000 000 Wykonawcy: 000 000 000</li>
+			<li class="langs">
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=pl&amp;country=PL')"></a>
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=en&amp;country=EN')"></a>
+			</li>
+				<li>
+	<a title="Zaloguj" href="https://kul.ezamawiajacy.pl/app/login"     class="btn1line ico_signin"  data-scroll-to="Zaloguj">Zaloguj</a>
+			</li>
+			</ul>
+	  </header>
+	 	 <nav id="navi">
+	 			<a href="#" onclick="switchLeftMenu();" title="Zwiń menu" class="ico_menu opened anchor" id="zwina"></a>
+	 		<span id="turnOffTheLight" class="anchor ico_bulb ro"></span>
+      		<span id="scaleFont" class="anchor ico_textheight ro"></span>
+				<a href="#" onclick="switchTopMenu();" title="Zwiń nagłówek" class="ro orange_tarr" id="zwinb"></a>
+		 </nav>
+	</section>
+<div id="content">
+		<div id="sidebar" class="opened">
+			<ul id="menuItemsVisible">
+				<li id="mp_eAA_010_publicpzp" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań PZP</span></h3><ul>
+<li>
+<a href="/pn/kul/demand/notice/publicpzp/current/list?USER_MENU_HOVER=publicpzpCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpCurrentNoticePublicList')" >Aktualne</a><a href="/pn/kul/demand/notice/publicpzp/during/list?USER_MENU_HOVER=publicpzpDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpDuringNoticePublicList')" >W toku</a><a href="/pn/kul/demand/notice/publicpzp/expired/list?USER_MENU_HOVER=publicpzpExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_015_lowcost" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań wyłączonych z PZP</span></h3><ul>
+<li>
+<a href="/pn/kul/demand/notice/lowcost/current/list?USER_MENU_HOVER=lowcostCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostCurrentNoticePublicList')" >Aktualne</a><a href="/pn/kul/demand/notice/lowcost/during/list?USER_MENU_HOVER=lowcostDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostDuringNoticePublicList')" >W toku</a><a href="/pn/kul/demand/notice/lowcost/expired/list?USER_MENU_HOVER=lowcostExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_020_research" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista Wstępnych konsultacji rynkowych i Badań rynku</span></h3><ul>
+<li>
+<a href="/pn/kul/demand/notice/research/current/list?USER_MENU_HOVER=researchCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('researchCurrentNoticePublicList')" >Aktualne</a><a href="/pn/kul/demand/notice/research/expired/list?USER_MENU_HOVER=researchExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('researchExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAB_auctionResult010" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/auction/result/public/list?USER_MENU_HOVER=auctionResultPublicList" onclick="mpFrm3.sendMenuHover('auctionResultPublicList')" >Informacje o wynikach aukcji/licytacji</a>
+</span></h4>
+</li>
+<li id="mp_eAR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/demand/resultNotice/public/list?USER_MENU_HOVER=resultNoticePublicList" onclick="mpFrm3.sendMenuHover('resultNoticePublicList')" >Lista ogłoszeń o udzieleniu zamówienia</a>
+</span></h4>
+</li>
+<li id="mp_eBR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_info menu-span">
+<a href="/pn/kul/demand/result/public/list?USER_MENU_HOVER=resultPublicList" onclick="mpFrm3.sendMenuHover('resultPublicList')" >Informacje o wynikach</a>
+</span></h4>
+</li>
+<li id="mp_eBRR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/demand/withoutNotice/public/list?USER_MENU_HOVER=withoutNoticePublicList" onclick="mpFrm3.sendMenuHover('withoutNoticePublicList')" >Wolna ręka / negocjacje bez ogłoszenia</a>
+</span></h4>
+</li>
+<li id="mp_eBX_erfx" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HomeServlet?MP_module=outErfx&amp;MP_action=erfxRepoOut&amp;clientName=kul&amp;USER_MENU_HOVER=erfx_repo_out" onclick="mpFrm3.sendMenuHover('erfx_repo_out')" >Zapytanie ofertowe</a>
+</span></h4>
+</li>
+<li id="mp_eCP_publicPlan" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/planItem/public/list?USER_MENU_HOVER=planItemPublicList" onclick="mpFrm3.sendMenuHover('planItemPublicList')" >Plan postępowań</a>
+</span></h4>
+</li>
+<li id="mp_eDC_intranet" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_folder menu-span">
+<a href="/servlet/HomeServlet?MP_module=main&amp;MP_action=publicFilesList&amp;clientName=kul&amp;USER_MENU_HOVER=publicFilesList" onclick="mpFrm3.sendMenuHover('publicFilesList')" >Baza Wiedzy</a>
+</span></h4>
+</li>
+			</ul>
+		</div>
+		<div id="innerContent" class="subpage ">
+<div class="tabs">
+    <a href="#tab1" class="active">Strefa Wykonawcy</a>
+	<a href="#tab2" class="">Strefa Zamawiającego</a>
+</div>
+<div class="login-container">
+    <div class="colset justify-content-center align-items-center">
+        <div class="tabs-container">
+            <article id="tab1" class="tab-content mt20 active">
+                <div class="col">
+                        <div class="col">
+	<section class="mp_common_field">
+		<div class="mp_dialog_oneplace">
+			<p>
+				<span class="ico_info"></span>
+				Wszyscy dostawcy powinni korzystać z
+				<a href="https://oneplace.marketplanet.pl/web/panel?supplier=KUL">
+					Marketplanet OnePlace
+				</a>
+			</p>
+		</div>
+	</section>
+                            <div class="mp_common_field d-flex justify-content-center">
+	<a title="Zaloguj" href="https://oneplace.marketplanet.pl/web/panel/redirect?p_p_id=1op&p_p_lifecycle=1&p_p_state=normal&p_p_mode=view&_1op_javax.portlet.action=rtp&_1op_supplier=KUL&supplier=KUL&_1op_redirect=https%3A%2F%2Fkul.ezamawiajacy.pl%2Fpn%2Fkul%2Fdemand%2F999999%2Fnotice%2Fpublic%2Fdetails"     class="btn1line mp_common_field_btn w120px ac"  data-scroll-to="Zaloguj">Zaloguj</a>
+                            </div>
+                            <div class="mp_common_field text-center">
+                                <h4>Nie masz konta?</h4>
+                                <p>Załóż i korzystaj z platformy zakupowej już dziś!</p>
+                            </div>
+                            <div class="mp_common_field d-flex justify-content-center">
+	<a title="Zarejestruj si&#281;" href="https://oneplace.marketplanet.pl/rejestracja?supplier=KUL&inviteToken="     class="btn1line mp_common_field_btn w120px ac"  data-scroll-to="Zarejestrujsi&#281;">Zarejestruj się</a>
+                            </div>
+                        </div>
+                </div>
+            </article>
+            <article id="tab2" class="tab-content mt10 ">
+                <form id="loginForm" class="loginFormm" action="https://kul.ezamawiajacy.pl/app/ajaxLogin/login2FA?CSRFToken=" method="post" autocomplete="off">
+                    <div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796943764736MWRraCt7dlK3VWZpqEz" />
+                    <input type="hidden" name="backUrl" value="https://kul.ezamawiajacy.pl/pn/kul/demand/999999/notice/public/details" data-bind="value:userLoginDataModel.getFormValue('backUrl')"/>
+                    <div class="mp_common_field"
+                         data-bind="attr: {title: userLoginDataModel.getErrorsFormatted('username')}, css: {mp_error: userLoginDataModel.hasErrors('username')}">
+                        <h4><label for="username">Login</label>: <sup
+                                class="error-asterisk"><span>*</span></sup></h4>
+                        <p><input id="username" name="username" class="fullwidth" data-bind="valueUpdate: &#39;keyup&#39;, event: {keypress: enterExecute}, enable: $root.enableLoginAndPasswordField(), value: userLoginDataModel.getFormValue(&#39;username&#39;), css: {mp_field_error: userLoginDataModel.hasErrors(&#39;username&#39;)}" type="text" value="" autocomplete="off"/></p>
+                    </div>
+                    <div class="mp_common_field"
+                         data-bind="attr: {title: userLoginDataModel.getErrorsFormatted('pass1')}, css: {mp_error: userLoginDataModel.hasErrors('pass1')}">
+                        <h4><label for="pass1">Hasło</label>: <sup
+                                class="error-asterisk"><span>*</span></sup></h4>
+                        <p><input id="pass1" name="pass1" class="fullwidth" type="password" data-bind="valueUpdate: &#39;keyup&#39;, event: {keypress: enterExecute}, enable: $root.enableLoginAndPasswordField(), value: userLoginDataModel.getFormValue(&#39;pass1&#39;), css: {mp_field_error: userLoginDataModel.hasErrors(&#39;pass1&#39;)}" value="" autocomplete="off"/></p>
+                    </div>
+                    <div class="mp_common_field"
+                         data-bind="visible: $root.display2FAfield(), attr: {title: userLoginDataModel.getErrorsFormatted('code2fa')}, css: {mp_error: userLoginDataModel.hasErrors('code2fa')}">
+                        <h4><label for="code2fa">Kod weryfikacyjny</label>: <sup class="error-asterisk"><span>*</span></sup>
+                        </h4>
+                        <p><input id="code2fa" name="code2fa" class="fullwidth" data-bind="valueUpdate: &#39;keyup&#39;, event: {keypress: enterExecute}, value: userLoginDataModel.getFormValue(&#39;code2fa&#39;), css: {mp_field_error: userLoginDataModel.hasErrors(&#39;code2fa&#39;)}" type="text" value="" autocomplete="off"/></p>
+                    </div>
+                    <div class="mp_common_field d-flex justify-content-center">
+	<a title="Zaloguj" href="javascript:void(0);"  data-bind="click: $root.generate2FAExecute"   class="btn1line mp_common_field_btn w120px ac"  data-scroll-to="Zaloguj">Zaloguj</a>
+	<a title="Zaloguj" href="javascript:void(0);"  data-bind="click: $root.loginExecute"   class="btn1line mp_common_field_btn w120px ac"  data-scroll-to="Zaloguj">Zaloguj</a>
+	<a title="Zapomnia&#322;em/am has&#322;o" href="javascript:void(0);"   onclick="redirectToForgrtPasswordControler()"  class="btn1line mp_common_field_btn secondary w120px ac"  data-scroll-to="Zapomnia&#322;emamhas&#322;o">Zapomniałem/am hasło</a>
+                    </div>
+                </form>
+                    <div class="externalLoginWrapper">
+                        <h2>Zaloguj przy pomocy innych kont</h2>
+                            <div id="external_login_EZAMOWIENIA_OAUTH" class="externalLogin active" data-logintype="EZAMOWIENIA_OAUTH">
+                            </div>
+                            <div id="external_login_AZURE_AD_OAUTH" class="externalLogin " data-logintype="AZURE_AD_OAUTH">
+                            </div>
+                            <div id="external_login_KEYCLOAK_OAUTH" class="externalLogin " data-logintype="KEYCLOAK_OAUTH">
+                            </div>
+                    </div>
+            </article>
+        </div>
+    </div>
+</div>
+<div id="htmlOutAppenderDiv" class="hide">
+</div>
+	</div>
+</div>
+</main>
+<div id="searchHelper" title="Pomoc" class="hide">
+</div>
+<div id="adminHelpDialog" title="Zarządzanie tooltipami" class="hide">
+	<form id="adminHelpDialogForm" method="POST" enctype="application/x-www-form-urlencoded" action="/app/help/save">
+		<div><input name="CSRFToken" type="hidden" value="" /></div>
+		<fieldset class="mp_common_field">
+			<h4>Klucz tooltipa: </h4>
+			<div id="adminHelpDialog_key_div"></div><input id="adminHelpDialog_key_input" type="hidden" name="key" value="" />
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;PL: </h4>
+			<div id="adminHelpDialog_msg_div_pl_PL"></div>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;EN: </h4>
+			<div id="adminHelpDialog_msg_div_en_EN"></div>
+		</fieldset>
+	</form>
+</div>
+<form id="mpPostForm" method="post" enctype="application/x-www-form-urlencoded" class="hide">
+	<div>
+		<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796943764740gD8ZAWUelHUHzBYmBQM" />
+	</div>
+</form>
+<div id="categoryPopupDialog" title="Słownik kategorii asortmentowych" class="subpage hide">
+	<div class="mp_box active"  id="categoryPopupDialogTab" >
+		<ul class="mp_tabs">
+			<li><a id="categoryPopupBasicTab" href="#">Wszystkie</a></li>
+			<li><a href="#" id="categoryPopupFavouritesTab" >Ulubione</a></li>
+		</ul>
+	</div>
+	<div class="clearfix">
+	<div id="PickCategorySearchNoAction">
+			<div id="PickCategorySearchNoActionWrapper" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+		<div id="PickCategorySearchWithAction">
+				<div id="PickCategorySearchWithActionWrapper" class="main mp_search_form"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka kodów</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+	<div id="PickCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"     class="btn1line ico_save btn-PickCategory"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	<div id="PickFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="jsp.categorypopup.pickfavouritecategory" href="javascript:void(0);"     class="btn1line ico_save btn-PickFavouriteCategory"  data-scroll-to="jsp.categorypopup.pickfavouritecategory">jsp.categorypopup.pickfavouritecategory</a>
+		</div></div></div>
+	</div>
+	<div id="PickOneFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"   onclick="MPCategory.prototype.pickButtonFavouriteCategory();"  class="btn1line ico_save"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	</div>
+	<div id="categoryTree" style="text-align: left; float: left; width: 100%;" class="mp_box active"></div>
+	<div id="favouriteCategory" style="text-align: left; width: 100%;" class="mp_box active">
+		<div class="mp_inner scrollable">
+			<table id="favouriteCategoryTbl" class="mp_gridTable">
+			    <tr>
+			     	<th id="favouriteCategoryTblCheckbox">&nbsp;</th>
+		            <th>Numer</th>
+		            <th>Nazwa</th>
+			 	</tr>
+			</table>
+		</div>
+	</div>
+</div>
+<div id="calendarLayer" style="display: none; position:absolute; width:300px; height:215px; z-index:2000; visibility: hidden"></div>
+<div id="vatCalLayer" style="display: none; position:absolute; width:150px; z-index:3; visibility: hidden">
+	<div class="CalculatorTab">
+		<table style="border: 0; width: 110px;">
+			<tr>
+				<td style="text-align: right"><a href="#" onclick="javascript:closeLayer('vatCalLayer'); return false;">x</a></td>
+			</tr>
+		</table>
+	</div>
+	<div class="CalculatorFrame">
+	<table style="border: 0; width: 100%;">
+		<tr>
+			<td class="CalculatorName" style="text-align: left;">Kalkulator VAT</td>
+		</tr>
+		<tr>
+			<td><div class="calculatorUnderline"></div></td>
+		</tr>
+	</table>
+	</div>
+</div>
+<div id="paperLayer" style="width: 300px; display: none; position:absolute; z-index:4; visibility: hidden; border: 1px solid #CCC; padding:15px; margin: 3px 3px 3px 3px; text-align: left; background-color:#FFFCF0; border: 1px solid #CCC;"></div>
+	 <div class="footer-logos">
+	 </div>
+	<div id="ticketFormPanel" class="no-padding" title="support.ticket.reportform.title"></div>
+	 <footer id="footer">
+		<div class="topFooterWrapper">
+			<div class="quick-help">
+			</div>
+		</div>
+		 <div class="footerWrapper">
+			 <div class="fl">
+		    <p>
+		    	© Copyright by <a href="http://www.marketplanet.pl/">Marketplanet</a> | Wersja 3.9.11-EZAM
+				<span class="platformVersion">Zgłoszenia można również kierować pod numerem infolinii: 000 000 000 – dla zamawiających, 000 000 000 – dla wykonawców.</span>
+			</p>
+		    </div>
+		    <div class="fr">
+		    	<a href="http://www.marketplanet.pl/"></a>
+			</div>
+		</div>
+	</footer>
+</div>
+	<div id="supportChatDiv" class="support-chat-outer">
+		<div class="support-chat-inner">
+			<a class="support-chat-link ico_comment_dots" onclick="loadThuliumChat();" ></a>
+		</div>
+	</div>
+<div id="salesNotificationDialogDiv" class="hide">
+	<div class="sales-notification-info">
+		<a class="sales-notification-info-link" name="salesNotificationLink" style="cursor: pointer;" ></a>
+	</div>
+</div>
+</body>
+</html>

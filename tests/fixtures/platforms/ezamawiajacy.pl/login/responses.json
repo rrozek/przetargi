@@ -1,0 +1,29 @@
+[
+ {
+  "url": "https://kul.ezamawiajacy.pl/robots.txt",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://kul.ezamawiajacy.pl/pn/kul/demand/999999/notice/public/details",
+  "status": 302,
+  "headers": {
+   "location": "https://kul.ezamawiajacy.pl/app/login?savedUrl=https%3A%2F%2Fkul.ezamawiajacy.pl%2Fpn%2Fkul%2Fdemand%2F999999%2Fnotice%2Fpublic%2Fdetails&errorMsg=jsp.statuses.expired",
+   "set-cookie": "JSESSIONID=x; Path=/; Secure; HttpOnly, Secure; HttpOnly; SameSite=Strict"
+  },
+  "body": null
+ },
+ {
+  "url": "https://kul.ezamawiajacy.pl/app/login?savedUrl=https%3A%2F%2Fkul.ezamawiajacy.pl%2Fpn%2Fkul%2Fdemand%2F999999%2Fnotice%2Fpublic%2Fdetails&errorMsg=jsp.statuses.expired",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "02.html"
+ }
+]
