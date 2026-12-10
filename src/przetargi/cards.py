@@ -40,7 +40,7 @@ def is_open(conn, n, now):
     """I1: deadline in the future and no result notice for the same tender (the only home of open-ness)."""
     if not n.get("deadline_utc") or _utc(n["deadline_utc"]) <= now:
         return False
-    return not conn.execute("SELECT 1 FROM notice WHERE tender_id = ? AND notice_type = 'TenderResultNotice' LIMIT 1",
+    return not conn.execute("SELECT 1 FROM notice WHERE tender_id = %s AND notice_type = 'TenderResultNotice' LIMIT 1",
                             (n["tender_id"],)).fetchone()
 
 
@@ -51,7 +51,7 @@ def _rows(conn, sql, args=()):
 
 
 def _lots(conn, bzp):
-    return _rows(conn, "SELECT * FROM lot WHERE bzp_number = ? ORDER BY part_no", (bzp,))
+    return _rows(conn, "SELECT * FROM lot WHERE bzp_number = %s ORDER BY part_no", (bzp,))
 
 
 def _key(n):
@@ -79,8 +79,7 @@ def select(conn, profile, now):
     pools, reasons = {p: [] for p in prof.POOLS}, {}
     bad_ids = [c.removeprefix("bzp:") for c, v in profile["feedback"]["verdicts"].items() if v == "bad"]
     bad = set()  # I10: a bad verdict hides its tender and any republished copy (same buyer + title), not just its number
-    for r in _rows(conn, f"SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number IN ({','.join('?' * len(bad_ids))})",
-                   bad_ids):
+    for r in _rows(conn, "SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number = ANY(%s)", (bad_ids,)):
         bad |= {r["tender_id"], _key(r)} - {None}
     newest = {}  # (buyer, normalised title) -> newest candidate; republished copies of one notice waste card slots
     for n in sorted((n for n in _rows(conn, "SELECT * FROM notice WHERE notice_type = 'ContractNotice'")
@@ -295,7 +294,7 @@ def build(conn, n, pool, profile, llm, now):
     ests = [x["estimate"].value for x in fit if x["estimate"].value is not None]
     src_est = (f"{b} §Wartość części {', '.join(str(x['part']) for x in fit if x['estimate'].value is not None)} (suma "
                f"części ≤ {cap} zł)" if len(parts) > 1 else f"{b} §Wartość zamówienia")
-    crit = _rows(conn, "SELECT * FROM criterion WHERE bzp_number = ? ORDER BY part_no, idx", (b,))
+    crit = _rows(conn, "SELECT * FROM criterion WHERE bzp_number = %s ORDER BY part_no, idx", (b,))
     mode = {x["part_no"]: x["weight_mode"] for x in n["lots"]}
     weighted = next((x for x in n["lots"] if x["price_weight"] is not None), None)  # a share of 100; None for rankings
     nonprice = Num(round(100 - weighted["price_weight"], 2), "pts", f"{b} §Waga (część {weighted['part_no']}): 100 − cena",

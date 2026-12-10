@@ -71,9 +71,10 @@ hits is either fixed or kept on purpose.
 
 ## 5. Pierwszy przebieg
 
-When the fetch has finished (or the store was copied): `uv run przetargi run --offline`. The first `ingest` reads
+When the fetch has finished (or the store was copied): `docker compose up -d db`, then
+`uv run --env-file .env przetargi run --offline`. The first `ingest` reads
 every page (about 40 minutes for the full 2021– store, once); the cards call `claude -p` up to `max_llm_calls` times on the person's subscription. Summarise
 `out/<run_id>/cards.md`: the top cards, decision, and why. Ask which cards are on target; record verdicts as in
 `tools/pull_feedback.md`, or publish the phone review page (CLAUDE.md, „Przebieg”).
 
-Close with the daily commands: „zrób przebieg” (or `uv run przetargi run`), „wczytaj oceny”, „zmień profil”.
+Close with the daily commands: „zrób przebieg” (or `uv run --env-file .env przetargi run`), „wczytaj oceny”, „zmień profil”.

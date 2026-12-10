@@ -10,13 +10,13 @@ from test_db import RESULT, page, rec
 from test_llm import ENVELOPE, claude  # noqa: F401 — pytest fixture
 
 
-def test_run_offline_writes_all_outputs_into_one_run_dir(tmp_path, monkeypatch, claude, capsys):
+def test_run_offline_writes_all_outputs_into_one_run_dir(tmp_path, monkeypatch, claude, capsys, conn):
     claude.respond(json.dumps(json.loads(ENVELOPE) | {"structured_output": ANSWER}))
     raw = tmp_path / "raw"
     page(raw, "ContractNotice", "2026-11-06", [rec(CORE, **OPEN), rec(EXPLORE)])
     page(raw, "TenderResultNotice", "2026-11-06", [rec(RESULT)])  # same tender as CORE: closes it
     monkeypatch.setattr(cli, "OUT", tmp_path / "runs")
-    monkeypatch.setattr(db, "connect", functools.partial(db.connect, tmp_path / "t.db"))
+    monkeypatch.setattr(db, "connect", lambda: conn)
     monkeypatch.setattr(profile, "load", functools.partial(profile.load, feedback=tmp_path / "none.jsonl"))
     monkeypatch.setattr(fetch, "fetch", lambda *a, **k: (_ for _ in ()).throw(AssertionError("--offline fetched")))
 
@@ -45,12 +45,12 @@ def test_run_offline_writes_all_outputs_into_one_run_dir(tmp_path, monkeypatch, 
     walk(doc, None, [])
 
 
-def test_run_continues_on_stored_data_when_fetch_fails(tmp_path, monkeypatch, claude, capsys):
+def test_run_continues_on_stored_data_when_fetch_fails(tmp_path, monkeypatch, claude, capsys, conn):
     claude.respond(json.dumps(json.loads(ENVELOPE) | {"structured_output": ANSWER}))
     raw = tmp_path / "raw"
     page(raw, "ContractNotice", "2026-11-06", [rec(EXPLORE)])
     monkeypatch.setattr(cli, "OUT", tmp_path / "runs")
-    monkeypatch.setattr(db, "connect", functools.partial(db.connect, tmp_path / "t.db"))
+    monkeypatch.setattr(db, "connect", lambda: conn)
     monkeypatch.setattr(profile, "load", functools.partial(profile.load, feedback=tmp_path / "none.jsonl"))
     monkeypatch.setattr(fetch, "fetch", lambda *a, **k: (_ for _ in ()).throw(fetch.FetchError("giving up: BZP down")))
 

@@ -21,11 +21,6 @@ ANSWER = {"fit": 7, "fit_why": "„usług doradczych”", "interest": 5, "intere
 
 
 @pytest.fixture
-def conn(tmp_path):
-    return db.connect(tmp_path / "t.db")
-
-
-@pytest.fixture
 def prof(tmp_path):
     return profile.load(feedback=tmp_path / "none.jsonl")
 
@@ -40,11 +35,12 @@ def cn(conn, name, i=None, **over):
     if i is not None:
         r |= {"bzpNumber": f"{r['bzpNumber']}-{i}", "tenderId": f"{r['tenderId']}-{i}"}
     notice, lots, crit = bzp.parse_cn(r)
-    db._store(conn, notice | {"page_path": "p"}, lots, crit)
+    db._store(conn, [(notice | {"page_path": "p"}, lots, crit)])
     return r["bzpNumber"]
 
 
 def run(conn, prof, tmp_path, cap=40, now=NOW, name="20261107T1800Z"):
+    db.refresh(conn)  # result_lot as ingest leaves it
     doc, reasons = cards.make(conn, prof, llm.Llm(conn, cap), now, name)
     path = cards.write_cards(conn, doc, reasons, tmp_path / "runs" / name, now, prof)
     return json.loads(path.read_text()), reasons
@@ -58,12 +54,13 @@ def test_closed_never_carded(conn, prof, tmp_path, claude):
     answer(claude)
     cn(conn, CORE)  # deadline 2026-08-27T13:00Z < NOW
     b = cn(conn, EXPLORE, **OPEN)
-    db._store(conn, {"bzp_number": "R1", "notice_type": "TenderResultNotice", "tender_id": rec(EXPLORE)["tenderId"],
-                     "object_id": "r", "published_at": "2026-11-06T00:00:00Z", "page_path": "p"}, [], [])
+    db._store(conn, [({"bzp_number": "R1", "notice_type": "TenderResultNotice", "tender_id": rec(EXPLORE)["tenderId"],
+                     "object_id": "r", "published_at": "2026-11-06T00:00:00Z", "page_path": "p"}, [], [])])
     doc, _ = run(conn, prof, tmp_path)
     assert doc["cards"] == []
-    db._store(conn, {"bzp_number": "R1", "notice_type": "TenderResultNotice", "tender_id": "other", "object_id": "r",
-                     "published_at": "2026-11-06T00:00:00Z", "page_path": "p"}, [], [])
+    db._store(conn, [({"bzp_number": "R1", "notice_type": "TenderResultNotice", "tender_id": "other", "object_id": "r",
+                     "published_at": "2026-11-06T00:00:00Z", "page_path": "p"}, [], [])])
+    db.refresh(conn)
     d, reasons = cards.make(conn, prof, llm.Llm(conn, 40), NOW, "x")
     assert ids(d) == [b]
     with pytest.raises(AssertionError, match="I1"):  # write re-asserts: a card closed between select and write
@@ -111,12 +108,12 @@ def test_every_number_in_cards_json_has_src(conn, prof, tmp_path, claude):
 def test_llm_and_derived_are_estimates(conn, prof, tmp_path, claude):
     answer(claude)
     b = cn(conn, EXPLORE, **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = 60000 WHERE bzp_number = ?", (b,))  # margin needs the notice's estimate
+    conn.execute("UPDATE lot SET estimate_pln = 60000 WHERE bzp_number = %s", (b,))  # margin needs the notice's estimate
     for i in range(6):  # comparables: 6 awarded 73* Services lots → offers, band, chance
-        db._store(conn, {"bzp_number": f"R{i}", "notice_type": "TenderResultNotice", "tender_id": f"t{i}", "object_id": "r",
+        db._store(conn, [({"bzp_number": f"R{i}", "notice_type": "TenderResultNotice", "tender_id": f"t{i}", "object_id": "r",
                          "published_at": "2026-10-01T00:00:00Z", "main_cpv": "73000000-2", "order_type": "Services",
                          "page_path": "p"},
-                  [{"bzp_number": f"R{i}", "part_no": 1, "outcome": "award", "offers": 3, "winning_pln": 50000.0 + i}], [])
+                  [{"bzp_number": f"R{i}", "part_no": 1, "outcome": "award", "offers": 3, "winning_pln": 50000.0 + i}], [])])
     m = run(conn, prof, tmp_path)[0]["cards"][0]["metrics"]
     for k in ("fit", "hours", "cost", "margin_pct", "offers_expected", "price_band"):
         assert m[k]["estimate"] is True and m[k]["value"] is not None, k
@@ -164,7 +161,7 @@ def test_republished_cn_same_buyer_and_title_carded_once(conn, prof, tmp_path, c
 
 def test_estimate_above_cap_excluded(conn, prof, tmp_path, claude):
     b = cn(conn, EXPLORE, **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = 100000.01 WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE lot SET estimate_pln = 100000.01 WHERE bzp_number = %s", (b,))
     doc, reasons = run(conn, prof, tmp_path)
     assert doc["cards"] == [] and reasons[b] == "szacunek > 100000 zł netto"
 
@@ -240,7 +237,7 @@ def test_nested_off_schema_answer_or_old_cached_row_does_not_crash_run(conn, pro
     assert c["llm_status"].startswith("error:schema miss") and c["decision"]["value"] == "do_oceny"
     answer(claude)
     assert run(conn, prof, tmp_path, name="a")[0]["cards"][0]["llm_status"] == "ok"
-    conn.execute("UPDATE llm_cache SET response = ?", (json.dumps(ANSWER | {"references_fit": {"value": "tak"}}),))
+    conn.execute("UPDATE llm_cache SET response = %s", (json.dumps(ANSWER | {"references_fit": {"value": "tak"}}),))
     doc = run(conn, prof, tmp_path, name="b")[0]
     assert doc["cards"][0]["llm_status"] == "ok" and doc["llm"]["calls"] == 1
 
@@ -283,7 +280,7 @@ def test_one_part_within_cap_keeps_card_and_shows_parts(conn, prof, tmp_path, cl
     answer(claude)
     b = cn(conn, "contract_notice_multipart_2026-BZP-00514600", **OPEN)  # 3 parts, „30 dni”
     for part, est in ((1, 150000.0), (2, 20000.0), (3, None)):
-        conn.execute("UPDATE lot SET estimate_pln = ? WHERE bzp_number = ? AND part_no = ?", (est, b, part))
+        conn.execute("UPDATE lot SET estimate_pln = %s WHERE bzp_number = %s AND part_no = %s", (est, b, part))
     doc, _ = run(conn, prof, tmp_path)
     (c,) = doc["cards"]
     assert [(x["part"], x["above_cap"]) for x in c["parts"]] == [(1, True), (2, False), (3, False)]
@@ -292,7 +289,7 @@ def test_one_part_within_cap_keeps_card_and_shows_parts(conn, prof, tmp_path, cl
     assert m["margin_pct"]["value"] == round((20000 - 60 * 150) / 20000 * 100, 1)
     md = (tmp_path / "runs" / "20261107T1800Z" / "cards.md").read_text()
     assert f"1: 150 000 zł — _{b} §Wartość części_ (powyżej limitu, pominięta)" in md  # M3: I2 in cards.md
-    conn.execute("UPDATE lot SET estimate_pln = 150000 WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE lot SET estimate_pln = 150000 WHERE bzp_number = %s", (b,))
     assert run(conn, prof, tmp_path, name="x")[1][b] == "szacunek > 100000 zł netto"  # no part fits → excluded
 
 
@@ -300,9 +297,10 @@ def test_better_rozwaz_card_ranked_above_weaker_go(conn, prof):
     """Dull go cards helped less than interesting rozwaz ones; a rozwaz is still worth a cheap try, so fit + interest
     orders the cards and go/rozwaz is only a label."""
     core = cn(conn, CORE, **OPEN)
-    conn.execute("UPDATE notice SET duration_days = 10 WHERE bzp_number = ?", (core,))  # 80 h > 53 h capacity → rozwaz
+    conn.execute("UPDATE notice SET duration_days = 10 WHERE bzp_number = %s", (core,))  # 80 h > 53 h capacity → rozwaz
     explore = cn(conn, EXPLORE, **OPEN)
     titles = (rec(CORE)["orderObject"][:30], rec(EXPLORE)["orderObject"][:30])
+    db.refresh(conn)
     doc, _ = cards.make(conn, prof, FitLlm({titles[0]: 8, titles[1]: 6}, {titles[0]: 8, titles[1]: 3}), NOW, "x")
     assert [(c["bzp_number"], c["decision"]["value"], c["rank"]) for c in doc["cards"]] == [
         (core, "rozwaz", 1), (explore, "go", 2)]
@@ -333,10 +331,10 @@ def test_rank_counts_keyword_and_cpv_hits_once(prof):
 
 
 def result(conn, i, winning, estimate=None, cpv="73000000-2", offers=2):
-    db._store(conn, {"bzp_number": f"R{i}", "notice_type": "TenderResultNotice", "tender_id": f"t{i}", "object_id": "r",
+    db._store(conn, [({"bzp_number": f"R{i}", "notice_type": "TenderResultNotice", "tender_id": f"t{i}", "object_id": "r",
                      "published_at": "2026-10-01T00:00:00Z", "main_cpv": cpv, "order_type": "Services", "page_path": "p"},
               [{"bzp_number": f"R{i}", "part_no": 1, "outcome": "award", "offers": offers, "winning_pln": winning,
-                "estimate_pln": estimate}], [])
+                "estimate_pln": estimate}], [])])
 
 
 def test_price_band_only_from_wins_at_users_size_and_ratio_outliers_dropped(conn, prof, tmp_path, claude):
@@ -344,7 +342,7 @@ def test_price_band_only_from_wins_at_users_size_and_ratio_outliers_dropped(conn
     ratios (0,10) entered p25."""
     answer(claude)
     b = cn(conn, EXPLORE, **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = 50000 WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE lot SET estimate_pln = 50000 WHERE bzp_number = %s", (b,))
     for i in range(5):
         result(conn, i, 60000.0 + i * 1000, 50000.0)  # ratio 1.2–1.28, at the user's size
     for i in range(5, 15):
@@ -388,7 +386,7 @@ def test_bad_verdict_hides_republished_notice_and_same_tender(conn, tmp_path, cl
     copy = cn(conn, CORE, 2, **OPEN)  # new number + tender, same buyer and title
     r = rec(CORE)
     same_tender = cn(conn, CORE, 3, orderObject="Inny tytuł", **OPEN)
-    conn.execute("UPDATE notice SET tender_id = ? WHERE bzp_number = ?", (f"{r['tenderId']}-1", same_tender))
+    conn.execute("UPDATE notice SET tender_id = %s WHERE bzp_number = %s", (f"{r['tenderId']}-1", same_tender))
     other = cn(conn, EXPLORE, **OPEN)
     fb = tmp_path / "fb.jsonl"
     fb.write_text(json.dumps({"card_id": f"bzp:{old}", "run_id": "r", "verdict": "bad", "reason": "", "at": "x"}) + "\n")
@@ -401,7 +399,7 @@ def test_unknown_part_estimate_counts_within_cap(conn, prof, tmp_path, claude):
     """Rubric 4: select dropped parts 150 000 / None / None as above the cap, while build offered parts 2–3."""
     answer(claude)
     b = cn(conn, "contract_notice_multipart_2026-BZP-00514600", **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = CASE part_no WHEN 1 THEN 150000 END WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE lot SET estimate_pln = CASE part_no WHEN 1 THEN 150000 END WHERE bzp_number = %s", (b,))
     (c,) = run(conn, prof, tmp_path)[0]["cards"]
     assert [x["above_cap"] for x in c["parts"]] == [True, False, False]
 
@@ -442,13 +440,13 @@ def test_band_from_winning_prices_when_under_5_ratios_and_no_history_under_5_awa
     """Test audit 4: 1–4 comparables (or cancelled lots) gave „spodziewane oferty”; 4 ratios gave a ratio band."""
     answer(claude)
     b = cn(conn, EXPLORE, **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = 50000 WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE lot SET estimate_pln = 50000 WHERE bzp_number = %s", (b,))
     for i in range(4):
         result(conn, i, 60000.0 + i * 1000, 50000.0)
     for i in range(4, 7):  # cancelled: no history
-        db._store(conn, {"bzp_number": f"R{i}", "notice_type": "TenderResultNotice", "tender_id": f"t{i}", "object_id": "r",
+        db._store(conn, [({"bzp_number": f"R{i}", "notice_type": "TenderResultNotice", "tender_id": f"t{i}", "object_id": "r",
                          "published_at": "2026-10-01T00:00:00Z", "main_cpv": "73000000-2", "order_type": "Services",
-                         "page_path": "p"}, [{"bzp_number": f"R{i}", "part_no": 1, "outcome": "cancelled", "offers": 0}], [])
+                         "page_path": "p"}, [{"bzp_number": f"R{i}", "part_no": 1, "outcome": "cancelled", "offers": 0}], [])])
     m = run(conn, prof, tmp_path)[0]["cards"][0]["metrics"]
     assert m["offers_expected"]["value"] is None and m["price_band"]["value"] is None
     result(conn, 9, 70000.0)  # 5th award, without an estimate: 4 ratios < 5
@@ -474,6 +472,7 @@ def test_cards_with_same_decision_ordered_by_fit_descending(conn, prof):
     core = cn(conn, CORE, **OPEN)  # ranked first by pool
     explore = cn(conn, EXPLORE, **OPEN)
     fits = {rec(CORE)["orderObject"][:30]: 6, rec(EXPLORE)["orderObject"][:30]: 9}
+    db.refresh(conn)
     doc, _ = cards.make(conn, prof, FitLlm(fits), NOW, "x")
     assert [(c["bzp_number"], c["decision"]["value"], c["rank"]) for c in doc["cards"]] == [
         (explore, "go", 1), (core, "go", 2)]
@@ -484,6 +483,7 @@ def test_same_fit_more_interesting_card_ranked_first(conn, prof):
     core = cn(conn, CORE, **OPEN)  # ranked first by pool
     explore = cn(conn, EXPLORE, **OPEN)
     titles = (rec(CORE)["orderObject"][:30], rec(EXPLORE)["orderObject"][:30])
+    db.refresh(conn)
     doc, _ = cards.make(conn, prof, FitLlm(dict.fromkeys(titles, 7), {titles[0]: 2, titles[1]: 9}), NOW, "x")
     assert [c["bzp_number"] for c in doc["cards"]] == [explore, core]
     assert ("interest", "ciekawość") in cards.LABELS and doc["cards"][0]["metrics"]["interest"].value == 9
@@ -503,7 +503,7 @@ def test_boundaries_deadline_now_closed_3_days_left_and_estimate_at_cap_kept(con
     assert cards.is_open(conn, {"deadline_utc": "2026-11-07T18:00:01Z", "tender_id": "t"}, NOW)
     answer(claude)
     b = cn(conn, EXPLORE, submittingOffersDate="2026-11-10T18:00:00Z")  # exactly 3 days left
-    conn.execute("UPDATE lot SET estimate_pln = 100000 WHERE bzp_number = ?", (b,))  # exactly the cap
+    conn.execute("UPDATE lot SET estimate_pln = 100000 WHERE bzp_number = %s", (b,))  # exactly the cap
     assert ids(run(conn, prof, tmp_path)[0]) == [b]
 
 
@@ -528,7 +528,7 @@ def test_cards_md_every_number_has_its_source(conn, prof, tmp_path, claude):
     """Review fixrounds M3 (I2): wadium, criteria weights and part estimates were printed in cards.md without a source."""
     answer(claude)
     b = cn(conn, EXPLORE, **OPEN)
-    conn.execute("UPDATE notice SET wadium_required = 1, wadium_pln = 2500 WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE notice SET wadium_required = 1, wadium_pln = 2500 WHERE bzp_number = %s", (b,))
     run(conn, prof, tmp_path)
     md = (tmp_path / "runs" / "20261107T1800Z" / "cards.md").read_text()
     assert f"- wadium: 2 500 zł — _{b} §Informacje dotyczące wadium_" in md
@@ -541,7 +541,7 @@ def test_band_starting_above_cap_is_rozwaz_and_offers_from_users_size(conn, prof
     „spodziewane oferty” came from comparables of every size."""
     answer(claude)
     b = cn(conn, EXPLORE, **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = 100000 WHERE bzp_number = ?", (b,))
+    conn.execute("UPDATE lot SET estimate_pln = 100000 WHERE bzp_number = %s", (b,))
     for i in range(6):
         result(conn, i, 130000.0, 95000.0, offers=1)  # within scale by the buyer's estimate, won above the cap
     for i in range(6, 16):
@@ -557,8 +557,8 @@ def test_multipart_band_compared_with_cap_per_part_not_once(conn, prof, tmp_path
     123 000 zł”."""
     answer(claude)
     b = cn(conn, "contract_notice_multipart_2026-BZP-00514600", **OPEN)
-    conn.execute("UPDATE lot SET estimate_pln = 90000 WHERE bzp_number = ?", (b,))
-    cpv = conn.execute("SELECT main_cpv FROM notice WHERE bzp_number = ?", (b,)).fetchone()[0]
+    conn.execute("UPDATE lot SET estimate_pln = 90000 WHERE bzp_number = %s", (b,))
+    cpv = conn.execute("SELECT main_cpv FROM notice WHERE bzp_number = %s", (b,)).fetchone()[0]
     for i in range(6):
         result(conn, i, 99900.0 + i, 90000.0, cpv=cpv)  # ratio ≈ 1.11
     (c,) = run(conn, prof, tmp_path)[0]["cards"]
@@ -617,6 +617,7 @@ def test_card_without_llm_answer_ranked_last(conn, prof):
     """do_oceny has fit None (counted as 0): it must still sit after every scored card, not only by luck of the sum."""
     core = cn(conn, CORE, **OPEN)  # ranked first by pool, gets no LLM answer
     explore = cn(conn, EXPLORE, **OPEN)
+    db.refresh(conn)
     doc, _ = cards.make(conn, prof, HalfLlm({rec(EXPLORE)["orderObject"][:30]: 0}, {rec(EXPLORE)["orderObject"][:30]: 0}),
                         NOW, "x")
     assert [(c["bzp_number"], c["decision"]["value"]) for c in doc["cards"]] == [(explore, "rozwaz"), (core, "do_oceny")]

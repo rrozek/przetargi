@@ -4,7 +4,6 @@ envelope. Each test name says the regression it catches."""
 import json
 import os
 import re
-import sqlite3
 import sys
 from pathlib import Path
 
@@ -48,11 +47,6 @@ def claude(tmp_path, monkeypatch):
     stub = Claude(tmp_path)
     stub.respond()
     return stub
-
-
-@pytest.fixture
-def conn():
-    return sqlite3.connect(":memory:")
 
 
 def test_real_envelope_parsed():
@@ -199,6 +193,6 @@ def test_off_schema_row_cached_by_older_code_is_a_miss(claude, conn):
     m = llm.Llm(conn, cap=5)
     claude.respond(json.dumps(json.loads(ENVELOPE) | {"structured_output": GOOD}))
     assert m.ask("a", NESTED) == GOOD
-    conn.execute("UPDATE llm_cache SET response = ?", (json.dumps(GOOD | {"ref": {"value": "tak"}}),))
+    conn.execute("UPDATE llm_cache SET response = %s", (json.dumps(GOOD | {"ref": {"value": "tak"}}),))
     again = llm.Llm(conn, cap=5)
     assert again.ask("a", NESTED) == GOOD and (again.calls, again.cache_hits) == (1, 0)

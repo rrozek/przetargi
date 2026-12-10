@@ -1,0 +1,25 @@
+# One compose for production and the owner's dev stack (ADR 0001 § 2). Values come from .env (see .env.example).
+name: przetargi
+
+services:
+  db:
+    image: postgres:17.12-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: przetargi
+      POSTGRES_DB: przetargi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # the measurements behind ADR 0001 (M1-M11) ran with shared_buffers=1GB; the bulk ingest writes ~5 GB
+    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "max_wal_size=4GB"]
+    ports:
+      - "127.0.0.1:${PRZETARGI_DB_PORT:?set PRZETARGI_DB_PORT in .env}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "przetargi", "-d", "przetargi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

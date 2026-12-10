@@ -44,7 +44,7 @@ You prepare and submit every offer yourself.
 BZP API ──fetch──▶ data/raw/bzp (verbatim pages, newest day first, resumable)
                         │ ingest (parses every notice: CPV, estimates, criteria, results, deadline changes)
                         ▼
-                  data/przetargi.db (SQLite, rebuildable)
+                  Postgres schema bzp (compose `db`, rebuildable)
                    │                    │
                 report              cards: open tenders → screen (exclusions, licences, value cap, deadline)
           (history stats)                → rank by pools, penalties, your ratings → top N
@@ -63,11 +63,12 @@ BZP API ──fetch──▶ data/raw/bzp (verbatim pages, newest day first, res
 
 ## Setup
 
-Needs macOS or Linux, `git`, `curl`, `python3`, and a Claude subscription for Claude Code.
+Needs macOS or Linux, `git`, `curl`, `python3`, Docker (the index is a Postgres in `compose.yaml`), and a Claude
+subscription for Claude Code.
 
 ```
 git clone <this repo> && cd przetargi
-./setup.sh          # installs uv and Claude Code if missing, Python deps, runs the tests
+./setup.sh          # installs uv and Claude Code if missing, Python deps, starts the database, runs the tests
 claude              # log in once, then type: zacznijmy
 ```
 
@@ -94,10 +95,10 @@ Without Claude, the CLI does the same:
 
 ```
 uv run przetargi check              # is profile.toml valid? prints the pools and limits
-uv run przetargi run                # fetch new days → ingest → report → cards; prints out/<run_id>/
-uv run przetargi run --offline      # no fetching, use the stored data
-uv run przetargi run --llm-cap 0    # no LLM: cards from rules only (decision „do_oceny” where the LLM would judge)
-uv run pytest                       # tests
+uv run --env-file .env przetargi run                # fetch new days → ingest → report → cards; prints out/<run_id>/
+uv run --env-file .env przetargi run --offline      # no fetching, use the stored data
+uv run --env-file .env przetargi run --llm-cap 0    # no LLM: cards from rules only (decision „do_oceny” where the LLM would judge)
+uv run pytest                                       # tests (need `docker compose up -d db`)
 ```
 
 Single steps: `fetch [--since 2024-12-01]` (the date is remembered for later runs), `ingest [--rebuild]`, `report`,
@@ -121,9 +122,9 @@ A change to pools or keywords needs no new `ingest` (every notice is parsed); ch
 ## Sharing your setup
 
 `profile.toml`, `private/`, `data/` and `out/` are gitignored. Put words that must never be committed (your clients'
-names, your name) in `private/denylist.txt`, one per line: the pre-commit hook that `setup.sh` enables
-(`tools/hooks/pre-commit`) then blocks any commit containing them, and `tools/export.sh DEST` refuses to make a
-one-commit copy of the repo that contains them.
+names, your name) in `private/denylist.txt`, one per line: the hooks that `setup.sh` enables then block any commit
+(`tools/hooks/pre-commit`) or push (`tools/hooks/pre-push`, every pushed commit and message) containing them or a
+secret found by gitleaks, and `tools/export.sh DEST` refuses to make a one-commit copy of the repo that contains them.
 
 ## Limits
 
@@ -138,7 +139,7 @@ one-commit copy of the repo that contains them.
 
 ## Layout
 
-`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (SQLite), `profile`, `report`, `llm`, `cards`, `cli`.
+`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`), `profile`, `report`, `llm`, `cards`, `cli`.
 `tools/`: phone review page, feedback import, keyword preview, export. `referencje/`: how to get references that public
 buyers accept. `CLAUDE.md` and `.claude/skills/konfiguracja/`: instructions for Claude and the interview.
 

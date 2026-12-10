@@ -58,7 +58,7 @@ Ręcznie: `systemctl --user start przetargi.service`. Najbliższy start: `system
 
 ## Gdzie co leży na serwerze
 
-- `~/przetargi/data/raw/bzp/` — magazyn raw, `~/przetargi/data/przetargi.db` — baza
+- `~/przetargi/data/raw/bzp/` — magazyn raw; baza to Postgres z `compose.yaml` (`docker compose up -d db`), adres w `~/przetargi/.env` (`PRZETARGI_DSN`)
 - `~/przetargi/data/feedback.jsonl` — Twoje werdykty (dopisuj tutaj, na serwerze)
 - `~/przetargi/out/<run_id>/` (run_id z dokładnością do sekundy) — `report.md`, `cards.md`, `cards.json`, `changes.md`
 

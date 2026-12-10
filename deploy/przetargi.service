@@ -9,8 +9,9 @@ Type=oneshot
 WorkingDirectory=%h/przetargi
 # uv and claude are user installs in ~/.local/bin; a user unit does not read the login shell PATH
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-# --frozen: run from uv.lock as deployed, no re-resolve against PyPI at each start
-ExecStart=%h/.local/bin/uv run --frozen przetargi run
+# --frozen: run from uv.lock as deployed, no re-resolve against PyPI at each start; .env (WorkingDirectory) holds
+# PRZETARGI_DSN of the Postgres index (compose service `db`)
+ExecStart=%h/.local/bin/uv run --frozen --env-file .env przetargi run
 Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=6h

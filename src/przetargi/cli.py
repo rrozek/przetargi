@@ -82,7 +82,7 @@ def _ingest(args):
     t0, conn = time.monotonic(), db.connect()
     stats = db.ingest(conn, args.root or fetch.ROOT, args.rebuild)
     print(f"ingest: {stats['files']} pages read, {stats['skipped']} undecodable pages skipped (non-done days), "
-          f"records {stats['rows']}, {time.monotonic() - t0:.0f} s")
+          f"records {stats['rows']}, result_lot refresh: {stats['refresh']}, {time.monotonic() - t0:.0f} s")
     for t, n, parsed, foreign in conn.execute("SELECT notice_type, count(*), sum(parsed), sum(non_pln) FROM notice "
                                               "GROUP BY 1 ORDER BY 1"):
         print(f"  {t}: {n} notices, {parsed} parsed, {foreign} non-PLN amounts")

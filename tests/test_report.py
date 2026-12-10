@@ -9,11 +9,6 @@ from przetargi import db, profile, report
 CPV = "72260000-5"
 
 
-@pytest.fixture
-def conn(tmp_path):
-    return db.connect(tmp_path / "t.db")
-
-
 def seed(conn, i, *, cn=True, estimate=None, weight=100.0, outcome="award", offers=3, lowest=900.0, winning=1000.0,
          province="PL14", buyer="B1", published="2026-10-01T00:00:00Z", reason=None, order_type="Services",
          description=None, criteria=()):
@@ -25,13 +20,14 @@ def seed(conn, i, *, cn=True, estimate=None, weight=100.0, outcome="award", offe
         rows.append(dict(base, bzp_number=f"C{i}", notice_type="ContractNotice", published_at="2026-01-01T00:00:00Z",
                          description=description))
         for idx, (name, w, is_price) in enumerate(criteria):
-            conn.execute("INSERT INTO criterion VALUES (?, 1, ?, ?, ?, ?)", (f"C{i}", idx, name, w, is_price))
-        conn.execute("INSERT INTO lot(bzp_number, part_no, estimate_pln, price_weight) VALUES (?, 1, ?, ?)",
+            conn.execute("INSERT INTO criterion VALUES (%s, 1, %s, %s, %s, %s)", (f"C{i}", idx, name, w, is_price))
+        conn.execute("INSERT INTO lot(bzp_number, part_no, estimate_pln, price_weight) VALUES (%s, 1, %s, %s)",
                      (f"C{i}", estimate, weight))
     for r in rows:
-        conn.execute(f"INSERT INTO notice({','.join(r)}) VALUES ({','.join('?' * len(r))})", list(r.values()))
+        conn.execute(f"INSERT INTO notice({','.join(r)}) VALUES ({','.join(['%s'] * len(r))})", list(r.values()))
     conn.execute("INSERT INTO lot(bzp_number, part_no, outcome, cancel_reason, offers, lowest_pln, winning_pln, winner_id, "
-                 "winner_name) VALUES (?, 1, ?, ?, ?, ?, ?, 'W', 'Firma W')", (f"R{i}", outcome, reason, offers, lowest, winning))
+                 "winner_name) VALUES (%s, 1, %s, %s, %s, %s, %s, 'W', 'Firma W')", (f"R{i}", outcome, reason, offers, lowest, winning))
+    db.refresh(conn)
 
 
 def test_ratio_uses_n_est_only(conn):
@@ -238,6 +234,7 @@ def test_join_check_is_same_tender_not_string_equality(conn):
                  "VALUES ('U1', 'NoticeUpdateNotice', 't1', 'u', '2026-02-01T00:00:00Z', 'p')")
     conn.execute("UPDATE notice SET cn_number = 'U1' WHERE bzp_number = 'R1'")  # the CN's update: same tender
     conn.execute("UPDATE notice SET cn_number = 'C0' WHERE bzp_number = 'R2'")  # another tender's CN
+    db.refresh(conn)
     md = "\n".join(report._coverage(conn, report.lots(conn)))
     assert "Kontrola połączenia: w 2 z 3 (67%)" in md
 
@@ -246,8 +243,9 @@ def test_wadium_tak_without_pln_amount_counted(conn):
     """Test audit 17: the report's „wadium Tak bez kwoty PLN” query was untested."""
     for i, (req, pln, non_pln) in enumerate([(1, 2500.0, 0), (1, 1000.0, 0), (1, None, 0), (1, None, 1), (0, None, 0)]):
         conn.execute("INSERT INTO notice(bzp_number, notice_type, tender_id, object_id, published_at, page_path, "
-                     "wadium_required, wadium_pln, non_pln) VALUES (?, 'ContractNotice', ?, 'o', '2026-01-01', 'p', ?, ?, ?)",
+                     "wadium_required, wadium_pln, non_pln) VALUES (%s, 'ContractNotice', %s, 'o', '2026-01-01', 'p', %s, %s, %s)",
                      (f"C{i}", f"t{i}", req, pln, non_pln))
+    db.refresh(conn)
     md = "\n".join(report._coverage(conn, report.lots(conn)))
     assert "Wadium „Tak” bez kwoty w PLN: 1 z 4 ogłoszeń" in md  # the EUR one is counted with foreign currencies
 
@@ -263,7 +261,8 @@ def test_wnioski_tip_nonprice_decides_when_cheapest_wins_half_or_less(conn):
 def _winners(conn, names):
     for i, w in enumerate(names):
         seed(conn, i)
-        conn.execute("UPDATE lot SET winner_id = ?, winner_name = ? WHERE bzp_number = ?", (w, w, f"R{i}"))
+        conn.execute("UPDATE lot SET winner_id = %s, winner_name = %s WHERE bzp_number = %s", (w, w, f"R{i}"))
+    db.refresh(conn)
     return _line(report.conclusions([("skala", report.lots(conn))]), "Koncentracja")
 
 

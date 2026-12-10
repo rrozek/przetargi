@@ -5,9 +5,9 @@ and notice formats: `docs/data-sources.md`.
 
 ## Decisions
 
-1. **Raw page files are the source of truth; SQLite is derived and rebuildable.** `fetch` stores verbatim BZP API pages
+1. **Raw page files are the source of truth; the Postgres index (schema `bzp`) is derived and rebuildable.** `fetch` stores verbatim BZP API pages
    under `data/raw/bzp/<NoticeType>/<YYYY-MM-DD>/page-NNN.json.gz`, newest day first, with a `.done` file per completed past
-   UTC day. `ingest` walks the store into `data/przetargi.db`. An explicit `fetch --since` is remembered in
+   UTC day. `ingest` walks the store into schema `bzp` (`schema.sql`; compose service `db`, DSN in `.env`). An explicit `fetch --since` is remembered in
    `data/raw/fetch.since` (written once the fetch holds its lock); without it a fetch goes back to the oldest day already
    in the store, else 2021-01-01.
 2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
@@ -43,14 +43,14 @@ Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
 Quota = share × max_cards; an underfull pool hands its slots to the other.
 
-## Modules (`src/przetargi/`, stdlib only; dev dep `pytest`)
+## Modules (`src/przetargi/`, stdlib + `psycopg`; dev dep `pytest`)
 
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
 | `profile.py` | load `profile.toml`, fold feedback, `screen(notice) → (pool, excluded_reason)` | 120 |
-| `db.py` | schema, `ingest(raw_root, rebuild_all)`, views `result_lot` | 150 |
+| `db.py` | `connect`, `apply_schema` (`schema.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` | 150 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
 | `llm.py` | `ask(prompt, schema) → dict` — the one swappable call; cap, cache, breaker | 60 |
 | `cards.py` | `Num`, `is_open`, selection + quota, card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
@@ -60,7 +60,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
 → `profile.toml` + feedback, read only by `profile.py`; which LLM → `llm.py`; network/read-only boundary → `fetch.py`.
 
-## Data model and join keys (`data/przetargi.db`, gitignored)
+## Data model and join keys (`src/przetargi/schema.sql`, schema `bzp`; money is `numeric(15,2)`, shown here as REAL)
 
 ```
 ingested(path TEXT PK, rows INT, day_done INT)        -- page file already ingested; done-day files never re-read
@@ -77,7 +77,7 @@ notice(bzp_number TEXT PK,                            -- '2026/BZP 00388815'; la
   conditions_status TEXT CHECK(conditions_status IN ('stated','pointer_only','none')),
   wadium_required INT, wadium_text TEXT, wadium_pln REAL, page_path TEXT NOT NULL,
   duration_days INT)                                  -- CN 4.2.10 „N dni|N miesiące|do D|od D do D” (month = 30 d; „do D”
-                                                      -- from the offer deadline); added by ALTER, filled by ingest --rebuild
+                                                      -- from the offer deadline)
 lot(bzp_number TEXT, part_no INT,                     -- part_no = 1 when not multi-part
   estimate_pln REAL,                                  -- CN 4.1.5/4.2.5; result 4.5.5 per part, else 4.3.1, else 4.3
   price_weight REAL, weight_mode TEXT,                                                    -- CN
@@ -96,7 +96,9 @@ llm_cache(key TEXT PK, response TEXT, at TEXT)        -- key = sha256(model + sc
   (CNs publish an estimate on ~10% of joined lots, the result notice on most).
   The result's own estimate obeys I9 too: 4.5.5 of the same part only; 4.3/4.3.1 only for a lot with no parts.
 - `result_lot` has one row per (`tender_id`, `part_no`): the latest result notice (`published_at`, then `bzp_number`);
-  an earlier one (often "unresolved") is superseded.
+  an earlier one (often "unresolved") is superseded. It is a materialised view: ingest refreshes it at the end of every
+  run (CONCURRENTLY once populated); a reader between runs sees the last refreshed rows.
+- One writer: `db.exclusive` (a Postgres advisory lock) covers schema apply, ingest and refresh; a second ingest waits.
 - Ingest: pages in `.done` day dirs are read once (`ingested`); pages in non-done dirs (today, or a day the backfill is still
   writing) are re-read every ingest; an undecodable page in a non-done dir is skipped and counted, in a done dir it raises.
 - Money: `449519,49 PLN`, `999999 PLN`, `2 500,00 zł`, `5 000,00 (słownie: … złotych 00/100)`, NBSP stripped, comma

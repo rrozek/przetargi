@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "BZP niche report and decision cards for open tenders"
 requires-python = ">=3.12"
 dependencies = [
+    "psycopg[binary]==3.3.10",
     "tzdata>=2026.6",
 ]
 

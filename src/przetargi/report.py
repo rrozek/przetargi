@@ -65,12 +65,14 @@ def lots(conn):
     crit = {}
     # price_weight is NULL when weights are a ranking, not shares
     for b, p, name, share in conn.execute(
-            "SELECT c.bzp_number, c.part_no, c.name, CASE WHEN l.price_weight IS NOT NULL THEN c.weight * 100.0 / t.total END "
+            "SELECT c.bzp_number, c.part_no, c.name, CASE WHEN l.price_weight IS NOT NULL THEN c.weight * 100.0 / NULLIF(t.total, 0) END "
             "FROM criterion c JOIN lot l USING (bzp_number, part_no) JOIN (SELECT bzp_number, part_no, sum(weight) AS total "
-            "FROM criterion GROUP BY 1, 2) t USING (bzp_number, part_no) WHERE c.is_price = 0"):
+            "FROM criterion GROUP BY 1, 2) t USING (bzp_number, part_no) WHERE c.is_price = 0 "
+            "ORDER BY c.bzp_number, c.part_no, c.idx"):  # notice order: ties in criteria_table keep it
         crit.setdefault((b, p), []).append((criterion_label(name), share))
-    cur = conn.execute("SELECT rl.*, c.description, c.conditions_text FROM result_lot rl "
-                       "LEFT JOIN notice c ON c.bzp_number = rl.cn_bzp_number")
+    cur = conn.execute("SELECT rl.*, c.description, c.conditions_text FROM result_lot rl "  # order: ties in most_common
+                       "LEFT JOIN notice c ON c.bzp_number = rl.cn_bzp_number "
+                       "ORDER BY rl.published_at, rl.bzp_number, rl.part_no")
     cols = [c[0] for c in cur.description]
     return [r | {"criteria": crit.get((r["cn_bzp_number"], r["cn_part_no"]), [])} for r in (dict(zip(cols, x)) for x in cur)]
 
@@ -129,18 +131,25 @@ def niches(rows, key):
     return sorted(((k, stats(v)) for k, v in groups.items() if len(v) >= MIN_NICHE), key=lambda x: -x[1]["n"])
 
 
+# one statement per prefix length with the length as a literal: a prepared (generic) plan keeps the partial index on
+# left(main_cpv, k) (schema.sql); CPV4 first, then CPV2
+COMPARABLES = {
+    4: "SELECT * FROM result_lot WHERE outcome = 'award' AND left(main_cpv, 4) = %s AND published_at >= %s "
+       "AND (%s::text IS NULL OR order_type = %s) ORDER BY published_at",
+    2: "SELECT * FROM result_lot WHERE outcome = 'award' AND left(main_cpv, 2) = %s AND published_at >= %s "
+       "AND (%s::text IS NULL OR order_type = %s) ORDER BY published_at"}
+
+
 def comparables(conn, main_cpv, buyer_id, now=None, order_type=None):
     """History for one CN: awarded result lots of the last 24 months with the same CPV4, else CPV2, and the same order
     type when given; n ≥ MIN_N else None. Returns {"src", "n", "n_buyer", "lots"}; n_buyer = lots of the same buyer."""
     now = now or dt.datetime.now(dt.UTC)
     since = (now - dt.timedelta(days=730)).strftime("%Y-%m-%d")
-    for k in (4, 2):
+    for k, sql in COMPARABLES.items():
         prefix = (main_cpv or "")[:k]
         if len(prefix) < k:
             return None
-        cur = conn.execute("SELECT * FROM result_lot WHERE outcome = 'award' AND substr(main_cpv, 1, ?) = ? "
-                           "AND published_at >= ? AND (? IS NULL OR order_type = ?) "
-                           "ORDER BY published_at", (k, prefix, since, order_type, order_type))
+        cur = conn.execute(sql, (prefix, since, order_type, order_type))
         cols = [c[0] for c in cur.description]
         found = [dict(zip(cols, x)) for x in cur]
         if len(found) >= MIN_N:
@@ -401,8 +410,9 @@ def _coverage(conn, rows):
                                "(SELECT cn_number FROM notice WHERE cn_number IS NOT NULL)"))  # not string equality
     check = sum(tender.get(r["cn_number"]) == r["tender_id"] for r in joined)  # 2.14 may name the CN's update notice
     src = Counter(r["estimate_src"] for r in rows)
-    wad, wad_none = conn.execute("SELECT sum(wadium_required = 1), sum(wadium_required = 1 AND wadium_pln IS NULL "
-                                 "AND non_pln = 0) FROM notice WHERE notice_type = 'ContractNotice'").fetchone()
+    wad, wad_none = conn.execute("SELECT count(*) FILTER (WHERE wadium_required = 1), count(*) FILTER (WHERE "
+                                 "wadium_required = 1 AND wadium_pln IS NULL AND non_pln = 0) FROM notice "
+                                 "WHERE notice_type = 'ContractNotice'").fetchone()
     md += ["", f"- Części z wynikiem: **{len(rows)}**; połączone z ogłoszeniem o zamówieniu: **{len(joined)}** "
                f"({_pct(len(joined), len(rows))}) — tylko te mają wagi kryteriów.",
            f"- Kontrola połączenia: w {check} z {len(joined)} ({_pct(check, len(joined))}) numer ogłoszenia podany w wyniku "
@@ -419,7 +429,8 @@ def _discovery(conn, profile):
     """Profile keywords over the titles of all contract notices → which main CPV4 such tenders use."""
     kws = {k: (p, Counter()) for p in prof.POOLS for k in profile["pools"][p]["keywords"]}
     pool_cpv = [c for p in prof.POOLS for c in profile["pools"][p]["cpv"]]
-    for title, cpv in conn.execute("SELECT title, main_cpv FROM notice WHERE notice_type = 'ContractNotice'"):
+    for title, cpv in conn.execute("SELECT title, main_cpv FROM notice WHERE notice_type = 'ContractNotice' "
+                                   "ORDER BY published_at, bzp_number"):
         for k, (p, cnt) in kws.items():
             if prof.matches({"title": title}, {"cpv": [], "keywords": [k]}):
                 cnt[(cpv or "?")[:4]] += 1

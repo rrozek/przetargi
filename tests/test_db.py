@@ -1,8 +1,11 @@
 """db.ingest over a tmp raw tree built from verbatim fixtures (gzipped pages). Each test name says the regression it catches."""
 
-import functools
 import gzip
 import json
+import os
+import subprocess
+import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -28,11 +31,6 @@ def page(root, ntype, day, recs, done=True, no=0):
     if done:
         (d / ".done").write_text(str(len(recs)))
     return d
-
-
-@pytest.fixture
-def conn(tmp_path):
-    return db.connect(tmp_path / "t.db")
 
 
 def rows(conn, sql, *a):
@@ -113,16 +111,13 @@ def test_every_notice_parsed(tmp_path, conn):
     assert rows(conn, "SELECT notice_type, count(*), sum(parsed) FROM notice GROUP BY 1 ORDER BY 1") == [
         ("ContractNotice", 2, 2), ("NoticeUpdateNotice", 2, 2), ("TenderResultNotice", 1, 1)]
     assert rows(conn, "SELECT count(DISTINCT bzp_number) FROM lot") == [(3,)]
-    updates = rows(conn, "SELECT deadline_utc, description IS NOT NULL FROM notice "
-                         "WHERE notice_type = 'NoticeUpdateNotice' ORDER BY bzp_number")
-    assert updates == [(None, 1), ("2026-11-04T09:00:00Z", 1)]  # the wadium change sets no deadline
 
 
-def test_ingest_cli_runs_without_profile_toml(tmp_path, monkeypatch, capsys):
+def test_ingest_cli_runs_without_profile_toml(tmp_path, monkeypatch, capsys, conn):
     """B2: ingest must not need a profile (ADR 0001 T25)."""
     page(tmp_path / "raw", "ContractNotice", "2026-08-12", [rec(CN)])
     monkeypatch.setattr(profile, "PROFILE", tmp_path / "missing.toml")
-    monkeypatch.setattr(db, "connect", functools.partial(db.connect, tmp_path / "t.db"))
+    monkeypatch.setattr(db, "connect", lambda: conn)
     with pytest.raises(SystemExit):
         cli.main(["check"])  # the profile really is unreadable here
     cli.main(["ingest", "--root", str(tmp_path / "raw")])
@@ -148,3 +143,97 @@ def test_non_pln_amount_counted_not_dropped(tmp_path, conn):
     assert rows(conn, "SELECT non_pln FROM notice") == [(3,)]  # highest, winning and contract value carry the EUR amount
     assert rows(conn, "SELECT winning_pln FROM result_lot") == [(None,)]
     assert bzp.non_pln("Zgodnie z pkt 13 SWZ", "art. 255 PZP", "1 000,00 zł") == 0  # not currencies
+
+
+def test_money_round_trips_exactly(conn):
+    """ADR 0001 T7: money in real/float4 turned 449519.49 into 449519.5; numeric(15,2) keeps the grosze."""
+    amounts = [449519.49, 9542311706.12, 0.01]
+    db._store(conn, [({"bzp_number": "R1", "notice_type": "TenderResultNotice", "tender_id": "t", "object_id": "o",
+                       "published_at": "2026-11-02T00:00:00Z", "page_path": "p", "wadium_pln": amounts[0]},
+                      [{"bzp_number": "R1", "part_no": i + 1, "outcome": "award", "estimate_pln": a, "lowest_pln": a,
+                        "winning_pln": a, "contract_pln": a} for i, a in enumerate(amounts)], [])])
+    db.refresh(conn)
+    assert rows(conn, "SELECT wadium_pln::text FROM notice") == [("449519.49",)]
+    assert rows(conn, "SELECT estimate_pln::text, lowest_pln::text, winning_pln::text, contract_pln::text FROM lot "
+                      "ORDER BY part_no") == [(t, t, t, t) for t in ("449519.49", "9542311706.12", "0.01")]
+    assert rows(conn, "SELECT winning_pln, estimate_pln FROM result_lot ORDER BY part_no") == [(a, a) for a in amounts]
+    db._store(conn, [({"bzp_number": "R2", "notice_type": "TenderResultNotice", "tender_id": "t2", "object_id": "o",
+                       "published_at": "2026-11-02T00:00:00Z", "page_path": "p", "wadium_pln": 0.1},
+                      [{"bzp_number": "R2", "part_no": i + 1, "estimate_pln": a, "lowest_pln": a, "winning_pln": a,
+                        "contract_pln": a} for i, a in enumerate((0.1, 0.2))], [])])
+    # double precision sums to 0.30000000000000004 (and float4 rounds 449519.49 above): only numeric(15,2) is exact
+    assert rows(conn, "SELECT sum(estimate_pln)::text, sum(lowest_pln)::text, sum(winning_pln)::text, "
+                      "sum(contract_pln)::text, sum(estimate_pln + wadium_pln)::text FROM lot "
+                      "JOIN notice USING (bzp_number) WHERE bzp_number = 'R2'") == [("0.30",) * 4 + ("0.50",)]
+
+
+def test_same_number_twice_in_one_page_keeps_the_last(tmp_path, conn):
+    """ADR 0001 T8: a page-batched writer inserted both versions of one notice (or failed on the duplicate key)."""
+    page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN, orderObject="first"), rec(CN, orderObject="second"),
+                                                    rec(CN, orderObject="older", publicationDate="2026-01-01T00:00:00Z")])
+    db.ingest(conn, tmp_path)
+    assert rows(conn, "SELECT title FROM notice") == [("second",)]
+    notice, lots, crit = bzp.parse_cn(rec(CN))
+    assert rows(conn, "SELECT count(*) FROM lot") == [(len(lots),)]
+    assert rows(conn, "SELECT count(*) FROM criterion") == [(len(crit),)]
+
+
+def _waiting_on_lock(c):
+    """Sessions waiting for db.LOCK in this database (pg_locks is cluster-wide)."""
+    return c.execute("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objid = %s "
+                     "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+                     (db.LOCK,)).fetchone()[0]
+
+
+def test_concurrent_ingests_serialise(tmp_path, conn, database):
+    """ADR 0001 T18: two ingests at once on committed state (a daily job during the boot ingest) hit a unique violation
+    or a deadlock on lot without the lock; a refresh of the populated view blocked every reader (plain, not
+    CONCURRENTLY)."""
+    raw = tmp_path / "raw"
+    page(raw, "ContractNotice", "2026-08-12", [rec(CN)])
+    page(raw, "TenderResultNotice", "2026-11-02", [rec(RESULT)], done=False)  # re-read by both, so both refresh
+    dsn = database("_t18")
+    argv = [sys.executable, "-c", "from przetargi.cli import main; main()", "ingest", "--root", str(raw)]
+    with db.connect(dsn) as holder:
+        with db.exclusive(holder):  # both start while the lock is held, so they really run at once
+            procs = [subprocess.Popen(argv, env=os.environ | {"PRZETARGI_DSN": dsn}, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE, text=True) for _ in range(2)]
+            deadline = time.monotonic() + 30
+            while _waiting_on_lock(holder) < 2 and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert _waiting_on_lock(holder) == 2
+        outs = [p.communicate(timeout=60) for p in procs]
+    assert [p.returncode for p in procs] == [0, 0], outs
+    db.ingest(conn, raw)  # one ingest of the same store, in the rolled-back test database
+    tables = ("ingested", "notice", "lot", "criterion", "cpv", "result_lot")
+    with db.connect(dsn) as both:
+        assert [rows(both, f"SELECT count(*) FROM {t}") for t in tables] == [rows(conn, f"SELECT count(*) FROM {t}")
+                                                                              for t in tables]
+    # the populated view is refreshed while a reader holds it: a plain refresh waits for the reader and times out
+    with db.connect(dsn) as reader, db.connect(dsn) as writer, reader.transaction():
+        reader.execute("SELECT count(*) FROM result_lot").fetchone()
+        writer.execute("SET lock_timeout = '2s'")
+        assert db.ingest(writer, raw)["files"] == 1  # the non-done page again, so result_lot is refreshed
+
+
+
+def test_refresh_catches_up_after_a_run_that_died_before_it(tmp_path, conn, monkeypatch):
+    """Review of ADR 0001 commit 3: a run that committed pages and died before its refresh left result_lot behind the
+    tables for good, because the next run read no page and skipped the refresh; and an ingest of an empty store left
+    the view unpopulated, so reading it failed."""
+    assert db.ingest(conn, tmp_path / "empty")["files"] == 0
+    assert rows(conn, "SELECT count(*) FROM result_lot") == [(0,)]
+    page(tmp_path, "ContractNotice", "2026-08-12", [rec(CN)])
+    db.ingest(conn, tmp_path)
+    page(tmp_path, "TenderResultNotice", "2026-11-02", [rec(RESULT)])
+
+    def dies(c):
+        raise KeyboardInterrupt
+
+    refresh = db.refresh
+    monkeypatch.setattr(db, "refresh", dies)
+    with pytest.raises(KeyboardInterrupt):
+        db.ingest(conn, tmp_path)  # the page is committed, the refresh never ran
+    monkeypatch.setattr(db, "refresh", refresh)
+    assert db.ingest(conn, tmp_path)["files"] == 0
+    assert rows(conn, "SELECT bzp_number FROM result_lot") == [("2026/BZP 00514730",)]

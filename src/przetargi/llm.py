@@ -77,12 +77,12 @@ class Llm:
     def __init__(self, conn, cap):
         self.conn, self.cap = conn, cap
         self.calls = self.cache_hits = self.errors = self.streak = 0
-        conn.execute("CREATE TABLE IF NOT EXISTS llm_cache(key TEXT PRIMARY KEY, response TEXT, at TEXT)")
+        conn.execute("CREATE TABLE IF NOT EXISTS llm_cache(key text PRIMARY KEY, response text, at text)")
 
     def ask(self, prompt, schema):
         schema_json = json.dumps(schema, sort_keys=True, ensure_ascii=False)
         key = hashlib.sha256((MODEL + schema_json + prompt).encode()).hexdigest()
-        row = self.conn.execute("SELECT response FROM llm_cache WHERE key = ?", (key,)).fetchone()
+        row = self.conn.execute("SELECT response FROM llm_cache WHERE key = %s", (key,)).fetchone()
         if row and not _missing(json.loads(row[0]), schema):  # an off-schema row (older code cached it) is a miss
             self.cache_hits += 1
             return json.loads(row[0])
@@ -100,7 +100,8 @@ class Llm:
             self.streak += 1
             raise
         self.streak = 0
-        self.conn.execute("INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?)",
-                          (key, json.dumps(out, ensure_ascii=False), dt.datetime.now(dt.UTC).isoformat()))
-        self.conn.commit()
+        with self.conn.transaction():
+            self.conn.execute("INSERT INTO llm_cache VALUES (%s, %s, %s) ON CONFLICT (key) DO UPDATE "
+                              "SET response = EXCLUDED.response, at = EXCLUDED.at",
+                              (key, json.dumps(out, ensure_ascii=False), dt.datetime.now(dt.UTC).isoformat()))
         return out

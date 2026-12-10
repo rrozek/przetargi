@@ -39,12 +39,55 @@ else
   echo "UWAGA: bez 'claude' karty powstaną tylko z reguł (decyzja „do_oceny”), a wywiad zrobisz ręcznie (profile.example.toml)." >&2
 fi
 
-say "Zależności Pythona (uv sync; uv sam pobierze Pythona 3.12+, jeśli trzeba)"
+say "Zależności Pythona (uv sync; uv sam pobierze Pythona z .python-version, jeśli trzeba)"
 uv sync
 
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  git config core.hooksPath tools/hooks   # pre-commit privacy scan; inert without private/denylist.txt
+  git config core.hooksPath tools/hooks   # pre-commit/pre-push privacy and secret scan; inert without private/denylist.txt
 fi
+
+GITLEAKS_VERSION=8.30.1   # the owner's hooks refuse to commit or push without it
+if [[ -f private/denylist.txt ]] && ! command -v gitleaks >/dev/null; then
+  say "Brak gitleaks (skaner sekretów w hookach pre-commit i pre-push)."
+  if ask "Zainstalować gitleaks $GITLEAKS_VERSION?"; then
+    if [[ "$(uname -s)" == Darwin ]] && command -v brew >/dev/null; then
+      brew install gitleaks
+    else
+      os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+      case "$(uname -m)" in x86_64|amd64) arch=x64 ;; arm64|aarch64) arch=arm64 ;; *) echo "Nieznana architektura $(uname -m)." >&2; exit 1 ;; esac
+      tgz="gitleaks_${GITLEAKS_VERSION}_${os}_${arch}.tar.gz"
+      url="https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION"
+      d="$(mktemp -d)"
+      curl -fsSL -o "$d/$tgz" "$url/$tgz"
+      curl -fsSL -o "$d/sums" "$url/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+      (cd "$d" && grep " $tgz\$" sums | { command -v sha256sum >/dev/null && sha256sum -c - || shasum -a 256 -c -; }) \
+        || { echo "gitleaks: zła suma kontrolna, nie instaluję." >&2; exit 1; }
+      tar -xzf "$d/$tgz" -C "$d" gitleaks && mkdir -p "$HOME/.local/bin" && mv "$d/gitleaks" "$HOME/.local/bin/"
+      rm -rf "$d"
+    fi
+  else
+    echo "UWAGA: bez gitleaks hooki odmówią commita i pusha." >&2
+  fi
+fi
+
+say "Baza danych (Postgres w Dockerze, ustawienia w .env)"
+# every placeholder key gets its own random value; a DSN carrying a password's placeholder gets that password
+[[ -f .env ]] || python3 - .env.example > .env <<'PY'
+import re, secrets, sys
+lines, own = open(sys.argv[1]).read().splitlines(), {}
+for i, line in enumerate(lines):
+    m = re.fullmatch(r"(\w+)=(change-me[-\w]*)", line)
+    if m:
+        own.setdefault(m[2], []).append(secrets.token_hex(32))
+        lines[i] = f"{m[1]}={own[m[2]][-1]}"
+for i, line in enumerate(lines):
+    if line.startswith("#"):
+        continue
+    lines[i] = re.sub(r"change-me[-\w]*", lambda m: own[m[0]][0] if len(own.get(m[0], ())) == 1 else
+                      sys.exit(f"setup.sh: no single value for {m[0]} in {line!r}"), line)
+print("\n".join(lines))
+PY
+docker compose up -d --wait db
 
 say "Testy"
 uv run pytest -q
@@ -52,7 +95,7 @@ uv run pytest -q
 say "Gotowe."
 if [[ -f profile.toml ]]; then
   uv run przetargi check || true
-  echo "Dalej: uv run przetargi run   (albo: claude, a w nim „zrób przebieg”)"
+  echo "Dalej: uv run --env-file .env przetargi run   (albo: claude, a w nim „zrób przebieg”)"
 else
   cat <<'EOF'
 Dalej:
