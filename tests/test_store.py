@@ -43,6 +43,18 @@ def test_invite_stores_only_the_hash_bound_to_email(conn):
     assert rows == [(hashlib.sha256(code.encode()).hexdigest(), "osoba@example.com", None)]
 
 
+def test_revoke_invite_deletes_only_that_unused_code(conn):
+    """deploy/invite.sh revokes the code whose e-mail was not sent: deleting by email would drop the person's other
+    invites, and deleting a used row would erase the record of a sign-up."""
+    sent, failed = store.invite(conn, "a@example.com"), store.invite(conn, "a@example.com")
+    used = store.invite(conn, "b@example.com")
+    conn.execute("UPDATE app.invite SET used_at = now() WHERE code_hash = %s", (hashlib.sha256(used.encode()).hexdigest(),))
+    assert store.revoke_invite(conn, failed) and not store.revoke_invite(conn, failed)
+    assert not store.revoke_invite(conn, used)
+    left = {h for (h,) in conn.execute("SELECT code_hash FROM app.invite")}
+    assert left == {hashlib.sha256(c.encode()).hexdigest() for c in (sent, used)}
+
+
 @pytest.mark.parametrize("user_id", ["", None, 7])
 def test_store_refuses_an_empty_or_non_string_user_id(conn, user_id):
     """A token without `sub` mapped to "" or None put every such caller in one shared bucket (H2 fail-closed)."""

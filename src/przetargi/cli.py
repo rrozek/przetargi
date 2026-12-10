@@ -3,20 +3,21 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-COMMANDS = ["fetch", "ingest", "reports", "invite", "delete-user", "serve"]
+COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revoke", "delete-user", "serve"]
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="przetargi")
     p.add_argument("command", choices=COMMANDS)
-    p.add_argument("arg", nargs="?", help="invite: the person's email; delete-user: the user id (the token's sub)")
+    p.add_argument("arg", nargs="?", help="invite, invite-mail: the person's email; delete-user: the user id (the token's sub)")
     p.add_argument("--since", type=dt.date.fromisoformat, help="fetch: oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)")
     p.add_argument("--root", type=Path, help="fetch, ingest: raw store root (default data/raw/bzp)")
     p.add_argument("--rebuild", action="store_true", help="ingest: re-read every page into a new schema, then swap it in")
     p.add_argument("--host", default="127.0.0.1", help="serve: address to listen on")
     p.add_argument("--port", type=int, default=8000, help="serve: port to listen on")
+    p.add_argument("--text", action="store_true", help="invite-mail: print the subject and the plain text, not the SES content")
     args = p.parse_args(argv)
-    if args.command in ("invite", "delete-user") and not args.arg:
+    if args.command in ("invite", "invite-mail", "delete-user") and not args.arg:
         sys.exit(f"przetargi {args.command}: missing argument")
     if args.command == "fetch":
         _fetch(args)
@@ -28,6 +29,13 @@ def main(argv=None):
         from przetargi import db, store
 
         print(store.invite(db.connect(), args.arg))  # shown once: only its hash is stored
+    elif args.command == "invite-mail":
+        _invite_mail(args.arg, args.text)
+    elif args.command == "invite-revoke":
+        from przetargi import db, store
+
+        revoked = store.revoke_invite(db.connect(), _stdin_code())
+        print(f"invite-revoke: {'revoked' if revoked else 'no unused invite with this code'}")
     elif args.command == "delete-user":
         _delete_user(args.arg)
     else:
@@ -81,6 +89,33 @@ def _reports():
         except store.Deleted:  # `delete-user` during the render: only that user loses the report
             pass
     print(f"reports: {saved} of {len(users)} users, {time.monotonic() - t0:.0f} s")
+
+
+def _stdin_code():
+    """The invite code, read from stdin so it never appears in a process list or a log (deploy/invite.sh)."""
+    code = sys.stdin.read().strip()
+    if not code:
+        sys.exit("przetargi: expected the invite code on stdin")
+    return code
+
+
+def _invite_mail(email, text):
+    """The invite e-mail for `email` with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with
+    `--text` the subject and the plain text (deploy/invite.sh --dry-run)."""
+    import json
+    import os
+
+    from przetargi import config, web
+
+    s, contact = config.settings(), os.environ.get("PRZETARGI_CONTACT")
+    if not contact:
+        sys.exit("przetargi: missing environment: PRZETARGI_CONTACT (see .env.example)")
+    content = web.invite_mail(_stdin_code(), email, s["BASE_URL"], s["MCP_RESOURCE_URL"], contact)
+    mail = content["Simple"]
+    if text:
+        print(f"Subject: {mail['Subject']['Data']}\n\n{mail['Body']['Text']['Data']}", end="")
+    else:
+        print(json.dumps(content, ensure_ascii=False))
 
 
 def _delete_user(user_id):

@@ -53,14 +53,14 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
 | `profile.py` | `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
-| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `users` | 150 |
+| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 150 |
 | `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
-| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|delete-user <id>|serve` | 80 |
+| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 110 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
@@ -276,6 +276,13 @@ only schema applier), and in profile `auth` the Better Auth service `auth` and t
   `web.privacy_page()` fills the controller and contact from `PRZETARGI_CONTROLLER` and `PRZETARGI_CONTACT` (escaped)
   and stops without them, so no name enters the repo. The app server renders it once at start (a missing key stops
   `serve`) and sends it with a CSP that allows only its own inline style.
+- **Invites by e-mail**: `deploy/invite.sh <email>` on the host issues the code (`przetargi invite`), renders the
+  e-mail in the job container (`przetargi invite-mail`, code on stdin: `web.invite_mail` fills
+  `web/invite-mail.txt` and `.html` with the code, the email, `BASE_URL`, `MCP_RESOURCE_URL` and `PRZETARGI_CONTACT`;
+  only the HTML part escaped) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
+  not reach IMDS), From `PRZETARGI_MAIL_FROM`. The code is never printed; a failed send revokes it
+  (`store.revoke_invite`, by its hash, unused rows only) rather than show it, so no valid code exists that nobody
+  received.
 - **Landing (`/`) and panel (`/panel`)**: the landing page (`web/landing.html`, Polish) says what the service is and
   how to connect Claude to `MCP_RESOURCE_URL` (claude.ai or the desktop app, custom connector; Claude Code is not an
   allowed client) and the first prompts to send; its CSP is `/privacy`'s plus `script-src 'self'` for `/copy.js`

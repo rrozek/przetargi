@@ -97,6 +97,7 @@ services:
     environment:
       <<: *auth-client
       PRZETARGI_DSN: *owner-dsn
+      PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}  # the invite e-mail's footer (`przetargi invite-mail`)
 
   # Better Auth: accounts, sessions and the OAuth 2.1 server for MCP clients (ADR 0001 commit 9). Its tables live in
   # schema auth under role auth; it reads app.invite through one grant. Port 3000 is public (the proxy forwards it,

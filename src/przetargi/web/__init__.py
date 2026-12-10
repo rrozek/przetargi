@@ -28,6 +28,22 @@ def landing_page(mcp_url):
     return string.Template(page).substitute(mcp_url=html.escape(mcp_url))
 
 
+INVITE_SUBJECT = "Zaproszenie do przetargi"
+
+
+def invite_mail(code, email, base_url, mcp_url, contact):
+    """The invite e-mail (`deploy/invite.sh`) as the `--content` of `aws sesv2 send-email`: the plain text and the HTML
+    part from `invite-mail.txt` and `.html`. Only the HTML part is escaped; every placeholder must be filled."""
+    values = {"code": code, "email": email, "base_url": base_url.rstrip("/"), "mcp_url": mcp_url, "contact": contact}
+
+    def part(name, esc):
+        page = (HERE / f"invite-mail.{name}").read_text(encoding="utf-8")
+        return {"Data": string.Template(page).substitute({k: esc(v) for k, v in values.items()}), "Charset": "UTF-8"}
+
+    return {"Simple": {"Subject": {"Data": INVITE_SUBJECT, "Charset": "UTF-8"},
+                       "Body": {"Text": part("txt", str), "Html": part("html", html.escape)}}}
+
+
 def md_to_html(md):
     """The subset of markdown the niche report uses: #-headings, pipe tables, - lists, paragraphs, **bold**, `code`.
     Every text is escaped first."""

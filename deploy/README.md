@@ -20,6 +20,7 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
    < 32 znaków) zatrzymuje `dbinit` i usługę `auth`. Kopie zapasowe: `PRZETARGI_S3_BACKUP` i
    `PRZETARGI_BACKUP_RECIPIENT` (sekcja „Kopie zapasowe”). Strona `/privacy`: `PRZETARGI_CONTROLLER` (administrator
    danych: nazwa i adres) i `PRZETARGI_CONTACT` (e-mail do spraw danych); bez nich aplikacja nie wyrenderuje strony.
+   Zaproszenia e-mailem: `PRZETARGI_MAIL_FROM` (sekcja „Zaproszenia”).
    **Kopię `.env` trzymaj poza hostem** (menedżer haseł): odtworzenie kont z kopii zapasowej wymaga tego samego
    `BETTER_AUTH_SECRET` (szyfruje klucz podpisu tokenów w `auth.jwks`, ADR 0001 ryzyko 33).
 5. `age` (`apt install age`): szyfruje kopie zapasowe na hoście.
@@ -153,6 +154,24 @@ PRZETARGI_TEST_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/postgres PRZE
   AUTH_INTERNAL_URL=http://127.0.0.1:53002 uv run pytest -m auth      # reszta ustawień z .env
 docker compose -f compose.yaml -f compose.test.yaml --profile auth down -v
 ```
+
+## Zaproszenia (`deploy/invite.sh`)
+
+```sh
+deploy/invite.sh --dry-run osoba@firma.pl   # podgląd: tekst e-maila z kodem-zaślepką; niczego nie wydaje ani nie wysyła
+deploy/invite.sh osoba@firma.pl             # wydaje kod i wysyła zaproszenie: "sent to osoba@firma.pl, message id …"
+```
+
+Skrypt wydaje jednorazowy kod przypisany do adresu (`przetargi invite` w kontenerze `job`), składa z nim e-mail
+(`przetargi invite-mail`: tekst i HTML z `src/przetargi/web/invite-mail.txt` i `.html`, adresy z `BASE_URL` i
+`MCP_RESOURCE_URL`, stopka z `PRZETARGI_CONTACT`) i wysyła go na hoście przez Amazon SES (`aws sesv2 send-email`,
+rola instancji; kontenery nie sięgają IMDS). Nadawca: `PRZETARGI_MAIL_FROM` (`przetargi <adres@domena>`, domena
+zweryfikowana w SES), opcjonalnie `PRZETARGI_MAIL_REPLY_TO` i `AWS_REGION`. Kod nie trafia na terminal ani do
+dziennika: między kontenerami idzie przez zmienną i stdin. Gdy wysyłka się nie uda, skrypt usuwa właśnie wydany kod
+(`przetargi invite-revoke`) i kończy się błędem: nie zostaje ważny kod, którego nikt nie dostał; uruchom go ponownie.
+Gdy błąd zgłosi samo AWS CLI po przyjęciu wiadomości przez SES (np. przekroczony czas), osoba może dostać e-mail z
+kodem już nieważnym; następne uruchomienie wysyła nowy. Ręcznie, bez e-maila:
+`docker compose run --rm -T job przetargi invite <email>` (kod wypisany raz).
 
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 

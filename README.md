@@ -89,8 +89,9 @@ and rules: `docs/architecture.md`; the hosted design: `docs/adr/0001-hosted-serv
 
 One `compose.yaml` runs the whole stack: Postgres, the auth service (Better Auth, `auth/`), the app server (MCP
 endpoint, landing page, panel, `/privacy`) and the daily fetch and ingest, behind an existing nginx with TLS on the
-host. Setup, units, backups, restore and account deletion: `deploy/README.md`. Invites are made on the host with
-`docker compose run --rm job przetargi invite <email>`; the code is printed once.
+host. Setup, units, backups, restore and account deletion: `deploy/README.md`. Invites are sent from the host with
+`deploy/invite.sh <email>` (the code by e-mail through Amazon SES; `--dry-run` previews the message), or made by hand
+with `docker compose run --rm job przetargi invite <email>`, which prints the code once.
 
 Developing on this repo: `./setup.sh` installs the prerequisites and runs the tests; `CLAUDE.md` has the dev stack,
 test markers and privacy hooks.

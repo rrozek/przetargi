@@ -32,6 +32,14 @@ def invite(conn, email):
     return code
 
 
+def revoke_invite(conn, code):
+    """Deletes the unused invite `code` (`deploy/invite.sh`, when its e-mail was not sent): no valid code is left that
+    nobody received. Returns whether a row was deleted."""
+    with conn.transaction():
+        return conn.execute("DELETE FROM app.invite WHERE code_hash = %s AND used_at IS NULL",
+                            (hashlib.sha256(code.encode()).hexdigest(),)).rowcount == 1
+
+
 class UserStore:
     def __init__(self, conn, user_id):
         if not isinstance(user_id, str) or not user_id:  # H2 fail-closed: no shared "" or None bucket
