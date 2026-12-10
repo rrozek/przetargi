@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revoke", "delete-user", "serve", "docs-fetch",
-            "docs-extract"]
+            "docs-convert", "docs-extract"]
 
 
 def main(argv=None):
@@ -45,6 +45,10 @@ def main(argv=None):
         _delete_user(args.arg)
     elif args.command == "docs-fetch":
         _docs_fetch(args)
+    elif args.command == "docs-convert":
+        from przetargi import convert
+
+        convert.run(convert.ROOT)
     elif args.command == "docs-extract":
         _docs_extract(args)
     else:

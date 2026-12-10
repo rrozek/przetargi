@@ -99,6 +99,30 @@ services:
       PRZETARGI_DSN: *owner-dsn
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}  # the invite e-mail's footer (`przetargi invite-mail`)
 
+  # `docker compose run --rm convert` (ADR 0002 § 2.5): documents → page text, only data/docs mounted; no network,
+  # no secrets, no database, a read-only root and a tmpfs bounded with the rest of its memory
+  convert:
+    build:
+      context: .
+      target: convert
+    image: ${COMPOSE_PROJECT_NAME}-convert
+    logging: *logging
+    pull_policy: never
+    profiles: ["job"]
+    user: "${PRZETARGI_UID:?set PRZETARGI_UID in .env}:${PRZETARGI_GID:?set PRZETARGI_GID in .env}"
+    command: ["przetargi", "docs-convert"]
+    restart: "no"
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    mem_limit: 900m
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./data/docs:/app/data/docs
+
   # Better Auth: accounts, sessions and the OAuth 2.1 server for MCP clients (ADR 0001 commit 9). Its tables live in
   # schema auth under role auth; it reads app.invite through one grant. Port 3000 is public (the proxy forwards it,
   # deploy/README.md), 3001 is the internal listener the app calls (JWKS, get-session, account deletion) with
