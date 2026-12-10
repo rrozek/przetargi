@@ -15,13 +15,5 @@
    "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly"
   },
   "body": "01.json"
- },
- {
-  "url": "https://osir-bemowo.eb2b.com.pl/auction/auction/list?page=1&start=0&limit=50&filter=%5B%7B%22property%22%3A+%22name%22%2C+%22value%22%3A+%22O%C5%82awska+3a+w%22%7D%5D",
-  "status": 200,
-  "headers": {
-   "content-type": "application/json"
-  },
-  "body": "02.json"
  }
 ]
