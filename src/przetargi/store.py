@@ -9,6 +9,8 @@ import secrets
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from przetargi import profile
+
 USER_LOCK = 0x75736572  # pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete` (review 10 M4)
 PROFILE_VERSIONS = 20  # stored versions of one user's profile; older ones are dropped on save (review 10 H1)
 
@@ -154,6 +156,18 @@ class UserStore:
                 "ORDER BY 1")]
             return sum(self.conn.execute(sql.SQL("DELETE FROM app.{} WHERE user_id = %s").format(sql.Identifier(t)),
                                          (self.user_id,)).rowcount for t in tables)
+
+
+def effective_profiles(conn):
+    """{user_id: (profile version, the profile folded with the user's feedback)} of every user with a profile: what
+    `reports` renders and what `docs.matches` selects for."""
+    out = {}
+    for u in users(conn):
+        s = UserStore(conn, u)
+        row = s.profile()
+        if row is not None:  # None: deleted since `users`
+            out[u] = (row[0], profile.fold_feedback(row[1], s.feedback()))
+    return out
 
 
 def users(conn):

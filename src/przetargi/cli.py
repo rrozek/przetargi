@@ -3,7 +3,8 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revoke", "delete-user", "serve"]
+COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revoke", "delete-user", "serve", "docs-fetch",
+            "docs-extract"]
 
 
 def main(argv=None):
@@ -16,6 +17,10 @@ def main(argv=None):
     p.add_argument("--host", default="127.0.0.1", help="serve: address to listen on")
     p.add_argument("--port", type=int, default=8000, help="serve: port to listen on")
     p.add_argument("--text", action="store_true", help="invite-mail: print the subject and the plain text, not the SES content")
+    p.add_argument("--bzp", nargs="+", help="docs-fetch, docs-extract: only these BZP numbers (the owner's request; "
+                                         "default: the tenders on some profile's cards)")
+    p.add_argument("--force", action="store_true", help="docs-fetch: list and download again tenders done before")
+    p.add_argument("--model", help="docs-extract: the model (default PRZETARGI_EXTRACT_MODEL, else extract.MODEL)")
     args = p.parse_args(argv)
     if args.command in ("invite", "invite-mail", "delete-user") and not args.arg:
         sys.exit(f"przetargi {args.command}: missing argument")
@@ -38,6 +43,10 @@ def main(argv=None):
         print(f"invite-revoke: {'revoked' if revoked else 'no unused invite with this code'}")
     elif args.command == "delete-user":
         _delete_user(args.arg)
+    elif args.command == "docs-fetch":
+        _docs_fetch(args)
+    elif args.command == "docs-extract":
+        _docs_extract(args)
     else:
         from przetargi import server
 
@@ -71,24 +80,45 @@ def _reports():
     users (ADR 0001 S5, risk 2)."""
     import time
 
-    from przetargi import db, profile, report, store
+    from przetargi import db, report, store
 
     t0, conn = time.monotonic(), db.connect()
-    users = {u: store.UserStore(conn, u) for u in store.users(conn)}
-    versions, profiles = {}, {}
-    for u, s in users.items():
-        row = s.profile()
-        if row is not None:  # None: deleted since store.users
-            versions[u], doc = row
-            profiles[u] = profile.fold_feedback(doc, s.feedback())
+    effective = store.effective_profiles(conn)
     saved = 0
-    for u, md in report.render(conn, profiles).items():
+    for u, md in report.render(conn, {u: p for u, (_, p) in effective.items()}).items():
         try:
-            users[u].save_report(versions[u], md)
+            store.UserStore(conn, u).save_report(effective[u][0], md)
             saved += 1
         except store.Deleted:  # `delete-user` during the render: only that user loses the report
             pass
-    print(f"reports: {saved} of {len(users)} users, {time.monotonic() - t0:.0f} s")
+    print(f"reports: {saved} of {len(effective)} users, {time.monotonic() - t0:.0f} s")
+
+
+def _docs_fetch(args):
+    import json
+
+    from przetargi import db, docs
+
+    conn, now = db.connect(), dt.datetime.now(dt.UTC)
+    print(f"docs-fetch: {docs.prune(conn, now)} closed tenders' files deleted", flush=True)
+    todo = args.bzp or docs.matches(conn, now)
+    print(f"docs-fetch: {len(todo)} tenders", flush=True)
+    print("docs-fetch:", json.dumps(docs.fetch(conn, todo, force=args.force), ensure_ascii=False, sort_keys=True))
+
+
+def _docs_extract(args):
+    import json
+    import os
+
+    from przetargi import db, docs
+
+    model = args.model or os.environ.get("PRZETARGI_EXTRACT_MODEL") or None
+    budget = float(os.environ.get("PRZETARGI_EXTRACT_BUDGET_USD") or docs.BUDGET_USD)
+    try:
+        stats = docs.extract(db.connect(), model, budget, bzp_numbers=args.bzp)
+    except docs.BudgetReached as e:
+        sys.exit(f"docs-extract: budget reached, nothing more sent this month: {e}")
+    print("docs-extract:", json.dumps(stats, sort_keys=True))
 
 
 def _stdin_code():

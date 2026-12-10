@@ -122,6 +122,14 @@ class Http:
         finally:
             tmp.unlink(missing_ok=True)
 
+    def gap_of(self, url) -> float:
+        """Seconds between requests to `url`'s politeness domain, after reading its host's robots.txt (once per host)."""
+        try:
+            self._allowed(url)
+        except Disallowed:
+            pass
+        return self.gap.get(self._domain(url), GAP_S)
+
     def _domain(self, url):
         u = urlsplit(url)
         d = host_in(u.hostname or "", self.domains)

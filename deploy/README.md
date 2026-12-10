@@ -247,7 +247,7 @@ deploy/restore.sh s3://<bucket>/backup/przetargi.dump.age ~/przetargi-backup.key
 ```
 
 Pobiera i odszyfrowuje kopię (zły klucz albo uszkodzony plik kończy skrypt, zanim cokolwiek zostanie usunięte),
-zatrzymuje stos, w jednej transakcji zastępuje schematy `app` i `auth` zawartością kopii (`pg_restore -n app -n auth`:
+zatrzymuje stos, w jednej transakcji zastępuje schematy `app`, `auth` i `doc` zawartością kopii (`pg_restore -n app -n auth -n doc`:
 nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii przepada), uruchamia usługę kont i usuwa każde
 konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`: nagrobek już
 jest w S3), potem `docker compose --profile auth up -d`. Gdy `pg_restore` się nie

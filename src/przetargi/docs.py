@@ -1,0 +1,293 @@
+"""Tender documents (ADR 0002): which tenders get them (`matches`, D1), fetching them through the platform adapters
+(`fetch`), paying for their extraction once (`extract`, D10 and the budget), and what the brief shows (`for_tender`).
+The only writer of schema `doc`; the files live under ROOT/<tender_id>/<set_sha>/ (in/ until converted, then
+pages.jsonl.gz and files.json from convert.py)."""
+
+import datetime as dt
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import time
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+from psycopg.types.json import Jsonb
+
+from przetargi import cards, platforms, store
+from przetargi.platforms import Tender, Unsupported
+from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, TooLarge, Transient
+
+ROOT = Path(__file__).resolve().parents[2] / "data/docs"  # repo-anchored, like fetch.ROOT
+RUN_S = 3 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
+MAX_ATTEMPTS = 3  # transient failures of one tender before it stays `failed`
+FINAL = ("fetched", "listed", "unsupported", "other_platform", "error")  # never requested again in this stage
+BUDGET_USD = 50.0  # owner decision 2026-12-10: the monthly extraction budget
+LOCK = 0x646F6373  # advisory lock key of the extract step ("docs")
+
+
+class BudgetReached(Exception):
+    pass
+
+
+def matches(conn, now):
+    """D1: bzp numbers of the tenders on some stored profile's cards (cards.select, the same selection the card set
+    serves), newest first."""
+    seen = {}
+    for _, p in store.effective_profiles(conn).values():
+        for _, n in cards.select(conn, p, now)[0]:
+            seen.setdefault(n["tender_id"], (n["published_at"], n["bzp_number"]))
+    return [b for _, b in sorted(seen.values(), reverse=True)]
+
+
+def _tender(conn, bzp_number):
+    # the tender's current deadline (I1): the latest CN or notice update with one, as the platform shows it
+    r = conn.execute("""
+        SELECT n.tender_id, n.bzp_number, n.platform_url, n.title, n.buyer_name, n.published_at,
+               COALESCE((SELECT u.deadline_utc FROM bzp.notice u WHERE u.tender_id = n.tender_id
+                           AND u.notice_type IN ('ContractNotice', 'NoticeUpdateNotice') AND u.deadline_utc IS NOT NULL
+                         ORDER BY u.published_at DESC, u.bzp_number DESC LIMIT 1), n.deadline_utc)
+        FROM bzp.notice n WHERE n.bzp_number = %s""", (bzp_number,)).fetchone()
+    return r and (r[2], Tender(r[0], r[1], platforms.normalise(r[2]) or "", " ".join((r[3] or "").split()),
+                               r[4] or "", r[5], r[6]))
+
+
+def _save(conn, t, status, reason=None, platform=None, found=None, docs=None, set_sha=None):
+    """One row per tender. Only a success writes page_url/docs/set_sha: a later failure keeps them (D3)."""
+    ok = status in ("fetched", "listed")
+    conn.execute("""
+        INSERT INTO doc.tender AS d (tender_id, bzp_number, platform, status, reason, page_url, docs, set_sha,
+                                     attempts, checked_at)
+        VALUES (%(tid)s, %(bzp)s, %(platform)s, %(status)s, %(reason)s, %(page)s, %(docs)s, %(sha)s, %(att)s, now())
+        ON CONFLICT (tender_id) DO UPDATE SET status = EXCLUDED.status, reason = EXCLUDED.reason,
+          platform = COALESCE(EXCLUDED.platform, d.platform), checked_at = EXCLUDED.checked_at,
+          attempts = d.attempts + EXCLUDED.attempts,
+          page_url = CASE WHEN %(ok)s THEN EXCLUDED.page_url ELSE d.page_url END,
+          docs = CASE WHEN %(ok)s THEN EXCLUDED.docs ELSE d.docs END,
+          set_sha = CASE WHEN %(ok)s THEN EXCLUDED.set_sha ELSE d.set_sha END""",
+                 {"tid": t.tender_id, "bzp": t.bzp_number, "platform": platform, "status": status, "reason": reason,
+                  "page": found and found.page_url, "docs": Jsonb(docs) if docs is not None else None,
+                  "sha": set_sha, "att": 0 if status == "deferred" else 1, "ok": ok})
+
+
+def _safe(name):
+    """A file name from the platform's listing (untrusted) that stays one plain path component."""
+    s = re.sub(r"[^\w.()+ -]", "_", name.replace("/", "_").replace("\\", "_")).strip(" .")
+    return s[:120] or "plik"
+
+
+def _not_a_file(path, name):
+    """Why the downloaded bytes are a platform's message rather than the listed document, else None."""
+    with open(path, "rb") as f:
+        head = f.read(512).lstrip()
+    ext = name.lower().rsplit(".", 1)[-1]
+    if head.lower().startswith((b"<!doctype html", b"<html")) and ext not in ("htm", "html"):
+        return "HTML page instead of the file"
+    if head.startswith(b"{") and ext != "json":
+        return "JSON message instead of the file: " + head[:150].decode("utf-8", "replace")
+    return None
+
+
+def _download(http, t, found, root):
+    """Downloads every listed document into a fresh directory; returns (docs rows, set_sha or None)."""
+    tmp = Path(root) / t.tender_id / f".tmp-{os.getpid()}"
+    shutil.rmtree(tmp, ignore_errors=True)
+    (tmp / "in").mkdir(parents=True)
+    rows, digests = [], []
+    try:
+        for i, d in enumerate(found.docs):
+            row = {"name": d.name, "url": d.url, "fetched": False, "error": None}
+            dest = tmp / "in" / f"{i:02d}-{_safe(d.name)}"
+            try:
+                http.download(d.url, dest)
+                why = _not_a_file(dest, d.name)
+                if why:  # an error page or message served as 200 (expired token, eb2b's download limit)
+                    dest.unlink()
+                    raise Unsupported("not_found", why)
+                row["fetched"] = True
+                digests.append((d.name, hashlib.sha256(dest.read_bytes()).hexdigest()))
+            except Disallowed:
+                row["error"] = "robots"
+            except (Unsupported, TooLarge, OffDomain, Transient) as e:
+                row["error"] = f"{type(e).__name__}: {e}"[:200]
+            rows.append(row)
+        if not digests:
+            return rows, None
+        set_sha = hashlib.sha256(json.dumps(sorted(digests)).encode()).hexdigest()
+        final = Path(root) / t.tender_id / set_sha
+        if final.exists():  # the same set again: keep what is there (maybe already converted)
+            return rows, set_sha
+        os.replace(tmp, final)
+        return rows, set_sha
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
+    """Lists and downloads the documents of each tender once (FINAL rows are skipped unless `force`, the owner's
+    explicit request). Tenders are taken per politeness domain, the slowest domains last, so a Crawl-delay never
+    starves the rest; what does not fit in `run_s` is `deferred`. Returns Counter of statuses (and reasons)."""
+    http = http or Http(platforms.DOMAINS, deadline=time.monotonic() + run_s)
+    stats, todo = Counter(), []
+    for b in bzp_numbers:
+        got = _tender(conn, b)
+        if got is None:
+            stats["unknown bzp number"] += 1
+            continue
+        raw, t = got
+        row = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (t.tender_id,)).fetchone()
+        if row and not force and (row[0] in FINAL or (row[0] == "failed" and row[1] >= MAX_ATTEMPTS)):
+            stats["skipped (done before)"] += 1
+            continue
+        adapter = platforms.adapter_for(t.url)
+        if adapter is None:
+            _save(conn, t, "other_platform", (raw or "")[:200] or "brak adresu platformy")
+            stats["other_platform"] += 1
+            continue
+        todo.append((adapter, t))
+    gaps = {}
+    for adapter, t in todo:  # robots.txt first (one request per host): its Crawl-delay orders the work
+        key = adapter.DOMAINS[0]
+        try:
+            gaps[key] = max(gaps.get(key, GAP_S), http.gap_of(t.url))
+        except (Deferred, Transient, OffDomain):
+            gaps.setdefault(key, float("inf"))
+    for adapter, t in sorted(todo, key=lambda x: gaps.get(x[0].DOMAINS[0], GAP_S)):
+        name = adapter.DOMAINS[0]
+        try:
+            found = adapter.find(t, http)
+            docs, set_sha = _download(http, t, found, root)
+            if set_sha:
+                status, reason = "fetched", None
+            elif any(d["error"] == "robots" for d in docs):
+                status, reason = "listed", "robots"
+            else:
+                status, reason = "failed", "; ".join(sorted({d["error"] for d in docs}))[:200]
+            _save(conn, t, status, reason, name, found, docs, set_sha)
+        except Unsupported as e:
+            status, reason = "unsupported", e.reason
+            _save(conn, t, status, f"{e.reason}: {e.detail}"[:200], name)
+        except Disallowed:  # the listing page itself
+            status, reason = "unsupported", "robots"
+            _save(conn, t, status, reason, name)
+        except Deferred:
+            status, reason = "deferred", None
+            _save(conn, t, status, None, name)
+        except Transient as e:
+            status, reason = "failed", "transient"
+            _save(conn, t, status, str(e)[:200], name)
+        except Exception as e:  # an adapter bug or a page it cannot parse: recorded, never the whole run
+            status, reason = "error", type(e).__name__
+            _save(conn, t, status, f"{type(e).__name__}: {e}"[:200], name)
+        stats[f"{name} {status}{' ' + reason if reason else ''}"] += 1
+        print(f"docs-fetch: {t.bzp_number} {name} {status} {reason or ''}", flush=True)
+    stats["requests"] = http.requests
+    return stats
+
+
+def prune(conn, now, root=ROOT):
+    """Deletes the files and page text of every tender no longer open (I1: deadline passed or a result published);
+    its doc rows (status, document list, fields) stay. Returns the number of tenders pruned."""
+    gone = 0
+    for d in Path(root).glob("ocds-*"):
+        if d.is_dir() and not cards.is_open(conn, {"tender_id": d.name}, now):
+            shutil.rmtree(d, ignore_errors=True)
+            gone += 1
+    return gone
+
+
+def _pages(root, tender_id, set_sha):
+    f = Path(root) / tender_id / set_sha / "pages.jsonl.gz"
+    if not f.exists():
+        return None
+    with gzip.open(f, "rt", encoding="utf-8") as g:
+        return [json.loads(line) for line in g]
+
+
+def month_usd(conn, now):
+    """This UTC month's extraction spend (every model, failures included)."""
+    start = now.astimezone(dt.UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return float(conn.execute("SELECT COALESCE(sum(usd), 0) FROM doc.extraction WHERE at >= %s", (start,)).fetchone()[0])
+
+
+def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None):
+    """Extracts every converted document set without a row for `model` and the current extract.SCHEMA_ID, once
+    (D10), under one lock. Before each tender: this month's spend + its worst case ≤ `budget`, else BudgetReached
+    (nothing sent). A transient API error writes nothing (retried next run); a billed failure writes its row."""
+    if ex is None:
+        from przetargi import extract as ex
+    model = model or ex.MODEL
+    stats = Counter()
+    conn.execute("SELECT pg_advisory_lock(%s)", (LOCK,))
+    try:
+        rows = conn.execute("""
+            SELECT t.tender_id, t.set_sha FROM doc.tender t
+            WHERE t.set_sha IS NOT NULL AND (%(bzp)s::text[] IS NULL OR t.bzp_number = ANY(%(bzp)s))
+              AND NOT EXISTS (SELECT 1 FROM doc.extraction e WHERE e.tender_id = t.tender_id AND e.set_sha = t.set_sha
+                              AND e.model = %(model)s AND e.schema_id = %(sid)s)
+            ORDER BY t.checked_at""", {"bzp": bzp_numbers, "model": model, "sid": ex.SCHEMA_ID}).fetchall()
+        for tender_id, set_sha in rows:
+            pages = _pages(root, tender_id, set_sha)
+            if pages is None:
+                stats["not converted yet"] += 1
+                continue
+            text = [p for p in pages if len("".join(p["text"].split())) >= 20]
+            if not text:
+                res = {"status": "no_text", "fields": None, "dropped": 0, "calls": 0, "input_tokens": 0,
+                       "output_tokens": 0, "usd": 0, "truncated_pages": 0}
+            else:
+                chunks, _ = ex.pack(text)
+                worst = sum(ex.worst_case(model, c) for c in chunks)
+                spent = month_usd(conn, now or dt.datetime.now(dt.UTC))
+                if spent + worst > budget:
+                    raise BudgetReached(f"{spent:.2f} USD spent this month + {worst:.2f} USD worst case > {budget} USD")
+                try:
+                    res = ex.extract(text, model=model, client=client)
+                except Exception as e:  # API down, rate limited after the SDK's retries: nothing billed is stored
+                    stats[f"api error {type(e).__name__}"] += 1
+                    continue
+            conn.execute("""
+                INSERT INTO doc.extraction (tender_id, set_sha, model, status, schema_id, fields, dropped, pages,
+                  truncated_pages, calls, input_tokens, output_tokens, usd, at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+                ON CONFLICT (tender_id, set_sha, model) DO UPDATE SET status = EXCLUDED.status,
+                  schema_id = EXCLUDED.schema_id, fields = EXCLUDED.fields, dropped = EXCLUDED.dropped,
+                  pages = EXCLUDED.pages, truncated_pages = EXCLUDED.truncated_pages, calls = EXCLUDED.calls,
+                  input_tokens = EXCLUDED.input_tokens, output_tokens = EXCLUDED.output_tokens,
+                  usd = doc.extraction.usd + EXCLUDED.usd, at = EXCLUDED.at""",
+                         (tender_id, set_sha, model, res["status"], ex.SCHEMA_ID,
+                          Jsonb(res["fields"]) if res["fields"] is not None else None, res["dropped"], len(pages),
+                          res["truncated_pages"], res["calls"], res["input_tokens"], res["output_tokens"],
+                          Decimal(str(res["usd"]))))
+            stats[res["status"]] += 1
+            stats["usd"] = round(stats["usd"] + float(res["usd"]), 6)
+            print(f"docs-extract: {tender_id} {model} {res['status']} {res['usd']:.4f} USD", flush=True)
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
+    return stats
+
+
+def for_tender(conn, tender_id, model=None):
+    """What the brief shows of a tender's documents: status, page link, the listed names, and the fields of the newest
+    `ok` extraction of the served model; None when the tender was never looked at."""
+    row = conn.execute("SELECT status, reason, page_url, docs FROM doc.tender WHERE tender_id = %s",
+                       (tender_id,)).fetchone()
+    if row is None:
+        return None
+    model = model or os.environ.get("PRZETARGI_EXTRACT_MODEL") or _default_model()
+    fields = conn.execute("""
+        SELECT e.fields FROM doc.extraction e JOIN doc.tender t USING (tender_id)
+        WHERE e.tender_id = %s AND e.model = %s AND e.status = 'ok' ORDER BY (e.set_sha = t.set_sha) DESC, e.at DESC
+        LIMIT 1""", (tender_id, model)).fetchone()
+    return {"status": row[0], "reason": row[1], "page_url": row[2],
+            "docs": [{"name": d["name"], "fetched": d["fetched"]} for d in row[3] or []],
+            "fields": fields[0] if fields else None}
+
+
+def _default_model():
+    from przetargi import extract
+
+    return extract.MODEL

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Restores schemas `app` and `auth` from a backup made by deploy/backup.sh (deploy/README.md, Kopie zapasowe).
+# Restores schemas `app`, `auth` and `doc` (ADR 0002) from a backup made by deploy/backup.sh (deploy/README.md, Kopie zapasowe).
 #   deploy/restore.sh <s3://…/przetargi.dump.age | local file> <age identity file> [S3 version id]
 #   deploy/restore.sh --replay     only the tombstone replay and the start (after a failed replay)
-# Replaces both schemas as they are now (users, invites, profiles, feedback, sessions made since the backup are lost),
+# Replaces those schemas as they are now (users, invites, profiles, feedback, sessions made since the backup are lost),
 # then deletes again every account deleted since (the tombstones deploy/delete-user.sh writes). The index (`bzp`) is
 # not touched. The stack is stopped while the schemas are replaced, and started again after.
 set -euo pipefail
@@ -29,7 +29,7 @@ on_exit() {
   rm -rf "${tmp:-}"
   [ "$rc" = 0 ] && return
   case $phase in
-    restore)  # pg_restore runs in one transaction: a failure leaves both schemas as they were
+    restore)  # pg_restore runs in one transaction: a failure leaves the schemas as they were
       echo "restore: FAILED (exit $rc), app and auth are unchanged; starting the stack again" >&2
       docker compose --profile auth up -d ;;
     replay)  # the restored schemas hold accounts deleted after the backup: nothing serves them until the replay ran
@@ -70,8 +70,8 @@ docker compose exec -T db pg_restore -l < "$tmp/in.dump" > /dev/null
 docker compose --profile auth stop
 phase=restore
 docker compose up -d --wait db
-# only app and auth, whatever the archive holds; one transaction: a failure leaves both schemas as they were
-docker compose exec -T db pg_restore -U przetargi -d przetargi -n app -n auth --clean --if-exists \
+# only app, auth and doc, whatever the archive holds; one transaction: a failure leaves the schemas as they were
+docker compose exec -T db pg_restore -U przetargi -d przetargi -n app -n auth -n doc --clean --if-exists \
   --single-transaction --exit-on-error < "$tmp/in.dump"
 phase=replay
 replay
