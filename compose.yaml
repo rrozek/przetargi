@@ -98,6 +98,13 @@ services:
       <<: *auth-client
       PRZETARGI_DSN: *owner-dsn
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}  # the invite e-mail's footer (`przetargi invite-mail`)
+      # docs-extract only (ADR 0002): the Claude API key never reaches app, ingest or convert
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}
+      PRZETARGI_EXTRACT_BUDGET_USD: ${PRZETARGI_EXTRACT_BUDGET_USD:-}
+    volumes:
+      - ./data/raw:/app/data/raw
+      - ./data/docs:/app/data/docs  # docs-fetch writes, docs-extract reads (convert has its own mount)
 
   # `docker compose run --rm convert` (ADR 0002 § 2.5): documents → page text, only data/docs mounted; no network,
   # no secrets, no database, a read-only root and a tmpfs bounded with the rest of its memory

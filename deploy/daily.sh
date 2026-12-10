@@ -23,5 +23,18 @@ log "reports"
 job reports || { rc=$?; log "ERROR: reports failed (exit $rc)"; }
 log "backup check"
 deploy/backup.sh check || { rc=$?; log "ERROR: no backup younger than 26 h (deploy/README.md, Kopie zapasowe)"; }
+# tender documents of the tenders on users' cards (ADR 0002): last, a Crawl-delay can make the fetch long; each step's
+# failure is logged and reported in the exit code, the next one still runs on what is stored
+mkdir -p data/docs  # as the host user: a directory docker creates for a bind mount is root's
+log "docs-fetch"
+job docs-fetch || { rc=$?; log "WARN: docs-fetch failed (exit $rc)"; }
+log "docs-convert"
+docker compose run --rm convert || { rc=$?; log "WARN: docs-convert failed (exit $rc)"; }
+if [ -n "$(env_key ANTHROPIC_API_KEY)" ]; then
+  log "docs-extract"
+  job docs-extract || { rc=$?; log "ERROR: docs-extract failed or reached the budget (exit $rc)"; }
+else
+  log "docs-extract skipped: no ANTHROPIC_API_KEY in .env"
+fi
 log "done (exit $rc)"
 exit "$rc"

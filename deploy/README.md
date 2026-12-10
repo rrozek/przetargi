@@ -173,6 +173,22 @@ Gdy błąd zgłosi samo AWS CLI po przyjęciu wiadomości przez SES (np. przekro
 kodem już nieważnym; następne uruchomienie wysyła nowy. Ręcznie, bez e-maila:
 `docker compose run --rm -T job przetargi invite <email>` (kod wypisany raz).
 
+## Dokumenty postępowań (ADR 0002)
+
+Na końcu `deploy/daily.sh`: `docs-fetch` (kontener `job`: platformy zamawiających przez `platforms.Http`, tylko GET,
+robots.txt i `Crawl-delay` szanowane, najwyżej 3 h na przebieg, reszta w następnym), `docs-convert` (kontener
+`convert`: bez sieci, bez sekretów, tylko `data/docs`) i `docs-extract` (kontener `job`, gdy w `.env` jest
+`ANTHROPIC_API_KEY`; budżet `PRZETARGI_EXTRACT_BUDGET_USD`, domyślnie 50 USD na miesiąc). Ręcznie, dla wybranych
+ogłoszeń: `docker compose run --rm job przetargi docs-fetch --bzp '2026/BZP 00574524'`, potem
+`docker compose run --rm convert` i `docker compose run --rm job przetargi docs-extract --bzp '2026/BZP 00574524'`
+(porównanie modeli: `--model <id>`, wiersze obok siebie w `doc.extraction`). Klucz API trafia do `.env` hosta, nigdy
+do repozytorium ani do treści polecenia SSM. Stan i koszt:
+
+```sh
+docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT platform, status, reason, count(*) FROM doc.tender GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC"
+docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT model, status, count(*), sum(input_tokens), sum(output_tokens), sum(usd) FROM doc.extraction WHERE at >= date_trunc('month', now()) GROUP BY 1, 2"
+```
+
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 
 Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki) i `auth` (konta,
