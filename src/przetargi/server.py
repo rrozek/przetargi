@@ -42,7 +42,11 @@ TOOLS = (service.search_tenders, service.tender_details, service.niche_stats, se
 PAGE_HEADERS = {"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; "
                                            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
                 "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"}
-# the panel: its one script from this origin (no inline script), fetch only back to it, never stored by a cache
+# the landing: its copy buttons' script from this origin (no inline script)
+LANDING_HEADERS = PAGE_HEADERS | {
+    "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; "
+                               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
+# the panel: its scripts from this origin (no inline script), fetch only back to it, never stored by a cache
 PANEL_HEADERS = PAGE_HEADERS | {
     "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; "
                                "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -181,7 +185,7 @@ def app(pool=None):
     landing = web.landing_page(s["MCP_RESOURCE_URL"])
 
     async def landing_page(request):
-        return HTMLResponse(landing, headers=PAGE_HEADERS)
+        return HTMLResponse(landing, headers=LANDING_HEADERS)
 
     async def panel_page(request):
         user = await panel_user(request, refreshed := [])
@@ -189,15 +193,15 @@ def app(pool=None):
             return with_cookies(RedirectResponse("/sign-in", status_code=303, headers={"cache-control": "no-store"}),
                                 refreshed)
         try:
-            page = web.panel_page(await worker(service.panel, user, PANEL_CLIENT, {}))
+            page = web.panel_page(await worker(service.panel, user, PANEL_CLIENT, {}), s["MCP_RESOURCE_URL"])
         except service.Refused as e:
             return with_cookies(HTMLResponse(f"<!doctype html><meta charset=utf-8><p>{html.escape(str(e))}</p>",
                                              status_code=REFUSED_STATUS.get(str(e), 400), headers=PAGE_HEADERS),
                                 refreshed)
         return with_cookies(HTMLResponse(page, headers=PANEL_HEADERS), refreshed)
 
-    async def panel_script(request):  # revalidated, so a deploy never runs an old script against a new panel.html
-        return Response(web.PANEL_JS, media_type="text/javascript",
+    async def script(request):  # revalidated, so a deploy never runs an old script against a new page
+        return Response(web.SCRIPTS[request.url.path], media_type="text/javascript",
                         headers={"x-content-type-options": "nosniff", "cache-control": "no-cache"})
 
     async def font_file(request):  # the auth service's pages use these too: same origin behind the proxy
@@ -239,7 +243,7 @@ def app(pool=None):
 
     asgi.router.routes += [Route("/privacy", privacy_page, methods=["GET"]), Route("/", landing_page, methods=["GET"]),
                            Route("/panel", panel_page, methods=["GET"]),
-                           Route("/panel/panel.js", panel_script, methods=["GET"]),
+                           Route("/panel/panel.js", script, methods=["GET"]), Route("/copy.js", script, methods=["GET"]),
                            Route("/fonts/{name}", font_file, methods=["GET"]),
                            Route("/panel/api/feedback", panel_api, methods=["POST"]),
                            Route("/panel/api/recommendations", panel_api, methods=["POST"])]

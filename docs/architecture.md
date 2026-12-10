@@ -277,15 +277,18 @@ only schema applier), and in profile `auth` the Better Auth service `auth` and t
   and stops without them, so no name enters the repo. The app server renders it once at start (a missing key stops
   `serve`) and sends it with a CSP that allows only its own inline style.
 - **Landing (`/`) and panel (`/panel`)**: the landing page (`web/landing.html`, Polish) says what the service is and
-  how to connect an agent to `MCP_RESOURCE_URL` (claude.ai custom connector, `claude mcp add --transport http`); same
-  CSP as `/privacy`. The panel takes its user only from the Better Auth session (`server.panel_user` →
+  how to connect Claude to `MCP_RESOURCE_URL` (claude.ai or the desktop app, custom connector; Claude Code is not an
+  allowed client) and the first prompts to send; its CSP is `/privacy`'s plus `script-src 'self'` for `/copy.js`
+  (the copy buttons, revalidated, hidden without it). The panel shows the same connector steps and prompts (tab
+  „Podłącz Claude”, `MCP_RESOURCE_URL` filled in by `web.panel_page`), opened first while the person has no profile.
+  The panel takes its user only from the Better Auth session (`server.panel_user` →
   `auth.session_user`, the browser's cookie sent to get-session on the internal listener); without one it redirects to
   `/sign-in` (which takes no return path: its query is the signed OAuth request; a sign-in without one goes to
   `/panel`). It shows `service.panel`: the latest stored card set with the person's latest rating per card, the
   profile read-only, and the niche report. Ratings are `POST /panel/api/feedback` (JSON, ≤ 16 KB, `run_id` and `at`
   set by the server) → `service.record_feedback`; the button „Wygeneruj rekomendacje” is `POST
   /panel/api/recommendations` → `service.recommendations`. Cross-site requests: a foreign `Origin` gets 403 (the one
-  `_Origin` middleware), and Better Auth's session cookie is `SameSite=Lax`. The page's script is `/panel/panel.js`
+  `_Origin` middleware), and Better Auth's session cookie is `SameSite=Lax`. The page's scripts are `/panel/panel.js` and `/copy.js`
   under `script-src 'self'` (revalidated: `no-cache`); its data sits in a JSON block with `<` escaped, the report is
   escaped before its markup, and the script escapes every value it puts into HTML. A session Better Auth extends on a
   panel request gets its new cookie (get-session's `Set-Cookie`, passed on). Panel calls take the tools' bounded path

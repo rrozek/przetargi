@@ -106,10 +106,21 @@
   #start h2 { margin-bottom: 14px; }
   #start > div > p { color: var(--muted2); margin: 0; }
   .steps { flex: 2 1 560px; min-width: 0; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--rule); }
-  .steps li { display: flex; gap: 22px; padding: 18px 0; border-top: 1px solid var(--rule); }
-  .steps li > div { min-width: 0; }
+  .steps > li { display: flex; gap: 22px; padding: 18px 0; border-top: 1px solid var(--rule); }
+  .steps > li > div { min-width: 0; }
   .steps .n { font-family: var(--display); font-size: 30px; font-weight: 800; color: var(--stamp); width: 36px; flex: none; line-height: 1.1; }
   .steps p + p { margin-top: 8px; }
+  .need { font-size: 15px; color: var(--muted2); margin: -12px 0 30px; max-width: 34rem; padding-left: 12px;
+    border-left: 3px solid var(--stamp); }
+  code { font: 500 0.9em var(--mono); }
+  .copyrow { display: flex; gap: 8px; align-items: stretch; margin-top: 10px; }
+  .copyrow pre { margin: 0; flex: 1 1 auto; min-width: 0; }
+  .copy { flex: none; font: 600 13px var(--sans); letter-spacing: 0.04em; padding: 0 14px; min-height: 44px; min-width: 7.5rem;
+    background: var(--sheet); color: var(--ink); border: 1.5px solid var(--ink); cursor: pointer; }
+  .copy:hover { background: var(--ink); color: var(--paper); }
+  .copy:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+  .prompts { margin: 10px 0 0; padding-left: 1.3em; display: grid; gap: 14px; }
+  .prompts p { margin-top: 4px; font-size: 14px; }
   .label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   pre { margin: 10px 0 0; background: var(--code); color: var(--code-ink); border: 1px solid var(--rule); padding: 12px 14px;
     font: 500 15px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; font-variant-ligatures: none; }
@@ -134,8 +145,10 @@
     .band, #start { padding: 40px 0; }
     .cols { grid-template-columns: 1fr; }
     .cols li { border-left: 0; padding: 18px 0; border-bottom: 1px solid var(--rule); }
-    .steps li { gap: 14px; }
+    .steps > li { gap: 14px; }
     .steps .n { width: 26px; font-size: 26px; }
+    .copyrow { flex-direction: column; }
+    .copy { align-self: start; }
   }
 </style>
 </head>
@@ -159,6 +172,10 @@
       <p class="lead">Każdego ranka czytamy nowe ogłoszenia z Biuletynu Zamówień Publicznych (BZP) i zestawiamy je
         z profilem Twojej firmy. Każdą propozycję ocenia Twój własny Claude, z liczbami i ich źródłem. Ty decydujesz,
         czy warto złożyć ofertę.</p>
+      <p class="need">Serwis działa przez <strong>Twojego własnego Claude</strong> (claude.ai albo aplikacja Claude na
+        komputer): podłączasz go jako konektor, a Claude czyta przetargi, prowadzi wywiad o firmie i ocenia karty na
+        Twoim koncie. Potrzebujesz konta Claude; własny konektor da się dodać na każdym planie, także
+        darmowym (tam najwyżej jeden).</p>
       <div class="actions">
         <a class="btn" href="#start">Jak zacząć</a>
         <a class="plain" href="/sign-up">Mam już kod zaproszenia</a>
@@ -206,16 +223,26 @@
       <li><span class="n" aria-hidden="true">1</span><div><h3>Poproś o zaproszenie</h3><p>Serwis jest w zamkniętej
         becie. Kod zaproszenia jest przypisany do Twojego adresu e-mail i działa raz.</p></div></li>
       <li><span class="n" aria-hidden="true">2</span><div><h3>Dodaj konektor w Claude</h3>
-        <p class="label">claude.ai lub aplikacja Claude (Desktop)</p>
-        <p><kbd>Ustawienia</kbd> → <kbd>Konektory</kbd> → <kbd>Dodaj własny konektor</kbd> (Settings → Connectors →
-          Add custom connector), adres serwera:</p>
-        <pre>$mcp_url</pre></div></li>
-      <li><span class="n" aria-hidden="true">3</span><div><h3>Załóż konto z kodem</h3><p>Przy pierwszym połączeniu
-        Claude otworzy stronę logowania. Wybierz „Załóż je z kodem zaproszenia”, wpisz kod, e-mail, na który przyszło
+        <p class="label">claude.ai lub aplikacja Claude na komputer</p>
+        <p>Otwórz <kbd>Ustawienia</kbd> albo <kbd>Dostosuj</kbd> (Settings, Customize) → <kbd>Konektory</kbd>
+          (Connectors) → <kbd>Dodaj własny konektor</kbd> (Add custom connector). Nazwa: <code>przetargi</code>,
+          adres serwera:</p>
+        <div class="copyrow"><pre>$mcp_url</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj adres</button></div>
+        <p>Na planie Team lub Enterprise konektor dodaje właściciel organizacji, w ustawieniach organizacji.</p></div></li>
+      <li><span class="n" aria-hidden="true">3</span><div><h3>Załóż konto z kodem</h3><p>Kliknij przy konektorze
+        <kbd>Połącz</kbd> (Connect): Claude otworzy stronę logowania tego serwisu. Wybierz „Załóż je z kodem zaproszenia”, wpisz kod, e-mail, na który przyszło
         zaproszenie, i hasło, a potem zgódź się na dostęp Claude do Twojego konta.</p></div></li>
-      <li><span class="n" aria-hidden="true">4</span><div><h3>Opowiedz o firmie</h3><p>Napisz do Claude
-        <em>„skonfiguruj mój profil przetargów”</em>. Claude zapyta, czym się zajmujesz, jakie zlecenia Cię interesują
-        i czego nigdy nie chcesz widzieć, i zapisze profil.</p></div></li>
+      <li><span class="n" aria-hidden="true">4</span><div><h3>Pierwsza rozmowa</h3><p>Otwórz nowy czat i włącz
+        w nim konektor <code>przetargi</code> (przycisk <kbd>+</kbd> albo menu narzędzi pod polem wiadomości). Potem
+        wklej po kolei:</p>
+        <ol class="prompts">
+          <li><div class="copyrow"><pre>Skonfiguruj mój profil przetargów</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
+            <p>Claude zada kilka pytań o firmę (branża, region, skala zleceń, czego unikać) i zapisze profil.</p></li>
+          <li><div class="copyrow"><pre>Pokaż mi rekomendacje przetargów na ten tydzień</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
+            <p>Claude pobierze karty i oceni każdą; to trwa do minuty.</p></li>
+          <li><div class="copyrow"><pre>Ta karta mi nie pasuje, bo [powód]</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
+            <p>Claude zapisze ocenę; podobne karty nie wrócą.</p></li>
+        </ol></div></li>
       <li><span class="n" aria-hidden="true">5</span><div><h3>Czytaj wydanie, oceniaj karty</h3><p>Poproś Claude
         o rekomendacje albo otwórz <a href="/panel">panel</a>: ostatni zestaw kart, Twój profil i raport Twojej niszy,
         a każdą kartę ocenisz jednym kliknięciem.</p></div></li>
@@ -227,5 +254,6 @@
   <span>Źródło: Biuletyn Zamówień Publicznych. Kod serwisu jest otwarty (licencja MIT).</span>
   <nav><a href="/panel">Panel</a><a href="/sign-in">Logowanie</a><a href="/privacy">Prywatność</a></nav>
 </div></footer>
+<script src="/copy.js"></script>
 </body>
 </html>

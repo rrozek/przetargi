@@ -183,9 +183,9 @@ function profile() {
   el.innerHTML = `<p class="muted">Wersja ${esc(p.version)}. Profil zmieniasz w rozmowie z Claude („zmień mój profil przetargów”); każda zmiana to nowa wersja.</p>` + sections.join("");
 }
 
-["cards", "profile", "report", "help"].forEach(t => $("#tab-" + t).addEventListener("click", () => {
-  ["cards", "profile", "report", "help"].forEach(u => { $("#tab-" + u).setAttribute("aria-selected", String(u === t)); $("#view-" + u).hidden = u !== t; });
-}));
+const TABS = ["cards", "profile", "report", "help", "connect"];
+const show = t => TABS.forEach(u => { $("#tab-" + u).setAttribute("aria-selected", String(u === t)); $("#view-" + u).hidden = u !== t; });
+TABS.forEach(t => $("#tab-" + t).addEventListener("click", () => show(t)));
 
 $("#generate").addEventListener("click", async () => {
   const b = $("#generate");
@@ -212,4 +212,8 @@ else {
   $("#list").innerHTML = VIEW.profile
     ? '<p class="muted">Nie masz jeszcze kart. Kliknij „Wygeneruj rekomendacje” albo poproś o nie Claude.</p>'
     : '<p class="muted">Najpierw profil: napisz do Claude „skonfiguruj mój profil przetargów”. Potem wygeneruj rekomendacje.</p>';
+  if (!VIEW.profile) {  // a new account: how to connect Claude comes first, its tab in sight on a phone
+    show("connect");
+    $(".tabs").scrollLeft = $("#tab-connect").offsetLeft;
+  }
 }

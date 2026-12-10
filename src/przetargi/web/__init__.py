@@ -67,17 +67,19 @@ def md_to_html(md):
     return "\n".join(out)
 
 
-def panel_page(view):
-    """`/panel` for one user: `view` is `service.panel`'s answer. The data goes into a JSON block that no browser runs
+def panel_page(view, mcp_url):
+    """`/panel` for one user: `view` is `service.panel`'s answer, `mcp_url` the address to connect Claude to (as on
+    the landing). The data goes into a JSON block that no browser runs
     ("<" escaped, so no text in it can end the block); the report is HTML from `md_to_html`."""
     report = view.pop("report")
     slots = {"/*DATA*/": json.dumps(view, ensure_ascii=False).replace("<", "\\u003c"),
              "<!--REPORT_HTML-->": md_to_html(report["md"]) if report else
-             '<p class="muted">Raport nisz powstaje co noc dla osób z zapisanym profilem; jeszcze go nie ma.</p>'}
+             '<p class="muted">Raport nisz powstaje co noc dla osób z zapisanym profilem; jeszcze go nie ma.</p>',
+             "<!--MCP_URL-->": html.escape(mcp_url)}
     page = (HERE / "panel.html").read_text(encoding="utf-8")
     # one pass, so text inserted into one slot is never scanned for another slot's marker
     return re.sub("|".join(map(re.escape, slots)), lambda m: slots[m.group(0)], page)
 
 
-PANEL_JS = (HERE / "panel.js").read_bytes()
+SCRIPTS = {"/panel/panel.js": (HERE / "panel.js").read_bytes(), "/copy.js": (HERE / "copy.js").read_bytes()}
 FONTS = {p.name: p.read_bytes() for p in (HERE / "fonts").glob("*.woff2")}  # /fonts/<name>: only these names

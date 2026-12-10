@@ -200,6 +200,18 @@ def test_landing_shows_this_deployments_mcp_url(client):
     assert res.status_code == 200 and res.headers["content-security-policy"].startswith("default-src 'none';")
     assert f"<pre>{BASE}/mcp</pre>" in res.text and res.text.count(f"{BASE}/mcp") == 1
     assert "claude mcp add" not in res.text and "Claude Code" not in res.text
+    assert "<pre>Skonfiguruj mój profil przetargów</pre>" in res.text  # the first prompt, as onboarding.md expects it
+
+
+def test_copy_buttons_run_from_this_origin_only(client):
+    """The copy buttons need an inline script (the CSP would block it), a page loses its strict script policy, or the
+    script is cached past a deploy."""
+    csp = client.get("/").headers["content-security-policy"]
+    assert "script-src 'self';" in csp and "unsafe-inline';" not in csp.split("script-src")[1].split(";")[0]
+    assert '<script src="/copy.js"></script>' in client.get("/").text
+    res = client.get("/copy.js")
+    assert res.status_code == 200 and res.headers["content-type"].startswith("text/javascript")
+    assert res.headers["cache-control"] == "no-cache" and "clipboard" in res.text
 
 
 def test_fonts_served_from_this_origin_and_cached(client):
@@ -243,6 +255,15 @@ def test_panel_needs_a_session_and_shows_only_its_users_data(client, dsn, sessio
     assert "firma B" in page_b and "firma B" not in page_a
     assert '"verdict": "bad"' in page_a and '"verdict"' not in page_b
     assert cards_of(client, "user-b") == b_cards
+
+
+def test_panel_of_a_new_user_shows_how_to_connect_claude(client, sessions):
+    """A person who signed up and has no profile lands on a panel that never says how to connect Claude, or names
+    another address than this deployment's MCP endpoint."""
+    page = panel(client, "user-new").text
+    assert 'id="view-connect"' in page and f"<pre>{BASE}/mcp</pre>" in page
+    assert "<pre>Skonfiguruj mój profil przetargów</pre>" in page and "<!--MCP_URL-->" not in page
+    assert '<script src="/copy.js"></script>' in page
 
 
 def test_panel_post_from_a_foreign_origin_refused(client, dsn, sessions):
