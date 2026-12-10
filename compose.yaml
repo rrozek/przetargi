@@ -1,10 +1,19 @@
 # One compose for production and the owner's dev stack (ADR 0001 § 2). Values come from .env (see .env.example).
 name: przetargi
 
+# every service's container log (docker's json-file, unbounded by default): at most 3 files of 10 MB each, the oldest
+# overwritten. They may hold client addresses (the app's access log); /privacy states this bound
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # the host user's uid/gid, so files written into data/raw stay the host user's (sync_raw.sh locks as that user)
 x-app: &app
   build: .
   image: ${COMPOSE_PROJECT_NAME}-app
+  logging: *logging
   pull_policy: never
   user: "${PRZETARGI_UID:?set PRZETARGI_UID in .env}:${PRZETARGI_GID:?set PRZETARGI_GID in .env}"
   environment:
@@ -32,6 +41,7 @@ services:
   db:
     image: postgres:17.12-trixie
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: przetargi
       POSTGRES_DB: przetargi
@@ -54,6 +64,7 @@ services:
   dbinit:
     image: postgres:17.12-trixie
     restart: "no"
+    logging: *logging
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}
@@ -95,6 +106,7 @@ services:
     build: ./auth
     image: ${COMPOSE_PROJECT_NAME}-auth
     pull_policy: never
+    logging: *logging
     profiles: ["auth"]
     restart: unless-stopped
     environment:
@@ -104,8 +116,9 @@ services:
       AUTH_DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@db:5432/przetargi
       AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
       ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}
+    # host address from .env (127.0.0.1 unless the host's proxy is a container: deploy/README.md, Proxy)
     ports:
-      - "127.0.0.1:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"
+      - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"
     depends_on:
       dbinit:
         condition: service_completed_successfully
@@ -125,6 +138,10 @@ services:
     environment:
       <<: *auth-client
       PRZETARGI_DSN: *serve-dsn
+      # /privacy (web.privacy_page): `serve` stops at start while either is empty. Not `:?` here, so a dev stack with
+      # them unset still runs `docker compose up -d db`
+      PRZETARGI_CONTROLLER: ${PRZETARGI_CONTROLLER:-}
+      PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}
     volumes: []
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_APP_PORT:?set PRZETARGI_APP_PORT in .env}:8000"
@@ -135,6 +152,14 @@ services:
         condition: service_completed_successfully
       auth:
         condition: service_healthy
+    # healthy once `serve` answers: przetargi-compose.service waits for it, so an app that cannot start (a missing
+    # PRZETARGI_CONTROLLER, a wrong password) fails the unit and its alert instead of crash-looping unseen
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/privacy"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
 
 volumes:
   pgdata:

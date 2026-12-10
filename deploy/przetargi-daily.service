@@ -1,5 +1,6 @@
 [Unit]
-Description=przetargi: daily fetch -> S3 sync -> ingest (deploy/daily.sh)
+Description=przetargi: daily fetch -> S3 sync -> ingest -> reports (deploy/daily.sh)
+OnFailure=przetargi-alert@%n.service
 Requires=docker.service
 Wants=network-online.target
 After=docker.service network-online.target przetargi-compose.service

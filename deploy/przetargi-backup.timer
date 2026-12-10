@@ -1,0 +1,10 @@
+[Unit]
+Description=przetargi: nightly backup at 03:15 Warsaw time
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 Europe/Warsaw
+# catch up a backup missed while the host was off
+Persistent=true
+
+[Install]
+WantedBy=timers.target

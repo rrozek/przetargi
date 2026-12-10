@@ -69,6 +69,8 @@ def client(dsn, monkeypatch):
     monkeypatch.setenv("MCP_RESOURCE_URL", BASE + "/mcp")
     monkeypatch.setenv("AUTH_INTERNAL_URL", "http://auth.invalid:3001")  # never reached: the key is known
     monkeypatch.setenv("ALLOWED_CLIENT_HOSTS", "client.example.test, Other.example.test")
+    monkeypatch.setenv("PRZETARGI_CONTROLLER", "Administrator <b>X</b>")
+    monkeypatch.setenv("PRZETARGI_CONTACT", "kontakt@example.test")
     config.settings.cache_clear()
     jwk = json.loads(jwt.algorithms.OKPAlgorithm.to_jwk(KEY.public_key())) | {"kid": "k1", "alg": "EdDSA"}
     monkeypatch.setattr(auth, "_jwks", {"keys": {"k1": jwt.PyJWK(jwk)}, "at": time.monotonic()})
@@ -158,6 +160,17 @@ def test_invalid_tokens_get_401_and_no_tool_runs(client, dsn):
     for path in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
         meta = client.get(path).json()
         assert meta["resource"] == BASE + "/mcp" and meta["authorization_servers"] == [BASE + "/api/auth"]
+
+
+def test_privacy_page_escapes_settings_and_allows_only_its_own_style(client, dsn, monkeypatch):
+    """/privacy (ADR 0001 § 9): the controller is HTML-escaped, the CSP lets the page's own <style> through and nothing
+    else, and a missing setting stops the start instead of serving a page without the controller."""
+    res = client.get("/privacy")
+    assert res.status_code == 200 and "Administrator &lt;b&gt;X&lt;/b&gt;" in res.text and "<b>X" not in res.text
+    assert res.headers["content-security-policy"].startswith("default-src 'none'; style-src 'unsafe-inline';")
+    monkeypatch.delenv("PRZETARGI_CONTACT")
+    with pytest.raises(SystemExit, match="PRZETARGI_CONTACT"):
+        server.app(object())
 
 
 def test_reports_skip_a_user_deleted_during_the_run(client, dsn, monkeypatch):

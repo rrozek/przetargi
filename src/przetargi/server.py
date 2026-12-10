@@ -19,10 +19,10 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
-from przetargi import auth, config, db, service, store
+from przetargi import auth, config, db, service, store, web
 
 POOL = 4  # pooled connections = worker threads; a further call waits for a free one
 PER_USER = 2  # calls of one user in flight; a further one is refused at once
@@ -34,6 +34,10 @@ GONE = "To konto zostało usunięte; nic nie zapisano."
 render = service.render
 TOOLS = (service.search_tenders, service.tender_details, service.niche_stats, service.get_profile,
          service.update_profile, service.recommendations, service.submit_assessment, service.record_feedback)
+# the static pages: no script, no outside resource, only their own <style> block
+PAGE_HEADERS = {"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
+                                           "form-action 'none'; frame-ancestors 'none'",
+                "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"}
 INSTRUCTIONS = """Przetargi: polskie przetargi publiczne (BZP) dopasowane do profilu tej osoby; Ty oceniasz karty.
 - Zacznij od get_profile. Bez profilu dostaniesz wywiad: przeprowadź go z osobą i zapisz profil przez update_profile.
 - recommendations daje dzisiejsze karty. Karta „do_oceny” czeka na Twoją ocenę: tender_details(card_id) daje zadanie
@@ -81,6 +85,7 @@ class _Origin:
 def app(pool=None):
     """The ASGI app; `pool` defaults to `POOL` connections to `PRZETARGI_DSN`."""
     s = config.settings()
+    privacy = web.privacy_page()  # rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
     pool = pool or db.pool(POOL)
     limiter = anyio.CapacityLimiter(POOL)
     mcp = MCPServer(name="przetargi", instructions=INSTRUCTIONS, token_verifier=_Verifier(),
@@ -134,6 +139,11 @@ def app(pool=None):
         enable_dns_rebinding_protection=False))  # behind the proxy the Host is public; Origin is checked by _Origin
     meta = create_protected_resource_routes(s["MCP_RESOURCE_URL"], [s["AUTH_ISSUER"]])[0]
     asgi.router.routes.append(Route("/.well-known/oauth-protected-resource", meta.endpoint, methods=["GET", "OPTIONS"]))
+
+    async def privacy_page(request):
+        return HTMLResponse(privacy, headers=PAGE_HEADERS)
+
+    asgi.router.routes.append(Route("/privacy", privacy_page, methods=["GET"]))
     parsed = urllib.parse.urlsplit(s["BASE_URL"])
     return _Origin(asgi, [f"{parsed.scheme}://{parsed.netloc}".lower()]
                    + [urllib.parse.urlunsplit(("https", h, "", "", "")) for h in s["ALLOWED_CLIENT_HOSTS"]])

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prywatność: przetargi</title>
+<style>
+  body { font: 16px/1.55 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 2rem; }
+  li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<h1>Informacja o przetwarzaniu danych osobowych</h1>
+
+<p>Ta strona wyjaśnia, jakie dane przetwarza serwis przetargi, w jakim celu, na jakiej podstawie i jak długo, oraz
+jakie masz prawa. Dotyczy dwóch grup osób: użytkowników serwisu (część 1) i wykonawców, których dane pochodzą z
+Biuletynu Zamówień Publicznych (część 2).</p>
+
+<h2>Administrator danych</h2>
+<p>Administratorem danych jest $controller. Kontakt we wszystkich sprawach dotyczących danych osobowych:
+$contact.</p>
+
+<h2>1. Użytkownicy serwisu</h2>
+<p><strong>Jakie dane.</strong></p>
+<ul>
+  <li><strong>Konto:</strong> adres e-mail, hasło (przechowujemy tylko jego skrót), sesje logowania, zgody udzielone
+    agentom (klientom MCP) i ich tokeny dostępu.</li>
+  <li><strong>Profil:</strong> to, co wpisujesz lub co wpisze Twój agent: opis działalności, kompetencje, referencje,
+    kody CPV, słowa kluczowe, wykluczenia i limity. Każda wersja profilu jest zapisywana.</li>
+  <li><strong>Oceny kart:</strong> Twoje werdykty i uzasadnienia do proponowanych przetargów.</li>
+  <li><strong>Oceny agenta:</strong> odpowiedzi Twojego agenta AI do kart (dopasowanie, szacunek godzin, ryzyka),
+    z oznaczeniem agenta i czasu.</li>
+  <li><strong>Wyniki:</strong> zestawy kart wyliczone dla Ciebie i raport niszy.</li>
+  <li><strong>Adres IP:</strong> służy do ograniczania liczby prób logowania i rejestracji; licznik jest tylko w pamięci
+    usługi kont. Adres trafia też do logów serwera: logi serwera proxy przechowujemy 14 dni, a logi usług serwisu są
+    ograniczone rozmiarem (najwyżej 3 pliki po 10 MB na usługę) i nadpisywane przez nowsze wpisy.</li>
+</ul>
+<p><strong>Czy musisz podać dane.</strong> Podanie adresu e-mail jest dobrowolne, ale bez niego nie założysz konta:
+konto zakłada się zaproszeniem wydanym na ten adres i nim się logujesz. Profil wypełniasz w takim zakresie, w jakim
+chcesz.</p>
+<p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, karty, raport):
+art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
+RODO, czyli prawnie uzasadniony interes administratora.</p>
+<p><strong>Komu dane trafiają.</strong> Serwer i zaszyfrowane kopie zapasowe są u dostawcy infrastruktury chmurowej
+(Amazon Web Services), który przetwarza je na zlecenie administratora, w regionie w Unii Europejskiej (Irlandia):
+dane nie są przekazywane poza Europejski Obszar Gospodarczy. Serwis sam nie korzysta z modeli językowych:
+dane przekazywane są Twojemu agentowi AI tylko wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
+tego agenta na zasadach, które sam z nim ustaliłeś. Nie sprzedajemy danych i nie używamy ich do reklam.</p>
+<p><strong>Jak długo.</strong> Dane konta, profilu, ocen i wyników: do usunięcia konta. Po usunięciu znikają z bazy
+od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
+losowy identyfikator usuniętego konta (bez adresu e-mail ani innych danych), dzięki któremu odtworzenie bazy z kopii
+zapasowej nie przywraca usuniętego konta. Token dostępu wydany agentowi
+traci ważność najpóźniej 15 minut po usunięciu konta.</p>
+<p><strong>Pliki cookie.</strong> Używamy wyłącznie cookie sesji logowania, niezbędnego do działania konta. Nie ma
+cookie analitycznych ani reklamowych.</p>
+<p><strong>Decyzje automatyczne.</strong> Karty i rekomendacje są wyliczane automatycznie z Twojego profilu, ale nie
+wywołują wobec Ciebie skutków prawnych: to podpowiedź, decyzja o udziale w przetargu jest Twoja.</p>
+
+<h2>2. Wykonawcy w danych z Biuletynu Zamówień Publicznych (art. 14 RODO)</h2>
+<p><strong>Skąd dane.</strong> Serwis pobiera ogłoszenia z publicznego Biuletynu Zamówień Publicznych (platforma
+e-Zamówienia). Ogłoszenia o wyniku postępowania zawierają dane wykonawcy, któremu udzielono zamówienia. Gdy wykonawcą
+jest osoba fizyczna prowadząca działalność gospodarczą, są to jej dane osobowe.</p>
+<p><strong>Jakie dane.</strong> Nazwa (firma) wykonawcy, jego numer identyfikacyjny (NIP lub REGON), wielkość
+przedsiębiorstwa oraz cena oferty, za którą udzielono zamówienia, w powiązaniu z danym postępowaniem.</p>
+<p><strong>Cel i podstawa.</strong> Analiza rynku zamówień publicznych dla użytkowników: statystyki nisz, ceny
+porównywalnych zamówień i historia konkretnego postępowania. Podstawą jest prawnie uzasadniony interes administratora
+i użytkowników (art. 6 ust. 1 lit. f RODO) w ocenie, czy i za ile startować w przetargu. Dane wykonawców pokazujemy
+tylko w zestawieniach zbiorczych i w historii danego postępowania; serwis nie ma wyszukiwarki firm ani osób.</p>
+<p><strong>Komu dane trafiają.</strong> Użytkownikom serwisu (w zakresie opisanym wyżej) oraz dostawcy infrastruktury
+chmurowej (Amazon Web Services), u którego, na zlecenie administratora, jest serwer i kopia pobranych ogłoszeń, w
+regionie w Unii Europejskiej (Irlandia), bez przekazywania poza Europejski Obszar Gospodarczy.</p>
+<p><strong>Jak długo.</strong> Przez cały czas działania serwisu. Serwis przechowuje pobrane ogłoszenia w niezmienionej
+postaci jako kopię Biuletynu, z której odtwarza swój indeks, więc ogłoszenie zostaje w tej kopii także wtedy, gdy
+Biuletyn przestanie je publikować. Po uwzględnionym sprzeciwie lub żądaniu usunięcia przestajemy pokazywać dane
+danego wykonawcy.</p>
+<p><strong>Dlaczego ta informacja jest tutaj.</strong> Indywidualne powiadomienie każdego wykonawcy wymagałoby
+niewspółmiernie dużego wysiłku, dlatego zgodnie z art. 14 ust. 5 lit. b RODO udostępniamy tę informację publicznie na
+tej stronie.</p>
+<p><strong>Sprzeciw.</strong> Możesz w każdej chwili wnieść sprzeciw wobec przetwarzania (art. 21 RODO), pisząc na
+adres kontaktowy powyżej. Każde żądanie rozpatrujemy indywidualnie.</p>
+
+<h2>Twoje prawa</h2>
+<p>Masz prawo dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia (dane,
+które nam podałeś), oraz sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie. Żądania
+obsługujemy ręcznie: napisz na adres kontaktowy powyżej, odpowiemy w ciągu miesiąca. Masz też prawo wnieść skargę do
+Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa).</p>
+</body>
+</html>

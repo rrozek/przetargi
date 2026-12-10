@@ -108,7 +108,7 @@ the fallback if spike S1 (commit 9) fails.
 | S5 report RAM | `report.lots` returns a list. `write` passes `rows` to `_coverage` and `_legend` | `przetargi reports` streams `result_lot` once per `report.CHUNK` (2) users (server-side cursor), screens each row against the chunk's profiles, keeps only pool members, and accumulates the profile-independent coverage/legend counters in each pass, so the peak RSS does not grow with users [measured: risk 2] |
 | S6 untested decisions | — | Added to the tests: validity key (T19), served-set membership (T20), server-set `at`/`run_id` (T21), invite hook against the real auth container (T22), `delete-user` (T23), failed rebuild (T24). The `concurrently=False` flag is dropped; refresh branches on `pg_matviews.ispopulated`, and the concurrent path runs in T18 |
 | S7 regex/limits DoS | `validate` only compiles `exclude.phrases`. `screen` runs `re.finditer`. `max_cards` and `share` are unbounded | `validate`: `max_cards` 1–40 (the product's "up to 40 cards"), `share` 0–1 with the pools' shares summing to ≤ 1, ≤ 30 phrases of ≤ 200 chars, no quantified group (`(…)*`, `(…)+`, `(…){n}`), and no verbose flag (`(?x)`, `(?x:…)`: it hides a quantified group behind whitespace or a comment). No example phrase has one. Test `test_profile::validate_bounds_limits_and_rejects_quantified_groups`. Residual risk 6 |
-| S8 boot + grant | Postgres runs `init.sql` only on an empty data dir | `deploy/przetargi-compose.service` (systemd, after docker) runs `docker compose up -d` at boot. Long-running services use `restart: unless-stopped`, the one-shot `ingest` uses `restart: "no"`. `init.sql` only creates the role and schema `auth`, idempotently, run by the one-shot `dbinit` on every `compose up` before `ingest` (commit 9: existing volumes never run initdb scripts). `GRANT … ON app.invite TO auth` lives in `app.sql` (schema `app`, applied by `apply_schema` after `schema.sql` under the same lock and not part of the index fingerprint: `app` is never rebuilt, so `app.sql` changes are forward-only and idempotent, appended `… IF NOT EXISTS` statements, never edits; review commits 7–8, M1). Moving the `app` block out restores `schema.sql` to its commit-7 bytes, so an index built at commits 8–9 (the dev volume) rebuilds once on its next `ingest` |
+| S8 boot + grant | Postgres runs `init.sql` only on an empty data dir | `deploy/przetargi-compose.service` (systemd, after docker) runs `docker compose up -d` at boot (`--profile auth` from commit 11). Long-running services use `restart: unless-stopped`, the one-shot `ingest` uses `restart: "no"`. `init.sql` only creates the role and schema `auth`, idempotently, run by the one-shot `dbinit` on every `compose up` before `ingest` (commit 9: existing volumes never run initdb scripts). `GRANT … ON app.invite TO auth` lives in `app.sql` (schema `app`, applied by `apply_schema` after `schema.sql` under the same lock and not part of the index fingerprint: `app` is never rebuilt, so `app.sql` changes are forward-only and idempotent, appended `… IF NOT EXISTS` statements, never edits; review commits 7–8, M1). Moving the `app` block out restores `schema.sql` to its commit-7 bytes, so an index built at commits 8–9 (the dev volume) rebuilds once on its next `ingest` |
 | S9 S3 sync inside the container | — | `deploy/daily.sh` on the host, in this order: `compose run --rm job przetargi fetch` → host `sync_raw.sh up` → `compose run --rm job przetargi ingest` → `compose run --rm job przetargi reports` |
 | S10 `.env` and JWTs | `privacy_scan.PRIVATE = ("profile.toml", "private", "data", "out")`. `.gitignore` lacks `.env` | Commit 3 adds `.env` to `PRIVATE` and `.gitignore`, with a hook test. S1 fixtures store only decoded header/claims with a placeholder host, never raw tokens |
 | S11 Origin | — | An absent `Origin` is allowed. A present one must be the origin of `BASE_URL` or `https://<host>` for a host in `ALLOWED_CLIENT_HOSTS` (final review r3 M1: a client may send `Origin: https://claude.ai`), otherwise 403. Test 12 replays the headers captured from claude.ai and Claude Code in S1 |
@@ -264,9 +264,24 @@ is checked with `git show` plus its gate.
     (M3, L3). `delete-user` writes a tombstone (M4); `serve` has no grant on `app.invite` (M5). `recommendations`
     caps each `zmiany` list at 15 lines and drops the lowest cards past 45 000 characters (M6). The p95 gate re-ran
     through the server (`/mcp`, MCP SDK client): `fix-c10-gate.log`.
-11. `Compose deploy: caddy, auth, app; nightly encrypted backups; privacy page`. Adds `backup.sh`, `/privacy` (§ 9),
+11. `Compose deploy: host proxy site, auth, app; nightly encrypted backups; privacy page`. Adds `backup.sh`, `/privacy` (§ 9),
     and the hosted section of `architecture.md`. **Gate:** a fresh-stack drill from an empty volume, then a restore
     drill. RODO items done before the first invite (judge #16).
+    **As built:** caddy is replaced by the host's existing nginx with certbot (owner decision 2026-12-09: the VPS
+    already runs that proxy for other sites); the commit ships `deploy/nginx-site.conf.example` instead of a proxy
+    service. `auth` and `app` publish on `PRZETARGI_BIND_ADDR` (default 127.0.0.1; the docker bridge gateway when the
+    proxy is a container), and the proxy never joins the compose network. `przetargi-compose.service` starts profile
+    `auth`. Backups: `pg_dump -Fc` of `app` and `auth` in the `db` container, `age` to a public key
+    (`PRZETARGI_BACKUP_RECIPIENT`; `openssl enc` has no AEAD mode), one object `PRZETARGI_S3_BACKUP/przetargi.dump.age`
+    in a versioned bucket whose lifecycle expires noncurrent versions after 30 days and never the current one (a
+    backup that stops working never empties the bucket), `przetargi-backup.{service,timer}`, `restore.sh`
+    (`-n app -n auth`, restarts the stack when `pg_restore` fails). Failures are visible: `OnFailure=` of the compose,
+    daily and backup units starts `przetargi-alert@.service` (journal at `crit`, `wall`), and `daily.sh` ends with
+    `backup.sh check` (newest backup younger than 26 h). Deleted accounts stay deleted across a restore: accounts are
+    deleted only through `deploy/delete-user.sh`, which writes a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>` and then
+    runs `przetargi delete-user` (commit 10); `restore.sh` replays every tombstone (risk 37). The nginx site sends
+    HSTS; every compose service's json-file log is capped (3 × 10 MB). `/privacy` takes the controller and contact from
+    `PRZETARGI_CONTROLLER`/`PRZETARGI_CONTACT` (`web.privacy_page()`); the route is the app server's.
 
 **Stage 3**
 
@@ -392,6 +407,10 @@ These are gate items before the first invite, with no code beyond the plan: a le
 written balancing test (kept by the owner, not in the repo), an art. 14 notice on `/privacy` relying on 14(5)(b),
 objection and erasure handled by hand, winners shown only in aggregate contexts and a tender's history (no
 company-search tool), index retention = as long as BZP publishes it, user data under the backup's 30-day lifecycle.
+Amended in the commit-11 review: the raw store keeps every page it fetched (I5/I6, the index's source of truth), also
+after BZP withdraws a notice, so `/privacy` states retention as "while the service runs" and objection/erasure as "we
+stop showing that winner" (by hand, risk 8); backups hold deleted user data at most 31 days (noncurrent version after
+the next backup + 30 days).
 
 ## 10. Open risks (for the MR description)
 
@@ -461,7 +480,7 @@ company-search tool), index retention = as long as BZP publishes it, user data u
     Stage 2: prepared generic plans across a swap; one T24-style test when `server.py` holds a pool (commit 10).
 23. **Internal listener** (commit 9, fixed in its security round): every request needs `AUTH_INTERNAL_TOKEN`, and the
     port is not published on the host. Whoever holds the token (the app containers' environment, `.env` on the host)
-    can delete any account. Rotation: change it in `.env`, `docker compose up -d` (auth and app restart together).
+    can delete any account. Rotation: change it in `.env`, `docker compose --profile auth up -d` (auth and app restart together).
 24. **Invite burnt by a failed sign-up** (commit 9): the hook marks the code used in its own statement, before Better
     Auth's insert. A sign-up that fails after it (a database error, a concurrent sign-up of the same email) leaves the
     code used and no account; the owner issues a new code by hand. Two sign-ups racing on one code cannot both pass.
@@ -497,6 +516,28 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 34. **Fetch metadata not forwarded** (review L7, rejected): the form handler forwards `Origin`, which Better Auth checks
     against `BASE_URL`, and the session cookie is SameSite=Lax, so login and consent CSRF stay blocked without
     `Sec-Fetch-*`.
+35. **Restore needs two secrets kept off the host** (commit 11): the age identity and `.env`'s `BETTER_AUTH_SECRET`
+    (risk 33). Losing the identity loses every backup; losing the secret leaves accounts restorable but the signing
+    key undecryptable (a new key pair, every token refused).
+36. **Proxy in a container** (commit 11) reaches the stack only through `PRZETARGI_BIND_ADDR` = the bridge gateway or
+    `network_mode: host`; neither is checked on the VPS yet (`deploy/README.md`, first-deploy check). With the bridge
+    gateway, every container on the host (the other sites) reaches the public ports of `auth` and `app` directly,
+    bypassing nginx: it picks its own `X-Real-IP` (risk 29) and skips the 16 KB proxy limit (the services enforce their
+    own). Not reachable from the internet (the security group admits 80/443 only). Prefer `network_mode: host`.
+37. **Deleted accounts across a restore** (commit 11 review): the only call site of `przetargi delete-user` is
+    `deploy/delete-user.sh` (tombstone in S3 first, then the CLI); `restore.sh` replays the tombstones after
+    `pg_restore`. Running the CLI directly leaves no tombstone, so a later restore brings the account back. Between the
+    auth service's start and the end of the replay (seconds) a restored, deleted account can sign in; the replay deletes
+    its sessions, an access token issued then lives ≤ 15 min (risk 9). Tombstones (bare random ids) never expire. If
+    backups stop, the current version keeps a later-deleted user's data beyond 31 days (the freshness check alarms
+    daily).
+38. **Raw store retention** (commit 11 review): raw pages are append-only on the volume and in S3, so a notice BZP
+    withdraws stays in the copy; `/privacy` says so. A winner's objection is honoured by hand (risk 8: a suppression
+    list on the first request). Not verified: whether a page shown by `tender_details` carries a sole trader's address
+    (then `/privacy` under-lists the categories).
+39. **Alerts stay on the host** (commit 11 review): `przetargi-alert@.service` writes the journal at `crit` and `wall`;
+    an operator who rarely logs in learns of a failed backup only once a mail or push `ExecStart=` is added there
+    (`deploy/README.md`, Alarmy), a step before the first invite.
 40. **Per-process limits** (review 10 H1): the in-flight count per user and the worker slots live in the one app
     process; a second process doubles both. `statement_timeout` bounds SQL, not Python: the CPU of one call is bounded
     by the input bounds (≤ 50 keywords per list, ≤ 100 rule values), not by a clock, and a call whose client gave up

@@ -1,0 +1,9 @@
+[Unit]
+Description=przetargi: alert, %i failed
+# OnFailure= of przetargi-compose, -daily and -backup: a failure nobody sees would let backups stop unnoticed. Writes
+# at priority crit (journalctl -p crit) and to every logged-in terminal. To be told off the host, add a mail or push
+# command: systemctl edit przetargi-alert@.service, a second ExecStart= (deploy/README.md, Alarmy)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'msg="przetargi: %i FAILED at $(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ); journalctl -u %i -n 50"; echo "$msg" | systemd-cat -t przetargi-alert -p crit; wall "$msg" || true'

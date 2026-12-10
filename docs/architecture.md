@@ -56,7 +56,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `profile.py` | load `profile.toml`, `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
 | `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `users` | 150 |
 | `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
-| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata | 150 |
+| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `report.md`, `niches.csv`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 190 |
@@ -246,6 +246,41 @@ the tender part reaches the agent inside `tender_details`' `<dane_bzp>` block, a
 invisible character `\u`-escaped (`cards.fence_json`); conditions are cut from the sentence naming „doświadczen…”. Brief inputs: title, buyer, order type, days left, description ≤3 000 chars, conditions ≤2 000 chars + status,
 criteria table, estimate or „brak”, comparables summary (n, median offers, band), profile competences and references verbatim, 20 newest feedback reasons (in their own untrusted `<oceny>` block).
 A `requires_license` answer with `value: true` excludes the card („uprawnienia (agent): <quote>”).
+
+## Hosted deployment (ADR 0001; operator steps in `deploy/README.md`)
+
+One `compose.yaml` on the VPS: `db`, the one-shots `dbinit` (roles `auth`, `serve`; schema `auth`) and `ingest` (the
+only schema applier), and in profile `auth` the Better Auth service `auth` and the app server `app`. At boot
+`deploy/przetargi-compose.service` runs `docker compose --profile auth up -d`; `przetargi-daily.timer` runs
+`deploy/daily.sh` (fetch → S3 sync → ingest → `przetargi reports` → `backup.sh check`) and `przetargi-backup.timer` runs `deploy/backup.sh`.
+
+- **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
+  place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
+  to `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`, `/.well-known/openid-configuration*`, `/sign-in`,
+  `/sign-up`, `/consent` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/panel`) to `app`. `/mcp`
+  has `limit_req` per bearer token and per address, bodies ≤ 256 KB; the app itself refuses a user's third call in
+  flight and a call that waits more than 60 s for one of its 4 workers. It
+  overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
+  publish their ports on `PRZETARGI_BIND_ADDR` (127.0.0.1 unless the proxy is a container, then the docker bridge
+  gateway); the proxy never joins the compose network, where `auth`'s internal listener is.
+- **Backups**: nightly `pg_dump -Fc` of schemas `app` and `auth` (never `bzp`: it is rebuilt from the raw store), run
+  in the `db` container, encrypted on the host with `age` to the public key `PRZETARGI_BACKUP_RECIPIENT`, uploaded to
+  `PRZETARGI_S3_BACKUP/przetargi.dump.age`, one object in a versioned bucket: noncurrent versions expire after 30 days,
+  the current one never. User data leaves the host only this way (replaces I4). `deploy/restore.sh <object> <identity>
+  [version]` decrypts first, then replaces both schemas in one `pg_restore -n app -n auth --clean --single-transaction`
+  with the stack stopped, then replays the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
+  encrypts the signing key in `auth.jwks`).
+- **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`
+  first, then `przetargi delete-user`; `restore.sh` deletes every tombstoned account again, so a restore never
+  resurrects one (ADR 0001 risk 37).
+- **Failures are visible**: the compose, daily and backup units have `OnFailure=przetargi-alert@%n.service` (journal
+  at `crit`, `wall`; a mail or push command is the operator's drop-in), and `daily.sh` ends with `backup.sh check`
+  (fails when the newest backup is older than 26 h). Container logs are capped at 3 × 10 MB per service.
+- **`/privacy`**: `src/przetargi/web/privacy.html` (Polish; ADR 0001 § 9: account data, profile, feedback,
+  assessments; winners' names and ids from BZP under legitimate interest, art. 14(5)(b); retention; rights).
+  `web.privacy_page()` fills the controller and contact from `PRZETARGI_CONTROLLER` and `PRZETARGI_CONTACT` (escaped)
+  and stops without them, so no name enters the repo. The app server renders it once at start (a missing key stops
+  `serve`) and sends it with a CSP that allows only its own inline style.
 
 ## Known limitations
 

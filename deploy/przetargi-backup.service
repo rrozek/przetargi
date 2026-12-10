@@ -1,0 +1,14 @@
+[Unit]
+Description=przetargi: encrypted backup of schemas app and auth to S3 (deploy/backup.sh)
+OnFailure=przetargi-alert@%n.service
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target przetargi-compose.service
+
+[Service]
+Type=oneshot
+# the same user as przetargi-compose.service: in the docker group, with the host's S3 credentials
+User=przetargi
+WorkingDirectory=/opt/przetargi
+ExecStart=/opt/przetargi/deploy/backup.sh
+TimeoutStartSec=30min
