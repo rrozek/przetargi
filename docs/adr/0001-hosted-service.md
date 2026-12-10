@@ -360,7 +360,9 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 15. **`numeric(15,2)` overflow** on a typo ≥ 10¹³ stops the ingest at its page (every later page waits). Revisit on
     the first one.
 16. **No DCR**: only CIMD clients connect.
-17. **Environment facts**: S3 credentials on the host, `tzdata` in slim images. Checked on the host in commit 6.
+17. **Environment facts**: `tzdata` in the slim image is checked (commit 6: `Europe/Warsaw` resolves in the app
+    image from the locked `tzdata` package, also with the system zoneinfo path off). S3 credentials of the host user
+    are checked at the first VPS deploy (`deploy/README.md` checklist), since the host is not reachable from dev.
 18. **Served-set day boundary**: membership accepts the latest two sets. A session spanning two midnights still
     fails.
 19. **A boot refresh** re-reads non-done days and refreshes (~5.5 min) on every compose restart.

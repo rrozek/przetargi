@@ -1,0 +1,7 @@
+# the build context is code only: never the raw store, the index, secrets or the owner's profile
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!src/
+**/__pycache__

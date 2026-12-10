@@ -1,0 +1,13 @@
+[Unit]
+Description=przetargi: daily fetch -> S3 sync -> ingest (deploy/daily.sh)
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target przetargi-compose.service
+
+[Service]
+Type=oneshot
+# the same user as przetargi-compose.service: it owns data/raw, so the host's sync_raw.sh can take fetch.lock
+User=przetargi
+WorkingDirectory=/opt/przetargi
+ExecStart=/opt/przetargi/deploy/daily.sh
+TimeoutStartSec=6h

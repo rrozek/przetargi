@@ -1,6 +1,20 @@
 # One compose for production and the owner's dev stack (ADR 0001 § 2). Values come from .env (see .env.example).
 name: przetargi
 
+# the host user's uid/gid, so files written into data/raw stay the host user's (sync_raw.sh locks as that user)
+x-app: &app
+  build: .
+  image: ${COMPOSE_PROJECT_NAME}-app
+  pull_policy: never
+  user: "${PRZETARGI_UID:?set PRZETARGI_UID in .env}:${PRZETARGI_GID:?set PRZETARGI_GID in .env}"
+  environment:
+    PRZETARGI_DSN: postgresql://przetargi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/przetargi
+  volumes:
+    - ./data/raw:/app/data/raw
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:17.12-trixie
@@ -20,6 +34,19 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # one-shot on every `compose up`, the only schema applier (ADR 0001 § 2)
+  ingest:
+    <<: *app
+    command: ["przetargi", "ingest"]
+    restart: "no"
+    volumes:
+      - ./data/raw:/app/data/raw:ro
+
+  # `docker compose run --rm job przetargi <command>` (deploy/daily.sh)
+  job:
+    <<: *app
+    profiles: ["job"]
 
 volumes:
   pgdata:

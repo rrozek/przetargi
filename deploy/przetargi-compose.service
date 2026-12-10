@@ -1,0 +1,21 @@
+[Unit]
+Description=przetargi: docker compose stack at boot (db, then the one-shot ingest)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# the checkout's owner, in the docker group
+User=przetargi
+WorkingDirectory=/opt/przetargi
+ExecStart=/usr/bin/docker compose up -d
+# fail unless the one-shot ingest exited 0 (`docker compose wait` cannot see a container that already exited)
+ExecStartPost=/bin/sh -c 'test "$$(/usr/bin/docker wait "$$(/usr/bin/docker compose ps -aq ingest)")" = 0'
+ExecStop=/usr/bin/docker compose stop
+# a bootstrap or a schema.sql rebuild takes ~40 min (ADR 0001 risk 14)
+TimeoutStartSec=2h
+
+[Install]
+WantedBy=multi-user.target

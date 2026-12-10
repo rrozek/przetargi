@@ -1,0 +1,10 @@
+[Unit]
+Description=przetargi: daily job at 06:30 Warsaw time
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 Europe/Warsaw
+# catch up a run missed while the host was off; at boot it meets the compose ingest and waits on its lock (ADR B3)
+Persistent=true
+
+[Install]
+WantedBy=timers.target

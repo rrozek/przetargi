@@ -1,3 +1,56 @@
+# Stos compose (hostowany indeks, ADR 0001)
+
+Jeden `compose.yaml` to i produkcja na VPS, i stos deweloperski: `docker compose up -d` startuje `db` i jednorazowy
+`ingest`; `docker compose run --rm job przetargi …` wykonuje kroki dzienne.
+
+## Wymagania na hoście (raz)
+
+1. Linux z systemd, Docker Engine z wtyczką `docker compose`.
+2. `python3` (blokada `fetch.lock` w `sync_raw.sh`) i AWS CLI (`aws`). Synchronizacja z S3 działa na hoście,
+   nie w kontenerze.
+3. Użytkownik `przetargi` w grupie `docker`, właściciel checkoutu w `/opt/przetargi` (inna ścieżka lub użytkownik:
+   `systemctl edit` na obu usługach).
+4. `.env` w checkoucie (z `.env.example`): hasło bazy (bez znaków specjalnych URL, trafia do DSN), `PRZETARGI_S3`,
+   `PRZETARGI_UID`/`PRZETARGI_GID` = `id -u`/`id -g` użytkownika `przetargi`.
+5. **Nie instaluj** starych `deploy/przetargi.service` i `przetargi.timer` (niżej, deploy jednoosobowy) obok nowych
+   unitów: mają tę samą godzinę 06:30 i uruchamiają `przetargi run` na hoście. Odchodzą w commicie 13.
+
+## Pierwszy deploy: sprawdź przed `enable`
+
+Jako użytkownik `przetargi`, w `/opt/przetargi` (ADR 0001, ryzyko 17):
+
+```sh
+aws sts get-caller-identity                     # poświadczenia S3 są na hoście, dla tego użytkownika
+aws s3 ls "$(sed -n 's/^PRZETARGI_S3=//p' .env)/" | head    # kubełek z .env jest widoczny
+deploy/sync_raw.sh down                         # surowy magazyn przed pierwszym `up` (inaczej ingest od zera)
+docker compose build
+docker compose run --rm --no-deps job python -c 'import zoneinfo; print(zoneinfo.ZoneInfo("Europe/Warsaw"))'
+ls -ln data/raw                                 # właściciel: uid/gid z .env
+```
+
+`sync_raw.sh` czyta `PRZETARGI_S3` ze środowiska: `export PRZETARGI_S3=…` przed `down` (`daily.sh` czyta je sam).
+
+## Instalacja unitów
+
+```sh
+sudo cp deploy/przetargi-compose.service deploy/przetargi-daily.service deploy/przetargi-daily.timer \
+  /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer
+```
+
+- `przetargi-compose.service`: przy starcie hosta `docker compose up -d`; błąd, gdy `ingest` nie zwrócił 0
+  (`systemctl status`). Pierwszy ingest pustego wolumenu trwa ~40 min (limit startu 2 h), każdy restart ~3 min.
+- `przetargi-daily.timer` (06:30 czasu warszawskiego) uruchamia `deploy/daily.sh`: `fetch` → `sync_raw.sh up` →
+  `ingest`.
+- Aktualizacja kodu: `git pull && docker compose build && docker compose up -d`. Zmiana `schema.sql` sprawia, że
+  następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
+- Ponowne uruchomienie stosu: `docker compose stop && docker compose up -d`. `docker compose restart` nie czeka,
+  aż `db` będzie gotowa (pomija `depends_on`), więc `ingest` może wystartować przed bazą.
+- Logi: `journalctl -u przetargi-compose.service -u przetargi-daily.service`, `docker compose logs ingest`.
+
+Poniżej stary deploy jednoosobowy (do usunięcia w commicie 13).
+
 # Deploy na VPS (Ubuntu/Debian, systemd)
 
 Skrypty są gotowe, ale **jeszcze nieuruchomione**. Nic tu nie loguje się za Ciebie.

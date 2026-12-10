@@ -13,6 +13,7 @@ and notice formats: `docs/data-sources.md`.
    lock, pages first and `.done` last, so the copy is never ahead with a `.done`. `ingest --rebuild` reads every page
    into schema `bzp_next` and renames it to `bzp` only when that succeeded, so a failed rebuild keeps the index; a plain
    `ingest` does the same when `bzp` was built from another `schema.sql` (its sha256 is the schema's comment).
+   In the hosted stack `ingest` runs on every `docker compose up` and in `deploy/daily.sh` (`deploy/README.md`).
 2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
    Konkurencyjności is not fetched yet.
 3. **Parse once at ingest, deterministically.** Every notice is parsed (JSON metadata and `htmlBody`), whatever the
