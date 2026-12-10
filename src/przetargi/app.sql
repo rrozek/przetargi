@@ -37,3 +37,25 @@ DO $$ BEGIN
     EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO serve', current_schema());
   END IF;
 END $$;
+-- the cards.SCHEMA_ID the answer was checked against (an answer to another schema counts as none)
+ALTER TABLE app.assessment ADD COLUMN IF NOT EXISTS answer_schema text NOT NULL DEFAULT '';
+-- account deletion (auth's internal DELETE /internal/users/<id>) also deletes the user's invite row, its email
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT DELETE ON app.invite TO auth;
+  END IF;
+END $$;
+-- review 10 M4: the users `delete-user` erased (owner role only; the key is not `user_id`, so `UserStore.delete` keeps
+-- it). A write of `serve` checks it under the user's advisory lock, so a token issued before the delete stores nothing
+CREATE TABLE IF NOT EXISTS app.deleted_user(sub text PRIMARY KEY, at timestamptz NOT NULL);
+-- review 10 H1, M4, M5: after the blanket grant above (re-given on every apply), `serve` keeps nothing on app.invite
+-- (emails, code hashes: only the owner's `przetargi invite` and role `auth` use it) and only reads app.deleted_user;
+-- every statement of `serve` stops after 30 s (a session sees it from its next login: the pool reconnects)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.invite FROM serve;
+    REVOKE ALL ON app.deleted_user FROM serve;
+    GRANT SELECT ON app.deleted_user TO serve;
+    ALTER ROLE serve SET statement_timeout = '30s';
+  END IF;
+END $$;

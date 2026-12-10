@@ -13,6 +13,7 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 from psycopg.types.numeric import FloatLoader
+from psycopg_pool import ConnectionPool
 
 from przetargi import bzp
 
@@ -35,16 +36,34 @@ UPSERT = (f"INSERT INTO notice({','.join(NOTICE)}) VALUES ({','.join(['%s'] * le
           "WHERE notice.published_at <= EXCLUDED.published_at RETURNING bzp_number")
 
 
-def connect(dsn=None):
-    """A connection to the index (`PRZETARGI_DSN`, no default), autocommit: every write sits in `conn.transaction()`.
-    Money (numeric) loads as float, so the Python arithmetic is today's; storage stays exact."""
+OPTIONS = {"autocommit": True, "options": "-c search_path=bzp -c timezone=UTC"}
+
+
+def _dsn(dsn):
     dsn = dsn or os.environ.get("PRZETARGI_DSN")
     if not dsn:
         raise SystemExit("przetargi: PRZETARGI_DSN is not set; run `uv run --env-file .env przetargi …` "
                          "(copy .env.example to .env, then `docker compose up -d db`)")
-    conn = psycopg.connect(dsn, autocommit=True, options="-c search_path=bzp -c timezone=UTC")
+    return dsn
+
+
+def _loaders(conn):
     conn.adapters.register_loader("numeric", FloatLoader)
+
+
+def connect(dsn=None):
+    """A connection to the index (`PRZETARGI_DSN`, no default), autocommit: every write sits in `conn.transaction()`.
+    Money (numeric) loads as float, so the Python arithmetic is today's; storage stays exact."""
+    conn = psycopg.connect(_dsn(dsn), **OPTIONS)
+    _loaders(conn)
     return conn
+
+
+def pool(size, dsn=None):
+    """At most `size` connections set up as `connect` sets one up (the server's); each is checked on checkout, so the
+    pool reconnects after a database restart."""
+    return ConnectionPool(_dsn(dsn), min_size=1, max_size=size, kwargs=OPTIONS, configure=_loaders,
+                          check=ConnectionPool.check_connection, open=True)
 
 
 def iso(t):

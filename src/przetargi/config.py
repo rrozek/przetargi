@@ -9,6 +9,7 @@ KEYS = (
     "MCP_RESOURCE_URL",  # the MCP endpoint: the audience of every access token
     "AUTH_INTERNAL_URL",  # the auth service's internal listener: JWKS, get-session, account deletion
     "AUTH_INTERNAL_TOKEN",  # the shared secret every call to that listener carries (auth/src/server.mjs)
+    "ALLOWED_CLIENT_HOSTS",  # the MCP clients' hosts (comma-separated): CIMD in the auth service, Origin in the app
 )
 URLS = ("BASE_URL", "MCP_RESOURCE_URL", "AUTH_INTERNAL_URL")  # no trailing slash, the same strip as auth/src/config.mjs
 
@@ -19,5 +20,7 @@ def settings():
     if missing:
         raise SystemExit(f"przetargi: missing environment: {', '.join(missing)} (see .env.example)")
     s = {k: os.environ[k].rstrip("/") if k in URLS else os.environ[k] for k in KEYS}
+    # parsed as auth/src/config.mjs does
+    s["ALLOWED_CLIENT_HOSTS"] = [h.strip().lower() for h in s["ALLOWED_CLIENT_HOSTS"].split(",") if h.strip()]
     s["AUTH_ISSUER"] = s["BASE_URL"] + "/api/auth"  # Better Auth's issuer = its baseURL + basePath
     return s

@@ -21,6 +21,7 @@ PROVINCES = {"PL02": "dolnośląskie", "PL04": "kujawsko-pomorskie", "PL06": "lu
 TOO_FEW = "za mało danych"
 VAT = 1.23        # a winning price is usually brutto, the estimate and the cap netto
 MIN_NICHE_TIP = 10  # a niche named in „Wnioski” needs this many result lots
+CHUNK = 2         # profiles screened per pass over result_lot in `render`: the peak memory holds this many pools
 
 
 def bucket(w):
@@ -62,19 +63,78 @@ def no_offers(r):
 def lots(conn):
     """Every result lot of `result_lot` as a dict, plus the joined CN's description/conditions_text (for screening) and
     `criteria` = [(label, share of all weights in % or None)] of the non-price criteria of its CN part."""
-    crit = {}
+    return list(_stream(conn))
+
+
+def _stream(conn):
+    """`lots`, read through a server-side cursor: one pass over the view without holding all of it."""
+    crit, labels = {}, {}  # one label string per distinct name: 120k names, 1.3M criteria (risk 2)
     # price_weight is NULL when weights are a ranking, not shares
     for b, p, name, share in conn.execute(
             "SELECT c.bzp_number, c.part_no, c.name, CASE WHEN l.price_weight IS NOT NULL THEN c.weight * 100.0 / NULLIF(t.total, 0) END "
             "FROM criterion c JOIN lot l USING (bzp_number, part_no) JOIN (SELECT bzp_number, part_no, sum(weight) AS total "
             "FROM criterion GROUP BY 1, 2) t USING (bzp_number, part_no) WHERE c.is_price = 0 "
             "ORDER BY c.bzp_number, c.part_no, c.idx"):  # notice order: ties in criteria_table keep it
-        crit.setdefault((b, p), []).append((criterion_label(name), share))
-    cur = conn.execute("SELECT rl.*, c.description, c.conditions_text FROM result_lot rl "  # order: ties in most_common
-                       "LEFT JOIN notice c ON c.bzp_number = rl.cn_bzp_number "
-                       "ORDER BY rl.published_at, rl.bzp_number, rl.part_no")
-    cols = [c[0] for c in cur.description]
-    return [r | {"criteria": crit.get((r["cn_bzp_number"], r["cn_part_no"]), [])} for r in (dict(zip(cols, x)) for x in cur)]
+        if name not in labels:
+            labels[name] = criterion_label(name)
+        crit.setdefault((b, p), []).append((labels[name], share))
+    with conn.transaction(), conn.cursor(name="result_lots") as cur:
+        cur.itersize = 2000
+        cur.execute("SELECT rl.*, c.description, c.conditions_text FROM result_lot rl "  # order: ties in most_common
+                    "LEFT JOIN notice c ON c.bzp_number = rl.cn_bzp_number "
+                    "ORDER BY rl.published_at, rl.bzp_number, rl.part_no")
+        cols = [c[0] for c in cur.description]
+        for x in cur:
+            r = dict(zip(cols, x))
+            yield r | {"criteria": crit.get((r["cn_bzp_number"], r["cn_part_no"]), [])}
+
+
+def totals(conn, rows=()):
+    """The profile-independent counters of `_coverage` and `_legend`, over `rows` and any later `_count`."""
+    t = {"rows": 0, "joined": 0, "check": 0, "src": Counter(), "vat": 0, "same": 0, "c23": 0, "c08": 0,
+         "tender": dict(conn.execute("SELECT bzp_number, tender_id FROM notice WHERE bzp_number IN "  # architecture.md: same tender_id,
+                                     "(SELECT cn_number FROM notice WHERE cn_number IS NOT NULL)"))}  # not string equality
+    for r in rows:
+        _count(t, r)
+    return t
+
+
+def _count(t, r):
+    t["rows"] += 1
+    t["src"][r["estimate_src"]] += 1
+    if r["cn_bzp_number"]:
+        t["joined"] += 1
+        t["check"] += t["tender"].get(r["cn_number"]) == r["tender_id"]  # 2.14 may name the CN's update notice
+    if r["outcome"] == "award" and r["winning_pln"] and r["estimate_pln"]:
+        t["vat"] += abs(r["winning_pln"] / r["estimate_pln"] - VAT) < 0.005
+        t["same"] += abs(r["winning_pln"] / r["estimate_pln"] - 1) < 0.005
+    if r["contract_pln"] and r["winning_pln"]:
+        t["c23"] += abs(r["contract_pln"] / r["winning_pln"] - VAT) < 0.005
+        t["c08"] += abs(r["contract_pln"] / r["winning_pln"] - 1.08) < 0.005
+
+
+def render(conn, profiles):
+    """{key: report markdown} for every effective profile of `profiles` ({key: profile}), from one streamed pass over
+    `result_lot` per CHUNK profiles: each lot is screened against the chunk's profiles and kept only for the pools it
+    falls in (ADR 0001 S5); a chunk's pools are dropped before the next pass, so the peak memory does not grow with
+    the number of profiles (risk 2)."""
+    keys, out = list(profiles), {}
+    for i in range(0, len(keys), CHUNK):
+        out |= _render_chunk(conn, {k: profiles[k] for k in keys[i:i + CHUNK]})
+    return out
+
+
+def _render_chunk(conn, profiles):
+    t = totals(conn)
+    pools = {k: {p: [] for p in prof.POOLS} for k in profiles}
+    for r in _stream(conn):
+        _count(t, r)
+        for k, p in profiles.items():
+            pool, _ = prof.screen(r, p)  # with the joined CN's description/conditions, as for cards
+            if pool:
+                pools[k][pool].append(r)
+        del r["description"], r["conditions_text"]  # only screening reads them
+    return {k: _render(conn, p, pools[k], t)[0] for k, p in profiles.items()}
 
 
 def _median(xs):
@@ -94,7 +154,8 @@ def stats(rows):
     kept = [x for x in ratio if RATIO_OK[0] <= x <= RATIO_OK[1]]
     winners = Counter(r["winner_id"] or r["winner_name"] for r in award if r["winner_id"] or r["winner_name"])
     top_id, top_k = winners.most_common(1)[0] if winners else (None, 0)
-    names = Counter(k for r in rows for k in {k for k, _ in r["criteria"]})
+    # labels counted once per lot, in their order of appearance: equal counts rank the same in every process
+    names = Counter(k for r in rows for k in dict.fromkeys(k for k, _ in r["criteria"]))
     return {"n": len(rows), "n_award": len(award),
             "offers_median": _median(offers), "n_offers": len(offers),
             "one_offer": sum(o == 1 for o in offers), "n_some_offer": sum(o >= 1 for o in offers),
@@ -303,12 +364,23 @@ def write(conn, profile, out_dir):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = lots(conn)
-    cap = profile["limits"]["max_contract_pln"]
     pools = {p: [] for p in prof.POOLS}
     for r in rows:
         pool, _ = prof.screen(r, profile)  # with the joined CN's description/conditions, as for cards
         if pool:
             pools[pool].append(r)
+    md, csv_rows = _render(conn, profile, pools, totals(conn, rows))
+    with open(out_dir / "niches.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["segment", "rodzaj zamówienia", "wymiar", "nisza"] + HEAD)
+        w.writerows(csv_rows)
+    (out_dir / "report.md").write_text(md)
+    return out_dir / "report.md"
+
+
+def _render(conn, profile, pools, tot):
+    """(report markdown, niches.csv rows) of one profile from its pool members and the shared counters."""
+    cap = profile["limits"]["max_contract_pln"]
     label = _cpv_label(cpv4_names(conn))
     scale = f"w Twojej skali (≤ {_pln(cap)} zł)"
     core = [r for r in pools["core"] if r["order_type"] == "Services"]
@@ -318,8 +390,8 @@ def write(conn, profile, out_dir):
           f"cena zwycięzcy ≤ {_pln(cap * VAT)} zł (limit × {_num(VAT, 2)}, bo cena jest zwykle brutto). Rada po „→” wynika "
           f"z liczb segmentu w Twojej skali.", ""]
     md += conclusions([("core — usługi", core), (scale, [r for r in core if in_scale(r, cap)])], label) + [""]
-    md += _coverage(conn, rows)
-    md += _legend(rows, cap)
+    md += _coverage(conn, tot)
+    md += _legend(tot, cap)
     csv_rows = []
     for p, prow in pools.items():
         for t in _types(prow):
@@ -342,12 +414,7 @@ def write(conn, profile, out_dir):
                     md += _table("nisza", found[:TOP], label) + [""]
                     csv_rows += [[seg, TYPES.get(t, t), dim, label(k)] + cells(s) for k, s in found]
     md += _discovery(conn, profile)
-    with open(out_dir / "niches.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["segment", "rodzaj zamówienia", "wymiar", "nisza"] + HEAD)
-        w.writerows(csv_rows)
-    (out_dir / "report.md").write_text("\n".join(md) + "\n")
-    return out_dir / "report.md"
+    return "\n".join(md) + "\n", csv_rows
 
 
 def _criteria_md(rows):
@@ -364,12 +431,8 @@ def _criteria_md(rows):
     return md + [""]
 
 
-def _legend(rows, cap):
-    award = [r for r in rows if r["outcome"] == "award" and r["winning_pln"] and r["estimate_pln"]]
-    vat = sum(abs(r["winning_pln"] / r["estimate_pln"] - VAT) < 0.005 for r in award)
-    same = sum(abs(r["winning_pln"] / r["estimate_pln"] - 1) < 0.005 for r in award)
-    contract = [r["contract_pln"] / r["winning_pln"] for r in rows if r["contract_pln"] and r["winning_pln"]]
-    c23, c08 = sum(abs(x - VAT) < 0.005 for x in contract), sum(abs(x - 1.08) < 0.005 for x in contract)
+def _legend(t, cap):
+    vat, same, c23, c08 = t["vat"], t["same"], t["c23"], t["c08"]
     return ["## Jak czytać tabele", "",
             "- **części** — wszystkie części postępowań z ogłoszonym wynikiem w grupie: wybrany wykonawca, unieważnione "
             "i nierozstrzygnięte. Przy mniej niż 5 piszemy „za mało danych”.",
@@ -398,27 +461,23 @@ def _legend(rows, cap):
             "programowanie i wdrożenia.", ""]
 
 
-def _coverage(conn, rows):
+def _coverage(conn, t):
     md = ["## Zakres danych", "",
           "Tabela mówi, jakie ogłoszenia są w bazie i z jakiego okresu.", "",
           "| typ ogłoszenia | od | do | ogłoszeń |", "|---|---|---|---|"]
-    for t, lo, hi, n in conn.execute("SELECT notice_type, min(published_at), max(published_at), count(*) "
-                                     "FROM notice GROUP BY 1 ORDER BY 1"):
-        md.append(f"| {t} | {lo:%Y-%m-%d} | {hi:%Y-%m-%d} | {n} |")
-    joined = [r for r in rows if r["cn_bzp_number"]]
-    tender = dict(conn.execute("SELECT bzp_number, tender_id FROM notice WHERE bzp_number IN "  # architecture.md: same tender_id,
-                               "(SELECT cn_number FROM notice WHERE cn_number IS NOT NULL)"))  # not string equality
-    check = sum(tender.get(r["cn_number"]) == r["tender_id"] for r in joined)  # 2.14 may name the CN's update notice
-    src = Counter(r["estimate_src"] for r in rows)
+    for kind, lo, hi, k in conn.execute("SELECT notice_type, min(published_at), max(published_at), count(*) "
+                                        "FROM notice GROUP BY 1 ORDER BY 1"):
+        md.append(f"| {kind} | {lo:%Y-%m-%d} | {hi:%Y-%m-%d} | {k} |")
+    n, joined, check, src = t["rows"], t["joined"], t["check"], t["src"]
     wad, wad_none = conn.execute("SELECT count(*) FILTER (WHERE wadium_required = 1), count(*) FILTER (WHERE "
                                  "wadium_required = 1 AND wadium_pln IS NULL AND non_pln = 0) FROM notice "
                                  "WHERE notice_type = 'ContractNotice'").fetchone()
-    md += ["", f"- Części z wynikiem: **{len(rows)}**; połączone z ogłoszeniem o zamówieniu: **{len(joined)}** "
-               f"({_pct(len(joined), len(rows))}) — tylko te mają wagi kryteriów.",
-           f"- Kontrola połączenia: w {check} z {len(joined)} ({_pct(check, len(joined))}) numer ogłoszenia podany w wyniku "
+    md += ["", f"- Części z wynikiem: **{n}**; połączone z ogłoszeniem o zamówieniu: **{joined}** "
+               f"({_pct(joined, n)}) — tylko te mają wagi kryteriów.",
+           f"- Kontrola połączenia: w {check} z {joined} ({_pct(check, joined)}) numer ogłoszenia podany w wyniku "
            f"(pkt 2.14) wskazuje ogłoszenie tego samego postępowania.",
-           f"- Szacunek zamawiającego znany dla {len(rows) - src[None]} z {len(rows)} części "
-           f"({_pct(len(rows) - src[None], len(rows))}): {src['cn']} z ogłoszenia o zamówieniu, {src['result']} z "
+           f"- Szacunek zamawiającego znany dla {n - src[None]} z {n} części "
+           f"({_pct(n - src[None], n)}): {src['cn']} z ogłoszenia o zamówieniu, {src['result']} z "
            f"ogłoszenia o wyniku (gdy brak w ogłoszeniu o zamówieniu).",
            f"- Wadium „Tak” bez kwoty w PLN: {wad_none or 0} z {wad or 0} ogłoszeń o zamówieniu z wadium "
            f"(kwota tylko w SWZ albo zapis, którego nie umiemy odczytać; waluty obce liczone osobno).", ""]

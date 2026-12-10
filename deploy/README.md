@@ -61,7 +61,8 @@ już istnieją. Dlatego role `auth` (usługa kont) i `serve` (serwer aplikacji) 
 usługa `dbinit` (`psql -f deploy/init.sql`) przy **każdym** `docker compose up`: istniejącej roli nie tworzy drugi raz,
 hasła ustawia na `AUTH_DB_PASSWORD` i `SERVE_DB_PASSWORD` z `.env` (zmiana hasła = zmiana w `.env` i
 `docker compose up -d`). `ingest` i `auth` startują dopiero po jej sukcesie, więc `app.sql` zawsze widzi role i nadaje
-im dostęp: `auth` do `app.invite`, `serve` do odczytu indeksu i zapisu w `app` (nic w `auth`). Serwer aplikacji łączy
+im dostęp: `auth` do `app.invite`, `serve` do odczytu indeksu i zapisu w `app` (nic w `auth` ani w `app.invite`;
+każde zapytanie `serve` przerywane po 30 s). Serwer aplikacji łączy
 się jako `serve` (DSN `x-serve-dsn` w `compose.yaml`), nigdy jako właściciel, który jest superużytkownikiem. Błąd
 `dbinit` (też hasło-zaślepka) zatrzymuje `compose up` (i `przetargi-compose.service`): `docker compose logs dbinit`.
 Na świeżym wolumenie rejestracja działa dopiero po pierwszym `ingest` (wcześniej nie ma `app.invite`).
@@ -73,7 +74,7 @@ Port `PRZETARGI_AUTH_PORT` (127.0.0.1) to strona publiczna: logowanie, rejestrac
 Wewnętrzne wejście aplikacji (port 3001 kontenera: JWKS, sesja panelu, usuwanie kont) nie jest wystawione na hoście,
 osiąga je tylko sieć compose, i każde żądanie musi nieść `AUTH_INTERNAL_TOKEN` (inaczej 401). **Nigdy** nie kieruj na
 nie proxy i nie podłączaj kontenera proxy do sieci compose (ADR 0001, ryzyko 23). Klienci MCP: tylko dokumenty CIMD z
-hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`).
+hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`); aplikacja przyjmuje też nagłówek `Origin: https://<host>` z tej listy.
 
 ### Proxy (nginx na hoście) przed stroną publiczną
 

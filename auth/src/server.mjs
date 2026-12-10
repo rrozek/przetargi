@@ -4,7 +4,7 @@ import { toNodeHandler } from "better-auth/node";
 import { getMigrations } from "better-auth/db/migration";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { config } from "./config.mjs";
-import { auth } from "./auth.mjs";
+import { auth, pool } from "./auth.mjs";
 import { page } from "./pages.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
@@ -68,7 +68,11 @@ async function handleInternal(request) {
   if (request.method !== "DELETE") return new Response(null, { status: 405 });
   const { internalAdapter } = await auth.$context;
   const userId = decodeURIComponent(id);
-  if (!(await internalAdapter.findUserById(userId))) return new Response(null, { status: 404 });
+  const user = await internalAdapter.findUserById(userId);
+  if (!user) return new Response(null, { status: 404 });
+  // the invite row holds the email (RODO erasure). It goes first: if the account deletion then fails, a retry still
+  // finds the user and deletes both; the other order would leave the email behind a 404
+  await pool.query("DELETE FROM app.invite WHERE email = $1", [String(user.email).trim().toLowerCase()]);
   await internalAdapter.deleteUser(userId); // sessions and accounts; OAuth tokens and consents cascade (FKs)
   return new Response(null, { status: 204 });
 }

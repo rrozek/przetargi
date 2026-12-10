@@ -3,16 +3,19 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-COMMANDS = ["check", "fetch", "ingest", "report"]
+COMMANDS = ["check", "fetch", "ingest", "report", "reports", "invite", "delete-user", "serve"]
 OUT = Path(__file__).resolve().parents[2] / "out"  # out/<run_id>/
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="przetargi")
     p.add_argument("command", choices=COMMANDS)
+    p.add_argument("arg", nargs="?", help="invite: the person's email; delete-user: the user id (the token's sub)")
     p.add_argument("--since", type=dt.date.fromisoformat, help="fetch: oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)")
     p.add_argument("--root", type=Path, help="fetch, ingest: raw store root (default data/raw/bzp)")
     p.add_argument("--rebuild", action="store_true", help="ingest: re-read every page into a new schema, then swap it in")
+    p.add_argument("--host", default="127.0.0.1", help="serve: address to listen on")
+    p.add_argument("--port", type=int, default=8000, help="serve: port to listen on")
     args = p.parse_args(argv)
     if args.command in ("check", "report"):  # a broken profile fails before any work
         from przetargi import profile
@@ -26,14 +29,26 @@ def main(argv=None):
             return
     run = dt.datetime.now(dt.UTC)
     out = OUT / run.strftime("%Y%m%dT%H%M%SZ")  # one run_id for everything this invocation writes
+    if args.command in ("invite", "delete-user") and not args.arg:
+        sys.exit(f"przetargi {args.command}: missing argument")
     if args.command == "fetch":
         _fetch(args)
     elif args.command == "ingest":
         _ingest(args)
     elif args.command == "report":
         print(_report(out))
+    elif args.command == "reports":
+        _reports()
+    elif args.command == "invite":
+        from przetargi import db, store
+
+        print(store.invite(db.connect(), args.arg))  # shown once: only its hash is stored
+    elif args.command == "delete-user":
+        _delete_user(args.arg)
     else:
-        sys.exit(f"przetargi {args.command}: not implemented yet")
+        from przetargi import server
+
+        server.serve(args.host, args.port)
 
 
 def _summary(p):
@@ -77,3 +92,38 @@ def _report(out):
     from przetargi import db, profile, report
 
     return report.write(db.connect(), profile.load(), out)
+
+
+def _reports():
+    """The niche report of every user with a profile, into app.report, one pass over the index per report.CHUNK
+    users (ADR 0001 S5, risk 2)."""
+    import time
+
+    from przetargi import db, profile, report, store
+
+    t0, conn = time.monotonic(), db.connect()
+    users = {u: store.UserStore(conn, u) for u in store.users(conn)}
+    versions, profiles = {}, {}
+    for u, s in users.items():
+        row = s.profile()
+        if row is not None:  # None: deleted since store.users
+            versions[u], doc = row
+            profiles[u] = profile.fold_feedback(doc, s.feedback())
+    saved = 0
+    for u, md in report.render(conn, profiles).items():
+        try:
+            users[u].save_report(versions[u], md)
+            saved += 1
+        except store.Deleted:  # `delete-user` during the render: only that user loses the report
+            pass
+    print(f"reports: {saved} of {len(users)} users, {time.monotonic() - t0:.0f} s")
+
+
+def _delete_user(user_id):
+    """The account (sessions, tokens and consents cascade) first, so no new token is issued, then every app row with
+    the tombstone that refuses a token issued before (review 10 M4)."""
+    from przetargi import auth, db, store
+
+    account = auth.delete_user(user_id)
+    rows = store.UserStore(db.connect(), user_id).delete()
+    print(f"delete-user: account {'deleted' if account else 'not found'}, {rows} app rows deleted")

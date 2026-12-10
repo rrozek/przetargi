@@ -47,18 +47,21 @@ Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
 Quota = share × max_cards; an underfull pool hands its slots to the other.
 
-## Modules (`src/przetargi/`, stdlib + `psycopg`, `jsonschema`; dev dep `pytest`)
+## Modules (`src/przetargi/`, stdlib + `psycopg`, `psycopg_pool`, `jsonschema`, `httpx`, `pyjwt`, `mcp`; dev dep `pytest`)
 
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
 | `profile.py` | load `profile.toml`, `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
-| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports) and `invite` | 90 |
-| `db.py` | `connect`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
-| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards), `report.md`, `niches.csv` | 170 |
-| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`), card build, decision rule, `cards.json`, `cards.md`, `changes.md` | 260 |
-| `cli.py` | `przetargi check|fetch|ingest|report` | 80 |
+| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `users` | 150 |
+| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
+| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata | 150 |
+| `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
+| `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
+| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `report.md`, `niches.csv`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 190 |
+| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `cards.json`, `cards.md`, `changes.md` | 280 |
+| `cli.py` | `przetargi check|fetch|ingest|report|reports|invite <email>|delete-user <id>|serve` | 110 |
 | `profile.toml` (repo root, gitignored; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
@@ -110,9 +113,14 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   truth, never rebuilt, so not in the fingerprint: changes are forward-only and idempotent, appended, never edited;
   `app` never references a `bzp` object, the rebuild swap drops `bzp_old` CASCADE): `invite` (sha256 of a one-time
   code, its email, `used_at`), `profile` (versions), `feedback` (lines as in § feedback), `assessment` (the agent's
-  answer under `bzp_number`, `company_sha`, `basis_published_at`), `card_set` (the set served per UTC day), `report`.
-  Every key but the invite's starts with `user_id`, and only `store.py` reads or writes them. Role `auth`, when
-  it exists, gets `SELECT` and `UPDATE (used_at)` on `app.invite` only.
+  answer under `bzp_number`, `company_sha`, `basis_published_at`, with the `cards.SCHEMA_ID` it was checked against;
+  an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `deleted_user`
+  (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
+  Every key but the invite's and the tombstone's starts with `user_id`, and only `store.py` reads or writes them. Role
+  `auth`, when it exists, gets `SELECT`, `UPDATE (used_at)` and `DELETE` (account deletion erases the email) on
+  `app.invite` only. Role `serve` gets nothing on `app.invite`, only `SELECT` on `app.deleted_user`, and a 30 s
+  `statement_timeout`. The store keeps the newest 20 profile versions and one feedback line per card (a new line
+  replaces the card's earlier one: `fold_feedback` reads only the latest).
 - Money: `449519,49 PLN`, `999999 PLN`, `2 500,00 zł`, `5 000,00 (słownie: … złotych 00/100)`, NBSP stripped, comma
   decimal; non-PLN → NULL + counted (`notice.non_pln`); a wadium with `wadium_required=1` and no PLN amount stays NULL and
   is counted by the report as `wadium_required=1 AND wadium_pln IS NULL AND non_pln=0`.
@@ -211,7 +219,10 @@ Rate never filters. `cards.md` = same content for reading, plus a „co odpadło
  "at": "<ISO with offset>", "exclude": {"cpv": [str], "buyer_id": [str], "keyword": [str]},
  "boost": {"cpv": [str], "buyer_id": [str], "keyword": [str]}}
 ```
-`card_id`, `run_id`, `verdict`, `reason`, `at` required; `exclude`/`boost` optional, values taken from the card's `chips`.
+`card_id`, `run_id`, `verdict`, `reason`, `at` required; `exclude`/`boost` optional, values taken from the card's `chips`:
+each non-empty and ≤ 200 characters, ≤ 20 on one line (an empty value would match every notice). Over MCP a chip must
+be of the card (a 2–8 digit prefix of its main CPV, its buyer id, a stem in its title), a user has ≤ 100 chip values
+over all ratings, and a card no longer served can be rated again only with its earlier chips or fewer (the undo path).
 Next run (`profile.fold_feedback`): latest line per `card_id` wins; `bad` → tender never carded again (counted as
 „odrzucone przez Ciebie”); `good` → shown again while open with `previous_verdict`; each `exclude` value → exclusion rule
 `ocena <card_id>: <reason>`; each `boost` value → +1 rank score; the 20 newest reasons go into the agent's brief; free text never
@@ -221,16 +232,18 @@ why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
 
 ## Agent judgement
 
-The package calls no LLM. The person's own agent reads a card's brief (`cards.prompt`: the tender inside an untrusted
-`<ogloszenie>` block, the profile's words, comparables) and answers in `cards.SCHEMA`; the stored answer (`answer`,
+The package calls no LLM. The person's own agent reads a card's brief (`cards.prompt` → (task, tender): the task and the
+profile's words outside the `<dane_bzp>` block, the tender and its comparables inside it) and answers in `cards.SCHEMA`; the stored answer (`answer`,
 `client` = the agent's id, `at`) enters `cards.build(conn, n, pool, profile, answer, now)`, which computes cost, margin,
 scope and sources from it before `cards.decide`; no answer → `do_oceny`, `judgement=awaiting_agent`. `cards.make(conn,
 profile, answers, now, run_id)` takes the answers keyed by `bzp_number`. The answer is checked against `cards.SCHEMA`
-(`jsonschema`) where it is stored (ADR 0001).
+(`jsonschema`) where it is stored (`service.submit_assessment`).
 Schema: `fit` int 0–10 (skills, not references), `fit_why` str (quotes the notice), `interest` int 0–10 + `interest_why` (from `[company] interests`, the person's own words), `scope` [str ≤3], `hours_low`, `hours_high` int,
 `hours_assumptions` str, `nonprice_advice` [{criterion, how}], `risks` [str], `requires_license` {value bool, quote str},
-`references_fit` {value tak|nie|niejasne|brak_warunku, quote, why} (`brak_warunku` = no experience condition). No money field. Tender text has „<ogloszenie” neutralised before it is
-embedded in the untrusted block; conditions are cut from the sentence naming „doświadczen…”. Brief inputs: title, buyer, order type, days left, description ≤3 000 chars, conditions ≤2 000 chars + status,
+`references_fit` {value tak|nie|niejasne|brak_warunku, quote, why} (`brak_warunku` = no experience condition). No money field. Tender text and the person's feedback notes pass
+`cards.fence` (angles and their look-alikes become « », invisible characters go), so no tag opens or closes a block;
+the tender part reaches the agent inside `tender_details`' `<dane_bzp>` block, as JSON with every angle, look-alike and
+invisible character `\u`-escaped (`cards.fence_json`); conditions are cut from the sentence naming „doświadczen…”. Brief inputs: title, buyer, order type, days left, description ≤3 000 chars, conditions ≤2 000 chars + status,
 criteria table, estimate or „brak”, comparables summary (n, median offers, band), profile competences and references verbatim, 20 newest feedback reasons (in their own untrusted `<oceny>` block).
 A `requires_license` answer with `value: true` excludes the card („uprawnienia (agent): <quote>”).
 

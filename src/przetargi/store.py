@@ -1,12 +1,25 @@
 """Schema `app`, the per-user data (ADR 0001 § 2.1, H1): the one reader and writer of `app.*`. `UserStore(conn,
 user_id)` binds every statement to one user; the user id comes only from the caller's token, never from request input.
-Validation happens before a write (`profile.validate`, `profile.check_feedback`, `cards.SCHEMA`), not here."""
+Callers (`service.*`) validate before a write (`profile.validate`, `profile.check_feedback`, `cards.SCHEMA`), not here."""
 
 import datetime as dt
 import hashlib
 import secrets
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
+
+USER_LOCK = 0x75736572  # pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete` (review 10 M4)
+PROFILE_VERSIONS = 20  # stored versions of one user's profile; older ones are dropped on save (review 10 H1)
+
+
+class Deleted(PermissionError):
+    """The user was deleted (`przetargi delete-user`): a still-valid token stores nothing (review 10 M4)."""
+
+
+def deleted(conn, user_id):
+    """True for a user `delete-user` erased (app.deleted_user, written only by the owner role)."""
+    return conn.execute("SELECT 1 FROM app.deleted_user WHERE sub = %s", (user_id,)).fetchone() is not None
 
 
 def invite(conn, email):
@@ -28,8 +41,16 @@ class UserStore:
     def _one(self, sql, args=()):
         return self.conn.execute(sql, (self.user_id, *args)).fetchone()
 
+    def _alive(self):
+        """Inside a write's transaction: wait out a running `delete`, then refuse a deleted user. Either the write
+        commits before `delete` (which then erases it) or it sees the tombstone."""
+        self.conn.execute("SELECT pg_advisory_xact_lock_shared(%s, hashtext(%s))", (USER_LOCK, self.user_id))
+        if deleted(self.conn, self.user_id):
+            raise Deleted(self.user_id)
+
     def _write(self, sql, args=()):
         with self.conn.transaction():
+            self._alive()
             return self.conn.execute(sql, (self.user_id, *args, dt.datetime.now(dt.UTC)))
 
     def profile(self):
@@ -37,39 +58,65 @@ class UserStore:
         return self._one("SELECT version, doc FROM app.profile WHERE user_id = %s ORDER BY version DESC LIMIT 1")
 
     def save_profile(self, doc):
-        """A new version (older ones stay); returns its number."""
-        return self._write("INSERT INTO app.profile(user_id, doc, at) VALUES (%s, %s, %s) RETURNING version",
-                           (Jsonb(doc),)).fetchone()[0]
+        """A new version; the newest PROFILE_VERSIONS stay. Returns its number."""
+        with self.conn.transaction():
+            version = self._write("INSERT INTO app.profile(user_id, doc, at) VALUES (%s, %s, %s) RETURNING version",
+                                  (Jsonb(doc),)).fetchone()[0]
+            self.conn.execute("DELETE FROM app.profile WHERE user_id = %s AND version <= %s",
+                              (self.user_id, version - PROFILE_VERSIONS))
+        return version
 
     def feedback(self):
-        """Every feedback line, oldest first (the order `profile.fold_feedback` folds)."""
+        """Every stored feedback line (one per card: the card's latest), oldest first (the order
+        `profile.fold_feedback` folds)."""
         return [line for (line,) in self.conn.execute("SELECT line FROM app.feedback WHERE user_id = %s ORDER BY id",
                                                       (self.user_id,))]
 
     def add_feedback(self, line):
-        self._write("INSERT INTO app.feedback(user_id, line, at) VALUES (%s, %s, %s)", (Jsonb(line),))
+        """Stores `line` in place of the card's earlier line: `fold_feedback` reads only the latest line per card, so
+        the stored lines stay one per rated card (review 10 H1)."""
+        with self.conn.transaction():
+            self._alive()
+            self.conn.execute("DELETE FROM app.feedback WHERE user_id = %s AND line->>'card_id' = %s",
+                              (self.user_id, line["card_id"]))
+            self.conn.execute("INSERT INTO app.feedback(user_id, line, at) VALUES (%s, %s, %s)",
+                              (self.user_id, Jsonb(line), dt.datetime.now(dt.UTC)))
 
-    def answers(self, keys):
+    def answers(self, keys, schema_id):
         """{bzp_number: {answer, client, at}} for the validity keys (bzp_number, company_sha, basis_published_at) that
-        have an assessment: what `cards.make` takes."""
+        have an assessment given against the answer schema `schema_id`: what `cards.make` takes."""
         b, sha, basis = map(list, zip(*keys)) if keys else ([], [], [])
         rows = self.conn.execute(
-            "SELECT bzp_number, answer, client, at FROM app.assessment WHERE user_id = %s AND "
+            "SELECT bzp_number, answer, client, at FROM app.assessment WHERE user_id = %s AND answer_schema = %s AND "
             "(bzp_number, company_sha, basis_published_at) IN "
-            "(SELECT * FROM unnest(%s::text[], %s::text[], %s::timestamptz[]))", (self.user_id, b, sha, basis))
+            "(SELECT * FROM unnest(%s::text[], %s::text[], %s::timestamptz[]))", (self.user_id, schema_id, b, sha, basis))
         return {n: {"answer": a, "client": c, "at": at} for n, a, c, at in rows}
 
-    def save_assessment(self, bzp_number, company_sha, basis_published_at, answer, client):
+    def assessed(self):
+        """The bzp numbers this user has ever assessed (the candidates for `answers`)."""
+        return [b for (b,) in self.conn.execute("SELECT DISTINCT bzp_number FROM app.assessment WHERE user_id = %s",
+                                                (self.user_id,))]
+
+    def save_assessment(self, bzp_number, company_sha, basis_published_at, answer, client, schema_id):
         """The agent's answer under its validity key; a second answer for the same key replaces the first."""
-        self._write("INSERT INTO app.assessment(user_id, bzp_number, company_sha, basis_published_at, answer, client, at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (user_id, bzp_number, company_sha, basis_published_at) "
-                    "DO UPDATE SET answer = EXCLUDED.answer, client = EXCLUDED.client, at = EXCLUDED.at",
-                    (bzp_number, company_sha, basis_published_at, Jsonb(answer), client))
+        self._write("INSERT INTO app.assessment(user_id, bzp_number, company_sha, basis_published_at, answer, client, "
+                    "answer_schema, at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                    "ON CONFLICT (user_id, bzp_number, company_sha, basis_published_at) DO UPDATE SET "
+                    "answer = EXCLUDED.answer, client = EXCLUDED.client, answer_schema = EXCLUDED.answer_schema, "
+                    "at = EXCLUDED.at", (bzp_number, company_sha, basis_published_at, Jsonb(answer), client, schema_id))
 
     def card_sets(self, n=2):
         """[(run_id, doc, reasons)] of the latest `n` served sets, newest first."""
         return self.conn.execute("SELECT run_id, doc, reasons FROM app.card_set WHERE user_id = %s "
                                  "ORDER BY run_id DESC LIMIT %s", (self.user_id, n)).fetchall()
+
+    def card_set_locked(self, run_id):
+        """Inside the caller's transaction: (doc, reasons) of the set served on `run_id`, row-locked until it ends, so
+        two re-judgements of one set never lose each other's card (review 10 L3). The user's advisory lock comes
+        first, in the order `delete` takes them."""
+        self._alive()
+        return self.conn.execute("SELECT doc, reasons FROM app.card_set WHERE user_id = %s AND run_id = %s FOR UPDATE",
+                                 (self.user_id, run_id)).fetchone()
 
     def save_card_set(self, run_id, doc, reasons):
         """The set served on `run_id` (a UTC day): the day's latest serve replaces the earlier one."""
@@ -85,3 +132,22 @@ class UserStore:
         self._write("INSERT INTO app.report(user_id, profile_version, md, at) VALUES (%s, %s, %s, %s) "
                     "ON CONFLICT (user_id) DO UPDATE SET profile_version = EXCLUDED.profile_version, md = EXCLUDED.md, "
                     "at = EXCLUDED.at", (profile_version, md))
+
+    def delete(self):
+        """Every row of this user in every table of schema `app` that has a `user_id` (a new table is covered without
+        a change here), in one transaction that also writes the tombstone (app.deleted_user): a token issued before
+        the delete then stores nothing (review 10 M4). Owner role only. Returns the number of rows deleted."""
+        with self.conn.transaction():
+            self.conn.execute("SELECT pg_advisory_xact_lock(%s, hashtext(%s))", (USER_LOCK, self.user_id))
+            self.conn.execute("INSERT INTO app.deleted_user(sub, at) VALUES (%s, now()) ON CONFLICT DO NOTHING",
+                              (self.user_id,))
+            tables = [t for (t,) in self.conn.execute(
+                "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND column_name = 'user_id' "
+                "ORDER BY 1")]
+            return sum(self.conn.execute(sql.SQL("DELETE FROM app.{} WHERE user_id = %s").format(sql.Identifier(t)),
+                                         (self.user_id,)).rowcount for t in tables)
+
+
+def users(conn):
+    """Every user with a stored profile (`przetargi reports`)."""
+    return [u for (u,) in conn.execute("SELECT DISTINCT user_id FROM app.profile ORDER BY 1")]

@@ -23,6 +23,7 @@ def settings(monkeypatch):
     monkeypatch.setenv("MCP_RESOURCE_URL", BASE + "/mcp")
     monkeypatch.setenv("AUTH_INTERNAL_URL", "http://auth.invalid:3001")  # never reached: the key is known
     monkeypatch.setenv("AUTH_INTERNAL_TOKEN", "unused")
+    monkeypatch.setenv("ALLOWED_CLIENT_HOSTS", "client.example.test")
     config.settings.cache_clear()
     jwk = json.loads(jwt.algorithms.OKPAlgorithm.to_jwk(KEY.public_key())) | {"kid": "k1", "alg": "EdDSA"}
     monkeypatch.setattr(auth, "_jwks", {"keys": {"k1": jwt.PyJWK(jwk)}, "at": time.monotonic()})

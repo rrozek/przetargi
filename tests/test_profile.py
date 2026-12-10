@@ -104,7 +104,12 @@ def test_chips_from_superseded_line_dropped(tmp_path, prof):
 
 @pytest.mark.parametrize("bad", ["{not json", json.dumps(verdict("bzp:X", "meh")), json.dumps({"card_id": "bzp:X"}),
                                  json.dumps(verdict("bzp:X", "good", boost=["72"])),
-                                 json.dumps(verdict("bzp:X", "good", exclude=None))])
+                                 json.dumps(verdict("bzp:X", "good", exclude=None)),
+                                 # review 10 M2, H1: an empty chip matches every notice; chips are bounded
+                                 json.dumps(verdict("bzp:X", "bad", exclude={"cpv": [""]})),
+                                 json.dumps(verdict("bzp:X", "bad", exclude={"keyword": [" "]})),
+                                 json.dumps(verdict("bzp:X", "bad", boost={"keyword": ["k" * 201]})),
+                                 json.dumps(verdict("bzp:X", "bad", boost={"cpv": ["72"] * 21}))])
 def test_malformed_line_names_line_number(tmp_path, bad):
     with pytest.raises(ValueError, match=r"feedback\.jsonl:2:"):
         profile.load(feedback=fb(tmp_path, verdict("bzp:Y", "good"), bad))

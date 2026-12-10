@@ -12,7 +12,7 @@ BASIS = dt.datetime(2026, 11, 2, 8, tzinfo=dt.UTC)
 
 def written(s):
     """Everything one user can read back from the store."""
-    return (s.profile(), s.feedback(), s.answers([("2026/BZP 1", "sha", BASIS)]), s.card_sets(), s.report())
+    return (s.profile(), s.feedback(), s.answers([("2026/BZP 1", "sha", BASIS)], "v1"), s.card_sets(), s.report())
 
 
 def test_two_users_never_see_each_other(conn):
@@ -23,14 +23,14 @@ def test_two_users_never_see_each_other(conn):
     assert empty == (None, [], {}, [], None)
     a.save_profile({"limits": {"max_cards": 10}})
     a.add_feedback({"card_id": "bzp:2026/BZP 1", "verdict": "bad"})
-    a.save_assessment("2026/BZP 1", "sha", BASIS, {"fit": 3}, "claude-code")
+    a.save_assessment("2026/BZP 1", "sha", BASIS, {"fit": 3}, "claude-code", "v1")
     a.save_card_set("2026-11-07", {"cards": ["a"]}, {"x": "y"})
     a.save_report(1, "raport A")
     assert written(b) == empty
     mine = written(a)
     assert mine[0][1] == {"limits": {"max_cards": 10}} and mine[2]["2026/BZP 1"]["answer"] == {"fit": 3}
     b.save_profile({"limits": {"max_cards": 20}})  # same keys as A's rows, other user
-    b.save_assessment("2026/BZP 1", "sha", BASIS, {"fit": 9}, "claude-ai")
+    b.save_assessment("2026/BZP 1", "sha", BASIS, {"fit": 9}, "claude-ai", "v1")
     b.save_card_set("2026-11-07", {"cards": ["b"]}, {})
     b.save_report(1, "raport B")
     assert written(a) == mine

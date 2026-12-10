@@ -99,6 +99,7 @@ def test_session_user_and_delete_user_through_the_internal_listener(owner, setti
     assert asyncio.run(auth.session_user(cookie.replace("=", "=x", 1))) is None  # a forged cookie is signed out
     assert auth.delete_user(user_id) is True
     assert users(conn, a) == 0
+    assert conn.execute("SELECT count(*) FROM app.invite WHERE email = %s", (a,)).fetchone()[0] == 0  # RODO: the email too
     assert conn.execute('SELECT count(*) FROM auth.session WHERE "userId" = %s', (user_id,)).fetchone()[0] == 0
     assert asyncio.run(auth.session_user(cookie)) is None
     assert auth.delete_user(user_id) is False
@@ -159,6 +160,14 @@ def test_roles_serve_and_auth_reach_only_their_schemas(owner, database, tmp_path
         serve.execute("""INSERT INTO app.feedback(user_id, line, at) VALUES ('u', '{}', now())""")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             serve.execute("INSERT INTO bzp.cpv VALUES ('x', 'y')")
+        # review 10 M5, M4, H1: no invite (emails, code hashes) for the app, the tombstones read-only, statements bounded
+        assert serve.execute("SELECT count(*) FROM app.deleted_user").fetchone() == (0,)
+        for statement in ("SELECT 1 FROM app.invite LIMIT 1", "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
+                          "UPDATE app.invite SET used_at = now()", "DELETE FROM app.deleted_user",
+                          "INSERT INTO app.deleted_user VALUES ('u', now())"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                serve.execute(statement)
+        assert serve.execute("SHOW statement_timeout").fetchone() == ("30s",)
 
     with as_role("serve", "SERVE_DB_PASSWORD", "przetargi") as serve:
         for table in ('auth."user"', "auth.account", "auth.session"):

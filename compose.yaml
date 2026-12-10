@@ -8,7 +8,7 @@ x-app: &app
   pull_policy: never
   user: "${PRZETARGI_UID:?set PRZETARGI_UID in .env}:${PRZETARGI_GID:?set PRZETARGI_GID in .env}"
   environment:
-    PRZETARGI_DSN: postgresql://przetargi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/przetargi
+    PRZETARGI_DSN: &owner-dsn postgresql://przetargi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/przetargi
   volumes:
     - ./data/raw:/app/data/raw
   depends_on:
@@ -18,6 +18,15 @@ x-app: &app
 # the DSN of `przetargi serve` (commit 10): role `serve`, never the owner (deploy/init.sql); ingest and job keep the
 # owner's, since they apply the schema and write the index
 x-serve-dsn: &serve-dsn postgresql://serve:${SERVE_DB_PASSWORD:?set SERVE_DB_PASSWORD in .env}@db:5432/przetargi
+
+# read by `serve` and `delete-user` (config.py): the auth service's internal listener on the compose network and its
+# shared secret; only `app` and `job` get them, not `ingest`
+x-auth-client: &auth-client
+  BASE_URL: ${BASE_URL:?set BASE_URL in .env}
+  MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:?set MCP_RESOURCE_URL in .env}
+  AUTH_INTERNAL_URL: http://auth:3001
+  AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
+  ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}  # the app's Origin check (server.py)
 
 services:
   db:
@@ -74,6 +83,9 @@ services:
   job:
     <<: *app
     profiles: ["job"]
+    environment:
+      <<: *auth-client
+      PRZETARGI_DSN: *owner-dsn
 
   # Better Auth: accounts, sessions and the OAuth 2.1 server for MCP clients (ADR 0001 commit 9). Its tables live in
   # schema auth under role auth; it reads app.invite through one grant. Port 3000 is public (the proxy forwards it,
@@ -102,6 +114,27 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # the MCP server (ADR 0001 commit 10): starts once the one-shot ingest has applied the schema and the auth service
+  # answers. The proxy (commit 11) forwards /mcp and /.well-known/oauth-protected-resource* here
+  app:
+    <<: *app
+    profiles: ["auth"]
+    command: ["przetargi", "serve", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    environment:
+      <<: *auth-client
+      PRZETARGI_DSN: *serve-dsn
+    volumes: []
+    ports:
+      - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_APP_PORT:?set PRZETARGI_APP_PORT in .env}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      ingest:
+        condition: service_completed_successfully
+      auth:
+        condition: service_healthy
 
 volumes:
   pgdata:

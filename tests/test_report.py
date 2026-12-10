@@ -1,6 +1,10 @@
 """report over a seeded DB (rows inserted directly). Each test name says the regression it catches."""
 
 import datetime as dt
+import json
+import os
+import subprocess
+import sys
 
 import pytest
 
@@ -108,6 +112,20 @@ def test_no_offer_cancel_not_when_offers_were_rejected(conn):
     seed(conn, 9, outcome="cancelled", offers=0, reason="art. 255 pkt 1")
     seed(conn, 8, outcome="cancelled", offers=2, reason="brak ofert spełniających wymagania")
     assert report.stats(report.lots(conn))["no_offers_cancel"] == 3
+
+
+def test_criteria_ties_rank_in_order_of_appearance_under_any_hash_seed():
+    """stats counted each lot's labels through a set, so the order of equal counts (and the top 3 shown) followed the
+    string hash: two runs of `przetargi reports` could print different criteria."""
+    labels = ["gwarancja / rękojmia", "doświadczenie", "termin", "jakość", "aspekty społeczne", "serwis"]
+    code = ("import json, sys; from przetargi import report; row = {'outcome': 'award', 'offers': None, "
+            "'winning_pln': None, 'lowest_pln': None, 'price_weight': None, 'estimate_pln': None, 'winner_id': None, "
+            "'winner_name': None, 'criteria': [(k, None) for k in json.loads(sys.argv[1])]}; "
+            "print(json.dumps([k for k, _ in report.stats([row])['criteria']]))")
+    for seed in range(8):
+        out = subprocess.run([sys.executable, "-c", code, json.dumps(labels)], capture_output=True, text=True,
+                             check=True, env=os.environ | {"PYTHONHASHSEED": str(seed)}).stdout
+        assert json.loads(out) == labels[:3], seed
 
 
 def test_criteria_grouped_by_kind_weight_is_share_declaration_flagged(conn):
@@ -218,6 +236,17 @@ def test_report_wnioski_first_scale_section_from_profile_cap_no_reasons_or_bucke
     assert "odpada:" not in md and "| waga ceny |" not in md
 
 
+def test_render_in_chunks_equals_each_profile_alone(conn, tmp_path):
+    """Risk 2: profiles past the first chunk lost their pools or got another chunk's counters."""
+    caps = [500, 2000, 5000]
+    p = profile.load(feedback=tmp_path / "none.jsonl")
+    ps = {f"u{c}": p | {"limits": p["limits"] | {"max_contract_pln": c}} for c in caps}
+    for i in range(6):
+        seed(conn, i, estimate=1000.0 * i)
+    assert len(ps) > report.CHUNK
+    assert report.render(conn, ps) == {k: report.render(conn, {k: p})[k] for k, p in ps.items()}
+
+
 def test_comparables_need_5_awarded_lots_cancelled_do_not_count(conn):
     """Test audit 4: 1–4 lots (or cancelled ones) became „spodziewane oferty” on a card."""
     now = dt.datetime(2026, 11, 7, tzinfo=dt.UTC)
@@ -235,7 +264,7 @@ def test_join_check_is_same_tender_not_string_equality(conn):
     conn.execute("UPDATE notice SET cn_number = 'U1' WHERE bzp_number = 'R1'")  # the CN's update: same tender
     conn.execute("UPDATE notice SET cn_number = 'C0' WHERE bzp_number = 'R2'")  # another tender's CN
     db.refresh(conn)
-    md = "\n".join(report._coverage(conn, report.lots(conn)))
+    md = "\n".join(report._coverage(conn, report.totals(conn, report.lots(conn))))
     assert "Kontrola połączenia: w 2 z 3 (67%)" in md
 
 
@@ -246,7 +275,7 @@ def test_wadium_tak_without_pln_amount_counted(conn):
                      "wadium_required, wadium_pln, non_pln) VALUES (%s, 'ContractNotice', %s, 'o', '2026-01-01T00:00:00.0000000Z', 'p', %s, %s, %s)",
                      (f"C{i}", f"t{i}", req, pln, non_pln))
     db.refresh(conn)
-    md = "\n".join(report._coverage(conn, report.lots(conn)))
+    md = "\n".join(report._coverage(conn, report.totals(conn, report.lots(conn))))
     assert "Wadium „Tak” bez kwoty w PLN: 1 z 4 ogłoszeń" in md  # the EUR one is counted with foreign currencies
 
 

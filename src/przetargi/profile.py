@@ -53,9 +53,15 @@ SPEC = {  # section → key → type; every key the code reads
     "exclude": {"order_types": _STRS, "order_types_unless_main_cpv_in_pool": _STRS, "main_cpv": _STRS, "phrases": dict},
     "company": {"executor": str, "competences": str, "interests": str, "references": _STRS},
 }
-# Bounds that keep one profile from stalling the shared process (ADR 0001 S7); max_cards: the product's „up to 40 cards”
-BOUNDS = {("limits", "max_cards"): (1, 40), **{(f"pools.{p}", "share"): (0, 1) for p in POOLS}}
+# Bounds that keep one profile from stalling the shared process (ADR 0001 S7, review 10 H1/M3): every list is screened
+# against every open notice, every number enters the card arithmetic; max_cards: the product's „up to 40 cards”
+BOUNDS = {("limits", "max_cards"): (1, 40), ("limits", "max_contract_pln"): (0, 1e10),
+          ("limits", "rate_pln_h"): (0, 100_000), ("limits", "hours_per_month"): (0, 10_000),
+          ("limits", "min_days_left"): (0, 365), **{(f"pools.{p}", "share"): (0, 1) for p in POOLS}}
 MAX_PHRASES, MAX_PHRASE_LEN = 30, 200
+MAX_ITEMS, MAX_ITEM_LEN = 50, 200  # a list of CPV prefixes or title stems, and one entry of it
+MAX_REFERENCES, MAX_REFERENCE_LEN, MAX_COMPANY_TEXT = 20, 1000, 4000  # [company]: the person's own words
+MAX_CHIPS = 20  # exclude + boost values on one feedback line
 QUANTIFIED_GROUP = re.compile(r"(?<!\\)(?:\\\\)*\)[*+{]")  # an unescaped `)` followed by *, + or {n}: backtracking blow-up
 # (?x) / (?x:…) drop whitespace and comments, so `(a+) +b` is `(a+)+b` and slips past QUANTIFIED_GROUP
 VERBOSE = re.compile(r"(?<!\\)(?:\\\\)*\(\?[aiLmsu]*x")
@@ -77,8 +83,16 @@ def validate(p, name="profile"):
                 isinstance(v, t) and (t is bool or not isinstance(v, bool))
             if not ok:
                 errs.append(f"[{section}] {k}: " + ("brak" if v is None else f"zły typ, oczekiwano {'liczby' if t is _NUM else getattr(t, '__name__', t)}"))
-            elif (section, k) in BOUNDS and not BOUNDS[section, k][0] <= v <= BOUNDS[section, k][1]:
-                errs.append(f"[{section}] {k}: poza zakresem {BOUNDS[section, k][0]}–{BOUNDS[section, k][1]}")
+            elif (section, k) in BOUNDS and not BOUNDS[section, k][0] <= v <= BOUNDS[section, k][1]:  # NaN too
+                errs.append(f"[{section}] {k}: poza zakresem {BOUNDS[section, k][0]:.0f}–{BOUNDS[section, k][1]:.0f}")
+            elif t == _STRS:
+                most, longest = (MAX_REFERENCES, MAX_REFERENCE_LEN) if k == "references" else (MAX_ITEMS, MAX_ITEM_LEN)
+                if len(v) > most:
+                    errs.append(f"[{section}] {k}: {len(v)} pozycji, najwyżej {most}")
+                if any(len(x) > longest or not x.strip() for x in v):
+                    errs.append(f"[{section}] {k}: każda pozycja niepusta, najwyżej {longest} znaków")
+            elif t is str and len(v) > MAX_COMPANY_TEXT:
+                errs.append(f"[{section}] {k}: dłuższe niż {MAX_COMPANY_TEXT} znaków")
             elif k == "share":
                 shares.append(v)
     if round(sum(shares), 9) > 1:  # each share is a part of max_cards; a sum above 1 lets a set outgrow max_cards
@@ -88,6 +102,8 @@ def validate(p, name="profile"):
     if len(phrases) > MAX_PHRASES:
         errs.append(f"[exclude.phrases]: {len(phrases)} fraz, najwyżej {MAX_PHRASES}")
     for label, rx in phrases.items():
+        if len(label) > MAX_ITEM_LEN:
+            errs.append(f"[exclude.phrases] {label[:40]!r}…: nazwa dłuższa niż {MAX_ITEM_LEN} znaków")
         try:
             re.compile(rx)
         except (re.error, TypeError) as e:
@@ -137,6 +153,10 @@ def check_feedback(v):
         for kind, values in v.get(group, {}).items():
             if kind not in CHIPS or not isinstance(values, list) or not all(isinstance(x, str) for x in values):
                 raise ValueError(f"{group}.{kind} must be one of {CHIPS} with a list of strings")
+            if not all(x.strip() and len(x) <= MAX_ITEM_LEN for x in values):  # "" would match every notice
+                raise ValueError(f"{group}.{kind}: every value non-empty, at most {MAX_ITEM_LEN} characters")
+    if sum(len(x) for g in ("exclude", "boost") for x in v.get(g, {}).values()) > MAX_CHIPS:
+        raise ValueError(f"at most {MAX_CHIPS} exclude and boost values on one line")
 
 
 def _stem(kw):
