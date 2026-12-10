@@ -27,12 +27,30 @@
   "body": "02.html"
  },
  {
-  "url": "https://kul.ezamawiajacy.pl/pn/kul/demand/notice/public/247380/details",
+  "url": "https://kul.ezamawiajacy.pl/pn/kul/demand/notice/publicpzp/during/list?GD_pagesize=100&GD_pagestart=0",
   "status": 200,
   "headers": {
    "content-type": "text/html;charset=UTF-8",
    "set-cookie": "Secure; HttpOnly; SameSite=x"
   },
   "body": "03.html"
+ },
+ {
+  "url": "https://kul.ezamawiajacy.pl/pn/kul/demand/notice/publicpzp/expired/list?GD_pagesize=100&GD_pagestart=0",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "04.html"
+ },
+ {
+  "url": "https://kul.ezamawiajacy.pl/pn/kul/demand/notice/public/247380/details",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "05.html"
  }
 ]

@@ -27,12 +27,30 @@
   "body": "02.html"
  },
  {
-  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/public/247122/details",
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/publicpzp/during/list?GD_pagesize=100&GD_pagestart=0",
   "status": 200,
   "headers": {
    "content-type": "text/html;charset=UTF-8",
    "set-cookie": "Secure; HttpOnly; SameSite=x"
   },
   "body": "03.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/publicpzp/expired/list?GD_pagesize=100&GD_pagestart=0",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "04.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/public/247122/details",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "05.html"
  }
 ]

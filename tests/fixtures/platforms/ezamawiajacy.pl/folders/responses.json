@@ -27,7 +27,7 @@
   "body": "02.html"
  },
  {
-  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details",
+  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/publicpzp/during/list?GD_pagesize=100&GD_pagestart=0",
   "status": 200,
   "headers": {
    "content-type": "text/html;charset=UTF-8",
@@ -36,7 +36,7 @@
   "body": "03.html"
  },
  {
-  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details?folder=20ea",
+  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/publicpzp/expired/list?GD_pagesize=100&GD_pagestart=0",
   "status": 200,
   "headers": {
    "content-type": "text/html;charset=UTF-8",
@@ -45,7 +45,7 @@
   "body": "04.html"
  },
  {
-  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details?folder=20e9",
+  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details",
   "status": 200,
   "headers": {
    "content-type": "text/html;charset=UTF-8",
@@ -54,12 +54,30 @@
   "body": "05.html"
  },
  {
-  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details?folder=20e8",
+  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details?folder=20ea",
   "status": 200,
   "headers": {
    "content-type": "text/html;charset=UTF-8",
    "set-cookie": "Secure; HttpOnly; SameSite=x"
   },
   "body": "06.html"
+ },
+ {
+  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details?folder=20e9",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "07.html"
+ },
+ {
+  "url": "https://nc.ezamawiajacy.pl/pn/nc/demand/notice/public/247404/details?folder=20e8",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "08.html"
  }
 ]
