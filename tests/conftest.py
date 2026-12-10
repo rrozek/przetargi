@@ -1,10 +1,10 @@
-"""Every test reads the tracked profile.example.toml and no feedback, never the person's own profile.toml or
-data/feedback.jsonl (both private, and they would change rules and ranks).
+"""Profile tests read the tracked profile.example.toml (`example`), folded with the feedback lines a test passes.
 
 DB tests run on the compose Postgres (`PRZETARGI_TEST_DSN`, from the environment or the repo's .env): one database per
 session with schema.sql applied, and one connection per test inside a transaction rolled back at teardown."""
 
 import os
+import tomllib
 from pathlib import Path
 
 import psycopg
@@ -16,10 +16,16 @@ from przetargi import db, profile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def example(*rows):
+    """The effective profile from profile.example.toml and `rows` (feedback lines, oldest first), as the server folds a
+    stored profile with the user's feedback."""
+    for r in rows:
+        profile.check_feedback(r)
+    return profile.fold_feedback(tomllib.loads(profile.EXAMPLE.read_text()), list(rows))
+
+
 @pytest.fixture(autouse=True)
-def example_profile(monkeypatch, tmp_path):
-    monkeypatch.setattr(profile, "PROFILE", profile.EXAMPLE)
-    monkeypatch.setattr(profile, "FEEDBACK", tmp_path / "no-feedback.jsonl")
+def no_real_index(monkeypatch):
     monkeypatch.delenv("PRZETARGI_DSN", raising=False)  # a test that reaches db.connect() never writes the real index
 
 

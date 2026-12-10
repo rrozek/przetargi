@@ -24,17 +24,16 @@ and notice formats: `docs/data-sources.md`.
    core services and its „w Twojej skali” segment (estimate ≤ `max_contract_pln` netto, else winning ≤ cap × 1,23).
 5. **Cards** for open contract notices in two pools, core and explore, split by `share`, at most `max_cards`. The
    judgement on a card (fit, interest, hours, risks) is the person's own agent's stored answer; no LLM call.
-6. **Feedback** = append-only `data/feedback.jsonl` with structured chips; the next run folds it into the effective
-   profile and writes `changes.md`. Code never edits `profile.toml`.
+6. **Feedback** = the user's ratings with structured chips (`record_feedback`, stored in schema `app`); the next card
+   set folds them into the effective profile and reports what changed (`cards.changes_md`). Code never edits a profile;
+   only the user's `update_profile` writes a new version.
 7. **No external writes from the Python package (`src/`):** its only network code is a curl GET to the BZP endpoint.
    The S3 copy is `deploy/sync_raw.sh` on the host.
-8. **One person per checkout.** `profile.toml` (the person's own words, limits, pools) is gitignored, and so are
-   `private/`, `data/` and `out/`. `profile.example.toml` is tracked, documents every key, and is what the tests read
-   (`tests/conftest.py`), so a fresh clone is green. `profile.validate` checks every key the code reads on each load; the
-   CLI loads the profile before any fetch. The entry point for a new person is a `claude` session in the repo:
-   `CLAUDE.md` routes to the onboarding interview (`.claude/skills/konfiguracja/`), which writes the profile, gets the
-   data and tunes keywords with `tools/preview_pools.py`. `tools/export.sh` makes a one-commit copy for sharing and
-   refuses on any word from `private/denylist.txt`.
+8. **One hosted service, many users** (ADR 0001). Each user's profile, ratings, assessments, card sets and report
+   live in schema `app` under their `user_id` (`store.py`); the index is shared. `profile.example.toml` is tracked,
+   documents every key, is shown to the agent as the template (`update_profile`'s brief) and is what the tests read
+   (`tests/conftest.py`). `profile.validate` checks every key the code reads, with its bounds, before a profile is
+   stored. The onboarding interview is `src/przetargi/web/onboarding.md`, served to the user's agent by the MCP server.
 
 ## Profile: pools, screening and rank
 
@@ -53,19 +52,19 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 |---|---|---|
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
-| `profile.py` | load `profile.toml`, `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
+| `profile.py` | `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
 | `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `users` | 150 |
 | `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
-| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `report.md`, `niches.csv`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 190 |
-| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `cards.json`, `cards.md`, `changes.md` | 280 |
-| `cli.py` | `przetargi check|fetch|ingest|report|reports|invite <email>|delete-user <id>|serve` | 110 |
-| `profile.toml` (repo root, gitignored; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
+| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 190 |
+| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
+| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|delete-user <id>|serve` | 80 |
+| a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
-→ `profile.toml` + feedback, read only by `profile.py`; the agent's answer or none → the `answer` argument of `cards.build`;
+→ the user's stored profile + feedback, folded only by `profile.py`; the agent's answer or none → the `answer` argument of `cards.build`;
 network/read-only boundary → `fetch.py`.
 
 ## Data model and join keys (`src/przetargi/schema.sql`, schema `bzp`; money is `numeric(15,2)`, shown here as REAL)
@@ -129,9 +128,9 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
 
 | # | Invariant | Enforced at (single point) | Test that fails |
 |---|---|---|---|
-| I1 | No card for a closed tender: open ⇔ the tender's deadline `> now` ∧ no TenderResultNotice with the same `tender_id`. The tender's deadline is the one of its latest-published CN or NoticeUpdateNotice that states one, so an update extends or shortens it (latest published wins, not the latest date). One SQL statement decides it (`cards.OPEN`), over `timestamptz` columns. Source of truth: `notice` as ingested this run; card shows `data_as_of` and the tender's deadline | `cards.open_cns` (all open CNs for selection; one tender for `cards.is_open`, re-asserted in `write_cards`, raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result), `test_cards::extended_tender_open_shortened_tender_closed`, `test_cards::open_cns_boundaries_and_update_deadlines` (the `deadline_utc > now` prefilter keeps every open CN, also one open only through an update) |
+| I1 | No card for a closed tender: open ⇔ the tender's deadline `> now` ∧ no TenderResultNotice with the same `tender_id`. The tender's deadline is the one of its latest-published CN or NoticeUpdateNotice that states one, so an update extends or shortens it (latest published wins, not the latest date). One SQL statement decides it (`cards.OPEN`), over `timestamptz` columns. Source of truth: `notice` as ingested this run; card shows `data_as_of` and the tender's deadline | `cards.open_cns` (all open CNs for selection; one tender for `cards.is_open`, re-asserted in `service.recommendations` on what is served, raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result), `test_cards::extended_tender_open_shortened_tender_closed`, `test_cards::open_cns_boundaries_and_update_deadlines` (the `deadline_utc > now` prefilter keeps every open CN, also one open only through an update) |
 | I2 | No number on a card without a source | `Num.__post_init__` raises on empty `src`; card metrics are only `Num` | `test_cards::num_requires_src` + `::every_number_in_cards_json_has_src` (walks the JSON) |
-| I3 | Estimates are labelled, and agent values name the agent | `Num.estimate` has no default; agent and derived values pass `True`; `cards.build` labels agent values `szacunek agenta (<client>, <date>)`; md renders `≈ … (szacunek)` | `test_cards::agent_and_derived_are_estimates` |
+| I3 | Estimates are labelled, and agent values name the agent | `Num.estimate` has no default; agent and derived values pass `True`; `cards.build` labels agent values `szacunek agenta (<client>, <date>)`; `cards.fmt` renders `≈ … (szacunek)` | `test_cards::agent_and_derived_are_estimates` |
 | I4 | (deleted, ADR 0001: the service is a network server and `auth.py` calls the auth service; BZP stays read-only through R3) | — | — |
 | I5 | Fetch never re-downloads a stored page | `fetch.fetch_day` returns before any request when `.done` exists | `test_fetch::done_day_makes_no_request` (curl stub raises) |
 | I6 | A failed read never overwrites known state | page written `.tmp` → `os.replace` only after the body parses as a JSON list; `.done` only after the last page and only for a past UTC day | `test_fetch::failure_mid_day_leaves_no_done`, `::today_never_done` |
@@ -139,7 +138,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
 | I8 | (deleted with `llm.py`, ADR 0001: the package calls no LLM) | — | — |
 | I9 | Prices join only within the same part | view `result_lot`; result estimate in `bzp.parse_result` | `test_db::multipart_prices_stay_in_part` (result 00516446), `::single_part_cn_estimate_not_onto_result_part_3`, `test_bzp::result_estimate_per_part_never_whole_order_value` |
 | I10 | A bad verdict hides that tender for good — its `tender_id` and any CN with the same duplicate key (buyer + normalised title); latest line per `card_id` wins | `profile.fold_feedback` (latest), `cards.select` (hide) | `test_profile::feedback_last_verdict_per_card_wins`, `test_cards::bad_verdict_hides_republished_notice_and_same_tender` |
-| I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; card prints „warunki: w SWZ, niezweryfikowane” | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
+| I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; the card carries `conditions.status = pointer_only` (the panel: „tylko odesłanie do SWZ, niezweryfikowane”) | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
 
 Domain rules have one implementation: open-ness only in `cards.OPEN` (`open_cns`; `is_open` is its per-tender form), exclusion only in `profile.screen`, money only in
 `bzp.parse_pln`, comparables only in `report.comparables`; `profile.screen` holds the profile's exclusions, `cards.select`
@@ -154,13 +153,11 @@ All run in `uv run pytest`; there is no CI, so run the tests before every commit
 - **R3** `fetch.curl_argv({...})` contains none of `-X --request -d --data --data-raw --data-binary -F --form -T --upload-file`
   and its URL starts with `fetch.URL + "?"`.
 - **R4** deleted with `llm.py` (ADR 0001).
-- **R5** import graph: `fetch`, `bzp`, `profile` import no `przetargi` module; `db` imports only `bzp`, `profile`;
-  `report` imports only `db`, `profile`; `cards` imports only `db`, `profile`, `report`; only `cli` imports `fetch`.
-  `gzip` imported only by `fetch` and `db` (raw store read only by ingest).
-- **R6** no string literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in `profile.toml`).
+- **R5** deleted (ADR 0001 commit 13: an "only X may import Y" test).
+- **R6** no string literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in each user's profile).
 Each rule carries a self-test: the checker is run on a planted violating snippet and must report it (a vacuous checker fails).
 
-## `out/<run_id>/cards.json` (schema 2)
+## Card set (schema 2; `app.card_set`, served by `recommendations` and the panel)
 
 `Num` = `{"value": number|[number,number]|null, "unit": "PLN|h|%|count|days|pts|0-10", "src": "<non-empty>", "estimate": bool}`;
 `value: null` is allowed only with `src` starting `brak:` (why it is missing).
@@ -201,8 +198,6 @@ for an estimate band: each part is its own contract) → soft `rozwaz` reason; `
 `Procentowo`); `chance_pct` = null, src „brak: brak wiarygodnego modelu szansy — patrz oczekiwane oferty” (100/(offers+1) only relabelled
 offers as a probability). A `[rank] penalty_title_keywords` hit (none when a `penalty_unless_title_keywords` stem is
 in the title) adds the soft reason „odsprzedaż/serwis cudzego produktu? (<kw>)”.
-cards.md shows per card one line „ocena: `<card_id>` · chipy: …”; numbers with a decimal comma, each followed by its
-`src` (I2).
 **Decision** (deterministic, `cards.decide`; a missing reference or a weak fit is still worth a cheap try, so nothing soft blocks a card): no agent answer → `do_oceny`; else a soft item → `rozwaz` — fit < 6, hours high > `hours_per_month` × duration
 months (duration unknown → 1 month), `references_fit = nie` (with or without a quote; the reason names art. 118 Pzp and a
 consortium as the ways around it); else `go`. `no_go` is kept in the schema for a future hard blocker but is not produced
@@ -210,9 +205,9 @@ now: licence, every part's estimate > `max_contract_pln` netto and days_left < `
 any card. The agent's hours are for the executor described in `[company] executor`; a team larger than the executor's goes to
 `risks`, not into the hours. Reasons list every hit. The price
 band is information only, never a reason. Cards are ordered by fit + interest (descending; go/rozwaz is only a label), `do_oceny` last, then rank.
-Rate never filters. `cards.md` = same content for reading, plus a „co odpadło” table (counts + 3 examples per reason).
+Rate never filters.
 
-## `data/feedback.jsonl` (written by Claude from the person's ratings; one JSON object per line, append-only)
+## Feedback line (`record_feedback` or the panel; `app.feedback`, append-only)
 
 ```
 {"card_id": "bzp:2026/BZP 00517340", "run_id": "20261107T1800Z", "verdict": "good|bad", "reason": "<free text, may be empty>",
@@ -223,11 +218,11 @@ Rate never filters. `cards.md` = same content for reading, plus a „co odpadło
 each non-empty and ≤ 200 characters, ≤ 20 on one line (an empty value would match every notice). Over MCP a chip must
 be of the card (a 2–8 digit prefix of its main CPV, its buyer id, a stem in its title), a user has ≤ 100 chip values
 over all ratings, and a card no longer served can be rated again only with its earlier chips or fewer (the undo path).
-Next run (`profile.fold_feedback`): latest line per `card_id` wins; `bad` → tender never carded again (counted as
+Next card set (`profile.fold_feedback`): latest line per `card_id` wins; `bad` → tender never carded again (counted as
 „odrzucone przez Ciebie”); `good` → shown again while open with `previous_verdict`; each `exclude` value → exclusion rule
 `ocena <card_id>: <reason>`; each `boost` value → +1 rank score; the 20 newest reasons go into the agent's brief; free text never
-changes rules by itself. Malformed line → run stops before any work, naming the line number. `profile.toml` is never edited by
-code. `changes.md`: verdicts read, rules added (with the card and reason that caused each), cards gone since the previous run with
+changes rules by itself. A malformed line is refused before it is stored (`profile.check_feedback`). A profile is never
+edited by code. `cards.changes_md`: verdicts read, rules added (with the card and reason that caused each), cards gone since the previous run with
 why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
 
 ## Agent judgement

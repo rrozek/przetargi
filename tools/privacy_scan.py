@@ -1,5 +1,5 @@
 """Fails when a tree about to leave this machine holds private data: a word from the denylist (content or path) or a
-private path (profile.toml, private/, data/, out/, .env). Used by tools/export.sh and tools/hooks/pre-commit.
+private path (private/, data/, out/, .env, a leftover profile.toml). Used by tools/hooks/pre-commit and pre-push.
 
 Usage: python3 -I tools/privacy_scan.py DENYLIST DIR    exit 0 clean, 3 private data found, 2 cannot check (fail closed)
 Denylist: one word or phrase per line, '#' comments. A line matches as a word beginning, case-insensitive („Kowalsk”

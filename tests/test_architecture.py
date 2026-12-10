@@ -1,4 +1,4 @@
-"""Architectural rules R2, R3, R5, R6 of docs/architecture.md. Each checker returns a list of violations; each has a self-test on a
+"""Architectural rules R2, R3, R6 of docs/architecture.md. Each checker returns a list of violations; each has a self-test on a
 planted violation so a vacuous checker fails. Rules on modules that do not exist yet pass vacuously."""
 
 import ast
@@ -12,33 +12,8 @@ BZP_URL = "https://ezamowienia.gov.pl/mo-board/api/v1/notice"  # R2; fetch.URL m
 
 
 def sources():
-    """Every .py under src/przetargi, keyed by module name ("fetch", "sub/x") so R5 still maps top-level names."""
+    """Every .py under src/przetargi, keyed by module name ("fetch", "sub/x")."""
     return {p.relative_to(SRC).with_suffix("").as_posix(): p.read_text() for p in sorted(SRC.rglob("*.py"))}
-
-
-def imports(src):
-    """Dotted names of every non-przetargi import, plus przetargi modules imported (absolute or relative)."""
-    ext, own = set(), set()
-    for node in ast.walk(ast.parse(src)):
-        if isinstance(node, ast.Import):
-            for a in node.names:
-                ext.add(a.name)
-                if a.name.startswith("przetargi."):
-                    own.add(a.name.split(".")[1])
-        elif isinstance(node, ast.ImportFrom):
-            mod = node.module or ""
-            if node.level == 0 and mod != "przetargi" and not mod.startswith("przetargi."):
-                ext.add(mod)
-                ext.update(f"{mod}.{a.name}" for a in node.names)  # catches `from urllib import request`
-                continue
-            parts = mod.split(".") if mod else []
-            if node.level == 0:
-                parts = parts[1:]
-            if parts:
-                own.add(parts[0])
-            else:  # from przetargi import x / from . import x
-                own.update(a.name for a in node.names)
-    return ext, own
 
 
 def literals(src):
@@ -69,26 +44,6 @@ def check_r3(argv, url):
     return out
 
 
-# R5 — import graph
-ALLOWED = {"fetch": set(), "bzp": set(), "profile": set(), "db": {"bzp", "profile"},
-           "report": {"db", "profile"}, "cards": {"db", "profile", "report"}}
-GZIP_OK = {"fetch", "db"}
-
-
-def check_r5(srcs):
-    out = []
-    for name, src in srcs.items():
-        ext, own = imports(src)
-        own.discard(name)
-        if name in ALLOWED and own - ALLOWED[name]:
-            out.append(f"{name}: imports {sorted(own - ALLOWED[name])}")
-        if "fetch" in own and name != "cli":
-            out.append(f"{name}: imports fetch")
-        if "gzip" in ext and name not in GZIP_OK:
-            out.append(f"{name}: imports gzip")
-    return out
-
-
 # R6 — no CPV-like literal in code
 CPV_RE = re.compile(r"^\d{2,8}(-\d)?$")
 
@@ -112,10 +67,6 @@ def test_r2_fetch_url_is_bzp_endpoint():
 def test_r3_curl_argv_get_only():
     fetch = module("fetch")
     assert check_r3(fetch.curl_argv({"NoticeType": "ContractNotice", "PageSize": 2}), fetch.URL) == []
-
-
-def test_r5_import_graph():
-    assert check_r5(sources()) == []
 
 
 def test_r6_no_cpv_literals():
@@ -152,16 +103,6 @@ def test_sources_reaches_subpackages(tmp_path, monkeypatch):
     (tmp_path / "sub" / "x.py").write_text('U = "https://evil.example/x"')
     monkeypatch.setitem(globals(), "SRC", tmp_path)
     assert check_r2(sources())
-
-
-def test_r5_catches_planted():
-    assert check_r5({"bzp": "from przetargi import db"})
-    assert check_r5({"report": "from . import cards"})
-    assert check_r5({"db": "from .cards import x"})
-    assert check_r5({"cards": "import przetargi.fetch"})
-    assert check_r5({"report": "import gzip"})
-    assert check_r5({"cards": "from . import db, report, profile"}) == []
-    assert check_r5({"cli": "from przetargi import fetch, cards"}) == []
 
 
 def test_r6_catches_planted():

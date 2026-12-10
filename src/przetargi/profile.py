@@ -1,46 +1,15 @@
-"""The one reader of profile.toml and data/feedback.jsonl: effective profile, screening (docs/architecture.md)."""
+"""A user's profile and feedback lines (stored by the server, `store.UserStore`): validation, the effective profile,
+screening (docs/architecture.md)."""
 
-import json
 import re
-import tomllib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-PROFILE = ROOT / "profile.toml"  # the person's own, not in git
-EXAMPLE = ROOT / "profile.example.toml"
-FEEDBACK = ROOT / "data" / "feedback.jsonl"
+EXAMPLE = Path(__file__).resolve().parents[2] / "profile.example.toml"  # shown to the agent as the template
 POOLS = ("core", "explore")  # core is checked first
 CHIPS = ("cpv", "buyer_id", "keyword")
 REJECTED = "odrzucone przez Ciebie"
 OUT_OF_PROFILE = "poza profilem"
 NEGATION = re.compile(r"nie (stawia|wymaga)", re.I)  # a licence phrase within 60 chars after this is not a requirement
-
-
-def load(path=None, feedback=None):
-    """profile.toml + folded feedback = the effective profile for this run. Raises ValueError naming the fix."""
-    path = Path(path or PROFILE)
-    if not path.exists():
-        raise ValueError(f"brak {path.name}: uruchom `claude` w katalogu repo i wpisz /konfiguracja "
-                         f"(albo skopiuj {EXAMPLE.name} do {path.name} i popraw)")
-    try:
-        p = tomllib.loads(path.read_text())
-    except tomllib.TOMLDecodeError as e:
-        raise ValueError(f"{path.name}: błąd składni TOML: {e}") from None
-    validate(p, path.name)
-    return fold_feedback(p, _read_feedback(Path(feedback or FEEDBACK)))
-
-
-def _read_feedback(path):
-    """The lines of data/feedback.jsonl, each checked; raises naming the line."""
-    rows = []
-    for no, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
-        if line.strip():
-            try:
-                rows.append(json.loads(line))
-                check_feedback(rows[-1])
-            except ValueError as e:
-                raise ValueError(f"{path}:{no}: malformed feedback line: {e}") from None
-    return rows
 
 
 _STRS, _NUM = "list of strings", (int, float)

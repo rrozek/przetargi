@@ -1,5 +1,5 @@
 """Decision cards for open contract notices (docs/architecture.md § cards.json): `Num`, `is_open`, selection + quota, card build,
-decision rule, `cards.json`, `cards.md`, `changes.md`. Money on a card comes from parsing or arithmetic, never the agent."""
+decision rule, the changes summary. Money on a card comes from parsing or arithmetic, never the agent."""
 
 import datetime as dt
 import hashlib
@@ -8,7 +8,6 @@ import re
 import statistics
 from collections import Counter
 from dataclasses import asdict, dataclass
-from pathlib import Path
 
 import jsonschema
 
@@ -526,23 +525,6 @@ def plain(x):
         [plain(v) for v in x] if isinstance(x, list) else x
 
 
-def write_cards(conn, doc, reasons, out_dir, now, profile):
-    """Writes cards.json, cards.md, changes.md; re-asserts I1 on every card. Returns the cards.json path."""
-    for c in doc["cards"]:
-        if not is_open(conn, c, now):
-            raise AssertionError(f"I1: card for a closed tender {c['bzp_number']}")
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    data = plain(doc)
-    titles = {n: t for n, t in conn.execute("SELECT bzp_number, title FROM notice WHERE notice_type = 'ContractNotice'")}
-    (out_dir / "cards.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    (out_dir / "cards.md").write_text(cards_md(data, reasons, titles))
-    prev = sorted(p for p in out_dir.parent.glob("*/cards.json") if p.parent.name < out_dir.name)
-    old = json.loads(prev[-1].read_text()) if prev else None
-    (out_dir / "changes.md").write_text(changes_md(data, old, reasons, profile))
-    return out_dir / "cards.json"
-
-
 # --- markdown (Polish) ---
 
 def _show(x):
@@ -562,57 +544,6 @@ def fmt(n):
     return f"≈ {text}{unit} (szacunek)" if n["estimate"] else f"{text}{unit}"
 
 
-def sourced(n):
-    """I2 in cards.md: every number with its source."""
-    return f"{fmt(n)} — _{n['src']}_"
-
-
-LABELS = [("days_left", "dni do terminu"), ("estimate", "szacunek zamawiającego (netto)"),
-          ("duration", "okres realizacji"), ("fit", "dopasowanie"), ("interest", "ciekawość"),
-          ("offers_expected", "spodziewane oferty"), ("price_band", "przedział ceny"), ("hours", "pracochłonność"),
-          ("cost", "koszt pracy"), ("margin_pct", "marża"), ("nonprice_points", "punkty poza ceną"), ("chance_pct", "szansa")]
-
-
-def cards_md(doc, reasons, titles):
-    md = [f"# Karty przetargów — {doc['run_id']}", "",
-          f"Dane z BZP do {doc['data_as_of'][:16]}; ocenione przez agenta: {doc['judgements']['assessed']}, "
-          f"czeka na ocenę: {doc['judgements']['awaiting']}. Wartości oznaczone „szacunek” są "
-          "szacunkami (agent albo wyliczenie z historii), pozostałe liczby pochodzą z ogłoszenia.", "",
-          "Decyzja: **go** — startuj; **rozwaz** — bez twardej przeszkody, ale coś wymaga sprawdzenia (powody na karcie); "
-          "**do_oceny** — brak oceny agenta (brak pasującej referencji to **rozwaz**: art. 118 Pzp albo konsorcjum). "
-          "Kolejność: według sumy dopasowania i ciekawości (go i rozwaz razem), karty bez oceny agenta na końcu.", ""]
-    for c in doc["cards"]:
-        cond = {"pointer_only": "warunki: w SWZ, niezweryfikowane", "none": "warunki: brak"}.get(c["conditions"]["status"])
-        md += [f"## {c['rank']}. {c['title']}", "",
-               f"**Decyzja: {c['decision']['value']}** — " + "; ".join(c["decision"]["reasons"]), "",
-               f"- {c['bzp_number']} · pula {c['pool']} · {c['buyer']['name']} ({c['buyer']['province']}) · "
-               f"{c['order_type']} · CPV {c['main_cpv']} · dopasowanie: {', '.join(c['match'])}",
-               f"- termin: {c['deadline_utc']} · {c['platform_url'] or 'brak linku do platformy'}"
-               + (" · **oceniona wcześniej jako dobra**" if c["previous_verdict"] else ""),
-               f"- ocena: `{c['card_id']}` · chipy: " + " · ".join(f"{k} {', '.join(v)}" for k, v in c["chips"].items() if v)]
-        md += [f"- {label}: {sourced(c['metrics'][k])}" for k, label in LABELS]
-        if len(c["parts"]) > 1:
-            md.append("- części: " + "; ".join(f"{x['part']}: {sourced(x['estimate'])}" + (" (powyżej limitu, pominięta)"
-                                                                                          if x["above_cap"] else "")
-                                               for x in c["parts"]))
-        if c["wadium"]["required"]:
-            md.append(f"- wadium: {sourced(c['wadium']['amount']) if c['wadium']['amount'] else c['wadium']['text']}")
-        md += [f"- kryterium (część {k['part']}): {k['name']} — {sourced(k['weight'])}" for k in c["criteria"]]
-        md += [f"- {cond}" if cond else f"- warunki: {c['conditions']['text']}"]
-        md += [f"- zakres: {s}" for s in c["scope"]] + [f"- jak punktować „{a['criterion']}”: {a['how']}" for a in
-                                                        c["nonprice_advice"]]
-        md += [f"- ryzyko: {r}" for r in c["risks"]] + [f"- osąd: {c['judgement']}", ""]
-    md += ["## Co odpadło", "", "Otwarte ogłoszenia bez karty, według powodu (z przykładami).", "",
-           "| powód | n | przykłady |", "|---|---|---|"]
-    ex = {}
-    for b, why in reasons.items():
-        ex.setdefault(why, []).append(b)
-    for why, k in doc["excluded_counts"].items():
-        md.append(f"| {why.replace('|', '/')} | {k} | " + "; ".join(
-            f"{b}: {(titles.get(b) or '')[:60].replace('|', '/')}" for b in ex[why][:3]) + " |")
-    return "\n".join(md) + "\n"
-
-
 def _first(lines, limit):
     """`lines`, or the first `limit` of them and how many more (the MCP reply has a size bound, review 10 M6)."""
     if limit is None or len(lines) <= limit:
@@ -621,7 +552,7 @@ def _first(lines, limit):
 
 
 def changes_md(doc, old, reasons, profile, limit=None):
-    """changes.md; `limit`: at most this many lines per list (rules, gone, new), the rest counted."""
+    """What changed since the previous set (markdown); `limit`: at most this many lines per list (rules, gone, new), the rest counted."""
     v = profile["feedback"]["verdicts"]
     md = [f"# Zmiany — {doc['run_id']}", "",
           f"- Oceny przeczytane: {len(v)} (dobre {sum(x == 'good' for x in v.values())}, "

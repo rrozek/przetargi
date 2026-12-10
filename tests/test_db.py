@@ -14,7 +14,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from przetargi import bzp, cli, db, profile
+from przetargi import bzp, cli, db
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "bzp"
 CN = "contract_notice_it72_criteria_2026-BZP-00388815"
@@ -134,13 +134,11 @@ def test_every_notice_parsed(tmp_path, conn):
     assert rows(conn, "SELECT count(DISTINCT bzp_number) FROM lot") == [(3,)]
 
 
-def test_ingest_cli_runs_without_profile_toml(tmp_path, monkeypatch, capsys, conn):
-    """B2: ingest must not need a profile (ADR 0001 T25)."""
+def test_ingest_cli_runs_without_a_profile(tmp_path, monkeypatch, capsys, conn):
+    """B2: ingest must not need a profile (ADR 0001 T25): no user has one in this database."""
     page(tmp_path / "raw", "ContractNotice", "2026-08-12", [rec(CN)])
-    monkeypatch.setattr(profile, "PROFILE", tmp_path / "missing.toml")
     monkeypatch.setattr(db, "connect", lambda: conn)
-    with pytest.raises(SystemExit):
-        cli.main(["check"])  # the profile really is unreadable here
+    assert conn.execute("SELECT count(*) FROM app.profile").fetchone()[0] == 0
     cli.main(["ingest", "--root", str(tmp_path / "raw")])
     assert "ContractNotice: 1 notices, 1 parsed" in capsys.readouterr().out
 

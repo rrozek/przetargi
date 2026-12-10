@@ -1,15 +1,14 @@
 # Example profile: a one-person IT company that also wants to try 3D printing, automation and carpentry jobs.
-# Your own profile is profile.toml (not in git). Easiest: run `claude` in this folder and type /konfiguracja,
-# or copy this file to profile.toml and edit it. `uv run przetargi check` tells you whether it is valid.
+# The MCP server shows it to the user's agent as the template of `update_profile` (the same keys, as JSON); the
+# onboarding interview (src/przetargi/web/onboarding.md) fills in the user's own values.
 # The tests read this file, so keep it valid when you change it.
-# Changing pool CPVs, keywords or main_cpv_only makes the next `przetargi ingest` re-read every page (a few minutes).
 
 [limits]
 max_contract_pln = 100000   # net value per contract (= per part); notices with every part above it are dropped
 rate_pln_h = 150            # your hourly rate; only used to price the agent's hour estimate, never to filter
 hours_per_month = 160       # your capacity; more estimated hours than this per month of the contract → „rozwaz”
 min_days_left = 3           # fewer days to the offer deadline → no card (no time to prepare an offer)
-max_cards = 40              # cards per run, 1–40
+max_cards = 40              # cards per set, 1–40
 
 # Pools: what you look at. A notice is in a pool if its CPV starts with a pool prefix or a keyword hits its title;
 # core is checked first. Keywords are lower-case word beginnings matched in the TITLE only: each word matches a word

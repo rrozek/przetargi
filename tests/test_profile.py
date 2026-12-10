@@ -1,9 +1,10 @@
 """profile.py on the tracked profile.example.toml. Each test name says the regression it catches."""
 
-import json
+import tomllib
 
 import pytest
 
+from conftest import example
 from przetargi import profile
 
 CN = {"bzp_number": "2026/BZP 00517340", "order_type": "Services", "main_cpv": "72000000-5", "cpvs": "72000000-5",
@@ -11,14 +12,8 @@ CN = {"bzp_number": "2026/BZP 00517340", "order_type": "Services", "main_cpv": "
 
 
 @pytest.fixture
-def prof(tmp_path):
-    return profile.load(feedback=tmp_path / "none.jsonl")
-
-
-def fb(tmp_path, *lines):
-    p = tmp_path / "feedback.jsonl"
-    p.write_text("".join((l if isinstance(l, str) else json.dumps(l)) + "\n" for l in lines))
-    return p
+def prof():
+    return example()
 
 
 def verdict(card, v, reason="", **chips):
@@ -78,41 +73,42 @@ def test_keyword_outside_pool_cpvs_goes_to_explore_multiword_stem(prof):
     assert profile.matches(n, prof["pools"]["explore"]) == ["kw:mebl na wymiar"]
 
 
-def test_feedback_last_verdict_per_card_wins(tmp_path, prof):  # I10; hiding is test_cards::bad_verdict_hides_…
+def test_feedback_last_verdict_per_card_wins(prof):  # I10; hiding is test_cards::bad_verdict_hides_…
     a, b = "bzp:2026/BZP 00517340", "bzp:2026/BZP 00000001"
     p = profile.fold_feedback(prof, [verdict(a, "good"), verdict(b, "bad"), verdict(a, "bad"), verdict(b, "good")])
     assert p["feedback"]["verdicts"] == {a: "bad", b: "good"}
 
 
-def test_exclude_chip_becomes_rule_with_origin(tmp_path, prof):
+def test_exclude_chip_becomes_rule_with_origin(prof):
     p = profile.fold_feedback(prof, [verdict("bzp:X", "bad", "to szpital", exclude={"buyer_id": ["b1"]})])
     assert profile.screen(CN, p) == (None, "ocena bzp:X: to szpital")
 
 
-def test_boost_chip_adds_one(tmp_path, prof):
+def test_boost_chip_adds_one(prof):
     p = profile.fold_feedback(prof, [verdict("bzp:X", "good", boost={"cpv": ["7200"], "keyword": ["usług"]})])
     assert profile.boost(CN, p) == 2
     assert profile.boost(CN | {"main_cpv": "48000000-8", "title": "x"}, p) == 0
 
 
-def test_chips_from_superseded_line_dropped(tmp_path, prof):
+def test_chips_from_superseded_line_dropped(prof):
     p = profile.fold_feedback(prof, [verdict("bzp:X", "bad", "x", exclude={"buyer_id": ["b1"]}, boost={"cpv": ["72"]}),
                                      verdict("bzp:X", "good")])
     assert profile.screen(CN, p) == ("core", None)
     assert profile.boost(CN, p) == 0
 
 
-@pytest.mark.parametrize("bad", ["{not json", json.dumps(verdict("bzp:X", "meh")), json.dumps({"card_id": "bzp:X"}),
-                                 json.dumps(verdict("bzp:X", "good", boost=["72"])),
-                                 json.dumps(verdict("bzp:X", "good", exclude=None)),
+@pytest.mark.parametrize("bad", ["x", verdict("bzp:X", "meh"), {"card_id": "bzp:X"},
+                                 verdict("bzp:X", "good", boost=["72"]),
+                                 verdict("bzp:X", "good", exclude=None),
                                  # review 10 M2, H1: an empty chip matches every notice; chips are bounded
-                                 json.dumps(verdict("bzp:X", "bad", exclude={"cpv": [""]})),
-                                 json.dumps(verdict("bzp:X", "bad", exclude={"keyword": [" "]})),
-                                 json.dumps(verdict("bzp:X", "bad", boost={"keyword": ["k" * 201]})),
-                                 json.dumps(verdict("bzp:X", "bad", boost={"cpv": ["72"] * 21}))])
-def test_malformed_line_names_line_number(tmp_path, bad):
-    with pytest.raises(ValueError, match=r"feedback\.jsonl:2:"):
-        profile.load(feedback=fb(tmp_path, verdict("bzp:Y", "good"), bad))
+                                 verdict("bzp:X", "bad", exclude={"cpv": [""]}),
+                                 verdict("bzp:X", "bad", exclude={"keyword": [" "]}),
+                                 verdict("bzp:X", "bad", boost={"keyword": ["k" * 201]}),
+                                 verdict("bzp:X", "bad", boost={"cpv": ["72"] * 21})])
+def test_malformed_feedback_line_rejected(bad):
+    profile.check_feedback(verdict("bzp:Y", "good"))
+    with pytest.raises(ValueError):
+        profile.check_feedback(bad)
 
 
 def test_explore_secondary_cpv_and_egib_not_carded(prof):
@@ -174,12 +170,12 @@ def test_keyword_stem_matches_word_start_not_inside_word(prof):
     assert profile.matches(n | {"title": "Naprawa instalacji hydraulicznej"}, prof["pools"]["explore"]) == ["kw:hydraul"]
 
 
-def test_feedback_reasons_are_newest_20(tmp_path, prof):
+def test_feedback_reasons_are_newest_20(prof):
     p = profile.fold_feedback(prof, [verdict(f"bzp:{i}", "good", f"r{i}") for i in range(25)])
     assert p["feedback"]["reasons"] == [f"r{i}" for i in range(5, 25)]
 
 
-def test_boost_counts_every_card_with_the_chip(tmp_path, prof):
+def test_boost_counts_every_card_with_the_chip(prof):
     p = profile.fold_feedback(prof, [verdict("bzp:X", "good", boost={"cpv": ["72"]}),
                                      verdict("bzp:Y", "good", boost={"cpv": ["72"]})])
     assert profile.boost(CN, p) == 2
@@ -187,21 +183,11 @@ def test_boost_counts_every_card_with_the_chip(tmp_path, prof):
 
 def test_example_profile_is_valid_and_complete():
     """The example drifts from the code (a key the code reads goes missing) and every newcomer copies a broken file."""
-    import tomllib
-
     profile.validate(tomllib.loads(profile.EXAMPLE.read_text()))
 
 
-def test_missing_profile_names_the_interview(tmp_path):
-    """A fresh clone without profile.toml crashed with FileNotFoundError instead of saying how to make one."""
-    with pytest.raises(ValueError, match="/konfiguracja"):
-        profile.load(tmp_path / "profile.toml", feedback=tmp_path / "none.jsonl")
-
-
-def test_validate_lists_every_problem_at_once(tmp_path):
+def test_validate_lists_every_problem_at_once():
     """A hand-written profile failed with a KeyError deep in cards, one missing key per run."""
-    import tomllib
-
     p = tomllib.loads(profile.EXAMPLE.read_text())
     del p["company"]["executor"]
     p["limits"]["max_cards"] = "40"
@@ -214,18 +200,8 @@ def test_validate_lists_every_problem_at_once(tmp_path):
         assert part in str(e.value)
 
 
-def test_toml_syntax_error_is_a_value_error_with_file_name(tmp_path):
-    """Broken TOML from the interview escaped as TOMLDecodeError, which the CLI did not turn into a message."""
-    bad = tmp_path / "profile.toml"
-    bad.write_text("[limits\n")
-    with pytest.raises(ValueError, match="profile.toml: błąd składni"):
-        profile.load(bad, feedback=tmp_path / "none.jsonl")
-
-
 def test_validate_bounds_limits_and_rejects_quantified_groups():
     """ADR 0001 S7: one user's profile must not stall the shared process (40 000 cards, a catastrophic regex)."""
-    import tomllib
-
     p = tomllib.loads(profile.EXAMPLE.read_text())
     p["limits"]["max_cards"] = 41
     p["pools"]["core"]["share"] = 1.5
@@ -254,8 +230,6 @@ def test_validate_bounds_limits_and_rejects_quantified_groups():
 
 def test_non_table_exclude_is_reported_not_a_traceback():
     """`exclude = "x"` crashed validate with AttributeError instead of naming the section."""
-    import tomllib
-
     p = tomllib.loads(profile.EXAMPLE.read_text()) | {"exclude": "x"}
     with pytest.raises(ValueError, match=r"brak sekcji \[exclude\]"):
         profile.validate(p)

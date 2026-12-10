@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs what przetargi needs: uv (Python toolchain), Claude Code (`claude`), the Python dependencies; runs the tests.
-# Safe to run again: it only installs what is missing. macOS and Linux.
+# Dev prerequisites of this repo: uv (Python toolchain), the Python dependencies, the git hooks (and gitleaks for the
+# owner), .env and the compose database; runs the tests. Safe to run again: it only installs what is missing.
+# macOS and Linux; needs Docker with `docker compose`.
 # Usage: ./setup.sh [-y]    (-y: install missing tools without asking)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,31 +14,19 @@ ask() {  # ask "question" → 0 when the answer is yes (or -y)
   [[ -z "$a" || "$a" =~ ^[TtYy] ]]
 }
 
-for tool in git curl python3; do
+for tool in git curl python3 docker; do
   command -v "$tool" >/dev/null || { echo "Brak '$tool'. Zainstaluj go (macOS: xcode-select --install; Linux: menedżer pakietów) i uruchom ponownie." >&2; exit 1; }
 done
 
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"   # where the uv and Claude Code installers put their binaries
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"   # where the uv installer puts its binary
 
 if ! command -v uv >/dev/null; then
   say "Brak uv (https://docs.astral.sh/uv/)."
-  ask "Zainstalować uv oficjalnym instalatorem?" || { echo "Bez uv nie da się uruchomić narzędzia." >&2; exit 1; }
+  ask "Zainstalować uv oficjalnym instalatorem?" || { echo "Bez uv nie da się uruchomić testów ani narzędzia." >&2; exit 1; }
   curl -LsSf https://astral.sh/uv/install.sh | sh
   command -v uv >/dev/null || { echo "uv zainstalowany, ale nie ma go w PATH. Otwórz nowy terminal i uruchom ./setup.sh ponownie." >&2; exit 1; }
 fi
 say "uv: $(uv --version)"
-
-if ! command -v claude >/dev/null; then
-  say "Brak Claude Code (claude). Narzędzie używa go do oceny kart i do wywiadu konfiguracyjnego."
-  if ask "Zainstalować Claude Code oficjalnym instalatorem?"; then
-    curl -fsSL https://claude.ai/install.sh | bash
-  fi
-fi
-if command -v claude >/dev/null; then
-  say "claude: $(claude --version 2>/dev/null || echo zainstalowany)"
-else
-  echo "UWAGA: bez 'claude' karty powstaną tylko z reguł (decyzja „do_oceny”), a wywiad zrobisz ręcznie (profile.example.toml)." >&2
-fi
 
 say "Zależności Pythona (uv sync; uv sam pobierze Pythona z .python-version, jeśli trzeba)"
 uv sync
@@ -90,16 +79,6 @@ PY
 docker compose up -d --wait db
 
 say "Testy"
-uv run pytest -q
+uv run --env-file .env pytest -q
 
-say "Gotowe."
-if [[ -f profile.toml ]]; then
-  uv run przetargi check || true
-  echo "Dalej: uv run --env-file .env przetargi report   (albo: claude, a w nim „zrób przebieg”)"
-else
-  cat <<'EOF'
-Dalej:
-  1. claude            (przy pierwszym uruchomieniu zaloguj się swoim kontem Claude)
-  2. napisz: zacznijmy  (wywiad ustawi Twój profil, pobierze dane i pokaże pierwsze karty)
-EOF
-fi
+say "Gotowe. Instrukcje dla agentów: CLAUDE.md; wdrożenie: deploy/README.md."

@@ -4,10 +4,13 @@ Finds the Polish public tenders worth bidding on for a small contractor. It read
 Publicznych), learns from years of results who wins what at which price, and hands you a short list of open tenders that
 fit **your** profile, each with sourced numbers and a reason to bid or not.
 
-> **Po polsku, w skrócie.** Narzędzie codziennie czyta ogłoszenia z BZP i robi z nich raport nisz (kto wygrywa, ile jest
-> ofert, czy wygrywa najtańszy) oraz do 40 kart otwartych przetargów dopasowanych do Twojego profilu. Profil ustawiasz
-> w rozmowie z Claude: `./setup.sh`, potem `claude` w katalogu repo i „zacznijmy”. Niczego nie wysyła; ofertę zawsze
-> składasz sam.
+It runs as a hosted service in a closed, invite-only beta. You use it from your own Claude (claude.ai, the Claude apps
+or Claude Code) through an MCP connector, and in a web panel.
+
+> **Po polsku, w skrócie.** Serwis codziennie czyta ogłoszenia z BZP i robi z nich do 40 kart otwartych przetargów
+> dopasowanych do Twojego profilu oraz raport nisz (kto wygrywa, ile jest ofert, czy wygrywa najtańszy). Profil
+> ustawiasz w rozmowie ze swoim Claude, a każdą kartę ocenia Twój Claude. Zamknięta beta: potrzebny kod zaproszenia.
+> Niczego za Ciebie nie wysyła; ofertę zawsze składasz sam.
 
 ## Why
 
@@ -22,113 +25,75 @@ the bid is the expensive part:
 BZP also publishes the results: number of offers, winning price, the buyer's estimate, criteria weights. That history
 answers most of these questions, but nobody reads it by hand. This tool does, and turns it into a daily short list.
 
-## What it makes
+## What you get
 
-`przetargi report` writes the report to `out/<run_id>/`. Cards are computed from your profile and judged by your own
-agent, which hands its assessment back (`docs/adr/0001-hosted-service.md`); the MCP server that serves them is being
-built, and until it lands no command writes cards.
+- **Decision cards**: up to 40 open tenders matching your profile. Each card: decision `go`, `rozwaz` (consider) or
+  `do_oceny` (to judge), fit and interest 0–10, scope, hour estimate, expected number of offers, price band from similar
+  past tenders, criteria and how to score on the non-price ones, risks, and every reason. Every number names its
+  source; estimates are labelled.
+- **Your agent's judgement**: the service calls no LLM. Your own Claude reads each card's brief and returns fit,
+  interest, hours and risks in a fixed schema; the card labels those values with the agent's name and date. Money
+  never comes from the agent.
+- **Niche report** (in the panel): CPV × buyer and CPV × region, number of offers, how often the
+  cheapest offer wins, winning price vs. estimate, criteria weights. Opens with conclusions computed from the data.
+- **Learning from ratings**: you rate cards („trafne” / „nietrafne”, with optional chips: exclude or boost this CPV,
+  buyer or keyword). The next set hides what you rejected, ranks up what you boosted, and passes your reasons to the
+  agent that judges the cards.
 
-| file | what is in it |
-|---|---|
-| `cards.md`, `cards.json` | up to 40 open tenders matching your profile. Each card: decision `go`, `rozwaz` (consider) or `do_oceny` (to judge), fit and interest 0–10, scope, hour estimate, expected number of offers, price band from similar past tenders, criteria and how to score on the non-price ones, risks, and every reason. Every number names its source; estimates are labelled. |
-| `report.md`, `niches.csv` | niche report: CPV × buyer and CPV × region, number of offers, how often the cheapest offer wins, winning price vs. estimate, criteria weights. Opens with conclusions computed from the data. |
-| `changes.md` | what changed since the last run: new cards, cards gone (and why), rules learnt from your ratings |
+The service only reads the public BZP API. It never logs in anywhere or sends anything on your behalf: you prepare and
+submit every offer yourself. What it stores about you, for how long, and how to delete your account: the `/privacy`
+page of the service.
 
-You rate cards („trafne” / „nietrafne”, with optional chips: exclude or boost this CPV, buyer or keyword). The next run
-hides what you rejected, ranks up what you boosted, and passes your reasons to the agent that judges the cards.
+## Getting started
 
-The tool never sends anything and never logs in anywhere: it only reads the public BZP API.
-You prepare and submit every offer yourself.
+1. **Get an invite.** Ask the person who runs the service. The invite code is bound to your email address and works once.
+2. **Connect your Claude.** The service's landing page shows its MCP address (`https://<service>/mcp`).
+   - claude.ai or the Claude apps: Settings → Connectors → Add custom connector, with that address.
+   - Claude Code: `claude mcp add --transport http przetargi https://<service>/mcp`, then `/mcp`, pick `przetargi` and
+     Authenticate.
+3. **Create your account.** On the first connection Claude opens the sign-in page: choose „Załóż je z kodem
+   zaproszenia”, enter the code, the invited email and a password, then allow Claude access to your account.
+4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It runs a short interview (who you are,
+   what you can do, what interests you, what you never want, your references and limits), checks the keywords against
+   real tender titles and saves your profile.
+5. **Review and rate cards.** Ask Claude for tender recommendations, or open the panel (`/panel`): the latest card set,
+   your profile and your niche report, with one-click ratings.
+
+The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`,
+`submit_assessment`, `record_feedback`.
+
+**Moving from the old local version.** The single-person mode (`profile.toml`, a local feedback file, the CLI cards and
+report) is gone. Paste your old `profile.toml` to Claude once and ask it to save it with `update_profile`.
 
 ## How it works
 
 ```
-BZP API ──fetch──▶ data/raw/bzp (verbatim pages, newest day first, resumable)
+BZP API ──fetch──▶ raw store (verbatim pages, newest day first, resumable; copied to S3)
                         │ ingest (parses every notice: CPV, estimates, criteria, results, deadline changes)
                         ▼
-                  Postgres schema bzp (compose `db`, rebuildable)
+                  Postgres schema bzp (shared index, rebuildable)
                    │                    │
-                report              cards: open tenders → screen (exclusions, licences, value cap, deadline)
-          (history stats)                → rank by pools, penalties, your ratings → top N
-                                         → your agent's stored judgement per card (fit, interest, hours, risks)
-                                         → deterministic decision + numbers from the history, each with its source
+           niche reports        recommendations: open tenders → screen (exclusions, licences, value cap, deadline)
+          (history stats,              → rank by pools, penalties, your ratings → top N
+           one per user)               → your agent's stored judgement per card (fit, interest, hours, risks)
+                                       → deterministic decision + numbers from the history, each with its source
 ```
 
-- **Profile** (`profile.toml`, yours, not in git): two pools, `core` (what you do best) and `explore` (new areas), each
-  with CPV prefixes and title keywords; exclusions; ranking penalties; limits (contract value, hours per month, rate);
-  and your own words about who you are, what you can do, what interests you, and your references. The agent reads those
-  words; the numbers never come from the agent.
-- **Judgement**: the tool calls no LLM. Your own agent reads a card's brief and returns fit, interest, hours and risks
-  in a fixed schema; the card labels those values with the agent's name and date.
-- **Design and rules**: `docs/architecture.md` (invariants, architecture tests, card and feedback formats);
-  BZP API facts: `docs/data-sources.md`.
+Your profile has two pools, `core` (what you do best) and `explore` (new areas), each with CPV prefixes and title
+keywords; exclusions; ranking penalties; limits (contract value, hours per month, rate); and your own words about who
+you are, what you can do, what interests you, and your references. `profile.example.toml` documents every key. Design
+and rules: `docs/architecture.md`; the hosted design: `docs/adr/0001-hosted-service.md`; BZP API facts:
+`docs/data-sources.md`.
 
-## Setup
+## Running your own instance
 
-Needs macOS or Linux, `git`, `curl`, `python3`, Docker (the index is a Postgres in `compose.yaml`), and a Claude
-subscription for Claude Code.
+One `compose.yaml` runs the whole stack: Postgres, the auth service (Better Auth, `auth/`), the app server (MCP
+endpoint, landing page, panel, `/privacy`) and the daily fetch and ingest, behind an existing nginx with TLS on the
+host. Setup, units, backups, restore and account deletion: `deploy/README.md`. Invites are made on the host with
+`docker compose run --rm job przetargi invite <email>`; the code is printed once.
 
-```
-git clone <this repo> && cd przetargi
-./setup.sh          # installs uv and Claude Code if missing, Python deps, starts the database, runs the tests
-claude              # log in once, then type: zacznijmy
-```
-
-`zacznijmy` („let's start”, or `/konfiguracja`) starts the onboarding interview. Claude asks, one question at a time,
-who you are and how you work, what you can do (rated 0–10), what is interesting and what is boring, what you never want,
-your references and limits. It turns the answers into CPV codes and keywords, shows you the proposal, writes
-`profile.toml`, and checks the keywords against real tender titles (`tools/preview_pools.py`) until the samples look
-right.
-
-**Data.** The first fetch downloads BZP history: about two years is what the price statistics need, which takes a few
-hours and a few GB (`uv run przetargi fetch --since <date>`; the interview starts it in the background). If someone
-already has the data, copying their `data/raw/bzp` is faster.
-
-## Daily work
-
-In a `claude` session in the repo, say:
-
-- **„zrób przebieg”**: fetches new days and rebuilds the index and the report. Cards come from the MCP server
-  (`przetargi serve`): your Claude asks for them (`recommendations`) and the panel (`/panel`) shows them.
-- **Ratings**: in the hosted service you rate cards in the panel (`/panel`) or by telling your Claude; locally, one line
-  per rating in `data/feedback.jsonl` (format in `docs/architecture.md`).
-- **„zmień profil”**: changes the profile through the interview's edit mode (it backs up the old one to `private/`).
-
-Without Claude, the CLI does the same:
-
-```
-uv run przetargi check              # is profile.toml valid? prints the pools and limits
-uv run --env-file .env przetargi fetch              # new days into data/raw/bzp
-uv run --env-file .env przetargi ingest             # parse them into the index
-uv run --env-file .env przetargi report             # niche report; prints its out/<run_id>/ path
-uv run pytest                                       # tests (need `docker compose up -d db`)
-uv run --env-file .env pytest -m s3                 # the S3 sync test (deploy/sync_raw.sh), deselected by default
-```
-
-Options: `fetch [--since 2024-12-01]` (the date is remembered for later runs), `ingest [--rebuild]`. `deploy/` has the
-compose deploy with a daily timer; see `deploy/README.md`.
-
-## Tuning
-
-`profile.example.toml` documents every key. The code never edits `profile.toml`; you do, or Claude does with you.
-
-- `[limits]`: max net value per contract, hourly rate, hours per month, days left to the deadline, number of cards.
-- `[pools.core]`, `[pools.explore]`: CPV prefixes and title keywords (lower-case word beginnings: „stolar” matches
-  „stolarka”, „stolarskich”). `share` is each pool's share of the cards.
-- `[rank]`: penalties: the card stays but ranks lower (e.g. trainings, deliveries, „licencj”, „zakup”).
-- `[exclude]`, `[exclude.phrases]`: never shown, counted by reason in the „Co odpadło” section of `cards.md`.
-- `[company]`: `executor` (who works and how; the agent estimates hours for exactly this), `competences`, `interests`,
-  `references`, in your own words.
-
-A change to pools or keywords needs no new `ingest` (every notice is parsed); check keywords with
-`uv run python tools/preview_pools.py --days 90` (seconds).
-
-## Sharing your setup
-
-`profile.toml`, `private/`, `data/` and `out/` are gitignored. Put words that must never be committed (your clients'
-names, your name) in `private/denylist.txt`, one per line: the hooks that `setup.sh` enables then block any commit
-(`tools/hooks/pre-commit`) or push (`tools/hooks/pre-push`, every pushed commit and message) containing them or a
-secret found by gitleaks, and `tools/export.sh DEST` refuses to make a one-commit copy of the repo that contains them.
+Developing on this repo: `./setup.sh` installs the prerequisites and runs the tests; `CLAUDE.md` has the dev stack,
+test markers and privacy hooks.
 
 ## Limits
 
@@ -142,10 +107,11 @@ secret found by gitleaks, and `tools/export.sh DEST` refuses to make a one-commi
 
 ## Layout
 
-`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`), `profile`, `report`, `cards`, `cli`.
-`src/przetargi/web/`: the landing page, the panel and `/privacy` of the hosted service. `tools/`: keyword preview,
-export, privacy scan. `referencje/`: how to get references that public
-buyers accept. `CLAUDE.md` and `.claude/skills/konfiguracja/`: instructions for Claude and the interview.
+`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`, `app.sql`), `profile`, `report`,
+`cards`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web), `auth`, `config`, `cli`.
+`src/przetargi/web/`: the landing page, the panel, `/privacy` and the onboarding interview. `auth/`: the account
+service. `deploy/`: the compose deploy. `tools/`: privacy scan and git hooks. `referencje/`: how to get references that
+public buyers accept.
 
 ## License
 

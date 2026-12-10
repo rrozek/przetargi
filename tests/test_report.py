@@ -8,6 +8,7 @@ import sys
 
 import pytest
 
+from conftest import example
 from przetargi import bzp, db, profile, report
 
 CPV = "72260000-5"
@@ -137,8 +138,8 @@ def test_criteria_grouped_by_kind_weight_is_share_declaration_flagged(conn):
     assert table == [("gwarancja / rękojmia", 5, 30.0, True), ("doświadczenie", 5, 10.0, False)]
 
 
-def test_report_pool_screen_reads_joined_cn_description(conn, tmp_path):
-    p = profile.load(feedback=tmp_path / "none.jsonl")
+def test_report_pool_screen_reads_joined_cn_description(conn):
+    p = example()
     seed(conn, 1, description="Wykonawca musi dysponować osobą z uprawnieniami budowlanymi w specjalności drogowej")
     seed(conn, 2, cn=False)
     a, b = sorted(report.lots(conn), key=lambda r: r["bzp_number"])
@@ -224,23 +225,22 @@ def test_wnioski_concentration_share_of_awarded_lots(conn):
     assert "Firma W wygrał 100% (5 z 5)" in line and "jeden gracz" in line  # cancelled lot not in the denominator
 
 
-def test_report_wnioski_first_scale_section_from_profile_cap_no_reasons_or_bucket_table(conn, tmp_path):
-    p = profile.load(feedback=tmp_path / "none.jsonl")
+def test_report_wnioski_first_scale_section_from_profile_cap_no_reasons_or_bucket_table(conn):
+    p = example()
     p["limits"] = p["limits"] | {"max_contract_pln": 2000}
     for i in range(6):
         seed(conn, i, estimate=1000.0 if i < 5 else 5000.0)
-    md = report.write(conn, p, tmp_path / "out").read_text()
+    md = report.render(conn, {"u": p})["u"]
     assert md.index("## Wnioski") < md.index("## Zakres danych") < md.index("## Jak czytać")
     assert "## Pula core — usługi (6 części)" in md
     assert "## Pula core — usługi, w Twojej skali (≤ 2 000 zł) (5 części)" in md
     assert "odpada:" not in md and "| waga ceny |" not in md
 
 
-def test_render_in_chunks_equals_each_profile_alone(conn, tmp_path):
+def test_render_in_chunks_equals_each_profile_alone(conn):
     """Risk 2: profiles past the first chunk lost their pools or got another chunk's counters."""
     caps = [500, 2000, 5000]
-    p = profile.load(feedback=tmp_path / "none.jsonl")
-    ps = {f"u{c}": p | {"limits": p["limits"] | {"max_contract_pln": c}} for c in caps}
+    ps = {f"u{c}": example() | {"limits": example()["limits"] | {"max_contract_pln": c}} for c in caps}
     for i in range(6):
         seed(conn, i, estimate=1000.0 * i)
     assert len(ps) > report.CHUNK
@@ -316,13 +316,13 @@ def test_wnioski_niche_without_5_offer_counts_skipped_no_crash(conn):
     assert "mazowieckie" in line and "dolnośląskie" not in line
 
 
-def test_report_wnioski_and_tables_split_services_from_deliveries(conn, tmp_path):
+def test_report_wnioski_and_tables_split_services_from_deliveries(conn):
     """Review fixrounds M4: Wnioski („core — usługi”) and the per-order-type tables must not mix in deliveries."""
-    p = profile.load(feedback=tmp_path / "none.jsonl")
+    p = example()
     for i in range(5):
         seed(conn, i, offers=3)
     for i in range(5, 11):
         seed(conn, i, offers=1, order_type="Delivery")  # main CPV 72*: kept by screen
-    md = report.write(conn, p, tmp_path / "out").read_text()
+    md = report.render(conn, {"u": p})["u"]
     assert "## Pula core — usługi (5 części)" in md and "## Pula core — dostawy (6 części)" in md
     assert "core — usługi: mediana ofert 3 (n=5)" in _line(md.splitlines(), "Konkurencja")

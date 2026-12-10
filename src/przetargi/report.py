@@ -1,17 +1,15 @@
-"""Niche statistics ("wspólny klucz"), `comparables`, `report.md`, `niches.csv` (docs/architecture.md). Reads the DB only."""
+"""Niche statistics ("wspólny klucz"), `comparables`, the niche report (docs/architecture.md). Reads the DB only."""
 
-import csv
 import datetime as dt
 import re
 import statistics
 from collections import Counter
-from pathlib import Path
 
 from przetargi import profile as prof
 
 MIN_N = 5      # below this a statistic is „za mało danych” (architecture.md decision 4)
 MIN_NICHE = 3  # a niche is listed from this many result lots
-TOP = 20       # rows per niche table in report.md (niches.csv has all)
+TOP = 20       # rows per niche table in the report
 BUCKETS = ("100%", "80–99%", "60–79%", "<60%")
 NO_OFFERS = re.compile(r"żadn\w* ofert|brak\w* ofert|nie złożono ofert|nie wpłynęł\w* ofert", re.I)
 PROVINCES = {"PL02": "dolnośląskie", "PL04": "kujawsko-pomorskie", "PL06": "lubelskie", "PL08": "lubuskie",
@@ -134,7 +132,7 @@ def _render_chunk(conn, profiles):
             if pool:
                 pools[k][pool].append(r)
         del r["description"], r["conditions_text"]  # only screening reads them
-    return {k: _render(conn, p, pools[k], t)[0] for k, p in profiles.items()}
+    return {k: _render(conn, p, pools[k], t) for k, p in profiles.items()}
 
 
 def _median(xs):
@@ -359,27 +357,8 @@ def conclusions(segs, label=str):
     return out
 
 
-def write(conn, profile, out_dir):
-    """Writes out_dir/report.md and out_dir/niches.csv; returns the report path."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    rows = lots(conn)
-    pools = {p: [] for p in prof.POOLS}
-    for r in rows:
-        pool, _ = prof.screen(r, profile)  # with the joined CN's description/conditions, as for cards
-        if pool:
-            pools[pool].append(r)
-    md, csv_rows = _render(conn, profile, pools, totals(conn, rows))
-    with open(out_dir / "niches.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["segment", "rodzaj zamówienia", "wymiar", "nisza"] + HEAD)
-        w.writerows(csv_rows)
-    (out_dir / "report.md").write_text(md)
-    return out_dir / "report.md"
-
-
 def _render(conn, profile, pools, tot):
-    """(report markdown, niches.csv rows) of one profile from its pool members and the shared counters."""
+    """The report markdown of one profile from its pool members and the shared counters."""
     cap = profile["limits"]["max_contract_pln"]
     label = _cpv_label(cpv4_names(conn))
     scale = f"w Twojej skali (≤ {_pln(cap)} zł)"
@@ -392,7 +371,6 @@ def _render(conn, profile, pools, tot):
     md += conclusions([("core — usługi", core), (scale, [r for r in core if in_scale(r, cap)])], label) + [""]
     md += _coverage(conn, tot)
     md += _legend(tot, cap)
-    csv_rows = []
     for p, prow in pools.items():
         for t in _types(prow):
             trow = [r for r in prow if (r["order_type"] or "?") == t]
@@ -410,11 +388,10 @@ def _render(conn, profile, pools, tot):
                            f"Jeden wiersz to jeden kod CPV (4 cyfry, z nazwą) "
                            f"{'w jednym województwie' if dim == 'cpv_province' else 'u jednego zamawiającego'}, od "
                            f"największych, z co najmniej {MIN_NICHE} częściami; pokazano {min(TOP, len(found))} z "
-                           f"{len(found)} (wszystkie w niches.csv).", ""]
+                           f"{len(found)}.", ""]
                     md += _table("nisza", found[:TOP], label) + [""]
-                    csv_rows += [[seg, TYPES.get(t, t), dim, label(k)] + cells(s) for k, s in found]
     md += _discovery(conn, profile)
-    return "\n".join(md) + "\n", csv_rows
+    return "\n".join(md) + "\n"
 
 
 def _criteria_md(rows):
