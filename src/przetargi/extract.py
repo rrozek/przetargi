@@ -18,7 +18,7 @@ MODEL = HAIKU
 PRICES = {HAIKU: (0.10, 0.50), SONNET: (2.00, 10.00)}
 LONG_PROMPT = {HAIKU: (100_000, (0.50, 2.50))}
 MAX_TOKENS = 8000
-MAX_CALLS, CHUNK_TOKENS = 4, 80_000  # estimated tokens = chars / 3
+MAX_CALLS, CHUNK_TOKENS = 4, 80_000  # estimated tokens = chars / 2 (measured 2.16 chars per token on SWZ text)
 
 _ITEM = {"type": "object", "additionalProperties": False, "required": ["tekst", "cytat", "plik", "strona"],
          "properties": {"tekst": {"type": "string", "maxLength": 300}, "cytat": {"type": "string", "maxLength": 300},
@@ -65,7 +65,7 @@ def render(page):
 
 
 def _estimate(text):
-    return len(text) // 3
+    return len(text) // 2
 
 
 def pack(pages):

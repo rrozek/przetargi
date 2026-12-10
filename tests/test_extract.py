@@ -98,7 +98,7 @@ def test_ungrounded_item_dropped():  # D4
 
 
 def test_merge_across_chunks_dedupes_and_caps():
-    big = [p | {"text": p["text"] + "\n" + "x" * 200_000} for p in PAGES]  # one page a chunk: 6, 14, 17
+    big = [p | {"text": p["text"] + "\n" + "x" * 110_000} for p in PAGES]  # one page a chunk: 6, 14, 17
     good = answer_of(MESSAGE)["wadium"][0]
 
     def quotes(page):  # five distinct quotes on one page
@@ -125,10 +125,10 @@ def test_pack_order_and_cap():
                                           "Załącznik 3 kosztorys.xlsx", "inne.pdf"]
     assert truncated == 0
     # 39 000 estimated tokens a page: two fit in 80 000, a third does not; four chunks, then the rest is truncated
-    pages = [{"file": "swz.pdf", "page": n, "text": "a" * 117_000} for n in range(1, 11)]
+    pages = [{"file": "swz.pdf", "page": n, "text": "a" * 78_000} for n in range(1, 11)]
     chunks, truncated = x.pack(pages)
     assert [[p["page"] for p in c] for c in chunks] == [[1, 2], [3, 4], [5, 6], [7, 8]] and truncated == 2
-    assert x.pack([{"file": "swz.pdf", "page": 1, "text": "a" * 241_000}]) == ([], 1)
+    assert x.pack([{"file": "swz.pdf", "page": 1, "text": "a" * 161_000}]) == ([], 1)
 
 
 def test_api_key_not_in_output_or_rows(monkeypatch, capsys):  # D9
@@ -158,7 +158,7 @@ def test_cost_arithmetic():
     assert x.cost(x.HAIKU, 100_001, 8000) == pytest.approx(100_001 * 0.50e-6 + 0.02)
     assert x.cost(x.SONNET, 200_000, 8000) == pytest.approx(0.40 + 0.08)
     chunk = [{"file": "swz.pdf", "page": 1, "text": "a" * 30_000}]
-    est = len(x.SYSTEM + json.dumps(x.WIRE) + x._content(chunk)) // 3
+    est = len(x.SYSTEM + json.dumps(x.WIRE) + x._content(chunk)) // 2
     assert x.worst_case(x.SONNET, chunk) == pytest.approx(est * 2e-6 + 8000 * 10e-6)
 
 
