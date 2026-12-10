@@ -58,7 +58,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
-| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 190 |
+| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
 | `cli.py` | `przetargi fetch|ingest|reports|invite <email>|delete-user <id>|serve` | 80 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |

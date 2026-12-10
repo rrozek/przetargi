@@ -105,7 +105,7 @@ the fallback if spike S1 (commit 9) fails.
 | S2 "1.2 s" | `cards.select` runs `_lots` for every open CN, before screening. `comparables` uses `SELECT *` | Was an [estimate]; replaced by the commit-4 measurement in § 2 (warm median 0.68 s for the example profile, 4.16 s for CPV 45 Works). Commit 4 fetches lots only for screened-in candidates in one `= ANY` query. The gate (commit 4, then commit 10) times the real `service.recommendations` with the example profile plus worst cases (CPV 33 Delivery, 45 Works) and 5 concurrent users |
 | S3 no concurrency model | — (new code) | `psycopg_pool.ConnectionPool` (bounded, checked on checkout, so it reconnects after a db restart). `service.*` runs in `anyio.to_thread` with a limiter equal to the pool size. Token checks stay on the loop. Measured in the commit-10 gate |
 | S4 index miss on `left(main_cpv, $1)` | `report.comparables` loops `k in (4, 2)` with a bound length | Two statements with the literal lengths 4 and 2. [assumption] until the commit-3 gate runs `EXPLAIN` on the real function after more than 5 executions (psycopg auto-prepare) on the dev volume |
-| S5 report RAM | `report.lots` returns a list. `write` passes `rows` to `_coverage` and `_legend` | `przetargi reports` streams `result_lot` once per `report.CHUNK` (2) users (server-side cursor), screens each row against the chunk's profiles, keeps only pool members, and accumulates the profile-independent coverage/legend counters in each pass, so the peak RSS does not grow with users [measured: risk 2] |
+| S5 report RAM | `report.lots` returns a list. `write` passes `rows` to `_coverage` and `_legend` | `przetargi reports` streams `result_lot` once per `report.CHUNK` (1) user (server-side cursor, criteria and join check attached by Postgres), screens each row against the chunk's profiles, keeps only pool members (the columns the report reads), and accumulates the profile-independent coverage/legend counters in each pass, so the peak RSS does not grow with users [measured: risk 2] |
 | S6 untested decisions | — | Added to the tests: validity key (T19), served-set membership (T20), server-set `at`/`run_id` (T21), invite hook against the real auth container (T22), `delete-user` (T23), failed rebuild (T24). The `concurrently=False` flag is dropped; refresh branches on `pg_matviews.ispopulated`, and the concurrent path runs in T18 |
 | S7 regex/limits DoS | `validate` only compiles `exclude.phrases`. `screen` runs `re.finditer`. `max_cards` and `share` are unbounded | `validate`: `max_cards` 1–40 (the product's "up to 40 cards"), `share` 0–1 with the pools' shares summing to ≤ 1, ≤ 30 phrases of ≤ 200 chars, no quantified group (`(…)*`, `(…)+`, `(…){n}`), and no verbose flag (`(?x)`, `(?x:…)`: it hides a quantified group behind whitespace or a comment). No example phrase has one. Test `test_profile::validate_bounds_limits_and_rejects_quantified_groups`. Residual risk 6 |
 | S8 boot + grant | Postgres runs `init.sql` only on an empty data dir | `deploy/przetargi-compose.service` (systemd, after docker) runs `docker compose up -d` at boot (`--profile auth` from commit 11). Long-running services use `restart: unless-stopped`, the one-shot `ingest` uses `restart: "no"`. `init.sql` only creates the role and schema `auth`, idempotently, run by the one-shot `dbinit` on every `compose up` before `ingest` (commit 9: existing volumes never run initdb scripts). `GRANT … ON app.invite TO auth` lives in `app.sql` (schema `app`, applied by `apply_schema` after `schema.sql` under the same lock and not part of the index fingerprint: `app` is never rebuilt, so `app.sql` changes are forward-only and idempotent, appended `… IF NOT EXISTS` statements, never edits; review commits 7–8, M1). Moving the `app` block out restores `schema.sql` to its commit-7 bytes, so an index built at commits 8–9 (the dev volume) rebuilds once on its next `ingest` |
@@ -253,7 +253,7 @@ is checked with `git show` plus its gate.
     serves commit 11's `/privacy`, rendered once at start (`serve` stops without `PRZETARGI_CONTROLLER`/`CONTACT`),
     with a CSP that allows only the page's inline style. The `app` service connects as role `serve` and alone with
     `job` gets `AUTH_INTERNAL_URL`/`AUTH_INTERNAL_TOKEN` (`delete-user` through `compose run --rm job`). `przetargi reports` (`report.render`, one streamed
-    pass per 2 profiles) for 3 profiles on the dev index: 472 s, peak RSS 1.28 GiB (risk 2).
+    pass per profile) for 3 profiles on the dev index: 606 s, peak RSS 355 MiB (risk 2).
     **Review 10 fix round:** bounds on every stored input (profile lists, numbers and `company` text; feedback chips;
     `cards.SCHEMA` strings, arrays and hours, so `SCHEMA_ID` changed), 20 profile versions and one feedback line per
     card kept, ≤ 100 rule values per user; `server.tool()` refuses a user's third call in flight and a call that waits
@@ -438,16 +438,21 @@ the next backup + 30 days).
 
 1. **Refresh grows with history**: build 298 s, concurrent refresh 333 s (M11), ≤ 2 a day. Revisit above ~10 % of the
    daily job: maintain `result_lot` per page as a table, tested equal to the view.
-2. **Report batch**: one streamed pass over `result_lot` per `report.CHUNK` (2) profiles + users × screen. Measured on
-   the dev index (fix-reports gate, `/usr/bin/time -l`): 1 profile (CPV 45) 192 s, peak RSS 1.05 GiB; 3 profiles
-   472 s, 1.28 GiB; 8 profiles (CPV 72/48, 33, 45, 79, 90, 50, 71, 30) 1,204 s, 1.48 GiB. Before, one pass held every
-   profile's pool rows until its report was rendered (≈ 1.05 GiB + 0.32 GiB per profile; the same 3 profiles 411 s,
-   1.75 GiB, and the markdown is byte-identical with `PYTHONHASHSEED` fixed). The
-   peak no longer grows with users: it is the base (≈ 0.7 GiB: the criteria of every CN part, 0.48 GiB, and the
-   tender ids of the join check, 0.18 GiB; dicts built once per pass, one label string per distinct criterion name, not a fetchall of the result lots, which are
-   read through a server-side cursor) plus the pools of one chunk. Time grows ≈ 150 s per profile (an extra pass
-   ≈ 55 s). Revisit when the nightly job outgrows its window (≈ 20 users ≈ 50 min) or one chunk's pools near the
-   host's free memory: keep only the columns the report reads in pool rows.
+2. **Report batch**: one streamed pass over `result_lot` per `report.CHUNK` (1) profile + users × screen. Postgres
+   attaches to each result lot its CN part's non-price criteria (a lateral aggregate over `criterion_pkey`) and the
+   join check (the `tender_id` of the notice 2.14 names), so Python holds no per-part map of the index (before: the
+   criteria of every CN part, 0.48 GiB, and the tender ids, 0.18 GiB, as dicts in every pass); a pool row keeps only
+   the 15 columns the report reads, one object per distinct string; the cursor fetches 200 rows (a CN description runs
+   to 300 KB: 2,000 rows cost ≈ 125 MiB of peak). Measured on the dev index (fix-reports-sql gate, `/usr/bin/time -l`):
+   1 profile (CPV 45) 215 s, peak RSS 356 MiB; 3 profiles 606 s, 355 MiB; 8 profiles (CPV 72/48, 33, 45, 79, 90, 50,
+   71, 30) 1,509 s, 328 MiB; before (`CHUNK` 2, dicts in Python) 192 s / 1.05 GiB, 472 s / 1.28 GiB, 1,204 s /
+   1.48 GiB. The markdown of the 8 profiles is byte-identical to before. The peak does not grow with users: ≈ 150 MiB
+   of base (interpreter, one fetch, the label cache) plus one profile's pools (CPV 45: 172k result lots). Postgres:
+   the pass query runs 26 s alone at the default `work_mem` (4 MB): result lots are sorted without the CN texts
+   (≈ 0.8 GB external merge on disk), texts and criteria are joined after the sort by index (two 8 MB memoize caches),
+   so it needs no larger `work_mem`. Time grows ≈ 190 s per profile, mostly the Python screen. Revisit when the
+   nightly job outgrows its window (≈ 15 users ≈ 50 min: screen 2 profiles per pass again, measured 590 MiB for
+   the 8 before the strings were shared) or one profile's pools near the host's free memory.
 3. **On-demand cards**: one set costs 0.68 s (example) to 4.16 s (CPV 45 Works) warm median, up to 4.54 s cold, on the
    dev machine (commit-4 gate, § 2): the CPV 45 worst case already exceeds the 3 s of R10. The commit-10 gate decides synchronous vs the
    background computation with a „pending” answer. The rest of the time is the 40 × `report.comparables`, not `select`.

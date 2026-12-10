@@ -1,6 +1,7 @@
 """Niche statistics ("wspólny klucz"), `comparables`, the niche report (docs/architecture.md). Reads the DB only."""
 
 import datetime as dt
+import functools
 import re
 import statistics
 from collections import Counter
@@ -19,7 +20,10 @@ PROVINCES = {"PL02": "dolnośląskie", "PL04": "kujawsko-pomorskie", "PL06": "lu
 TOO_FEW = "za mało danych"
 VAT = 1.23        # a winning price is usually brutto, the estimate and the cap netto
 MIN_NICHE_TIP = 10  # a niche named in „Wnioski” needs this many result lots
-CHUNK = 2         # profiles screened per pass over result_lot in `render`: the peak memory holds this many pools
+CHUNK = 1         # profiles screened per pass over result_lot in `render`: the peak memory holds this many pools
+# the columns `_render` reads: a pool row keeps only these (risk 2)
+POOL_COLUMNS = ("outcome", "offers", "cancel_reason", "winning_pln", "lowest_pln", "estimate_pln", "price_weight",
+                "winner_id", "winner_name", "criteria", "order_type", "main_cpv", "province", "buyer_id", "buyer_name")
 
 
 def bucket(w):
@@ -41,6 +45,7 @@ DECLARED = {k for k, _, d in KINDS if d}
 RATIO_OK = (0.3, 3)  # outside: unit-price tenders or a typo, not a price level (Kraków 7135 00169871: 0,10)
 
 
+@functools.lru_cache(maxsize=2**14)  # 120k distinct names, a few hundred common ones
 def criterion_label(name):
     t = " ".join((name or "").lower().split())
     k = next((k for k, rx, _ in KINDS if rx.search(t)), None)
@@ -65,33 +70,33 @@ def lots(conn):
 
 
 def _stream(conn):
-    """`lots`, read through a server-side cursor: one pass over the view without holding all of it."""
-    crit, labels = {}, {}  # one label string per distinct name: 120k names, 1.3M criteria (risk 2)
-    # price_weight is NULL when weights are a ranking, not shares
-    for b, p, name, share in conn.execute(
-            "SELECT c.bzp_number, c.part_no, c.name, CASE WHEN l.price_weight IS NOT NULL THEN c.weight * 100.0 / NULLIF(t.total, 0) END "
-            "FROM criterion c JOIN lot l USING (bzp_number, part_no) JOIN (SELECT bzp_number, part_no, sum(weight) AS total "
-            "FROM criterion GROUP BY 1, 2) t USING (bzp_number, part_no) WHERE c.is_price = 0 "
-            "ORDER BY c.bzp_number, c.part_no, c.idx"):  # notice order: ties in criteria_table keep it
-        if name not in labels:
-            labels[name] = criterion_label(name)
-        crit.setdefault((b, p), []).append((labels[name], share))
+    """`lots`, read through a server-side cursor: one pass over the view without holding all of it. Postgres attaches
+    to each lot its CN part's criteria and the join check, so Python holds no per-part map of the index (risk 2)."""
     with conn.transaction(), conn.cursor(name="result_lots") as cur:
-        cur.itersize = 2000
-        cur.execute("SELECT rl.*, c.description, c.conditions_text FROM result_lot rl "  # order: ties in most_common
-                    "LEFT JOIN notice c ON c.bzp_number = rl.cn_bzp_number "
-                    "ORDER BY rl.published_at, rl.bzp_number, rl.part_no")
+        cur.itersize = 200  # a CN description runs up to 300 KB: 2000 rows per fetch cost ≈ 125 MiB of peak
+        # sorted before the CN texts are joined; price_weight is NULL when weights are a ranking, not shares;
+        # criteria in notice order: ties in criteria_table keep it; cn_same_tender: architecture.md, same tender_id,
+        # not string equality
+        cur.execute("SELECT s.*, c.description, c.conditions_text, k.names, k.shares FROM (SELECT rl.*, "
+                    "t.tender_id IS NOT DISTINCT FROM rl.tender_id AS cn_same_tender FROM result_lot rl "
+                    "LEFT JOIN notice t ON t.bzp_number = rl.cn_number "
+                    "ORDER BY rl.published_at, rl.bzp_number, rl.part_no) s "
+                    "LEFT JOIN notice c ON c.bzp_number = s.cn_bzp_number "
+                    "LEFT JOIN LATERAL (SELECT array_agg(name ORDER BY idx) AS names, array_agg(CASE WHEN "
+                    "s.price_weight IS NOT NULL THEN weight * 100.0 / NULLIF(total, 0) END ORDER BY idx) AS shares "
+                    "FROM (SELECT idx, name, weight, is_price, sum(weight) OVER () AS total FROM criterion "
+                    "WHERE bzp_number = s.cn_bzp_number AND part_no = s.cn_part_no) x WHERE is_price = 0) k ON true "
+                    "ORDER BY s.published_at, s.bzp_number, s.part_no")  # order: ties in most_common
         cols = [c[0] for c in cur.description]
         for x in cur:
             r = dict(zip(cols, x))
-            yield r | {"criteria": crit.get((r["cn_bzp_number"], r["cn_part_no"]), [])}
+            names, shares = r.pop("names") or [], r.pop("shares") or []
+            yield r | {"criteria": [(criterion_label(n), s) for n, s in zip(names, shares)]}
 
 
-def totals(conn, rows=()):
+def totals(rows=()):
     """The profile-independent counters of `_coverage` and `_legend`, over `rows` and any later `_count`."""
-    t = {"rows": 0, "joined": 0, "check": 0, "src": Counter(), "vat": 0, "same": 0, "c23": 0, "c08": 0,
-         "tender": dict(conn.execute("SELECT bzp_number, tender_id FROM notice WHERE bzp_number IN "  # architecture.md: same tender_id,
-                                     "(SELECT cn_number FROM notice WHERE cn_number IS NOT NULL)"))}  # not string equality
+    t = {"rows": 0, "joined": 0, "check": 0, "src": Counter(), "vat": 0, "same": 0, "c23": 0, "c08": 0}
     for r in rows:
         _count(t, r)
     return t
@@ -102,7 +107,7 @@ def _count(t, r):
     t["src"][r["estimate_src"]] += 1
     if r["cn_bzp_number"]:
         t["joined"] += 1
-        t["check"] += t["tender"].get(r["cn_number"]) == r["tender_id"]  # 2.14 may name the CN's update notice
+        t["check"] += r["cn_same_tender"]  # 2.14 may name the CN's update notice
     if r["outcome"] == "award" and r["winning_pln"] and r["estimate_pln"]:
         t["vat"] += abs(r["winning_pln"] / r["estimate_pln"] - VAT) < 0.005
         t["same"] += abs(r["winning_pln"] / r["estimate_pln"] - 1) < 0.005
@@ -123,15 +128,16 @@ def render(conn, profiles):
 
 
 def _render_chunk(conn, profiles):
-    t = totals(conn)
-    pools = {k: {p: [] for p in prof.POOLS} for k in profiles}
+    t = totals()
+    pools, seen = {k: {p: [] for p in prof.POOLS} for k in profiles}, {}
     for r in _stream(conn):
         _count(t, r)
+        kept = None
         for k, p in profiles.items():
             pool, _ = prof.screen(r, p)  # with the joined CN's description/conditions, as for cards
-            if pool:
-                pools[k][pool].append(r)
-        del r["description"], r["conditions_text"]  # only screening reads them
+            if pool:  # one object per distinct string (buyers, winners, CPVs): a third less per pool row
+                kept = kept or {c: seen.setdefault(r[c], r[c]) if isinstance(r[c], str) else r[c] for c in POOL_COLUMNS}
+                pools[k][pool].append(kept)
     return {k: _render(conn, p, pools[k], t) for k, p in profiles.items()}
 
 
@@ -465,11 +471,14 @@ def _discovery(conn, profile):
     """Profile keywords over the titles of all contract notices → which main CPV4 such tenders use."""
     kws = {k: (p, Counter()) for p in prof.POOLS for k in profile["pools"][p]["keywords"]}
     pool_cpv = [c for p in prof.POOLS for c in profile["pools"][p]["cpv"]]
-    for title, cpv in conn.execute("SELECT title, main_cpv FROM notice WHERE notice_type = 'ContractNotice' "
-                                   "ORDER BY published_at, bzp_number"):
-        for k, (p, cnt) in kws.items():
-            if prof.matches({"title": title}, {"cpv": [], "keywords": [k]}):
-                cnt[(cpv or "?")[:4]] += 1
+    with conn.transaction(), conn.cursor(name="cn_titles") as cur:  # streamed, not 730k titles at once
+        cur.itersize = 2000
+        cur.execute("SELECT title, main_cpv FROM notice WHERE notice_type = 'ContractNotice' "
+                    "ORDER BY published_at, bzp_number")
+        for title, cpv in cur:
+            for k, (p, cnt) in kws.items():
+                if prof.matches({"title": title}, {"cpv": [], "keywords": [k]}):
+                    cnt[(cpv or "?")[:4]] += 1
     md = ["## Odkrywanie CPV", "",
           "Tabela mówi, pod jakimi kodami CPV zamawiający publikują przetargi, których tytuł zawiera słowo z Twojego "
           "profilu; ✱ = kod już jest w Twoich pulach, reszta to kandydaci do dodania (albo do świadomego pominięcia). "

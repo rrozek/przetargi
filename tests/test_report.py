@@ -264,7 +264,7 @@ def test_join_check_is_same_tender_not_string_equality(conn):
     conn.execute("UPDATE notice SET cn_number = 'U1' WHERE bzp_number = 'R1'")  # the CN's update: same tender
     conn.execute("UPDATE notice SET cn_number = 'C0' WHERE bzp_number = 'R2'")  # another tender's CN
     db.refresh(conn)
-    md = "\n".join(report._coverage(conn, report.totals(conn, report.lots(conn))))
+    md = "\n".join(report._coverage(conn, report.totals(report.lots(conn))))
     assert "Kontrola połączenia: w 2 z 3 (67%)" in md
 
 
@@ -275,7 +275,7 @@ def test_wadium_tak_without_pln_amount_counted(conn):
                      "wadium_required, wadium_pln, non_pln) VALUES (%s, 'ContractNotice', %s, 'o', '2026-01-01T00:00:00.0000000Z', 'p', %s, %s, %s)",
                      (f"C{i}", f"t{i}", req, pln, non_pln))
     db.refresh(conn)
-    md = "\n".join(report._coverage(conn, report.totals(conn, report.lots(conn))))
+    md = "\n".join(report._coverage(conn, report.totals(report.lots(conn))))
     assert "Wadium „Tak” bez kwoty w PLN: 1 z 4 ogłoszeń" in md  # the EUR one is counted with foreign currencies
 
 
