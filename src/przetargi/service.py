@@ -12,7 +12,7 @@ from pathlib import Path
 
 import jsonschema
 
-from przetargi import cards, config, db, profile as prof, report
+from przetargi import cards, config, db, docs, profile as prof, report
 
 ONBOARDING = Path(__file__).with_name("web") / "onboarding.md"
 MAX_PROFILE_BYTES = 64_000  # a stored profile document (profile.validate bounds what screening reads)
@@ -123,7 +123,8 @@ def tender_details(c, bzp_number: str):
                      bzp=_basics(n) | {"poza_profilem": why})  # the reason can quote BZP (order type) or the person
     card, _ = cards.build(c.conn, n, pool, p, None, c.now)
     task, tender = cards.prompt(n, p, card, report.comparables(c.conn, n["main_cpv"], n["buyer_id"], c.now,
-                                                               order_type=n["order_type"]))
+                                                               order_type=n["order_type"]),
+                                docs.for_tender(c.conn, n["tender_id"]))
     return Reply("Ocena tej karty: przeczytaj zadanie poniżej i dane w bloku dane_bzp, odpowiedz obiektem JSON "
                  "zgodnym ze schematem i wyślij go przez submit_assessment(card_id, answer); karta musi być w "
                  "zestawie z recommendations.\n\n" + task,
