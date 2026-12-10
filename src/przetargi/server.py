@@ -1,11 +1,15 @@
-"""The MCP server (ADR 0001 § 2): streamable HTTP at /mcp behind Better Auth tokens. Every tool is a `service`
-function registered through `tool()`, which takes the caller only from the verified token, refuses a deleted user,
-bounds the caller's calls in flight and the wait for a worker, runs the function in a bounded worker thread on a
-pooled connection, and puts its BZP-derived part inside `<dane_bzp>` (H1, H2, H4; review 10 H1, M4)."""
+"""The app server (ADR 0001 § 2): the MCP endpoint at /mcp behind Better Auth tokens, the landing page, /privacy and
+the panel behind the Better Auth session. Every tool is a `service` function registered through `tool()`, which takes
+the caller only from the verified token; the panel's routes take it only from the session (`panel_user`). Both run
+the function through `worker()`, which refuses a deleted user, bounds the caller's calls in flight and the wait for a
+worker, and runs it in a bounded worker thread on a pooled connection (H1, H2; review 10 H1, M4). A tool's reply puts
+its BZP-derived part inside `<dane_bzp>` (H4); the panel escapes it as HTML."""
 
 import datetime as dt
 import functools
+import html
 import inspect
+import json
 import urllib.parse
 from collections import Counter
 
@@ -19,7 +23,7 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from starlette.responses import HTMLResponse, JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from przetargi import auth, config, db, service, store, web
@@ -38,6 +42,18 @@ TOOLS = (service.search_tenders, service.tender_details, service.niche_stats, se
 PAGE_HEADERS = {"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
                                            "form-action 'none'; frame-ancestors 'none'",
                 "referrer-policy": "no-referrer", "x-content-type-options": "nosniff"}
+# the panel: its one script from this origin (no inline script), fetch only back to it, never stored by a cache
+PANEL_HEADERS = PAGE_HEADERS | {
+    "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; "
+                               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "cache-control": "no-store",
+    # origin only, never the path, as on the auth pages (their forms need it: under no-referrer a form POST carries
+    # `Origin: null`). The panel's fetch() calls keep their Origin under any policy
+    "referrer-policy": "strict-origin"}
+MAX_BODY = 16 * 1024  # a panel POST: one rating (the auth service's bound)
+FEEDBACK_KEYS = ("card_id", "verdict", "reason", "exclude", "boost")  # what the panel may set; run_id and at are ours
+REFUSED_STATUS = {GONE: 403, BUSY_USER: 429, BUSY: 503, TOO_LONG: 503}  # a panel refusal's status; others 400
+PANEL_CLIENT = "panel"  # Call.client of panel calls (names an agent's estimates only in submit_assessment, not served here)
 INSTRUCTIONS = """Przetargi: polskie przetargi publiczne (BZP) dopasowane do profilu tej osoby; Ty oceniasz karty.
 - Zacznij od get_profile. Bez profilu dostaniesz wywiad: przeprowadź go z osobą i zapisz profil przez update_profile.
 - recommendations daje dzisiejsze karty. Karta „do_oceny” czeka na Twoją ocenę: tender_details(card_id) daje zadanie
@@ -68,6 +84,19 @@ def current_user():
     return token.subject, token.client_id
 
 
+async def panel_user(request, refreshed):
+    """The user of the Better Auth session in this request's cookie, else None: the only source of the panel's caller
+    (H1). Better Auth's cookie is SameSite=Lax, so a cross-site POST arrives without it. A session Better Auth extended
+    on this lookup adds its Set-Cookie values to `refreshed`, for the answer to pass on to the browser."""
+    return await auth.session_user(request.headers.get("cookie"), refreshed)
+
+
+def with_cookies(res, refreshed):
+    for c in refreshed:
+        res.headers.append("set-cookie", c)
+    return res
+
+
 class _Origin:
     """A request with an Origin header other than BASE_URL's or an MCP client's (`https://<host>` for each of
     ALLOWED_CLIENT_HOSTS) is refused (DNS rebinding, cross-site POSTs); most MCP clients send none."""
@@ -96,38 +125,42 @@ def app(pool=None):
 
     def run(fn, user, client, kwargs):
         with pool.connection() as conn:
+            if store.deleted(conn, user):
+                raise store.Deleted(user)
+            return fn(service.Call(conn, store.UserStore(conn, user), client, dt.datetime.now(dt.UTC)), **kwargs)
+
+    async def worker(fn, user, client, kwargs):
+        """`fn` for `user` in a worker thread: at most PER_USER calls of one user in flight, at most SLOT_WAIT seconds
+        waiting for a worker. Every refusal (also a deleted user and a cancelled statement) raises service.Refused."""
+        if inflight[user] >= PER_USER:
+            raise service.Refused(BUSY_USER)
+        inflight[user] += 1
+        try:
             try:
-                if store.deleted(conn, user):
-                    raise store.Deleted(user)
-                return fn(service.Call(conn, store.UserStore(conn, user), client, dt.datetime.now(dt.UTC)), **kwargs)
-            except service.Refused as e:
-                raise ToolError(str(e)) from None
+                with anyio.fail_after(SLOT_WAIT):
+                    await limiter.acquire()
+            except TimeoutError:
+                raise service.Refused(BUSY) from None
+            try:  # a cancelled call still waits for its thread: the slot frees only when the work stops
+                return await anyio.to_thread.run_sync(functools.partial(run, fn, user, client, kwargs))
             except store.Deleted:
-                raise ToolError(GONE) from None
+                raise service.Refused(GONE) from None
             except psycopg.errors.QueryCanceled:  # role `serve`'s statement_timeout
-                raise ToolError(TOO_LONG) from None
+                raise service.Refused(TOO_LONG) from None
+            finally:
+                limiter.release()
+        finally:
+            inflight[user] -= 1
+            if not inflight[user]:
+                del inflight[user]
 
     def tool(fn):
         async def call(**kwargs):
             user, client = current_user()  # on the event loop, before any thread or connection
-            if inflight[user] >= PER_USER:
-                raise ToolError(BUSY_USER)
-            inflight[user] += 1
             try:
-                try:
-                    with anyio.fail_after(SLOT_WAIT):
-                        await limiter.acquire()
-                except TimeoutError:
-                    raise ToolError(BUSY) from None
-                try:  # a cancelled call still waits for its thread: the slot frees only when the work stops
-                    reply = await anyio.to_thread.run_sync(functools.partial(run, fn, user, client, kwargs))
-                finally:
-                    limiter.release()
-            finally:
-                inflight[user] -= 1
-                if not inflight[user]:
-                    del inflight[user]
-            return render(reply)
+                return render(await worker(fn, user, client, kwargs))
+            except service.Refused as e:
+                raise ToolError(str(e)) from None
 
         params = list(inspect.signature(fn).parameters.values())[1:]  # all but the service.Call
         call.__signature__ = inspect.Signature(params, return_annotation=str)
@@ -143,7 +176,64 @@ def app(pool=None):
     async def privacy_page(request):
         return HTMLResponse(privacy, headers=PAGE_HEADERS)
 
-    asgi.router.routes.append(Route("/privacy", privacy_page, methods=["GET"]))
+    landing = web.landing_page(s["MCP_RESOURCE_URL"])
+
+    async def landing_page(request):
+        return HTMLResponse(landing, headers=PAGE_HEADERS)
+
+    async def panel_page(request):
+        user = await panel_user(request, refreshed := [])
+        if user is None:  # the sign-in page takes no return path: its query is the signed OAuth request
+            return with_cookies(RedirectResponse("/sign-in", status_code=303, headers={"cache-control": "no-store"}),
+                                refreshed)
+        try:
+            page = web.panel_page(await worker(service.panel, user, PANEL_CLIENT, {}))
+        except service.Refused as e:
+            return with_cookies(HTMLResponse(f"<!doctype html><meta charset=utf-8><p>{html.escape(str(e))}</p>",
+                                             status_code=REFUSED_STATUS.get(str(e), 400), headers=PAGE_HEADERS),
+                                refreshed)
+        return with_cookies(HTMLResponse(page, headers=PANEL_HEADERS), refreshed)
+
+    async def panel_script(request):  # revalidated, so a deploy never runs an old script against a new panel.html
+        return Response(web.PANEL_JS, media_type="text/javascript",
+                        headers={"x-content-type-options": "nosniff", "cache-control": "no-cache"})
+
+    async def panel_api(request):
+        """POST /panel/api/feedback (one rating, JSON) and /panel/api/recommendations; a foreign Origin never gets here
+        (_Origin)."""
+        user = await panel_user(request, refreshed := [])
+        if user is None:
+            return with_cookies(JSONResponse({"error": "Zaloguj się ponownie."}, status_code=401), refreshed)
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > MAX_BODY:
+                return JSONResponse({"error": "Za duże żądanie."}, status_code=413)
+        if request.url.path == "/panel/api/feedback":
+            try:
+                args = json.loads(body)
+            except ValueError:
+                args = None
+            if not isinstance(args, dict):
+                return JSONResponse({"error": "Oczekiwany obiekt JSON."}, status_code=400)
+            # the types the service's signature assumes; exclude and boost are checked there (check_feedback)
+            if not (isinstance(args.get("card_id"), str) and isinstance(args.get("verdict"), str)
+                    and isinstance(args.get("reason", ""), str)):
+                return JSONResponse({"error": "Niepoprawne pola oceny."}, status_code=400)
+            fn, kwargs = service.record_feedback, {k: args[k] for k in FEEDBACK_KEYS if k in args}
+        else:
+            fn, kwargs = service.recommendations, {}
+        try:
+            reply = await worker(fn, user, PANEL_CLIENT, kwargs)
+        except service.Refused as e:
+            return with_cookies(JSONResponse({"error": str(e)}, status_code=REFUSED_STATUS.get(str(e), 400)), refreshed)
+        return with_cookies(JSONResponse({"text": reply.text}), refreshed)
+
+    asgi.router.routes += [Route("/privacy", privacy_page, methods=["GET"]), Route("/", landing_page, methods=["GET"]),
+                           Route("/panel", panel_page, methods=["GET"]),
+                           Route("/panel/panel.js", panel_script, methods=["GET"]),
+                           Route("/panel/api/feedback", panel_api, methods=["POST"]),
+                           Route("/panel/api/recommendations", panel_api, methods=["POST"])]
     parsed = urllib.parse.urlsplit(s["BASE_URL"])
     return _Origin(asgi, [f"{parsed.scheme}://{parsed.netloc}".lower()]
                    + [urllib.parse.urlunsplit(("https", h, "", "", "")) for h in s["ALLOWED_CLIENT_HOSTS"]])

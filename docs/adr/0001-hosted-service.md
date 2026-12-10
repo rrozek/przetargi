@@ -288,6 +288,28 @@ is checked with `git show` plus its gate.
 12. `Panel and landing`. The review template moves to `src/przetargi/web/` with a `fetch('/panel/api/feedback')`
     adapter. Routes go through `service.*`. `tools/review_page.py` and `tools/pull_feedback.md` are deleted.
     **Gate:** pytest, and claude.ai plus Claude Code connected for real, each tool called once.
+    **As built:** the template is `web/panel.html` with its script split out to `web/panel.js` (CSP `script-src
+    'self'`, no inline script; the data is a JSON block), the Google fonts dropped (no outside resource), and tabs for
+    the read-only profile and the niche report (R9). The panel reads through `service.panel` (latest set, the person's
+    latest rating per card, profile, report: not an MCP tool) and writes through `service.record_feedback` and
+    `service.recommendations` (the „Wygeneruj rekomendacje” button). `server.panel_user` → `auth.session_user`; no
+    session → 303 to `/sign-in` without a return path, because the sign-in page posts its whole query as the signed
+    `oauth_query` and Better Auth refuses an unsigned one (`invalid_signature`); a sign-in or sign-up without an OAuth
+    request goes to `/panel` (the auth form handler's default next step), one with it continues the OAuth flow.
+    The landing page shows `MCP_RESOURCE_URL` (claude.ai custom connector, `claude mcp add --transport http`). Panel
+    POSTs: the one `_Origin` middleware (a foreign Origin → 403) plus Better Auth's `SameSite=Lax` session cookie,
+    bodies ≤ 16 KB. The auth pages and the panel send `Referrer-Policy: strict-origin`, not commit 9's `no-referrer`:
+    under `no-referrer` a browser posts a form with `Origin: null` (Fetch: a non-`cors` request), which Better Auth
+    refuses („Missing or null Origin”), so no browser could sign up, sign in or consent (found by this commit's
+    browser gate; commit 9's flows ran from Node, which sets no Referrer-Policy). `strict-origin` sends the origin
+    alone as the referrer, never the signed query, so the proxy's access log does not keep it. Times show in
+    Europe/Warsaw („czasu polskiego”, UTC in the tooltip). get-session extends a session past its `updateAge` and
+    answers with a new cookie; the panel passes that `Set-Cookie` on (`auth.session_user(cookie, refreshed)`). Panel
+    calls run through the tools' `server.worker` (deleted user refused, `PER_USER` in flight, `SLOT_WAIT`, statement
+    timeout); a refusal answers 403 (deleted), 429 (busy user), 503 (busy server, too long) or 400, and a rating
+    gets `record_feedback`'s chip check (review 10 M2). Gate run here: pytest plus a browser end-to-end through the nginx site config (sign-up with an
+    invite, sign-in, generate, rate, hostile BZP text, a 390 px phone); connecting claude.ai and Claude Code for
+    real is pending (risk 41).
 
 **Cleanup**
 
@@ -542,6 +564,10 @@ the next backup + 30 days).
     process; a second process doubles both. `statement_timeout` bounds SQL, not Python: the CPU of one call is bounded
     by the input bounds (≤ 50 keywords per list, ≤ 100 rule values), not by a clock, and a call whose client gave up
     still finishes its thread. nginx limits by the `Authorization` header, so a user with several tokens gets more.
+
+41. **Commit 12's gate is not met yet**: claude.ai and Claude Code have not connected for real (each tool called once).
+    Unchecked until then: OAuth discovery through the nginx site config from a real claude.ai, and `claude mcp add`
+    OAuth through `/mcp` → Authenticate in Claude Code. Pending the coordinator's run on the sandbox.
 
 ## 11. Owner questions (answered 2026-12-09: all yes; R10 with the background-computation amendment in § 2)
 

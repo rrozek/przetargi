@@ -281,6 +281,22 @@ only schema applier), and in profile `auth` the Better Auth service `auth` and t
   `web.privacy_page()` fills the controller and contact from `PRZETARGI_CONTROLLER` and `PRZETARGI_CONTACT` (escaped)
   and stops without them, so no name enters the repo. The app server renders it once at start (a missing key stops
   `serve`) and sends it with a CSP that allows only its own inline style.
+- **Landing (`/`) and panel (`/panel`)**: the landing page (`web/landing.html`, Polish) says what the service is and
+  how to connect an agent to `MCP_RESOURCE_URL` (claude.ai custom connector, `claude mcp add --transport http`); same
+  CSP as `/privacy`. The panel takes its user only from the Better Auth session (`server.panel_user` →
+  `auth.session_user`, the browser's cookie sent to get-session on the internal listener); without one it redirects to
+  `/sign-in` (which takes no return path: its query is the signed OAuth request; a sign-in without one goes to
+  `/panel`). It shows `service.panel`: the latest stored card set with the person's latest rating per card, the
+  profile read-only, and the niche report. Ratings are `POST /panel/api/feedback` (JSON, ≤ 16 KB, `run_id` and `at`
+  set by the server) → `service.record_feedback`; the button „Wygeneruj rekomendacje” is `POST
+  /panel/api/recommendations` → `service.recommendations`. Cross-site requests: a foreign `Origin` gets 403 (the one
+  `_Origin` middleware), and Better Auth's session cookie is `SameSite=Lax`. The page's script is `/panel/panel.js`
+  under `script-src 'self'` (revalidated: `no-cache`); its data sits in a JSON block with `<` escaped, the report is
+  escaped before its markup, and the script escapes every value it puts into HTML. A session Better Auth extends on a
+  panel request gets its new cookie (get-session's `Set-Cookie`, passed on). Panel calls take the tools' bounded path
+  (`server.worker`: a deleted user is refused, the per-user and worker-wait bounds, the statement timeout); a refusal
+  is 403 (deleted user), 429 (busy user), 503 (busy server, too long) or 400 with the service's message. Times show in Europe/Warsaw. Sign-out is
+  Better Auth's `POST /api/auth/sign-out`; the page leaves only when it succeeded.
 
 ## Known limitations
 

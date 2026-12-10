@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>przetargi: przetargi publiczne dopasowane do Twojej firmy</title>
+<meta name="description" content="Otwarte przetargi z Biuletynu Zamówień Publicznych dopasowane do Twojego profilu i oceniane przez Twojego Claude.">
+<style>
+  :root {
+    --paper: #f6f7f9; --sheet: #fff; --ink: #18202b; --muted: #5a6574; --rule: #dde2ea;
+    --seal: #1d4f8c; --seal-soft: #e8eff8; --code: #0f1722; --code-ink: #e6edf5;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --paper: #10151c; --sheet: #161d26; --ink: #e4e9f0; --muted: #9aa6b5; --rule: #2a3442;
+    --seal: #8ab8f0; --seal-soft: #1a2a3f; --code: #0b1017; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: var(--seal); text-underline-offset: 2px; }
+  a:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 0 20px; }
+  header { border-bottom: 1px solid var(--rule); background: var(--sheet); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; }
+  .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+  .brand span { color: var(--seal); }
+  nav { display: flex; gap: 18px; font-size: 0.95rem; }
+  nav a { text-decoration: none; color: var(--muted); font-weight: 600; }
+  nav a:hover { color: var(--ink); }
+  nav a.cta { color: var(--seal); }
+  .hero { padding: 56px 0 40px; }
+  .badge { display: inline-block; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--seal); background: var(--seal-soft); padding: 4px 10px; border-radius: 999px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 18px 0 16px; text-wrap: balance; }
+  .lead { font-size: 1.12rem; color: var(--muted); margin: 0; max-width: 38rem; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 0 0 18px; }
+  section { padding: 36px 0; border-top: 1px solid var(--rule); }
+  .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+  .points li { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; }
+  .points strong { display: block; margin-bottom: 4px; }
+  .points p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  ol.steps { counter-reset: step; list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  ol.steps > li { counter-increment: step; position: relative; padding-left: 48px; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 32px; height: 32px;
+    border-radius: 50%; background: var(--seal); color: var(--sheet); font-weight: 800; display: grid; place-items: center; }
+  .steps h3 { font-size: 1.05rem; margin: 3px 0 6px; }
+  .steps p { margin: 6px 0; }
+  .label { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 12px; }
+  pre { margin: 6px 0 0; background: var(--code); color: var(--code-ink); border-radius: 8px; padding: 12px 14px;
+    font: 0.88rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; font-variant-ligatures: none; }
+  code { font-family: var(--mono); font-size: 0.9em; }
+  kbd { font: 600 0.9em var(--sans); background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+  blockquote { margin: 8px 0 0; padding: 10px 14px; border-left: 3px solid var(--seal); background: var(--sheet); font-style: italic; }
+  .muted { color: var(--muted); }
+  footer { border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 0.9rem; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
+  footer nav { gap: 16px; }
+  @media (max-width: 30rem) { nav { gap: 12px; font-size: 0.9rem; } .hero { padding-top: 36px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/">przetargi<span>.</span></a>
+  <nav><a href="/panel">Panel</a><a class="cta" href="/sign-in">Zaloguj się</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="badge">Zamknięta beta · tylko z zaproszeniem</span>
+    <h1>Przetargi publiczne dopasowane do Twojej firmy</h1>
+    <p class="lead">Codziennie czytamy ogłoszenia z Biuletynu Zamówień Publicznych (BZP) i wybieramy otwarte przetargi,
+      które pasują do Twojego profilu. Każdą propozycję ocenia Twój własny Claude, a Ty decydujesz, czy warto złożyć
+      ofertę.</p>
+  </div>
+
+  <section>
+    <h2>Co dostajesz</h2>
+    <ul class="points">
+      <li><strong>Karty decyzyjne</strong><p>Do 40 otwartych przetargów naraz: termin, szacunek zamawiającego, ceny
+        zwycięskie w tej niszy, kryteria oceny i warunki udziału.</p></li>
+      <li><strong>Liczby ze źródłem</strong><p>Każda liczba mówi, skąd pochodzi. Szacunki są oznaczone, nigdy udawane
+        jako fakt z ogłoszenia.</p></li>
+      <li><strong>Ocena Twojego agenta</strong><p>Claude czyta ogłoszenie i ocenia dopasowanie, pracochłonność i ryzyka
+        na Twoim koncie, z Twoim profilem firmy.</p></li>
+      <li><strong>Uczy się z ocen</strong><p>Oznaczasz karty jako trafne lub nietrafne; nietrafne nie wracają, a reguły
+        z ocen zawężają kolejne propozycje.</p></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Jak zacząć</h2>
+    <ol class="steps">
+      <li>
+        <h3>Poproś o zaproszenie</h3>
+        <p>Serwis jest w zamkniętej becie. Kod zaproszenia jest przypisany do Twojego adresu e-mail i działa raz.</p>
+      </li>
+      <li>
+        <h3>Podłącz przetargi do Claude</h3>
+        <p class="label">claude.ai lub aplikacja Claude</p>
+        <p><kbd>Ustawienia</kbd> → <kbd>Konektory</kbd> → <kbd>Dodaj własny konektor</kbd>
+          <span class="muted">(Settings → Connectors → Add custom connector)</span>, adres serwera:</p>
+        <pre>$mcp_url</pre>
+        <p class="label">Claude Code</p>
+        <pre>claude mcp add --transport http przetargi $mcp_url</pre>
+        <p>Potem w Claude Code wpisz <kbd>/mcp</kbd>, wybierz <kbd>przetargi</kbd> i <kbd>Authenticate</kbd>: otworzy się
+          strona logowania.</p>
+      </li>
+      <li>
+        <h3>Załóż konto z kodem zaproszenia</h3>
+        <p>Przy pierwszym połączeniu Claude otworzy stronę logowania. Wybierz „Załóż je z kodem zaproszenia”, wpisz kod,
+          e-mail, na który przyszło zaproszenie, i hasło, a potem zgódź się na dostęp Claude do Twojego konta.</p>
+      </li>
+      <li>
+        <h3>Opisz swoją firmę</h3>
+        <p>Napisz do Claude:</p>
+        <blockquote>skonfiguruj mój profil przetargów</blockquote>
+        <p>Claude przeprowadzi krótki wywiad: czym się zajmujesz, jakie zlecenia Cię interesują, czego nigdy nie chcesz
+          widzieć, i zapisze profil.</p>
+      </li>
+      <li>
+        <h3>Przeglądaj i oceniaj karty</h3>
+        <p>Poproś Claude o rekomendacje przetargów albo otwórz <a href="/panel">panel</a>: tam zobaczysz ostatni
+          zestaw kart, swój profil i raport nisz, i ocenisz każdą kartę jednym kliknięciem.</p>
+      </li>
+    </ol>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>Dane: Biuletyn Zamówień Publicznych. Kod serwisu jest otwarty (licencja MIT).</span>
+  <nav><a href="/panel">Panel</a><a href="/sign-in">Logowanie</a><a href="/privacy">Prywatność</a></nav>
+</div></footer>
+</body>
+</html>

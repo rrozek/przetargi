@@ -35,12 +35,15 @@ const BODIES = {
   },
 };
 
-// no script, no framing, no outside resource; the signed query sits in the URL, so it is never sent as a referrer
+// no script, no framing, no outside resource. The signed query sits in the URL, so the referrer is the origin alone
+// ("strict-origin"): never the path or query, which a proxy's access log would keep. Not "no-referrer": under it a
+// browser posts the form with `Origin: null` and Better Auth refuses it ("Missing or null Origin"), so no person could
+// sign in, sign up or consent
 const HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
-  "referrer-policy": "no-referrer",
+  "referrer-policy": "strict-origin",
 };
 
 export async function page(path, oauthQuery, error, status = 200) {

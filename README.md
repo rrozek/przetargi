@@ -88,8 +88,10 @@ already has the data, copying their `data/raw/bzp` is faster.
 
 In a `claude` session in the repo, say:
 
-- **„zrób przebieg”**: fetches new days and rebuilds the index and the report. Cards come back with the MCP server.
-- **„wczytaj oceny”**: pulls your ratings into `data/feedback.jsonl` (`tools/pull_feedback.md`).
+- **„zrób przebieg”**: fetches new days and rebuilds the index and the report. Cards come from the MCP server
+  (`przetargi serve`): your Claude asks for them (`recommendations`) and the panel (`/panel`) shows them.
+- **Ratings**: in the hosted service you rate cards in the panel (`/panel`) or by telling your Claude; locally, one line
+  per rating in `data/feedback.jsonl` (format in `docs/architecture.md`).
 - **„zmień profil”**: changes the profile through the interview's edit mode (it backs up the old one to `private/`).
 
 Without Claude, the CLI does the same:
@@ -141,7 +143,8 @@ secret found by gitleaks, and `tools/export.sh DEST` refuses to make a one-commi
 ## Layout
 
 `src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`), `profile`, `report`, `cards`, `cli`.
-`tools/`: phone review page, feedback import, keyword preview, export. `referencje/`: how to get references that public
+`src/przetargi/web/`: the landing page, the panel and `/privacy` of the hosted service. `tools/`: keyword preview,
+export, privacy scan. `referencje/`: how to get references that public
 buyers accept. `CLAUDE.md` and `.claude/skills/konfiguracja/`: instructions for Claude and the interview.
 
 ## License

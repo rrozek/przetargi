@@ -15,14 +15,17 @@ Run `uv run przetargi check` first.
 
 Prerequisites: Docker with `docker compose up -d db` running (the index; settings in `.env`, from `.env.example`),
 `uv` (https://docs.astral.sh/uv/) and this `claude` CLI logged in (for the interview). The tool calls no LLM: cards are
-judged by the user's own agent through the MCP server of ADR 0001, which is not built yet.
+judged by the user's own agent through the hosted MCP server of ADR 0001 (`przetargi serve`).
 
 ## Daily branches
 
 - **Przebieg** („zrób przebieg”, „pokaż nowe przetargi”): `uv run --env-file .env przetargi fetch`, then `ingest`, then
   `report`; the last line printed is the report's path in `out/<run_id>/`. Summarise `report.md`. No command writes cards
-  any more (`run` and `cards` were removed with `claude -p`); say they come back with the MCP server.
-- **Oceny** („wczytaj oceny”): follow `tools/pull_feedback.md`.
+  any more (`run` and `cards` were removed with `claude -p`): cards come from the MCP server's `recommendations`
+  (`przetargi serve`, the hosted service of ADR 0001), judged by the person's own agent and shown in its panel (`/panel`).
+- **Oceny** („wczytaj oceny”): there is no import any more. In the hosted service the person rates cards in the panel
+  (`/panel`) or through their agent (`record_feedback`); locally, write the lines into `data/feedback.jsonl` yourself
+  (format in `docs/architecture.md`).
 - **Profile change** („nie pokazuj mi X”, „chcę więcej Y”): one-off card verdicts go to `data/feedback.jsonl`;
   lasting changes go to `profile.toml` through the `konfiguracja` skill's edit mode (backup first, then `check`).
 

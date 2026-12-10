@@ -74,7 +74,7 @@ hits is either fixed or kept on purpose.
 When the fetch has finished (or the store was copied): `docker compose up -d db`, then
 `uv run --env-file .env przetargi ingest` and `uv run --env-file .env przetargi report`. The first `ingest` reads
 every page (about 40 minutes for the full 2021– store, once). Summarise `out/<run_id>/report.md`: the niches worth a
-look. Cards are not written by any command now: they come back with the MCP server (ADR 0001), judged by the
-person's own agent; say so.
+look. Cards are not written by any command now: they come from the MCP server (ADR 0001, `przetargi serve`), judged by the
+person's own agent and shown in the panel (`/panel`); say so.
 
 Close with the daily commands: „zrób przebieg” (CLAUDE.md, „Przebieg”), „zmień profil”.

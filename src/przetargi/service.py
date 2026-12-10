@@ -1,6 +1,6 @@
-"""Per-user operations behind the MCP tools (server.py), later also the panel: functions over one connection and one
-`UserStore`, the caller being whoever the store was built for (ADR 0001 § 2, § 2.1). Each returns a `Reply`; the
-server fences only its BZP-derived part. A request the service turns down raises `Refused` with a Polish message for
+"""Per-user operations behind the MCP tools (server.py) and the panel: functions over one connection and one
+`UserStore`, the caller being whoever the store was built for (ADR 0001 § 2, § 2.1). Each tool returns a `Reply`;
+the server fences only its BZP-derived part. A request the service turns down raises `Refused` with a Polish message for
 the agent."""
 
 import dataclasses
@@ -258,6 +258,17 @@ def _off_card(line, card, prev):
                 if not ok:
                     return f"{group}.{kind} = {x!r}"
     return None
+
+
+def panel(c):
+    """What the panel shows (not an MCP tool): the latest served set with the person's latest rating of each of its
+    cards, the profile to read (the agent changes it, ADR 0001 § 2) and the latest niche report."""
+    sets, row, rep = c.store.card_sets(1), c.store.profile(), c.store.report()
+    latest = {line["card_id"]: line for line in c.store.feedback()}  # oldest first: the last line per card wins
+    doc = sets[0][1] if sets else None
+    return {"set": doc, "saved": {x["card_id"]: latest[x["card_id"]] for x in doc["cards"] if x["card_id"] in latest}
+            if doc else {}, "profile": {"version": row[0], "doc": row[1]} if row else None,
+            "report": {"md": rep[1], "profile_version": rep[0]} if rep else None}
 
 
 def record_feedback(c, card_id: str, verdict: str, reason: str = "", exclude: dict | None = None,

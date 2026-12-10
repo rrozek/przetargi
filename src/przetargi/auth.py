@@ -48,15 +48,19 @@ async def verify_token(token):
         return None
 
 
-async def session_user(cookie):
+async def session_user(cookie, refreshed=None):
     """The signed-in user's id for the panel (the browser's Cookie header, passed to Better Auth's get-session), None
-    when signed out. An unreachable auth service raises: the panel answers 5xx and never shows anyone signed out."""
+    when signed out. An unreachable auth service raises: the panel answers 5xx and never shows anyone signed out.
+    get-session extends a session past its `updateAge` and answers with a new cookie; its Set-Cookie values go into
+    `refreshed`, else the browser's cookie would expire before the extended session."""
     if not cookie:
         return None
     url, headers = _internal()
     async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
         res = await client.get(url + "/api/auth/get-session", headers=headers | {"cookie": cookie})
     res.raise_for_status()
+    if refreshed is not None:
+        refreshed += res.headers.get_list("set-cookie")
     body = res.json()  # null when signed out; else {"session": …, "user": {"id": …}} (tests/fixtures/auth)
     return body["user"]["id"] if body else None
 

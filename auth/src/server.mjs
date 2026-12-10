@@ -40,7 +40,9 @@ async function submit(request, path) {
     const why = out.message || out.error_description || out.error || String(res.status);
     return page(path, form.oauth_query, why, res.status === 429 ? 429 : 400);
   }
-  const next = new Headers({ location: out.url || "/" });
+  // Better Auth names the next step of an OAuth flow (authorize, consent, the client's redirect); a person who signed
+  // in or up on their own (no oauth_query) goes to the panel
+  const next = new Headers({ location: out.url || "/panel" });
   for (const c of res.headers.getSetCookie()) next.append("set-cookie", c);
   return new Response(null, { status: 303, headers: next });
 }

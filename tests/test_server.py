@@ -173,6 +173,91 @@ def test_privacy_page_escapes_settings_and_allows_only_its_own_style(client, dsn
         server.app(object())
 
 
+@pytest.fixture
+def sessions(monkeypatch):
+    """Better Auth's get-session as a table: the cookie `s=<user>` is that user's session, any other is signed out.
+    Every lookup extends the session, as get-session does past its updateAge, with a new cookie."""
+    async def session_user(cookie, refreshed):
+        if not (cookie and cookie.startswith("s=")):
+            return None
+        refreshed.append(f"{cookie}; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax")
+        return cookie.removeprefix("s=")
+    monkeypatch.setattr(auth, "session_user", session_user)
+
+
+def panel(client, user, path="/panel", body=None, **headers):
+    headers |= {"cookie": f"s={user}"} if user else {}
+    if body is None:
+        return client.get(path, headers=headers, follow_redirects=False)
+    return client.post(path, json=body, headers=headers)
+
+
+def test_landing_shows_this_deployments_mcp_url(client):
+    """The landing page names a hard-coded host instead of BASE_URL's MCP endpoint, or loses its strict CSP."""
+    res = client.get("/")
+    assert res.status_code == 200 and res.headers["content-security-policy"].startswith("default-src 'none';")
+    assert f"claude mcp add --transport http przetargi {BASE}/mcp" in res.text and res.text.count(f"{BASE}/mcp") == 2
+
+
+def test_panel_needs_a_session_and_shows_only_its_users_data(client, dsn, sessions):
+    """H1 on the panel: without a session it serves data, or one user's panel shows, rates or generates another's."""
+    assert panel(client, None).status_code == 303 and panel(client, None).headers["location"] == "/sign-in"
+    assert panel(client, None, "/panel/api/recommendations", {}).status_code == 401
+    other = EXAMPLE | {"company": EXAMPLE["company"] | {"executor": "firma B"}}
+    call(client, "update_profile", "user-b", profile=other)
+    b_cards = cards_of(client, "user-b")
+    call(client, "update_profile", "user-a", profile=EXAMPLE)
+    assert panel(client, "user-a", "/panel/api/recommendations", {}).status_code == 200
+    target = next(iter(b_cards))
+    res = panel(client, "user-a", "/panel/api/feedback", {"card_id": f"bzp:{target}", "verdict": "bad",
+                                                          "reason": "nie", "run_id": "1999-01-01", "user_id": "user-b"})
+    assert res.status_code == 200, res.text
+    assert owner_rows(dsn, "SELECT user_id, line->>'run_id' FROM app.feedback") == [
+        ("user-a", dt.datetime.now(dt.UTC).strftime("%Y-%m-%d"))]
+    assert panel(client, "user-a", "/panel/api/feedback", {"card_id": f"bzp:{target}", "verdict": "bad",
+                                                           "reason": 7}).status_code == 400
+    res = panel(client, "user-a")
+    assert res.headers["referrer-policy"] == "strict-origin"
+    assert res.headers["set-cookie"].startswith("s=user-a; Max-Age=")  # the extended session reaches the browser
+    page_a, page_b = res.text, panel(client, "user-b").text
+    assert "firma B" in page_b and "firma B" not in page_a
+    assert '"verdict": "bad"' in page_a and '"verdict"' not in page_b
+    assert cards_of(client, "user-b") == b_cards
+
+
+def test_panel_post_from_a_foreign_origin_refused(client, dsn, sessions):
+    """CSRF: a page on another origin posts a rating with the person's session."""
+    call(client, "update_profile", "user-a", profile=EXAMPLE)
+    b = next(iter(cards_of(client, "user-a")))
+    line = {"card_id": f"bzp:{b}", "verdict": "bad"}
+    assert panel(client, "user-a", "/panel/api/feedback", line, origin="https://evil.example.test").status_code == 403
+    assert owner_rows(dsn, "SELECT count(*) FROM app.feedback") == [(0,)]
+    assert panel(client, "user-a", "/panel/api/feedback", line, origin=BASE).status_code == 200
+    assert owner_rows(dsn, "SELECT count(*) FROM app.feedback") == [(1,)]
+
+
+HOSTILE = "</script><img src=x onerror=alert(1)>**x**"
+
+
+def test_panel_escapes_hostile_bzp_text(client, dsn, sessions):
+    """XSS: a BZP title, buyer, condition, chip or report line with markup ends the data block or becomes HTML."""
+    call(client, "update_profile", "user-a", profile=EXAMPLE)
+    cards_of(client, "user-a")
+    with psycopg.connect(dsn) as c:
+        s = store.UserStore(c, "user-a")
+        run_id, doc, reasons = s.card_sets(1)[0]
+        card = doc["cards"][0]
+        card |= {"title": HOSTILE, "buyer": card["buyer"] | {"name": HOSTILE},
+                 "conditions": {"status": "stated", "text": HOSTILE}, "chips": card["chips"] | {"keyword": [HOSTILE]}}
+        s.save_card_set(run_id, doc, reasons)
+        s.save_report(1, f"# Raport {HOSTILE}\n\n| nisza | zamawiajÄ…cy |\n|---|---|\n| 7200 | {HOSTILE} |\n\n- {HOSTILE}")
+    page = panel(client, "user-a").text
+    assert "<img" not in page and "</script><" not in page
+    data = page.split('<script type="application/json" id="data">')[1].split("</script>")[0]
+    assert json.loads(data)["set"]["cards"][0]["title"] == HOSTILE  # the browser reads back the text as it is
+    assert page.count("&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;<strong>x</strong>") == 3  # h1, cell, item
+
+
 def test_reports_skip_a_user_deleted_during_the_run(client, dsn, monkeypatch):
     """`przetargi reports`: a `delete-user` while the reports render made the deleted user's save raise store.Deleted,
     which aborted the loop, so every later user lost that day's report."""
@@ -192,6 +277,13 @@ def test_reports_skip_a_user_deleted_during_the_run(client, dsn, monkeypatch):
     monkeypatch.setenv("PRZETARGI_DSN", dsn)
     cli.main(["reports"])
     assert owner_rows(dsn, "SELECT user_id FROM app.report") == [("user-b",)]
+
+
+def test_md_to_html_escapes_before_markup_and_survives_a_separator_table():
+    """The report's markdown: text becomes HTML, or a table of separator lines only fails the whole panel."""
+    from przetargi import web
+    assert web.md_to_html("**<b>** `<i>`") == "<p><strong>&lt;b&gt;</strong> <code>&lt;i&gt;</code></p>"
+    assert web.md_to_html("|---|---|\ntekst") == "<p>tekst</p>"
 
 
 def test_two_users_never_see_each_other(client, dsn):
@@ -411,7 +503,7 @@ BOUNDS = {  # review 10 H1, L5: (tool, arguments, app table that stays empty) â€
     "query": ("search_tenders", lambda _: {"query": LONG}, None),
     "bzp number": ("tender_details", lambda _: {"bzp_number": "x" * 101}, None),
     "reason": ("record_feedback", lambda c: {"card_id": c, "verdict": "bad", "reason": LONG}, "feedback"),
-    "empty chip": ("record_feedback", lambda c: {"card_id": c, "verdict": "bad", "exclude": {"cpv": [""]}},
+    "empty chip": ("record_feedback", lambda c: {"card_id": c, "verdict": "bad", "exclude": {"buyer_id": ["inny-zamawiajacy"]}},
                    "feedback"),
     "chips count": ("record_feedback", lambda c: {"card_id": c, "verdict": "bad", "boost": {
         "keyword": ["k"] * 21}}, "feedback"),
@@ -552,3 +644,42 @@ def test_slow_statement_and_busy_server_fail_fast(client, dsn, monkeypatch):
     for t in threads:
         t.join(10)
     assert len(results) == 4 and not any(err for _, err in results)
+
+
+def test_panel_has_the_tools_protections(client, dsn, sessions, monkeypatch):
+    """Review 10 on the panel: its rating takes a chip of another card, a busy user or a deleted one still gets through."""
+    card_id = card_id_of(client)
+    bad = {"card_id": card_id, "verdict": "bad", "exclude": {"buyer_id": ["inny-zamawiajacy"]}}
+    res = panel(client, "user-a", "/panel/api/feedback", bad)
+    assert res.status_code == 400 and "nie pochodzi z tej karty" in res.json()["error"]
+    assert owner_rows(dsn, "SELECT count(*) FROM app.feedback") == [(0,)]
+
+    entered, release, open_cns = threading.Semaphore(0), threading.Event(), cards.open_cns
+
+    def held(conn, now, tender_id=None):
+        entered.release()
+        release.wait(10)
+        return []
+
+    monkeypatch.setattr(cards, "open_cns", held)
+    threads = [threading.Thread(target=call, args=(client, "search_tenders")) for _ in range(server.PER_USER)]
+    for t in threads:
+        t.start()
+    for _ in threads:
+        assert entered.acquire(timeout=5)
+    res = panel(client, "user-a", "/panel/api/recommendations", {})
+    assert res.status_code == 429 and res.json()["error"] == server.BUSY_USER
+    assert panel(client, "user-a").status_code == 429
+    release.set()
+    for t in threads:
+        t.join(10)
+    monkeypatch.setattr(cards, "open_cns", open_cns)
+
+    with db.connect(dsn) as conn:
+        assert store.UserStore(conn, "user-a").delete() > 0
+    page = panel(client, "user-a")
+    assert page.status_code == 403 and server.GONE in page.text
+    res = panel(client, "user-a", "/panel/api/feedback", {"card_id": card_id, "verdict": "good"})
+    assert res.status_code == 403 and res.json()["error"] == server.GONE
+    assert panel(client, "user-a", "/panel/api/recommendations", {}).status_code == 403
+    assert owner_rows(dsn, "SELECT (SELECT count(*) FROM app.feedback) + (SELECT count(*) FROM app.card_set)") == [(0,)]
