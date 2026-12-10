@@ -25,3 +25,15 @@ DO $$ BEGIN
     GRANT SELECT, UPDATE (used_at) ON app.invite TO auth;
   END IF;
 END $$;
+-- Role `serve` (deploy/init.sql), the app server's: read-write on `app`, read-only on the index, nothing on `auth`.
+-- Re-given on every apply, so a table added above is covered. The index grant goes to the schema being applied
+-- (search_path: bzp, or bzp_next in a rebuild), so the rebuilt index carries it through the swap (ADR 0001, risk 21)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT USAGE ON SCHEMA app TO serve;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA app TO serve;
+    GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO serve', current_schema());
+    EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO serve', current_schema());
+  END IF;
+END $$;

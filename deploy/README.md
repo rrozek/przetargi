@@ -1,7 +1,8 @@
 # Stos compose (hostowany indeks, ADR 0001)
 
-Jeden `compose.yaml` to i produkcja na VPS, i stos deweloperski: `docker compose up -d` startuje `db` i jednorazowy
-`ingest`; `docker compose run --rm job przetargi …` wykonuje kroki dzienne.
+Jeden `compose.yaml` to i produkcja na VPS, i stos deweloperski: `docker compose up -d` startuje `db`, jednorazowy
+`dbinit` (rola i schemat `auth`) i jednorazowy `ingest`; `docker compose run --rm job przetargi …` wykonuje kroki
+dzienne.
 
 ## Wymagania na hoście (raz)
 
@@ -12,6 +13,10 @@ Jeden `compose.yaml` to i produkcja na VPS, i stos deweloperski: `docker compose
    `systemctl edit` na obu usługach).
 4. `.env` w checkoucie (z `.env.example`): hasło bazy (bez znaków specjalnych URL, trafia do DSN), `PRZETARGI_S3`,
    `PRZETARGI_UID`/`PRZETARGI_GID` = `id -u`/`id -g` użytkownika `przetargi`.
+   Do tego klucze usługi kont (sekcja „auth” w `.env.example`): `docker compose` wymaga ich przy każdym poleceniu,
+   także gdy `auth` nie działa. `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `SERVE_DB_PASSWORD`, `BETTER_AUTH_SECRET` i
+   `AUTH_INTERNAL_TOKEN` losowe (`openssl rand -hex 32`): wartość z `change-me` albo za krótka (hasła < 16, sekrety
+   < 32 znaków) zatrzymuje `dbinit` i usługę `auth`.
 5. **Nie instaluj** starych `deploy/przetargi.service` i `przetargi.timer` (niżej, deploy jednoosobowy) obok nowych
    unitów: mają tę samą godzinę 06:30 i uruchamiają `przetargi run`, którego już nie ma. Odchodzą w commicie 13.
 
@@ -48,6 +53,64 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer
 - Ponowne uruchomienie stosu: `docker compose stop && docker compose up -d`. `docker compose restart` nie czeka,
   aż `db` będzie gotowa (pomija `depends_on`), więc `ingest` może wystartować przed bazą.
 - Logi: `journalctl -u przetargi-compose.service -u przetargi-daily.service`, `docker compose logs ingest`.
+
+## Role `auth` i `serve` na istniejącym wolumenie (`dbinit`)
+
+Skrypty z `/docker-entrypoint-initdb.d` Postgres uruchamia tylko na pustym katalogu danych, a wolumeny dev i produkcji
+już istnieją. Dlatego role `auth` (usługa kont) i `serve` (serwer aplikacji) oraz schemat `auth` tworzy jednorazowa
+usługa `dbinit` (`psql -f deploy/init.sql`) przy **każdym** `docker compose up`: istniejącej roli nie tworzy drugi raz,
+hasła ustawia na `AUTH_DB_PASSWORD` i `SERVE_DB_PASSWORD` z `.env` (zmiana hasła = zmiana w `.env` i
+`docker compose up -d`). `ingest` i `auth` startują dopiero po jej sukcesie, więc `app.sql` zawsze widzi role i nadaje
+im dostęp: `auth` do `app.invite`, `serve` do odczytu indeksu i zapisu w `app` (nic w `auth`). Serwer aplikacji łączy
+się jako `serve` (DSN `x-serve-dsn` w `compose.yaml`), nigdy jako właściciel, który jest superużytkownikiem. Błąd
+`dbinit` (też hasło-zaślepka) zatrzymuje `compose up` (i `przetargi-compose.service`): `docker compose logs dbinit`.
+Na świeżym wolumenie rejestracja działa dopiero po pierwszym `ingest` (wcześniej nie ma `app.invite`).
+
+## Usługa kont (`auth`, Better Auth)
+
+Na razie poza domyślnym startem: `docker compose --profile auth up -d auth` (buduje `auth/`, czeka na `dbinit`).
+Port `PRZETARGI_AUTH_PORT` (127.0.0.1) to strona publiczna: logowanie, rejestracja z kodem, OAuth dla klientów MCP.
+Wewnętrzne wejście aplikacji (port 3001 kontenera: JWKS, sesja panelu, usuwanie kont) nie jest wystawione na hoście,
+osiąga je tylko sieć compose, i każde żądanie musi nieść `AUTH_INTERNAL_TOKEN` (inaczej 401). **Nigdy** nie kieruj na
+nie proxy i nie podłączaj kontenera proxy do sieci compose (ADR 0001, ryzyko 23). Klienci MCP: tylko dokumenty CIMD z
+hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`).
+
+### Proxy (nginx na hoście) przed stroną publiczną
+
+Limit prób logowania (3 na 10 s) liczy się per adres klienta z nagłówka `X-Real-IP`, który proxy musi **nadpisać**
+(ADR 0001, ryzyko 29). Bez niego wszyscy dzielą jeden licznik i jeden atakujący blokuje logowanie wszystkim; gdyby
+proxy przepuszczało nagłówek od klienta, atakujący wybierałby sobie licznik. Dla każdej ścieżki usługi kont
+(`/api/auth/`, `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration`, `/sign-in`, `/sign-up`,
+`/consent`):
+
+```nginx
+location /api/auth/ {
+    proxy_pass http://127.0.0.1:<PRZETARGI_AUTH_PORT>;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;          # nadpisuje wartość od klienta: klucz limitu
+    proxy_set_header X-Forwarded-For $remote_addr;    # nadpisuje, nie dopisuje ($proxy_add_x_forwarded_for)
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 16k;                          # usługa i tak odrzuca większe (413)
+}
+```
+
+Gdy przed nginx stoi jeszcze jedno proxy lub CDN, `$remote_addr` to jego adres: wtedy `set_real_ip_from <jego
+zakres>; real_ip_header X-Forwarded-For;` w nginx, nigdy przepuszczanie nagłówka klienta. `proxy_pass` z
+`<PRZETARGI_AUTH_PORT>` wpisanym na stałe, nie ze zmiennej.
+
+Testy usługi (`-m auth`) na osobnym projekcie compose, żeby nie dotykać wolumenu `przetargi_pgdata`;
+`compose.test.yaml` wystawia wewnętrzne wejście na `PRZETARGI_AUTH_INTERNAL_PORT`, tylko na potrzeby testów:
+
+```sh
+export COMPOSE_PROJECT_NAME=przetargi-authtest PRZETARGI_DB_PORT=55433 PRZETARGI_AUTH_PORT=53001 \
+  PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp
+docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d --build --wait auth   # z nim db i dbinit
+PRZETARGI_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/przetargi uv run python \
+  -c 'from przetargi import db; db.apply_schema(db.connect())'      # app.invite bez pełnego ingestu
+PRZETARGI_TEST_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/postgres PRZETARGI_TEST_AUTH_URL=$BASE_URL \
+  AUTH_INTERNAL_URL=http://127.0.0.1:53002 uv run pytest -m auth      # reszta ustawień z .env
+docker compose -f compose.yaml -f compose.test.yaml --profile auth down -v
+```
 
 Poniżej stary deploy jednoosobowy (do usunięcia w commicie 13). Już nie działa: jego `przetargi.service` uruchamia
 `przetargi run`, a polecenia `run` i `cards` usunął commit 7 (karty bez `claude -p`).

@@ -44,8 +44,9 @@ Owner decisions that bind this ADR:
 ## 2. Decision
 
 One Python package (`src/przetargi`) and **one Postgres** with three schemas: `bzp` (the shared index, derived and
-rebuildable from the raw pages on the volume and in S3), `app` (per-user data) and `auth` (Better Auth). Each schema
-has an owner role, and the app role has no grant on `auth`. Better Auth runs as a Node container and meets Python at
+rebuildable from the raw pages on the volume and in S3), `app` (per-user data) and `auth` (Better Auth). The owner
+role (ingest and the daily jobs) owns `bzp` and `app`, role `auth` owns `auth`, and the app server connects as role
+`serve`: SELECT on the index, read-write on `app`, nothing on `auth` (no role but the owner is a superuser). Better Auth runs as a Node container and meets Python at
 one point: an EdDSA JWT checked against its JWKS. One docker compose is both production on the owner's VPS and the
 owner's dev stack.
 
@@ -107,7 +108,7 @@ the fallback if spike S1 (commit 9) fails.
 | S5 report RAM | `report.lots` returns a list. `write` passes `rows` to `_coverage` and `_legend` | `przetargi reports` streams `result_lot` once per batch (server-side cursor), screens each row against every user's profile, keeps only pool members, and accumulates the profile-independent coverage/legend counters once. [estimate] until the commit-10 gate measures time and peak RSS through the real function |
 | S6 untested decisions | — | Added to the tests: validity key (T19), served-set membership (T20), server-set `at`/`run_id` (T21), invite hook against the real auth container (T22), `delete-user` (T23), failed rebuild (T24). The `concurrently=False` flag is dropped; refresh branches on `pg_matviews.ispopulated`, and the concurrent path runs in T18 |
 | S7 regex/limits DoS | `validate` only compiles `exclude.phrases`. `screen` runs `re.finditer`. `max_cards` and `share` are unbounded | `validate`: `max_cards` 1–40 (the product's "up to 40 cards"), `share` 0–1 with the pools' shares summing to ≤ 1, ≤ 30 phrases of ≤ 200 chars, no quantified group (`(…)*`, `(…)+`, `(…){n}`), and no verbose flag (`(?x)`, `(?x:…)`: it hides a quantified group behind whitespace or a comment). No example phrase has one. Test `test_profile::validate_bounds_limits_and_rejects_quantified_groups`. Residual risk 6 |
-| S8 boot + grant | Postgres runs `init.sql` only on an empty data dir | `deploy/przetargi-compose.service` (systemd, after docker) runs `docker compose up -d` at boot. Long-running services use `restart: unless-stopped`, the one-shot `ingest` uses `restart: "no"`. `init.sql` only creates roles. `GRANT … ON app.invite TO auth` lives in `schema.sql` |
+| S8 boot + grant | Postgres runs `init.sql` only on an empty data dir | `deploy/przetargi-compose.service` (systemd, after docker) runs `docker compose up -d` at boot. Long-running services use `restart: unless-stopped`, the one-shot `ingest` uses `restart: "no"`. `init.sql` only creates the role and schema `auth`, idempotently, run by the one-shot `dbinit` on every `compose up` before `ingest` (commit 9: existing volumes never run initdb scripts). `GRANT … ON app.invite TO auth` lives in `app.sql` (schema `app`, applied by `apply_schema` after `schema.sql` under the same lock and not part of the index fingerprint: `app` is never rebuilt, so `app.sql` changes are forward-only and idempotent, appended `… IF NOT EXISTS` statements, never edits; review commits 7–8, M1). Moving the `app` block out restores `schema.sql` to its commit-7 bytes, so an index built at commits 8–9 (the dev volume) rebuilds once on its next `ingest` |
 | S9 S3 sync inside the container | — | `deploy/daily.sh` on the host, in this order: `compose run --rm job przetargi fetch` → host `sync_raw.sh up` → `compose run --rm job przetargi ingest` → `compose run --rm job przetargi reports` |
 | S10 `.env` and JWTs | `privacy_scan.PRIVATE = ("profile.toml", "private", "data", "out")`. `.gitignore` lacks `.env` | Commit 3 adds `.env` to `PRIVATE` and `.gitignore`, with a hook test. S1 fixtures store only decoded header/claims with a placeholder host, never raw tokens |
 | S11 Origin | — | An absent `Origin` is allowed. A present one must be the origin of `BASE_URL`, otherwise 403. Test 12 replays the headers captured from claude.ai and Claude Code in S1 |
@@ -142,7 +143,12 @@ Each invariant has one enforcement point and one test that fails when it is viol
 | H11 | Winners never shown (**rejected**, owner decision 2026-12-09) | — | — | — |
 | Lock | One writer of `bzp` at a time | `db.exclusive` (`pg_advisory_lock`) | Postgres session lock, released on disconnect | T18 |
 | Origin | `/mcp` and panel POSTs reject a foreign `Origin` | one ASGI middleware | — | T12 |
-| Invite | Sign-up only with an unused code bound to its email | Better Auth `databaseHooks.user.create.before` | `app.invite` marked used [assumption: in the sign-up transaction, checked in S1] | T22 |
+| Internal | Only the app reaches the auth service's internal listener (JWKS, get-session, account deletion) | `handleInternal` (`auth/src/server.mjs`): constant-time compare of `AUTH_INTERNAL_TOKEN` before anything else; no host port in `compose.yaml` | `.env` | T25 |
+| Throttle | Sign-in and sign-up attempts are limited per client address (3 per 10 s) | Better Auth's rate limiter, `rateLimit.enabled` + `ipAddressHeaders: ["x-real-ip"]` (`auth/src/auth.mjs`); the proxy overwrites `X-Real-IP` | in-memory, one auth process | T26 |
+| Clients | Only CIMD clients from `ALLOWED_CLIENT_HOSTS` exist, and consent shows only signed values | `isMetadataDocumentUrlAllowed` and `clientPrivileges: () => false` (`auth.mjs`); `verifyOAuthQueryParams` in `pages.mjs` | `.env` | T27, T28 |
+| Roles | The app server reads the index, writes `app`, and reads nothing of `auth`; `auth` reads only `app.invite` | role grants: `deploy/init.sql` (roles, no superuser), `app.sql` (grants, re-given on every apply into the applied schema) | Postgres catalog | T29 |
+| Secrets | No placeholder or short secret or password reaches a running service | `auth/src/config.mjs` (exit 2), `deploy/init.sql` (dbinit fails, `compose up` stops) | `.env` | gate log (`fix-c9-auth.log`) |
+| Invite | Sign-up only with an unused code bound to its email | Better Auth `databaseHooks.user.create.before` (`auth/src/invite.mjs`) | `app.invite`; check and mark are one `UPDATE … WHERE code_hash and email match AND used_at IS NULL` (both sides trimmed and lower-cased: `store.invite` and the hook), on the hook's own connection, **not** in the sign-up transaction (the spike's choice: the hook queries its own pool connection; risk 24) | T22 |
 
 H1–H7, H9 and H10 were approved under owner decision 2026-12-09 (judge Q4 + "all approved").
 
@@ -203,10 +209,26 @@ is checked with `git show` plus its gate.
    `profile.fold_feedback(profile, rows)` (`load` still reads the file into rows until commit 13), public
    `check_feedback`, and the `validate` bounds with their test (S7). **Gate:** pytest.
 9. `Better Auth service and JWT verifier`. Adds `auth/` (Node), `auth.py` (`verify_token`, `session_user`,
-   `delete_user` over `httpx`), `config.py`, `init.sql` (roles only), and the grant in `schema.sql`. R1 and its
+   `delete_user` over `httpx`), `config.py`, `init.sql` (roles only), and the grant in `app.sql`. R1 and its
    self-test are deleted. S1 captures (decoded claims, placeholder host) go to `tests/fixtures/auth/`. T22 is added.
    **Gate:** S1 passes: AS metadata advertises CIMD and `none`, the token carries `typ: at+jwt`, `azp` and `sub`, and
    the `get-session` shape is captured. If S1 fails, stop and ask the owner (fallback: a static bearer key).
+   **As built:** S1 passed (spike `66afd0e`, claude.ai and Claude Code CIMD documents). `init.sql` also creates schema
+   `auth` and the role's `search_path`, and runs through the compose one-shot `dbinit` (psql) on every `compose up`, since
+   the dev and production volumes exist already; `ingest` and `auth` wait for it. The auth service has a second,
+   internal listener (JWKS, `get-session`, `DELETE /internal/users/<id>` for `delete_user`) that the proxy never
+   forwards (risk 23). `config.py` reads `BASE_URL`, `MCP_RESOURCE_URL`, `AUTH_INTERNAL_URL` and derives the issuer
+   (risk 27). New `.env` keys: those three, `AUTH_DB_PASSWORD`, `BETTER_AUTH_SECRET`, `PRZETARGI_AUTH_PORT`,
+   `PRZETARGI_AUTH_INTERNAL_PORT`, `PRZETARGI_TEST_AUTH_URL`. T22 and the `session_user`/`delete_user` wiring run with
+   `-m auth` against the compose service (deselected by default).
+   **Security round (review of commit 9):** the internal listener requires `AUTH_INTERNAL_TOKEN` and is no longer
+   published on the host (`compose.test.yaml` publishes it for `-m auth` only); the image runs with
+   `NODE_ENV=production` and an explicit rate limit keyed on the proxy's `X-Real-IP` (`deploy/README.md` has the proxy
+   lines); `clientPrivileges` refuses every managed-client endpoint; CIMD fetches only `ALLOWED_CLIENT_HOSTS`; the
+   consent page renders only a query Better Auth signed and shows the redirect host; placeholder or short secrets and
+   passwords stop the start (`auth/src/config.mjs`, `init.sql`); `init.sql` also creates role `serve`, and `app.sql`
+   grants it (§ 2). HTML pages carry CSP/nosniff/no-referrer, bodies above 16 KB are refused. New `.env` keys:
+   `AUTH_INTERNAL_TOKEN`, `ALLOWED_CLIENT_HOSTS`, `SERVE_DB_PASSWORD`. Tests T25–T29.
 10. `MCP tools over the index and the user store`. Adds `service.py`, `server.py` (pool, worker threads, Origin,
     `tool()` wrapper), `cards.order`, and `cli reports`/`invite`/`delete-user`/`serve`. T12–T16 and T19–T23 are added.
     **Gate:** p95 of `service.recommendations` on the dev volume, worst-case profiles, 5 concurrent users. Within the
@@ -277,6 +299,19 @@ HTTP surface (`tests/test_server.py`, real Postgres, a test Ed25519 JWKS, an ASG
 - T22 `signup_requires_unused_code_bound_to_email` (against the compose `auth` service). Catches: email squatting
   and code reuse.
 - T23 `delete_user_leaves_no_app_rows` (walks every table of schema `app`). Catches: a new table the delete forgets.
+- T25 `session_user_and_delete_user_through_the_internal_listener` (`-m auth`): without the token, or with a wrong
+  one, the internal listener answers 401 to a delete and to get-session. Catches: the token check dropped.
+- T26 `sign_in_is_rate_limited_per_client_address` (`-m auth`): the 4th failed sign-in through the form within 10 s
+  from one `X-Real-IP` gets 429, another address is still served. Catches: the limiter off (no `NODE_ENV`, or
+  `enabled` dropped), the form not forwarding `X-Real-IP`, the header not configured (one shared bucket).
+- T27 `signed_in_user_cannot_create_oauth_client` (`-m auth`). Catches: `clientPrivileges` dropped (any user registers
+  a client with arbitrary redirect URIs).
+- T28 `only_allowlisted_cimd_clients_and_signed_consent_queries` (`-m auth`): a look-alike `client_id` host is refused
+  before any fetch; a consent URL with an unsigned parameter shows no client and no form; the page sends
+  `frame-ancestors 'none'`. Catches: the allowlist or the signature check dropped.
+- T29 `roles_serve_and_auth_reach_only_their_schemas` (`-m auth`): `serve` reads `bzp` (and `result_lot`) after a
+  rebuild swap, writes `app`, cannot write `bzp` or read `auth.*`; `auth` reads neither `bzp` nor `app` data. Catches:
+  the index grant given to `bzp` by name (lost at the swap), a grant on `auth`, a widened `auth` grant.
 
 Deleted: `test_llm.py`, R1/R4/R5 with their self-tests, `test_run_offline.py`, the keep-set tests,
 `test_cards::cards_md_*`, `test_profile::missing_profile_names_the_interview`/`toml_syntax_error_…`/`keeps_…`, and the
@@ -330,15 +365,18 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 3. **On-demand cards**: one set costs 0.68 s (example) to 4.16 s (CPV 45 Works) warm median, up to 4.54 s cold, on the
    dev machine (commit-4 gate, § 2): the CPV 45 worst case already exceeds the 3 s of R10. The commit-10 gate decides synchronous vs the
    background computation with a „pending” answer. The rest of the time is the 40 × `report.comparables`, not `select`.
-4. **Better Auth assumptions**: `cimd()` advertises `none`; tokens carry `typ`/`azp`/`sub`; clients send `resource`;
-   `search_path=auth` is honoured for a dedicated role; the invite hook runs inside the sign-up transaction; the
-   `get-session` shape. All are checked in S1.
+4. **Better Auth assumptions** (checked in S1, commit 9): `cimd()` advertises `none`; tokens carry `typ: at+jwt`,
+   `azp` and `sub`; `search_path=auth` is honoured for the dedicated role; the `get-session` shape is captured in
+   `tests/fixtures/auth/`. Two differ from the plan: the invite hook runs outside the sign-up transaction (risk 24), and
+   `aud` is a list (our resource plus the userinfo URL) when the scope has `openid`, so `verify_token` accepts a list
+   that contains our resource. A client that sends no `resource` gets an opaque token, which `verify_token` refuses
+   (fail closed; both S1 clients send it).
 5. **Prompt injection into a tool-using agent**: fencing reduces it, never removes it. Blast radius = the caller's own
    rows.
 6. **User regex**: the structural bound stops catastrophic backtracking but not polynomial patterns (`\w*\w*\w*x`).
    Revisit on the first stall: switch to `regex` with a timeout.
-7. **Isolation without RLS**: one role owns `bzp` and `app`, so H3 "domain reads only `bzp`" is a convention that only
-   T13 guards (critique N5). Revisit when a second module writes `app.*` or registration opens: RLS or a read-only
+7. **Isolation without RLS**: role `serve` reads every user's `app` rows, so H3 "domain reads only `bzp`" is a
+   convention that only T13 guards (critique N5); `serve` can no longer write the index or read `auth` (T29). Revisit when a second module writes `app.*` or registration opens: RLS or a read-only
    role for domain queries.
 8. **RODO**: winner erasure against raw pages in S3 needs a suppression list (a ticket on the first request). No email
    channel exists (password reset and breach notices are manual). The legal texts are the owner's.
@@ -359,7 +397,8 @@ company-search tool), index retention = as long as BZP publishes it, user data u
     [estimate].
 15. **`numeric(15,2)` overflow** on a typo ≥ 10¹³ stops the ingest at its page (every later page waits). Revisit on
     the first one.
-16. **No DCR**: only CIMD clients connect.
+16. **No DCR**: only CIMD clients from `ALLOWED_CLIENT_HOSTS` connect (claude.ai serves both S1 clients' documents).
+    A new MCP client host needs a `.env` change and `docker compose up -d auth`.
 17. **Environment facts**: `tzdata` in the slim image is checked (commit 6: `Europe/Warsaw` resolves in the app
     image from the locked `tzdata` package, also with the system zoneinfo path off). S3 credentials of the host user
     are checked at the first VPS deploy (`deploy/README.md` checklist), since the host is not reachable from dev.
@@ -368,12 +407,49 @@ company-search tool), index retention = as long as BZP publishes it, user data u
 19. **A boot refresh** re-reads non-done days and refreshes (~5.5 min) on every compose restart.
 20. **Leftover `bzp_next`** (commit 5): a failed rebuild keeps its partial `bzp_next` (~6 GB on the VPS) until the next
     rebuild drops it (also a `bzp_old` left by a crash between the swap's commit and its DROP).
-21. **Grants across the swap** (commit 5, to settle in commit 9): the rebuilt `bzp` is a new schema, so grants and
-    default privileges given on the old one are lost. They belong in `schema.sql`, with a test that the app role reads
-    `bzp` after a rebuild.
+21. **Grants across the swap** (commit 5, settled in commit 9): the rebuilt `bzp` is a new schema, so grants given on
+    the old one are lost. `serve`'s grant on the index lives in `app.sql`, which `apply_schema` runs into the schema
+    being applied (`bzp_next` in a rebuild), so the swapped-in index carries it; T29 reads `bzp` as `serve` after a
+    rebuild. It is not in `schema.sql`, so granting never changes the fingerprint and never rebuilds the index.
 22. **A long reader stalls the writer during the swap's DROP** (commit 5): the renames commit first, so new readers
     read the new index at once (T24 proves it) and only the writer, holding the lock, waits for old readers to finish.
     Stage 2: prepared generic plans across a swap; one T24-style test when `server.py` holds a pool (commit 10).
+23. **Internal listener** (commit 9, fixed in its security round): every request needs `AUTH_INTERNAL_TOKEN`, and the
+    port is not published on the host. Whoever holds the token (the app containers' environment, `.env` on the host)
+    can delete any account. Rotation: change it in `.env`, `docker compose up -d` (auth and app restart together).
+24. **Invite burnt by a failed sign-up** (commit 9): the hook marks the code used in its own statement, before Better
+    Auth's insert. A sign-up that fails after it (a database error, a concurrent sign-up of the same email) leaves the
+    code used and no account; the owner issues a new code by hand. Two sign-ups racing on one code cannot both pass.
+25. **Account deletion** (commit 9): `delete_user` removes the Better Auth account; its sessions, refresh tokens and
+    consents cascade (S1 drill: 2 refresh tokens, 1 consent, 1 session, 1 account → 0). An access token already issued
+    stays valid until it expires (risk 9, 900 s).
+26. **JWKS refetch limit** (commit 9): an unknown `kid` refetches at most once per 60 s, counting failed attempts, so an
+    auth service unreachable at the first request, or a key rotation, refuses tokens for up to 60 s.
+27. **Derived issuer** (commit 9): `config.py` sets the issuer to `BASE_URL + "/api/auth"` (Better Auth's base path).
+    Moving the base path refuses every token (fail closed) until `config.py` follows.
+28. **Compose needs every auth key** (commit 9): compose interpolates every service, profiles included, so a `.env`
+    without the auth keys fails even `docker compose up -d db`. `.env.example` carries placeholders for all of them;
+    `dbinit` and the auth service refuse them, `db` alone starts with them (the tests).
+29. **Rate limit trusts `X-Real-IP`** (commit 9 security round): the key is whatever the proxy writes into that
+    header, so the proxy must overwrite it (`deploy/README.md`); a request without it falls into one shared bucket per
+    path, where one attacker locks every user out of sign-in. The public port is bound to 127.0.0.1, so only the proxy
+    and local processes reach it. The counters are in memory: a restart resets them, a second auth process would
+    double the allowance. `get-session` is exempt (the panel's calls come through the internal listener without a
+    client address).
+30. **Membership enumeration** (review L3): Better Auth answers `USER_ALREADY_EXISTS` before the invite hook runs, so
+    anyone learns whether an email has an account (3 tries per 10 s per address). The scrypt cost of a code-less
+    sign-up also comes before the hook. Revisit if membership itself becomes sensitive: check the code in a
+    `hooks.before` for `/sign-up/email`.
+31. **Shared CIMD fetch budget** (review L8): 120 fetches a minute and 16 DNS lookups per process. With the host
+    allowlist only claude.ai documents are fetched, so an attacker can no longer spend it through its own origins.
+32. **Sign-up before the first ingest** (review L9): on a fresh volume `auth` waits for `dbinit`, not for `ingest`, so
+    sign-ups fail closed (no `app.invite`, no grant) until the first `ingest` applied `app.sql`.
+33. **`BETTER_AUTH_SECRET` rotation**: it encrypts the JWKS private key in `auth.jwks`, so a new secret makes the stored
+    key undecryptable: a rotation means a new key pair (deleting the stored one; [assumption] the plugin then makes a
+    new pair, unchecked), and every issued token and session is refused.
+34. **Fetch metadata not forwarded** (review L7, rejected): the form handler forwards `Origin`, which Better Auth checks
+    against `BASE_URL`, and the session cookie is SameSite=Lax, so login and consent CSRF stay blocked without
+    `Sec-Fetch-*`.
 
 ## 11. Owner questions (answered 2026-12-09: all yes; R10 with the background-computation amendment in § 2)
 

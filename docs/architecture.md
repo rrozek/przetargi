@@ -124,7 +124,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
 | I1 | No card for a closed tender: open ⇔ the tender's deadline `> now` ∧ no TenderResultNotice with the same `tender_id`. The tender's deadline is the one of its latest-published CN or NoticeUpdateNotice that states one, so an update extends or shortens it (latest published wins, not the latest date). One SQL statement decides it (`cards.OPEN`), over `timestamptz` columns. Source of truth: `notice` as ingested this run; card shows `data_as_of` and the tender's deadline | `cards.open_cns` (all open CNs for selection; one tender for `cards.is_open`, re-asserted in `write_cards`, raises) | `test_cards::closed_never_carded` (CN 00388815, deadline 2026-08-27T13:00Z, now 2026-11-07; and an open CN whose tender has a result), `test_cards::extended_tender_open_shortened_tender_closed`, `test_cards::open_cns_boundaries_and_update_deadlines` (the `deadline_utc > now` prefilter keeps every open CN, also one open only through an update) |
 | I2 | No number on a card without a source | `Num.__post_init__` raises on empty `src`; card metrics are only `Num` | `test_cards::num_requires_src` + `::every_number_in_cards_json_has_src` (walks the JSON) |
 | I3 | Estimates are labelled, and agent values name the agent | `Num.estimate` has no default; agent and derived values pass `True`; `cards.build` labels agent values `szacunek agenta (<client>, <date>)`; md renders `≈ … (szacunek)` | `test_cards::agent_and_derived_are_estimates` |
-| I4 | No external writes from `src/` (the S3 copy is `deploy/sync_raw.sh` on the host) | `fetch.curl_argv` builds GET-only argv to one URL | `test_architecture` R1–R3 |
+| I4 | (deleted, ADR 0001: the service is a network server and `auth.py` calls the auth service; BZP stays read-only through R3) | — | — |
 | I5 | Fetch never re-downloads a stored page | `fetch.fetch_day` returns before any request when `.done` exists | `test_fetch::done_day_makes_no_request` (curl stub raises) |
 | I6 | A failed read never overwrites known state | page written `.tmp` → `os.replace` only after the body parses as a JSON list; `.done` only after the last page and only for a past UTC day | `test_fetch::failure_mid_day_leaves_no_done`, `::today_never_done` |
 | I7 | Excluded tenders are counted, never silently dropped | `profile.screen` returns a reason; `cards.select` counts every open CN by reason into `excluded_counts` — among in-profile candidates, before the card limit, also „duplikat ogłoszenia” (same `buyer_id` + casefolded, whitespace-collapsed title; newest `published_at` kept) and „za mało czasu (< `min_days_left` dni)” | `test_cards::open_cns_equal_candidates_plus_excluded`, `test_cards::republished_cn_same_buyer_and_title_carded_once`, `test_cards::deadline_under_3_days_excluded_before_card_limit` |
@@ -140,8 +140,7 @@ the ones needing the DB or the open set (bad verdict, cap via `cards._in_cap`, d
 ## Architecture rules (`tests/test_architecture.py`)
 
 All run in `uv run pytest`; there is no CI, so run the tests before every commit.
-- **R1** AST scan of `src/przetargi/*.py`: `subprocess` imported only by `fetch.py`; no module imports `smtplib`,
-  `socket`, `http.client`, `urllib.request`, `requests`, `httpx`, `boto3`, `webbrowser`, `ftplib`.
+- **R1** deleted (ADR 0001 commit 9: its premise I4 is gone, and `auth.py` talks HTTP to the auth service).
 - **R2** every string literal starting with `http://`/`https://` in `src/` equals `fetch.URL`
   (`https://ezamowienia.gov.pl/mo-board/api/v1/notice`).
 - **R3** `fetch.curl_argv({...})` contains none of `-X --request -d --data --data-raw --data-binary -F --form -T --upload-file`

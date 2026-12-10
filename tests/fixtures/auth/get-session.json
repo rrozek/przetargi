@@ -1,0 +1,21 @@
+{
+  "session": {
+    "expiresAt": "2026-12-16T23:26:39.510Z",
+    "token": "<token>",
+    "createdAt": "2026-12-09T23:26:39.510Z",
+    "updatedAt": "2026-12-09T23:26:39.510Z",
+    "ipAddress": "",
+    "userAgent": "",
+    "userId": "<userId>",
+    "id": "<id>"
+  },
+  "user": {
+    "name": "user@example.test",
+    "email": "user@example.test",
+    "emailVerified": false,
+    "image": null,
+    "createdAt": "2026-12-09T23:26:39.502Z",
+    "updatedAt": "2026-12-09T23:26:39.502Z",
+    "id": "<id>"
+  }
+}

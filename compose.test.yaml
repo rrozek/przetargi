@@ -1,0 +1,7 @@
+# Only for the `-m auth` tests (deploy/README.md): publishes the auth service's internal listener on the host's
+# loopback, so the tests reach it as the app does. Never used in production: there only the compose network reaches it.
+#   docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d auth
+services:
+  auth:
+    ports:
+      - "127.0.0.1:${PRZETARGI_AUTH_INTERNAL_PORT:?set PRZETARGI_AUTH_INTERNAL_PORT in .env}:3001"

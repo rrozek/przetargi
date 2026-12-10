@@ -1,4 +1,4 @@
-"""Architectural rules R1, R2, R3, R5, R6 of docs/architecture.md. Each checker returns a list of violations; each has a self-test on a
+"""Architectural rules R2, R3, R5, R6 of docs/architecture.md. Each checker returns a list of violations; each has a self-test on a
 planted violation so a vacuous checker fails. Rules on modules that do not exist yet pass vacuously."""
 
 import ast
@@ -43,32 +43,6 @@ def imports(src):
 
 def literals(src):
     return [n.value for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
-
-
-# R1 — no network/mail libraries; subprocess only in fetch
-BANNED = {"smtplib", "socket", "http.client", "urllib.request", "requests", "httpx", "boto3", "webbrowser", "ftplib"}
-SUBPROCESS_OK = {"fetch"}
-SHELL_RE = re.compile(r"^(os\.(system|popen|exec\w*|spawn\w*|posix_spawn\w*)|asyncio\.create_subprocess_\w+)$")
-
-
-def attrs(src):
-    """`a.b` for every attribute access on a bare name (os.system, asyncio.create_subprocess_exec)."""
-    return {f"{n.value.id}.{n.attr}" for n in ast.walk(ast.parse(src))
-            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)}
-
-
-def check_r1(srcs):
-    out = []
-    for name, src in srcs.items():
-        ext, _ = imports(src)
-        for mod in ext:
-            if any(mod == b or mod.startswith(b + ".") for b in BANNED):
-                out.append(f"{name}: imports {mod}")
-        if any(m.split(".")[0] == "subprocess" for m in ext) and name not in SUBPROCESS_OK:
-            out.append(f"{name}: imports subprocess")
-        if name not in SUBPROCESS_OK:  # other ways to shell out; ext covers `from os import system`
-            out += [f"{name}: uses {m}" for m in sorted(ext | attrs(src)) if SHELL_RE.match(m)]
-    return out
 
 
 # R2 — the only URL literal is the BZP endpoint
@@ -127,10 +101,6 @@ def module(name):
     return importlib.import_module(f"przetargi.{name}")
 
 
-def test_r1_no_network_libs_subprocess_only_fetch():
-    assert check_r1(sources()) == []
-
-
 def test_r2_only_bzp_url_literal():
     assert check_r2(sources()) == []
 
@@ -153,24 +123,6 @@ def test_r6_no_cpv_literals():
 
 
 # Self-tests: every checker reports a planted violation.
-
-def test_r1_catches_planted():
-    assert check_r1({"bzp": "import subprocess"})
-    assert check_r1({"cards": "import socket"})
-    assert check_r1({"db": "from urllib.request import urlopen"})
-    assert check_r1({"db": "from urllib import request"})
-    assert check_r1({"db": "from http import client"})
-    assert check_r1({"cards": "import requests.adapters"})
-    assert check_r1({"fetch": "import subprocess"}) == []
-    assert check_r1({"report": "import os\nos.system('curl -X POST x')"})
-    assert check_r1({"report": "import os\nos.popen('x')"})
-    assert check_r1({"report": "import os\nos.execvp('curl', [])"})
-    assert check_r1({"report": "import os\nos.spawnlp(0, 'curl')"})
-    assert check_r1({"report": "from os import system"})
-    assert check_r1({"report": "import asyncio\nasyncio.create_subprocess_exec('curl')"})
-    assert check_r1({"report": "import os\nos.path.join('a')"}) == []
-    assert check_r1({"fetch": "import os\nos.system('x')"}) == []
-
 
 def test_r2_catches_planted():
     assert check_r2({"cards": 'X = "https://api.example.com/x"'})

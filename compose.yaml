@@ -15,6 +15,10 @@ x-app: &app
     db:
       condition: service_healthy
 
+# the DSN of `przetargi serve` (commit 10): role `serve`, never the owner (deploy/init.sql); ingest and job keep the
+# owner's, since they apply the schema and write the index
+x-serve-dsn: &serve-dsn postgresql://serve:${SERVE_DB_PASSWORD:?set SERVE_DB_PASSWORD in .env}@db:5432/przetargi
+
 services:
   db:
     image: postgres:17.12-trixie
@@ -35,18 +39,69 @@ services:
       timeout: 3s
       retries: 30
 
-  # one-shot on every `compose up`, the only schema applier (ADR 0001 § 2)
+  # one-shot on every `compose up`: roles `auth` and `serve`, schema `auth` (deploy/init.sql, idempotent; refuses
+  # placeholder passwords). Not an initdb script: those run only on an empty data directory, and existing volumes
+  # predate it
+  dbinit:
+    image: postgres:17.12-trixie
+    restart: "no"
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}
+      SERVE_DB_PASSWORD: ${SERVE_DB_PASSWORD:?set SERVE_DB_PASSWORD in .env}
+    command: ["psql", "-h", "db", "-U", "przetargi", "-d", "przetargi", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/init.sql"]
+    volumes:
+      - ./deploy/init.sql:/init.sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # one-shot on every `compose up`, the only schema applier (ADR 0001 § 2); after dbinit, so app.sql's grant on
+  # app.invite finds role auth
   ingest:
     <<: *app
     command: ["przetargi", "ingest"]
     restart: "no"
     volumes:
       - ./data/raw:/app/data/raw:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      dbinit:
+        condition: service_completed_successfully
 
   # `docker compose run --rm job przetargi <command>` (deploy/daily.sh)
   job:
     <<: *app
     profiles: ["job"]
+
+  # Better Auth: accounts, sessions and the OAuth 2.1 server for MCP clients (ADR 0001 commit 9). Its tables live in
+  # schema auth under role auth; it reads app.invite through one grant. Port 3000 is public (the proxy forwards it,
+  # deploy/README.md), 3001 is the internal listener the app calls (JWKS, get-session, account deletion) with
+  # AUTH_INTERNAL_TOKEN: never forwarded, and not published on the host (compose.test.yaml does that, for -m auth)
+  auth:
+    build: ./auth
+    image: ${COMPOSE_PROJECT_NAME}-auth
+    pull_policy: never
+    profiles: ["auth"]
+    restart: unless-stopped
+    environment:
+      BASE_URL: ${BASE_URL:?set BASE_URL in .env}
+      MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:?set MCP_RESOURCE_URL in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      AUTH_DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@db:5432/przetargi
+      AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
+      ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}
+    ports:
+      - "127.0.0.1:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"
+    depends_on:
+      dbinit:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/auth/ok').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
 volumes:
   pgdata:
