@@ -20,14 +20,14 @@ def repo(tmp_path):
     for f in ("export.sh", "privacy_scan.py", "hooks/pre-commit"):
         (r / "tools" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(TOOLS / f, r / "tools" / f)
-    (r / "README.md").write_text("Narzędzie do projektów i przetargów.\n")  # whole words only: „projektów” must not hit a denylisted word inside it
+    (r / "README.md").write_text("Narzędzie do projektów i przetargów.\n")  # whole words only: „przetargów” must not hit a denylisted word inside it
     (r / ".gitignore").write_text("profile.toml\nprivate/\n")
     git(r, "init", "-q", "-b", "main")
     git(r, "add", "-A")
     git(r, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old history")
     (r / "profile.toml").write_text('references = ["Acme: sklep"]\n')
     (r / "private").mkdir()
-    (r / "private" / "denylist.txt").write_text("# comment\nAcme\nrojek\n")
+    (r / "private" / "denylist.txt").write_text("# comment\nAcme\ntarg\n")
     return r
 
 

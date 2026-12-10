@@ -133,11 +133,37 @@ def test_cpv_names_keep_commas_and_nested_parentheses():
                                    "38000000-5": "Sprzęt laboratoryjny, optyczny i precyzyjny (z wyjątkiem szklanego)"}
 
 
-def test_update_notice_metadata_only_without_cpv():
-    m = bzp.metadata(rec("notice_update_notice_deadline_2026-BZP-00514628"))
+def test_update_notice_metadata_without_cpv():
+    m = bzp.parse_update(rec("notice_update_notice_deadline_2026-BZP-00514628"))
     assert m["notice_type"] == "NoticeUpdateNotice"
     assert m["tender_id"] == "ocds-148610-99583298-31f1-414c-9585-4dbc71cfb000"
-    assert (m["cpvs"], m["main_cpv"], m["order_type"], m["deadline_utc"]) == ("", None, None, None)
+    assert (m["cpvs"], m["main_cpv"], m["order_type"]) == ("", None, None)
+    assert m["parsed"] == 1
+
+
+UTC_Z = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")  # the text form the open-tender prefilter compares
+
+
+def test_update_notice_deadline_is_8_1_in_utc():
+    """8.1 „Po zmianie: 2026-11-04 10:00” is CET; the 8.3 opening row (10:30) follows it in the same notice."""
+    u = bzp.parse_update(rec("notice_update_notice_deadline_2026-BZP-00514628"))
+    assert u["deadline_utc"] == "2026-11-04T09:00:00Z"
+    assert u["description"].startswith("8.1. Termin składania ofert Przed zmianą: 2026-11-02 10:00")
+    cn = bzp.parse_cn(rec("contract_notice_it72_criteria_2026-BZP-00388815"))[0]
+    assert UTC_Z.fullmatch(cn["deadline_utc"])
+
+
+def test_update_without_section_3_1_still_parsed():
+    """Pre-2026 template: no „Nazwa zmienianego ogłoszenia” row; 8.1 „2024-10-23 09:00” is CEST."""
+    u = bzp.parse_update(rec("notice_update_notice_old_template_2024-BZP-00546502"))
+    assert u["deadline_utc"] == "2024-10-23T07:00:00Z"
+
+
+def test_update_of_another_section_sets_no_deadline():
+    """Wadium change that mentions „terminu składania ofert”, plus an 8.3 opening-time row with a date."""
+    u = bzp.parse_update(rec("notice_update_notice_wadium_2026-BZP-00148398"))
+    assert u["deadline_utc"] is None
+    assert "terminu składania ofert" in u["description"] and "Po zmianie: 2026-03-18 09:30" in u["description"]
 
 
 def test_conditions_pointer_only():

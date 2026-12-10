@@ -1,8 +1,9 @@
-"""All BZP knowledge: record → metadata, htmlBody linearizer, verbatim label table, CN parser, PL money."""
+"""All BZP knowledge: record → metadata, htmlBody linearizer, verbatim label table, notice parsers, PL money."""
 
 import datetime as dt
 import re
 from html.parser import HTMLParser
+from zoneinfo import ZoneInfo
 
 NUM_PREFIX = re.compile(r"^\d+(\.\d+)*\.?\)?\s*")  # "4.3.6.) ", "1.4) ", "4.2.9) " — numbering is irregular (DS §1)
 PART = re.compile(r"^Część (\d+)$")
@@ -313,3 +314,23 @@ def parse_result(rec):
             "contract_pln": parse_pln(get("contract")),
         })
     return notice, lots
+
+
+CHANGE = "Opis zmiany, w tym tekst, który należy dodać lub zmienić"  # one row per changed field
+# the 8.1 label, not the phrase: other rows mention it in free text, and 8.3 has its own „Po zmianie” date
+DEADLINE_CHANGE = re.compile(r"^8\.1\.?\)?\s*Termin składania ofert\b.*?"
+                             r"Po zmianie:\s*(\d{4}-\d\d-\d\d)\s+(\d{1,2}:\d\d)")
+WARSAW = ZoneInfo("Europe/Warsaw")
+
+
+def parse_update(rec):
+    """NoticeUpdateNotice record → notice row. `deadline_utc` = the first 8.1 change row's „Po zmianie” (Warsaw
+    local) in the 20-char `Z` form of `submittingOffersDate`, None when the deadline is not changed. No condition on
+    section 3.1: the pre-2026 template has no „Nazwa zmienianego ogłoszenia” row."""
+    changes = [v for _, _, l, v in linearize(rec["htmlBody"]) if l == CHANGE]
+    m = next(filter(None, map(DEADLINE_CHANGE.match, changes)), None)
+    deadline = None
+    if m:
+        local = dt.datetime.strptime(f"{m[1]} {m[2]}", "%Y-%m-%d %H:%M").replace(tzinfo=WARSAW)
+        deadline = local.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return metadata(rec) | {"parsed": 1, "deadline_utc": deadline, "description": "\n".join(changes) or None}
