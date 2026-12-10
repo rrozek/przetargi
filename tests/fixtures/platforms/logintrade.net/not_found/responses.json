@@ -13,7 +13,7 @@
   "headers": {
    "content-type": "text/html; charset=UTF-8",
    "location": "/",
-   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:32 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:32 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 23:11:41 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 23:11:41 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
   },
   "body": null
  },
@@ -21,9 +21,24 @@
   "url": "https://uek-krakow.logintrade.net/",
   "status": 200,
   "headers": {
-   "content-type": "text/html; charset=UTF-8",
-   "set-cookie": "LOGINTRADE_LANG=x; expires=Sun, 10 Dec 2028 22:56:34 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:34 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+   "content-type": "text/html; charset=UTF-8"
   },
   "body": "02.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/rejestracja/ustawowe.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "03.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/rejestracja/ustawowe.html?szukaj=nieistniej%C4%85cego+sprz%C4%99tu+testowego+dla",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "04.html"
  }
 ]
