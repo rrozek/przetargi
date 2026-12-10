@@ -1,0 +1,19 @@
+[
+ {
+  "url": "https://bm-bytom.eb2b.com.pl/robots.txt",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://bm-bytom.eb2b.com.pl/auction/auction/list-attachment?id=539041&deleted=0",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly"
+  },
+  "body": "01.json"
+ }
+]
