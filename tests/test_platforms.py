@@ -296,7 +296,8 @@ PICK_IDS = ["equal_title_platform_seconds", "deadline_an_hour_off_in_warsaw", "t
      [Row(1, "Remont drogi wojewódzkiej nr 1235N w m. Pątnów", "2026-12-10 10:00")], None),
     ("Zimowe utrzymanie dróg gminnych w 2027 r.", "2026-12-10 10:00",
      [Row(1, "Zimowe utrzymanie dróg gminnych w 2026 r.", "2026-12-10 10:00")], None),
-    # a numbered sibling still stands as the runner-up: the own row, reworded, is too close to it to be taken
+    # the own row writes the season '26/27', so the number veto hits it; it still ranks as the runner-up, and the
+    # sibling ('i gazu', same numbers as BZP) is too close to it to be taken
     ("Dostawa oleju opałowego w sezonie 2026/2027", "2026-12-10 10:00",
      [Row(1, "Dostawa oleju opałowego w sezonie grzewczym 26/27", "2026-12-10 10:00"),
       Row(2, "Dostawa oleju opałowego i gazu w sezonie 2026/2027", "2026-12-10 10:00")], None),
