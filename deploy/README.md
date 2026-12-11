@@ -179,7 +179,7 @@ kodem już nieważnym; następne uruchomienie wysyła nowy. Ręcznie, bez e-mail
 ## Dokumenty postępowań (ADR 0002)
 
 Na końcu `deploy/daily.sh`: `docs-fetch` (kontener `job`: platformy zamawiających przez `platforms.Http`, tylko GET,
-robots.txt i `Crawl-delay` szanowane, najwyżej 3 h na przebieg, reszta w następnym), `docs-convert` (kontener
+robots.txt i `Crawl-delay` szanowane, najwyżej 2 h na przebieg, reszta w następnym), `docs-convert` (kontener
 `convert`: bez sieci, bez sekretów, tylko `data/docs`) i `docs-extract` (kontener `job`, gdy w `.env` jest
 `ANTHROPIC_API_KEY`; budżet `PRZETARGI_EXTRACT_BUDGET_USD`, domyślnie 50 USD na miesiąc). Obraz `convert` buduje
 `docker compose --profile auth --profile job build` (jak przy aktualizacji kodu). Ręcznie, dla wybranych

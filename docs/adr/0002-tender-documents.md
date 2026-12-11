@@ -195,3 +195,7 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   list longer than the adapter reads). An `error` is fixed by the platform or by a code change, so a final `error`
   would have waited for a manual `--force`; the cost is bounded by the 3 attempts. `deferred` (nothing sent before the
   run's deadline) never counts as an attempt.
+- **The daily run fits its unit** (`TimeoutStartSec=6h`). Each docs step has a deadline: `docs-fetch` 2 h
+  (`docs.RUN_S`), `docs-convert` 1.5 h (`convert.RUN_S`), `docs-extract` 1 h (`docs.EXTRACT_S`, checked before each
+  tender: the rest is `deferred` to the next run, nothing sent). With the BZP steps (≤ ~1 h on a rebuild) the sum is
+  ~5.5 h, so systemd never kills `docs-extract` between a billed call and its row.

@@ -22,7 +22,9 @@ from przetargi.platforms import Tender, Unsupported
 from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, TooLarge, Transient
 
 ROOT = Path(__file__).resolve().parents[2] / "data/docs"  # repo-anchored, like fetch.ROOT
-RUN_S = 3 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
+# the daily unit's steps share its 6 h (deploy/przetargi-daily.service): docs-fetch 2 h, convert 1.5 h, extract 1 h
+RUN_S = 2 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
+EXTRACT_S = 3600  # one docs-extract run; a tender not started by then waits for the next run
 MAX_ATTEMPTS = 3  # runs ending `failed` or `error` for one tender before it stays so
 FINAL = ("fetched", "listed", "unsupported", "other_platform")  # never requested again in this stage
 RETRIED = ("failed", "error")  # requested again on later runs, up to MAX_ATTEMPTS; `deferred` is not an attempt
@@ -217,16 +219,18 @@ def month_usd(conn, now):
     return float(conn.execute("SELECT COALESCE(sum(usd), 0) FROM doc.extraction WHERE at >= %s", (start,)).fetchone()[0])
 
 
-def extract(conn, model=None, budget=None, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None):
+def extract(conn, model=None, budget=None, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None,
+            run_s=EXTRACT_S):
     """Extracts every converted document set without a row for `model` and the current extract.SCHEMA_ID, once
     (D10), under one lock; an `api_error` row is not final and is retried, its spend added up. Before each tender:
-    this month's spend + its worst case ≤ `budget`, else BudgetReached (nothing sent). An API error before any billed
+    this month's spend + its worst case ≤ `budget`, else BudgetReached (nothing sent); past `run_s` the rest waits
+    for the next run (`deferred`). An API error before any billed
     call writes nothing (retried next run); a refused key stops the step (Stopped); a billed failure writes its row."""
     if ex is None:
         from przetargi import extract as ex
     model = model or config.extract_model()
     budget = config.extract_budget_usd() if budget is None else budget
-    stats = Counter()
+    stats, end = Counter(), time.monotonic() + run_s
     conn.execute("SELECT pg_advisory_lock(%s)", (LOCK,))
     try:
         rows = conn.execute("""
@@ -236,7 +240,10 @@ def extract(conn, model=None, budget=None, root=ROOT, bzp_numbers=None, ex=None,
                               AND e.model = %(model)s AND e.schema_id = %(sid)s
                               AND e.status <> 'api_error')
             ORDER BY t.checked_at""", {"bzp": bzp_numbers, "model": model, "sid": ex.SCHEMA_ID}).fetchall()
-        for tender_id, set_sha in rows:
+        for i, (tender_id, set_sha) in enumerate(rows):
+            if time.monotonic() >= end:  # the daily unit's limit would kill a billed call before its row
+                stats["deferred"] = len(rows) - i
+                break
             pages = _pages(root, tender_id, set_sha)
             if pages is None:
                 stats["not converted yet"] += 1

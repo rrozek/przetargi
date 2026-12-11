@@ -250,6 +250,15 @@ def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp
     assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
 
 
+def test_extract_stops_at_its_deadline_without_a_call(conn, tender, tmp_path):
+    # the daily unit's 6 h: a tender not started before docs-extract's deadline is not sent (a kill could land
+    # between a billed call and its row)
+    fetched(conn, tender, tmp_path)
+    ex = FakeEx()
+    assert docs.extract(conn, "m", root=tmp_path, ex=ex, run_s=0)["deferred"] == 1
+    assert ex.calls == 0 and conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
+
+
 def test_budget_reached_makes_no_call(conn, tender, tmp_path):
     # the owner's 50 USD/month: this month's spend + the worst case of the next tender must fit; last month's spend
     # does not count
