@@ -178,6 +178,8 @@ services:
       # them unset still runs `docker compose up -d db`
       PRZETARGI_CONTROLLER: ${PRZETARGI_CONTROLLER:-}
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}
+      # the brief serves the fields of the model docs-extract paid for (config.extract_model)
+      PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}
     volumes: []
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_APP_PORT:?set PRZETARGI_APP_PORT in .env}:8000"

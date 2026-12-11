@@ -17,7 +17,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from przetargi import cards, platforms, store
+from przetargi import cards, config, platforms, store
 from przetargi.platforms import Tender, Unsupported
 from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, TooLarge, Transient
 
@@ -25,7 +25,6 @@ ROOT = Path(__file__).resolve().parents[2] / "data/docs"  # repo-anchored, like 
 RUN_S = 3 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
 MAX_ATTEMPTS = 3  # transient failures of one tender before it stays `failed`
 FINAL = ("fetched", "listed", "unsupported", "other_platform", "error")  # never requested again in this stage
-BUDGET_USD = 50.0  # owner decision 2026-12-10: the monthly extraction budget
 LOCK = 0x646F6373  # advisory lock key of the extract step ("docs")
 
 
@@ -217,14 +216,15 @@ def month_usd(conn, now):
     return float(conn.execute("SELECT COALESCE(sum(usd), 0) FROM doc.extraction WHERE at >= %s", (start,)).fetchone()[0])
 
 
-def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None):
+def extract(conn, model=None, budget=None, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None):
     """Extracts every converted document set without a row for `model` and the current extract.SCHEMA_ID, once
     (D10), under one lock; an `api_error` row is not final and is retried, its spend added up. Before each tender:
     this month's spend + its worst case ≤ `budget`, else BudgetReached (nothing sent). An API error before any billed
     call writes nothing (retried next run); a refused key stops the step (Stopped); a billed failure writes its row."""
     if ex is None:
         from przetargi import extract as ex
-    model = model or ex.MODEL
+    model = model or config.extract_model()
+    budget = config.extract_budget_usd() if budget is None else budget
     stats = Counter()
     conn.execute("SELECT pg_advisory_lock(%s)", (LOCK,))
     try:
@@ -285,7 +285,7 @@ def for_tender(conn, tender_id, model=None):
                        (tender_id,)).fetchone()
     if row is None:
         return None
-    model = model or os.environ.get("PRZETARGI_EXTRACT_MODEL") or _default_model()
+    model = model or config.extract_model()
     fields = conn.execute("""
         SELECT e.fields FROM doc.extraction e JOIN doc.tender t USING (tender_id)
         WHERE e.tender_id = %s AND e.model = %s AND e.status = 'ok' ORDER BY (e.set_sha = t.set_sha) DESC, e.at DESC
@@ -294,8 +294,3 @@ def for_tender(conn, tender_id, model=None):
             "docs": [{"name": d["name"], "fetched": d["fetched"]} for d in row[3] or []],
             "fields": fields[0] if fields else None}
 
-
-def _default_model():
-    from przetargi import extract
-
-    return extract.MODEL

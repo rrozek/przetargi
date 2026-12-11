@@ -11,8 +11,7 @@ import jsonschema
 
 from przetargi.cards import fence
 
-HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-5"
-MODEL = HAIKU
+HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-5"  # the default is config.EXTRACT_MODEL
 # USD per million tokens (input, output), from Anthropic's pricing page (platform.claude.com/docs/en/about-claude/
 # pricing, "Model pricing", read 2026-12-10). Haiku 5.5 bills a prompt over 100 000 tokens at the higher pair.
 PRICES = {HAIKU: (0.10, 0.50), SONNET: (2.00, 10.00)}
@@ -187,7 +186,7 @@ def _merge(into, fields):
                 seen.add(mark)
 
 
-def extract(pages, model=MODEL, client=None):
+def extract(pages, model, client=None):
     """Fields of one document set. Stops at the first call that is not ok (it is billed; the rest are not made).
     An API failure after the SDK's retries raises `ApiError` or `KeyRefused` when no call was billed yet; after a billed
     call it ends the set with status `api_error`, keeping the spend of the calls made."""

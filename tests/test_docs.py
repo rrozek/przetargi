@@ -141,7 +141,7 @@ def test_failed_refetch_and_failed_extract_keep_fields(conn, tender, tmp_path):
 
 class FakeEx:
     """The extract module's surface, counting paid calls."""
-    MODEL, SCHEMA_ID = "m", "s1"
+    SCHEMA_ID = "s1"
     ApiError, KeyRefused = real_ex.ApiError, real_ex.KeyRefused
     FIELDS = {"wadium": [{"tekst": "5 000 zł", "cytat": "wadium 5 000 zł", "plik": "SWZ.pdf", "strona": 1}]}
 
@@ -202,6 +202,16 @@ def test_api_error_row_keeps_its_spend_and_is_retried(conn, tender, tmp_path):
     docs.extract(conn, "m", root=tmp_path, ex=retry)
     assert retry.calls == 1 and docs.month_usd(conn, now) == pytest.approx(0.03)
     assert docs.for_tender(conn, tid, "m")["fields"] == FakeEx.FIELDS
+
+
+def test_brief_serves_the_configured_model(conn, tender, tmp_path, monkeypatch):
+    # one setting for the extracted and the served model: the brief shows what docs-extract paid for
+    tid, _ = fetched(conn, tender, tmp_path)
+    monkeypatch.setenv("PRZETARGI_EXTRACT_MODEL", "claude-sonnet-5-5")
+    docs.extract(conn, root=tmp_path, ex=FakeEx())
+    assert docs.for_tender(conn, tid)["fields"] == FakeEx.FIELDS
+    monkeypatch.delenv("PRZETARGI_EXTRACT_MODEL")
+    assert docs.for_tender(conn, tid)["fields"] is None
 
 
 def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp_path):

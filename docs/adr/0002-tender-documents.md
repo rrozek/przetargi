@@ -180,3 +180,11 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
 5. Quote verification drops true items when the text layer differs from the model's quote; the drop rate is reported.
 6. A transient redirect to a login page makes that tender final `login` until its deadline.
 7. Real platform pages as fixtures in a public repo: scrubbed by hand and by the privacy hook.
+
+## 10. Decisions after review round 1 (2026-12-11)
+
+- **One home for the extraction model and budget.** `config.extract_model()` (`PRZETARGI_EXTRACT_MODEL`, else
+  `config.EXTRACT_MODEL`, the Haiku id) and `config.extract_budget_usd()` (`PRZETARGI_EXTRACT_BUDGET_USD`, else 50; a
+  value that is not a number ≥ 0 stops the command with the variable's name). `docs-extract` and the brief
+  (`docs.for_tender`) read only these, and compose passes the model to `app` as well as `job`, so switching to Sonnet
+  (§ 8.4) is one `.env` value and the brief serves the fields that were paid for.
