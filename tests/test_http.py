@@ -5,7 +5,8 @@ import httpx
 import pytest
 
 from przetargi.platforms import Unsupported
-from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, Transient, allowed, robots
+from przetargi.platforms.http import (GAP_S, MAX_PAGE, Deferred, Disallowed, Http, OffDomain, TooLarge, Transient,
+                                      allowed, robots)
 
 DOMAINS = ("logintrade.net", "eb2b.com.pl", "opennexus.com")
 
@@ -64,10 +65,12 @@ def test_foreign_host_and_redirect_refused():
     with pytest.raises(OffDomain):
         http.get("https://a.eb2b.com.pl/x")
     with pytest.raises(OffDomain):
-        http.get("http://a.eb2b.com.pl/x")
-    with pytest.raises(OffDomain):
         http.get("https://eb2b.com.pl.evil.example/x")
     assert not any("169.254" in u or "evil" in u for _, u in log)
+    plain, log = client(no_robots)  # a plain-http URL on our domain, which would be answered 200
+    with pytest.raises(OffDomain):
+        plain.get("http://a.eb2b.com.pl/x")
+    assert not any(u.startswith("http:") for _, u in log)
 
 
 def test_cookie_kept_across_redirect_hops():
@@ -88,6 +91,8 @@ def test_cookie_kept_across_redirect_hops():
 @pytest.mark.parametrize("final", [
     httpx.Response(401),
     httpx.Response(200, headers={"content-type": "text/html"}, text='<div class="g-recaptcha"></div>'),
+    httpx.Response(200, headers={"content-type": "text/html"}, text='<div class="h-captcha" data-sitekey="k"></div>'),
+    httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text='<div class="cf-turnstile"></div>'),
 ])
 def test_walls_are_unsupported(final):
     # D2: a login or CAPTCHA on the final answer ends the tender, it is never worked around
@@ -206,3 +211,32 @@ def test_robots_behind_a_redirect_is_honoured():
     with pytest.raises(Disallowed):
         http.get("https://a.eb2b.com.pl/private/x")
     assert not any("/private" in u for _, u in log)
+
+
+def test_robots_5xx_is_transient_and_nothing_is_crawled():
+    # D11: a robots.txt the host cannot serve is not "no rules"
+    http, log = client(lambda r: httpx.Response(503) if r.url.path == "/robots.txt" else httpx.Response(200))
+    with pytest.raises(Transient):
+        http.get("https://a.eb2b.com.pl/x")
+    assert all(u.endswith("/robots.txt") for _, u in log)
+
+
+def test_download_error_status_is_not_a_file(tmp_path):
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(404, text="brak pliku")))
+    with pytest.raises(Unsupported) as e:
+        http.download("https://a.eb2b.com.pl/f", tmp_path / "f.pdf")
+    assert e.value.reason == "not_found" and list(tmp_path.iterdir()) == []
+
+
+def test_body_over_its_cap_is_too_large(tmp_path):
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(200, content=b"x" * (MAX_PAGE + 1))))
+    with pytest.raises(TooLarge):
+        http.get("https://a.eb2b.com.pl/page")
+
+
+def test_every_request_is_a_get():
+    # architecture decision 7: the platform boundary only reads
+    methods = []
+    http, _ = client(lambda r: methods.append(r.method) or no_robots(r))
+    http.get("https://a.eb2b.com.pl/x")
+    assert methods == ["GET", "GET"]

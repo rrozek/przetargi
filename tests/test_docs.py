@@ -73,7 +73,7 @@ def test_only_selected_cards_are_fetched(conn):
     # D1: the fetch set is what cards.select puts on some stored profile's cards: an open in-profile tender of either
     # user; never a closed one, nor one no profile wants
     open_core = cn(conn, CORE, 1, **OPEN)
-    cn(conn, CORE)  # closed at NOW
+    cn(conn, CORE, 2, orderObject="Usługi doradcze w zakresie systemów IT, postępowanie zamknięte")  # closed at NOW
     explore = cn(conn, EXPLORE)
     it = example()
     store.UserStore(conn, "u1").save_profile({k: v for k, v in it.items() if k != "feedback"} | {
@@ -217,6 +217,19 @@ def fetched(conn, tender, tmp_path):
     sha = row(conn, tid)[2]
     pages(tmp_path, tid, sha)
     return tid, sha
+
+
+def test_unconverted_set_waits_for_its_text(conn, tender, tmp_path):
+    # D10: a set the converter has not reached yet is not stored as no_text (that row would be final)
+    b, tid, install = tender
+    install(FOUND)
+    docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
+    ex = FakeEx()
+    assert docs.extract(conn, "m", root=tmp_path, ex=ex)["not converted yet"] == 1
+    assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
+    pages(tmp_path, tid, row(conn, tid)[2])
+    docs.extract(conn, "m", root=tmp_path, ex=ex)
+    assert ex.calls == 1 and docs.for_tender(conn, tid, "m")["fields"] == FakeEx.FIELDS
 
 
 def test_second_extract_run_pays_nothing(conn, tender, tmp_path):

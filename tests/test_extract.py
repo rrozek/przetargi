@@ -91,6 +91,14 @@ def test_refusal_and_truncation(stop, status):
     assert out["status"] == status and not any(out["fields"].values())
 
 
+def test_first_call_not_ok_ends_the_set_unbilled_further():
+    # spend: after a refusal, the set's other chunks are never sent
+    big = [p | {"text": p["text"] + "\n" + "x" * 110_000} for p in PAGES]  # one page a chunk
+    sent = []
+    out = x.extract(big, x.HAIKU, client=serving(MESSAGE | {"stop_reason": "refusal"}, sent))
+    assert (out["status"], out["calls"], len(sent)) == ("refusal", 1, 1)
+
+
 def test_ungrounded_item_dropped():  # D4
     good = answer_of(MESSAGE)["wadium"][0]  # page 17
     term = answer_of(MESSAGE)["termin_realizacji"][0]  # page 6

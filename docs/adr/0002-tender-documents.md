@@ -96,8 +96,8 @@ publish no rule against them.
 | D2 | A request past a login or CAPTCHA | `Http` walls + adapter walls → `Unsupported`; final rows not retried | replay `login` cases; `test_docs::login_recorded_and_not_retried` |
 | D3 | A failed fetch or extraction overwriting known documents or fields | only a success writes `set_sha`/`docs`; extractions keyed by `set_sha` | `test_docs::failed_refetch_and_failed_extract_keep_fields` |
 | D4 | A stored field without its source, or with a quote absent from the cited page | `extract.grounded` | `test_extract::ungrounded_item_dropped` |
-| D5 | Document text reaching the agent unfenced | `cards.prompt` fence + `fence_json` in `tender_details` | `test_service::document_field_cannot_close_dane_bzp` |
-| D6 | An extraction call with tools, or an unvalidated answer stored | `extract.call` + `jsonschema` | `test_extract::request_has_no_tools_and_has_schema`, `::invalid_at_depth_is_not_stored` |
+| D5 | Document text reaching the agent unfenced | `cards.prompt` fence + `fence_json` in `tender_details` | `test_cards::document_field_cannot_close_dane_bzp`, `test_server::tender_details_serves_document_fields_fenced` |
+| D6 | An extraction call with tools, or an unvalidated answer stored | `extract.call` + `jsonschema` | `test_extract::request_has_no_tools_and_has_schema`, `::invalid_structure_is_not_stored` |
 | D7 | An archive unpacked past the bounds | `convert.bounded` + tmpfs + timeouts | `test_convert::bounded_*` |
 | D8 | Two requests in flight, or under 2 s apart, to one platform | `Http` gap per registrable domain | `test_http::subdomains_share_gap_and_retry_after` |
 | D9 | The API key in a tracked file, log, fixture or row | key only in the `job` service env; errors print class/status/request id | `test_extract::api_key_not_in_output_or_rows` |
@@ -127,7 +127,8 @@ Budget: no call when this month's spend plus the call's worst case exceeds `PRZE
   the platform's hard shape. Fixtures are real captured answers with personal data scrubbed.
 - `tests/test_http.py`, `tests/test_convert.py` (pure bounds always; `-m convert` in the built image),
   `tests/test_extract.py` (the SDK on a mock transport serving a captured real answer), `tests/test_docs.py`
-  (Postgres), additions to `test_service.py` and `test_architecture.py`. No test touches the network or the API.
+  (Postgres), `tests/test_cli.py` (the docs steps' wiring), `tests/test_config.py`, the `tender_details` path in
+  `test_server.py`; R2 in `test_architecture.py` scans `platforms/` too. No test touches the network or the API.
 
 ## 6. Commit plan
 
