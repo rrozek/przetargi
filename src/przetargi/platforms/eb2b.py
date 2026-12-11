@@ -19,7 +19,7 @@ NOT_BUYER = ("platforma", "www")
 PAGE = 50
 AUCTION_ID = re.compile(r"/(?:open|bidder|organizer|admin)-preview-auction\.html/(\d+)")
 PREVIEW = re.compile(r'App\.initController\("AuctionPreviewOpen",\s*')  # the preview page's embedded auction JSON
-NOT_FOUND = "Nie odnaleziono postępowania"  # the page any route answers for an unknown auction id [recon]
+NOT_FOUND = "Nie odnaleziono postępowania"  # the page any route answers for an unknown auction id
 SPLIT = re.compile(r"[\",;:()„”–\-.]+")
 
 

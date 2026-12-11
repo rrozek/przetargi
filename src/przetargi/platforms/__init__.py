@@ -58,7 +58,7 @@ def host_in(host: str, domains) -> str | None:
 # every URL-like token: optional (broken) scheme, a dotted host, an optional path up to a separator (a comma
 # followed by a space separates two addresses; logintrade's own paths hold commas)
 _URL = re.compile(r"(?:https?:/{1,2}\s*)?((?:[a-z0-9-]+\.)+[a-z]{2,})(/(?:[^\s;,]|,(?=[^\s,]))*)?", re.I)
-PLACEHOLDER = ("xx",)  # 'https://xx.eb2b.com.pl' stands for "the buyer's subdomain" [recon]
+PLACEHOLDER = ("xx",)  # 'https://xx.eb2b.com.pl' stands for "the buyer's subdomain"
 
 
 def normalise(platform_url: str | None) -> str | None:

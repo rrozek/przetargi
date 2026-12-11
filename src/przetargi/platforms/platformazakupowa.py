@@ -2,7 +2,7 @@
 `/transakcja/<id>`, or a buyer's profile, `/pn/<slug>[/proceedings]`, resolved through the buyer's JSON search by
 title and deadline. The transaction page shows the offer deadline and lists every public file in
 `table#allAttachmentsTable`; a first visit without a session cookie passes an anonymous OAuth `prompt=none` bounce
-through accounts.opennexus.com, which `Http` follows with its cookie jar [recon].
+through accounts.opennexus.com, which `Http` follows with its cookie jar.
 
 A page is this tender only when `match.pick` takes it (deadline equal, title unambiguous); a later platform deadline
 is never taken: an extension not in BZP is `not_found` until a BZP update notice moves the tender's deadline. Markup
@@ -16,7 +16,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from przetargi.platforms import Doc, Found, Unsupported, host_in, match
 
-DOMAINS = ("platformazakupowa.pl", "opennexus.com")  # the anonymous SSO bounce on a first visit [recon]
+DOMAINS = ("platformazakupowa.pl", "opennexus.com")  # the anonymous SSO bounce on a first visit
 
 TRANSACTION = re.compile(r"/transakcja/(\d+)/?")  # full match
 BUYER = re.compile(r"/pn/([^/?#]+)")

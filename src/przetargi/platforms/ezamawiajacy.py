@@ -21,7 +21,7 @@ PAGE_SIZE = 100
 LISTS = ("current", "during", "expired")  # open, in progress (W toku), archive (cancelled ones go there at once)
 PAGES = 3  # per list; the archive (newest publication first) is read only back to about the notice
 ARCHIVE_REACH = timedelta(days=30)  # archive pages are read until their rows are this much older than the notice
-SHARED = "Dokumenty udostępnione"  # folders: some hold the design documents [recon]
+SHARED = "Dokumenty udostępnione"  # folders: some hold the design documents
 NOT_TENDER_FOLDERS = ("Informacja z otwarcia ofert", "Informacje o wynikach",
                       "Kwota przeznaczona na sfinansowanie zamówienia")
 NOT_TENDER_FOLDER_PREFIX = "Publiczna Sesja Otwarcia Ofert"  # "… - <bidder>"

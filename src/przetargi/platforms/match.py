@@ -15,10 +15,10 @@ from zoneinfo import ZoneInfo
 from przetargi.platforms import Unsupported
 
 WARSAW = ZoneInfo("Europe/Warsaw")  # every platform shows naive Warsaw times
-# measured on the recorded rows of every list-based platform (adversarial/r1/fix-match.md): the lowest true match
+# measured on the recorded rows of every list-based platform: the lowest true match
 # 0.86 (a title the buyer reworded), the highest other tender sharing the deadline 0.83 (bread vs meat, one buyer)
 MIN = 0.85
-MARGIN = 0.1  # the best title's lead over the runner-up with the same deadline (siblings share one) [review]
+MARGIN = 0.1  # the best title's lead over the runner-up with the same deadline (siblings share one)
 COVER_WORDS = 4  # a title shorter than this is compared as a whole, never by the share of its words in the other
 ABBREVIATION = 3  # a BZP word of at least this many letters written with a '.' stands for a platform word it starts
 # a leading case mark ('DZP.UR.261.547.2026', 'ZP/1/2026:', 'Numer postępowania: X:'): a word with a digit and . or /

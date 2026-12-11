@@ -26,7 +26,7 @@ MAX_HOPS = 5
 UA = "przetargi/0.1 (dokumenty publicznych przetargow; " + os.environ.get("BASE_URL", "bez adresu") + ")"
 LOGIN_PATH = re.compile(r"/(login|logowanie|signin|sign-in)\b", re.I)
 CAPTCHA = (b"h-captcha", b"cf-turnstile", b"cf-challenge")
-# a visible reCAPTCHA widget; an invisible one (data-size="invisible") guards a form, not the page [recon]
+# a visible reCAPTCHA widget; an invisible one (data-size="invisible") guards a form, not the page
 RECAPTCHA = re.compile(rb"<[^>]*\bclass=[\"'][^\"']*\bg-recaptcha\b[^>]*>", re.I)
 AGENT = "przetargi"  # our product token in robots.txt groups
 

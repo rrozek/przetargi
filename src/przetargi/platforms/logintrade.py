@@ -1,7 +1,7 @@
 """logintrade.net (ADR 0002): one subdomain per buyer (a broker subdomain may host several). A tender's public page is
 `/zapytania_email,<id>,<hash32>.html`; BZP's `platform_url` is that page, or the buyer's root or a list page. The
 buyer's statutory proceedings are on `/rejestracja/ustawowe.html` (newest first, `?szukaj=` searches title and case
-mark); `/rejestracja/przetargi.html` lists non-statutory ones and is never where a BZP tender is [recon]. Few pages
+mark); `/rejestracja/przetargi.html` lists non-statutory ones and is never where a BZP tender is. Few pages
 carry the BZP number, so identity is `match.pick` on deadline and title, on list rows or on the tender page itself (one
 buyer had six tenders with one deadline and titles that contain each other). Documents are the `#attachmentList` and
 `#attachmentListQuestion` entries, downloaded through `DocumentService,getAttachmentUnlogged,<token>.html`; a link
@@ -152,7 +152,7 @@ def parse_list(html):
 # --- search ---
 
 def search_query(title):
-    """Words 2–5 of the title, quotes removed, words with abbreviation or list punctuation skipped [recon]."""
+    """Words 2–5 of the title, quotes removed, words with abbreviation or list punctuation skipped."""
     words = [w for w in re.sub(r"[„”\"'«»“]", " ", title).split() if not re.search(r"[.:;()/]", w)]
     return " ".join(words[1:1 + SEARCH_WORDS] if len(words) > SEARCH_WORDS + 1 else words)
 
