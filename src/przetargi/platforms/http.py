@@ -2,7 +2,8 @@
 Every request and redirect hop is https on a host under `domains` (R7); robots.txt is read per host before the first
 request to it and a disallowed URL is never requested (D11); one request at a time, at least GAP_S (or the host's
 Crawl-delay) between request starts per politeness domain (D8); 429/5xx/timeouts retried with backoff, every other
-status returned to the adapter; a wait past the run's deadline raises Deferred instead of waiting."""
+status returned to the adapter; a wait past the run's deadline, or a Retry-After over RETRY_AFTER_CAP_S, raises Deferred
+instead of waiting."""
 
 import os
 import re
@@ -73,7 +74,8 @@ class Transient(Exception):
 
 
 class Deferred(Exception):
-    """The run's deadline would pass before the domain's next request slot: nothing was sent."""
+    """The run's deadline would pass before the domain's next request slot, or the platform asked for a wait over
+    RETRY_AFTER_CAP_S: the tender waits for a later run."""
 
 
 class Disallowed(Exception):
@@ -114,9 +116,8 @@ class Http:
         try:
             with open(tmp, "wb") as f:
                 r = self._follow(url, None, f, MAX_FILE)
-            if r.status_code != 200:
-                raise Transient(f"HTTP {r.status_code} for {url}") if r.status_code >= 500 else \
-                    Unsupported("not_found", f"HTTP {r.status_code} for {url}")
+            if r.status_code != 200:  # a 5xx left _send as Transient
+                raise Unsupported("not_found", f"HTTP {r.status_code} for {url}")
             os.replace(tmp, dest)
             return dest.stat().st_size
         finally:
@@ -140,9 +141,7 @@ class Http:
     def _allowed(self, url):
         host = urlsplit(url).hostname
         if host not in self.robots:
-            r = self._send(urlunsplit(("https", host, "/robots.txt", "", "")), None, None, MAX_PAGE)
-            if r.status_code >= 500:
-                raise Transient(f"robots.txt of {host}: HTTP {r.status_code}")
+            r = self._robots_txt(host)  # a 5xx after the retries is Transient there: nothing is crawled
             rules, delay = robots(r.text) if r.status_code == 200 else ([], 0.0)  # 4xx: no rules (RFC 9309 2.3.1.3)
             d = self._domain(url)
             self.gap[d] = max(self.gap.get(d, GAP_S), delay)
@@ -150,6 +149,18 @@ class Http:
         u = urlsplit(url)
         if not allowed(self.robots[host], u.path + ("?" + u.query if u.query else "")):
             raise Disallowed(url)
+
+    def _robots_txt(self, host):
+        """The host's robots.txt, redirects followed (RFC 9309 2.3.1.2), every hop https on our domains (R7); the
+        rules found apply to `host`. A redirect left unresolved is Transient."""
+        url = urlunsplit(("https", host, "/robots.txt", "", ""))
+        for _ in range(MAX_HOPS + 1):
+            self._domain(url)
+            r = self._send(url, None, None, MAX_PAGE)
+            if not r.is_redirect:
+                return r
+            url = urljoin(str(r.url), r.headers["location"])
+        raise Transient(f"robots.txt of {host}: more than {MAX_HOPS} redirects")
 
     def _follow(self, url, params, sink, cap):
         for _ in range(MAX_HOPS + 1):
@@ -171,6 +182,9 @@ class Http:
             self.last[d] = self.clock()
             self.requests += 1
             retry_after = ""
+            if sink is not None:  # every attempt writes the file from its first byte
+                sink.seek(0)
+                sink.truncate()
             try:
                 r = self._one(url, params, sink, cap)
                 if r.status_code != 429 and r.status_code < 500:
@@ -179,14 +193,19 @@ class Http:
                 code = r.status_code
             except httpx.TransportError as e:  # timeouts, connection errors
                 code = type(e).__name__
+            ra = int(retry_after) if retry_after.strip().isdigit() else ""
+            if ra != "" and ra > RETRY_AFTER_CAP_S:  # the server's hint is kept: no request to it before then
+                self.last[d] = self.clock() + ra
+                raise Deferred(f"{d}: Retry-After {ra} s")
             if attempt == ATTEMPTS - 1:
                 raise Transient(f"{code} for {url} after {ATTEMPTS} attempts")
-            ra = min(int(retry_after), RETRY_AFTER_CAP_S) if retry_after.strip().isdigit() else ""
             self.last[d] = self.clock() + fetch.backoff(attempt, str(ra), base=GAP_S, cap=RETRY_AFTER_CAP_S)
 
     def _one(self, url, params, sink, cap):
         with self.client.stream("GET", url, params=params) as r:
             n, chunks = 0, []
+            if r.status_code != 200:  # an error body is read as a page, never kept at a file's size
+                cap = min(cap, MAX_PAGE)
             for b in r.iter_bytes():
                 n += len(b)
                 if n > cap:

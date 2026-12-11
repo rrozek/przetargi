@@ -96,8 +96,8 @@ publish no rule against them.
 | D2 | A request past a login or CAPTCHA | `Http` walls + adapter walls → `Unsupported`; final rows not retried | replay `login` cases; `test_docs::login_recorded_and_not_retried` |
 | D3 | A failed fetch or extraction overwriting known documents or fields | only a success writes `set_sha`/`docs`; extractions keyed by `set_sha` | `test_docs::failed_refetch_and_failed_extract_keep_fields` |
 | D4 | A stored field without its source, or with a quote absent from the cited page | `extract.grounded` | `test_extract::ungrounded_item_dropped` |
-| D5 | Document text reaching the agent unfenced | `cards.prompt` fence + `fence_json` in `tender_details` | `test_service::document_field_cannot_close_dane_bzp` |
-| D6 | An extraction call with tools, or an unvalidated answer stored | `extract.call` + `jsonschema` | `test_extract::request_has_no_tools_and_has_schema`, `::invalid_at_depth_is_not_stored` |
+| D5 | Document text reaching the agent unfenced | `cards.prompt` fence + `fence_json` in `tender_details` | `test_cards::document_field_cannot_close_dane_bzp`, `test_server::tender_details_serves_document_fields_fenced` |
+| D6 | An extraction call with tools, or an unvalidated answer stored | `extract.call` + `jsonschema` | `test_extract::request_has_no_tools_and_has_schema`, `::invalid_structure_is_not_stored` |
 | D7 | An archive unpacked past the bounds | `convert.bounded` + tmpfs + timeouts | `test_convert::bounded_*` |
 | D8 | Two requests in flight, or under 2 s apart, to one platform | `Http` gap per registrable domain | `test_http::subdomains_share_gap_and_retry_after` |
 | D9 | The API key in a tracked file, log, fixture or row | key only in the `job` service env; errors print class/status/request id | `test_extract::api_key_not_in_output_or_rows` |
@@ -127,7 +127,8 @@ Budget: no call when this month's spend plus the call's worst case exceeds `PRZE
   the platform's hard shape. Fixtures are real captured answers with personal data scrubbed.
 - `tests/test_http.py`, `tests/test_convert.py` (pure bounds always; `-m convert` in the built image),
   `tests/test_extract.py` (the SDK on a mock transport serving a captured real answer), `tests/test_docs.py`
-  (Postgres), additions to `test_service.py` and `test_architecture.py`. No test touches the network or the API.
+  (Postgres), `tests/test_cli.py` (the docs steps' wiring), `tests/test_config.py`, the `tender_details` path in
+  `test_server.py`; R2 in `test_architecture.py` scans `platforms/` too. No test touches the network or the API.
 
 ## 6. Commit plan
 
@@ -180,3 +181,30 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
 5. Quote verification drops true items when the text layer differs from the model's quote; the drop rate is reported.
 6. A transient redirect to a login page makes that tender final `login` until its deadline.
 7. Real platform pages as fixtures in a public repo: scrubbed by hand and by the privacy hook.
+
+## 10. Decisions after review round 1 (2026-12-11)
+
+- **One home for the extraction model and budget.** `config.extract_model()` (`PRZETARGI_EXTRACT_MODEL`, else
+  `config.EXTRACT_MODEL`, the Haiku id) and `config.extract_budget_usd()` (`PRZETARGI_EXTRACT_BUDGET_USD`, else 50; a
+  value that is not a number ≥ 0 stops the command with the variable's name). `docs-extract` and the brief
+  (`docs.for_tender`) read only these, and compose passes the model to `app` as well as `job`, so switching to Sonnet
+  (§ 8.4) is one `.env` value and the brief serves the fields that were paid for.
+- **Fetch outcomes** (`docs.FINAL`, `docs.RETRIED`; `test_docs::test_outcome_table`). Final, never requested again
+  without `--force`: `fetched`, `listed` (robots.txt forbids every file), `unsupported` (a wall, a disallowed listing
+  page, not found) and `other_platform`. Retried on later runs up to `docs.MAX_ATTEMPTS` (3) runs: `failed` (transient,
+  or no file came) and `error` (a page the adapter cannot parse: a layout change, a maintenance page served as 200, a
+  list longer than the adapter reads). An `error` is fixed by the platform or by a code change, so a final `error`
+  would have waited for a manual `--force`; the cost is bounded by the 3 attempts. `deferred` (nothing sent before the
+  run's deadline) never counts as an attempt.
+- **The daily run fits its unit** (`TimeoutStartSec=6h`). Each docs step has a deadline: `docs-fetch` 2 h
+  (`docs.RUN_S`), `docs-convert` 1.5 h (`convert.RUN_S`), `docs-extract` 1 h (`docs.EXTRACT_S`, checked before each
+  tender: the rest is `deferred` to the next run, nothing sent). With the BZP steps (≤ ~1 h on a rebuild) the sum is
+  ~5.5 h, so systemd never kills `docs-extract` between a billed call and its row.
+- **A long `Retry-After` defers.** A hint over `http.RETRY_AFTER_CAP_S` (120 s) is not shortened into quick retries:
+  the domain's next request waits for it and the tender is `deferred` (not an attempt).
+- **robots.txt behind a redirect** is followed (RFC 9309 2.3.1.2), up to `MAX_HOPS`, every hop https on the adapters'
+  domains (R7); the rules found apply to the host asked. An unresolved redirect is `Transient` (no crawl).
+- **The brief says why there are no fields.** `docs.for_tender` returns the served model's extraction status for the
+  current set, and `cards.documents_text` names it (`no_text`: scans without a text layer; `invalid`, `refusal`,
+  `truncated`: no extract will come; `api_error`: retried next run) instead of "not ready yet". A set the converter
+  gave up on has no row and still reads "not ready yet": the app does not mount `data/docs` (open risk).

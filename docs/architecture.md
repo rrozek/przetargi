@@ -48,7 +48,7 @@ Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
 Quota = share × max_cards; an underfull pool hands its slots to the other.
 
-## Modules (`src/przetargi/`, stdlib + `psycopg`, `psycopg_pool`, `jsonschema`, `httpx`, `pyjwt`, `mcp`; dev dep `pytest`)
+## Modules (`src/przetargi/`, stdlib + `psycopg`, `psycopg_pool`, `jsonschema`, `httpx`, `pyjwt`, `mcp`, `anthropic`; dev dep `pytest`)
 
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
@@ -58,14 +58,14 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 150 |
 | `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
-| `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
+| `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment, the extraction model and budget | 130 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
-| `platforms/` | ADR 0002: the adapter interface (`Tender`, `Doc`, `Found`, `Unsupported`, `normalise`, `adapter_for`), `http.py` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check, walls, size limits) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | 1100 |
-| `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter → download → `doc.tender`), `prune`, `extract` (budget, D10), `for_tender` | 300 |
+| `platforms/` | ADR 0002: the adapter interface (`Tender`, `Doc`, `Found`, `Unsupported`, `normalise`, `adapter_for`), `http.py` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check, walls, size limits) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | 1380 |
+| `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter → download → `doc.tender`), `prune`, `extract` (budget, deadline, D10), `for_tender` (fields and extraction status) | 310 |
 | `convert.py` | documents → page text in the network-less `convert` container: archives bounded (D7), LibreOffice, `pdftotext`, every tool under `timeout` | 520 |
-| `extract.py` | one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost | 300 |
+| `extract.py` | one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost | 220 |
 | `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve|docs-fetch|docs-convert|docs-extract` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 130 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
@@ -254,9 +254,12 @@ A `requires_license` answer with `value: true` excludes the card („uprawnienia
 ## Hosted deployment (ADR 0001; operator steps in `deploy/README.md`)
 
 One `compose.yaml` on the VPS: `db`, the one-shots `dbinit` (roles `auth`, `serve`; schema `auth`) and `ingest` (the
-only schema applier), and in profile `auth` the Better Auth service `auth` and the app server `app`. At boot
+only schema applier), in profile `auth` the Better Auth service `auth` and the app server `app`, and in profile
+`job` the one-off `job` (the CLI, with `data/raw` and `data/docs` mounted) and `convert` (documents → text: no
+network, no secrets, only `data/docs`). At boot
 `deploy/przetargi-compose.service` runs `docker compose --profile auth up -d`; `przetargi-daily.timer` runs
-`deploy/daily.sh` (fetch → S3 sync → ingest → `przetargi reports` → `backup.sh check`) and `przetargi-backup.timer` runs `deploy/backup.sh`.
+`deploy/daily.sh` (fetch → S3 sync → ingest → `przetargi reports` → `backup.sh check` → `docs-fetch` → `convert` →
+`docs-extract`) and `przetargi-backup.timer` runs `deploy/backup.sh`.
 
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
@@ -267,11 +270,11 @@ only schema applier), and in profile `auth` the Better Auth service `auth` and t
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
   publish their ports on `PRZETARGI_BIND_ADDR` (127.0.0.1 unless the proxy is a container, then the docker bridge
   gateway); the proxy never joins the compose network, where `auth`'s internal listener is.
-- **Backups**: nightly `pg_dump -Fc` of schemas `app` and `auth` (never `bzp`: it is rebuilt from the raw store), run
+- **Backups**: nightly `pg_dump -Fc` of schemas `app`, `auth` and `doc` (never `bzp`: it is rebuilt from the raw store), run
   in the `db` container, encrypted on the host with `age` to the public key `PRZETARGI_BACKUP_RECIPIENT`, uploaded to
   `PRZETARGI_S3_BACKUP/przetargi.dump.age`, one object in a versioned bucket: noncurrent versions expire after 30 days,
   the current one never. User data leaves the host only this way (replaces I4). `deploy/restore.sh <object> <identity>
-  [version]` decrypts first, then replaces both schemas in one `pg_restore -n app -n auth --clean --single-transaction`
+  [version]` decrypts first, then replaces the three schemas in one `pg_restore -n app -n auth -n doc --clean --single-transaction`
   with the stack stopped, then replays the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
   encrypts the signing key in `auth.jwks`).
 - **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`

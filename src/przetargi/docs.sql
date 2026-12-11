@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS doc.extraction(
   tender_id text NOT NULL,
   set_sha text NOT NULL,
   model text NOT NULL,
-  status text NOT NULL CHECK (status IN ('ok', 'invalid', 'refusal', 'truncated', 'no_text')),
+  -- api_error: an API failure after a billed call; the row keeps its spend and is retried (docs.extract)
+  status text NOT NULL CHECK (status IN ('ok', 'invalid', 'refusal', 'truncated', 'no_text', 'api_error')),
   schema_id text NOT NULL,
   fields jsonb,
   dropped int NOT NULL DEFAULT 0,
@@ -35,7 +36,3 @@ DO $$ BEGIN
     GRANT SELECT ON doc.tender, doc.extraction TO serve;
   END IF;
 END $$;
--- api_error (2026-12-11): an API failure after a billed call; the row keeps its spend and is retried (docs.extract)
-ALTER TABLE doc.extraction DROP CONSTRAINT IF EXISTS extraction_status_check;
-ALTER TABLE doc.extraction ADD CONSTRAINT extraction_status_check
-  CHECK (status IN ('ok', 'invalid', 'refusal', 'truncated', 'no_text', 'api_error'));

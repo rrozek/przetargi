@@ -42,17 +42,17 @@ def serving(message, sent=None):
 
 
 def test_captured_answer_is_valid_and_grounded():
-    out = x.extract(PAGES, client=serving(MESSAGE))
+    out = x.extract(PAGES, x.HAIKU, client=serving(MESSAGE))
     assert (out["status"], out["calls"], out["dropped"], out["truncated_pages"]) == ("ok", 1, 0, 0)
     assert out["fields"]["wadium"][0]["cytat"] == "Zamawiający nie żąda wniesienia wadium w postępowaniu."
     usage = MESSAGE["usage"]
     assert (out["input_tokens"], out["output_tokens"]) == (usage["input_tokens"], usage["output_tokens"])
-    assert out["usd"] == pytest.approx(x.cost(x.MODEL, usage["input_tokens"], usage["output_tokens"]))
+    assert out["usd"] == pytest.approx(x.cost(x.HAIKU, usage["input_tokens"], usage["output_tokens"]))
 
 
 def test_request_has_no_tools_and_has_schema():  # D6
     sent = []
-    x.extract(PAGES, client=serving(MESSAGE, sent))
+    x.extract(PAGES, x.HAIKU, client=serving(MESSAGE, sent))
     [body] = sent
     assert "tools" not in body and "tool_choice" not in body
     assert body["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": x.WIRE}}
@@ -68,7 +68,7 @@ def test_request_has_no_tools_and_has_schema():  # D6
 def test_invalid_structure_is_not_stored(break_it):  # D6
     answer = answer_of(MESSAGE)
     break_it(answer)
-    out = x.extract(PAGES, client=serving(with_answer(answer)))
+    out = x.extract(PAGES, x.HAIKU, client=serving(with_answer(answer)))
     assert out["status"] == "invalid" and not any(out["fields"].values())
     assert out["usd"] > 0  # billed all the same
 
@@ -78,7 +78,7 @@ def test_item_over_a_bound_is_dropped_alone():  # S3, and what is stored still v
     answer["termin_realizacji"][0]["strona"] = 0
     answer["warunki_udzialu"][0]["tekst"] = "x" * 301
     answer["gwarancja"] = [answer["wadium"][0]] * 6
-    out = x.extract(PAGES, client=serving(with_answer(answer)))
+    out = x.extract(PAGES, x.HAIKU, client=serving(with_answer(answer)))
     assert (out["status"], out["dropped"]) == ("ok", 2)
     assert out["fields"]["termin_realizacji"] == [] and len(out["fields"]["warunki_udzialu"]) == 1
     assert out["fields"]["wadium"] == answer["wadium"] and len(out["fields"]["gwarancja"]) == 1  # the same quote once
@@ -87,8 +87,16 @@ def test_item_over_a_bound_is_dropped_alone():  # S3, and what is stored still v
 
 @pytest.mark.parametrize("stop, status", [("refusal", "refusal"), ("max_tokens", "truncated")])
 def test_refusal_and_truncation(stop, status):
-    out = x.extract(PAGES, client=serving(MESSAGE | {"stop_reason": stop}))
+    out = x.extract(PAGES, x.HAIKU, client=serving(MESSAGE | {"stop_reason": stop}))
     assert out["status"] == status and not any(out["fields"].values())
+
+
+def test_first_call_not_ok_ends_the_set_unbilled_further():
+    # spend: after a refusal, the set's other chunks are never sent
+    big = [p | {"text": p["text"] + "\n" + "x" * 110_000} for p in PAGES]  # one page a chunk
+    sent = []
+    out = x.extract(big, x.HAIKU, client=serving(MESSAGE | {"stop_reason": "refusal"}, sent))
+    assert (out["status"], out["calls"], len(sent)) == ("refusal", 1, 1)
 
 
 def test_ungrounded_item_dropped():  # D4
@@ -131,7 +139,7 @@ def test_merge_across_chunks_dedupes_and_caps():
     answers = iter([empty | {"gwarancja": on6},
                     empty | {"wadium": [good]},  # page 17's quote cited in the chunk of page 14: dropped
                     empty | {"wadium": [good | {"cytat": good["cytat"].upper()}, good], "gwarancja": on17}])
-    out = x.extract(big, client=client(lambda r: httpx2.Response(200, json=with_answer(next(answers)))))
+    out = x.extract(big, x.HAIKU, client=client(lambda r: httpx2.Response(200, json=with_answer(next(answers)))))
     assert (out["status"], out["calls"], out["dropped"]) == ("ok", 3, 1)
     assert out["fields"]["gwarancja"] == on6  # capped at 5, in chunk order
     assert [i["cytat"] for i in out["fields"]["wadium"]] == [good["cytat"].upper()]  # the same quote once
@@ -164,7 +172,7 @@ def test_api_key_not_in_output_or_rows(monkeypatch, capsys):  # D9
     env_client = anthropic.Anthropic(max_retries=0,  # the key from the environment, as in production
                                      http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handler)))
     with pytest.raises(x.ApiError) as err:
-        x.extract(PAGES, client=env_client)
+        x.extract(PAGES, x.HAIKU, client=env_client)
     assert seen == [f"Bearer {FAKE_KEY}"]  # sent, from the environment
     text = str(err.value) + "".join(traceback.format_exception(err.value))
     assert text.startswith("InternalServerError status=500 request_id=req_test")
@@ -180,19 +188,19 @@ def overloaded(request):
 def test_api_error_after_a_billed_call_keeps_its_cost():  # B1: the first chunk is paid, the second fails
     big = [p | {"text": p["text"] + "\n" + "x" * 110_000} for p in PAGES]  # one page a chunk
     responses = iter([lambda r: httpx2.Response(200, json=MESSAGE), overloaded])
-    out = x.extract(big, client=client(lambda r: next(responses)(r)))
+    out = x.extract(big, x.HAIKU, client=client(lambda r: next(responses)(r)))
     usage = MESSAGE["usage"]
     assert (out["status"], out["calls"]) == ("api_error", 1)
-    assert out["usd"] == pytest.approx(x.cost(x.MODEL, usage["input_tokens"], usage["output_tokens"]))
+    assert out["usd"] == pytest.approx(x.cost(x.HAIKU, usage["input_tokens"], usage["output_tokens"]))
     with pytest.raises(x.ApiError, match="^OverloadedError status=529"):  # nothing billed yet: nothing to keep
-        x.extract(big, client=client(overloaded))
+        x.extract(big, x.HAIKU, client=client(overloaded))
 
 
 def test_refused_key_is_its_own_error():  # S5: a revoked key is not retried as transient
     def unauthorized(request):
         return httpx2.Response(401, json={"type": "error", "error": {"type": "authentication_error", "message": "x"}})
     with pytest.raises(x.KeyRefused, match="^AuthenticationError status=401"):
-        x.extract(PAGES, client=client(unauthorized))
+        x.extract(PAGES, x.HAIKU, client=client(unauthorized))
 
 
 def test_cost_arithmetic():

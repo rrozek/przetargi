@@ -20,7 +20,7 @@ def main(argv=None):
     p.add_argument("--bzp", nargs="+", help="docs-fetch, docs-extract: only these BZP numbers (the owner's request; "
                                          "default: the tenders on some profile's cards)")
     p.add_argument("--force", action="store_true", help="docs-fetch: list and download again tenders done before")
-    p.add_argument("--model", help="docs-extract: the model (default PRZETARGI_EXTRACT_MODEL, else extract.MODEL)")
+    p.add_argument("--model", help="docs-extract: the model (default PRZETARGI_EXTRACT_MODEL, else config.EXTRACT_MODEL)")
     args = p.parse_args(argv)
     if args.command in ("invite", "invite-mail", "delete-user") and not args.arg:
         sys.exit(f"przetargi {args.command}: missing argument")
@@ -112,12 +112,10 @@ def _docs_fetch(args):
 
 def _docs_extract(args):
     import json
-    import os
 
-    from przetargi import db, docs
+    from przetargi import config, db, docs
 
-    model = args.model or os.environ.get("PRZETARGI_EXTRACT_MODEL") or None
-    budget = float(os.environ.get("PRZETARGI_EXTRACT_BUDGET_USD") or docs.BUDGET_USD)
+    model, budget = args.model or config.extract_model(), config.extract_budget_usd()
     try:
         stats = docs.extract(db.connect(), model, budget, bzp_numbers=args.bzp)
     except docs.BudgetReached as e:

@@ -5,7 +5,8 @@ import httpx
 import pytest
 
 from przetargi.platforms import Unsupported
-from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, Transient, allowed, robots
+from przetargi.platforms.http import (GAP_S, MAX_PAGE, Deferred, Disallowed, Http, OffDomain, TooLarge, Transient,
+                                      allowed, robots)
 
 DOMAINS = ("logintrade.net", "eb2b.com.pl", "opennexus.com")
 
@@ -64,10 +65,12 @@ def test_foreign_host_and_redirect_refused():
     with pytest.raises(OffDomain):
         http.get("https://a.eb2b.com.pl/x")
     with pytest.raises(OffDomain):
-        http.get("http://a.eb2b.com.pl/x")
-    with pytest.raises(OffDomain):
         http.get("https://eb2b.com.pl.evil.example/x")
     assert not any("169.254" in u or "evil" in u for _, u in log)
+    plain, log = client(no_robots)  # a plain-http URL on our domain, which would be answered 200
+    with pytest.raises(OffDomain):
+        plain.get("http://a.eb2b.com.pl/x")
+    assert not any(u.startswith("http:") for _, u in log)
 
 
 def test_cookie_kept_across_redirect_hops():
@@ -88,6 +91,8 @@ def test_cookie_kept_across_redirect_hops():
 @pytest.mark.parametrize("final", [
     httpx.Response(401),
     httpx.Response(200, headers={"content-type": "text/html"}, text='<div class="g-recaptcha"></div>'),
+    httpx.Response(200, headers={"content-type": "text/html"}, text='<div class="h-captcha" data-sitekey="k"></div>'),
+    httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text='<div class="cf-turnstile"></div>'),
 ])
 def test_walls_are_unsupported(final):
     # D2: a login or CAPTCHA on the final answer ends the tender, it is never worked around
@@ -160,3 +165,78 @@ def test_gzip_answer_decoded_once():
     body = gzip.compress(b'{"data": []}')
     http, _ = client(lambda r: httpx.Response(200, headers={"content-encoding": "gzip"}, content=body))
     assert http.get("https://a.eb2b.com.pl/x").json() == {"data": []}
+
+
+class Broken(httpx.SyncByteStream):
+    """A body cut by a read timeout after its first bytes."""
+
+    def __iter__(self):
+        yield b"PARTIAL-"
+        raise httpx.ReadTimeout("cut")
+
+
+def test_download_retry_after_broken_body_is_byte_identical(tmp_path):
+    # D3: a retried download starts the file again; the bytes of a broken attempt never end up in the document
+    tries = []
+
+    def answer(r):
+        tries.append(r.url.path)
+        return httpx.Response(200, stream=Broken()) if len(tries) == 1 else httpx.Response(200, content=b"%PDF-FULL")
+    http, _ = client(lambda r: no_robots(r, answer))
+    assert http.download("https://a.eb2b.com.pl/f", tmp_path / "f.pdf") == 9
+    assert (tmp_path / "f.pdf").read_bytes() == b"%PDF-FULL" and len(tries) == 2
+
+
+def test_long_retry_after_defers_instead_of_retrying():
+    # the server's hint is honoured: a wait over the cap is not shortened into three quick retries, and the domain's
+    # next request starts after it
+    http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(429, headers={"retry-after": "900"})
+                                           if r.url.path == "/x" else httpx.Response(200)))
+    with pytest.raises(Deferred):
+        http.get("https://a.eb2b.com.pl/x")
+    assert sum(u.endswith("/x") for _, u in log) == 1
+    http.get("https://a.eb2b.com.pl/y")
+    assert log[-1][0] - next(t for t, u in log if u.endswith("/x")) >= 900
+
+
+def test_robots_behind_a_redirect_is_honoured():
+    # D11: a host that moves robots.txt behind a redirect keeps its rules (RFC 9309 2.3.1.2)
+    def answer(r):
+        if r.url.host == "a.eb2b.com.pl" and r.url.path == "/robots.txt":
+            return httpx.Response(301, headers={"location": "https://www.eb2b.com.pl/robots.txt"})
+        if r.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /private\n")
+        return httpx.Response(200)
+    http, log = client(answer)
+    with pytest.raises(Disallowed):
+        http.get("https://a.eb2b.com.pl/private/x")
+    assert not any("/private" in u for _, u in log)
+
+
+def test_robots_5xx_is_transient_and_nothing_is_crawled():
+    # D11: a robots.txt the host cannot serve is not "no rules"
+    http, log = client(lambda r: httpx.Response(503) if r.url.path == "/robots.txt" else httpx.Response(200))
+    with pytest.raises(Transient):
+        http.get("https://a.eb2b.com.pl/x")
+    assert all(u.endswith("/robots.txt") for _, u in log)
+
+
+def test_download_error_status_is_not_a_file(tmp_path):
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(404, text="brak pliku")))
+    with pytest.raises(Unsupported) as e:
+        http.download("https://a.eb2b.com.pl/f", tmp_path / "f.pdf")
+    assert e.value.reason == "not_found" and list(tmp_path.iterdir()) == []
+
+
+def test_body_over_its_cap_is_too_large(tmp_path):
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(200, content=b"x" * (MAX_PAGE + 1))))
+    with pytest.raises(TooLarge):
+        http.get("https://a.eb2b.com.pl/page")
+
+
+def test_every_request_is_a_get():
+    # architecture decision 7: the platform boundary only reads
+    methods = []
+    http, _ = client(lambda r: methods.append(r.method) or no_robots(r))
+    http.get("https://a.eb2b.com.pl/x")
+    assert methods == ["GET", "GET"]

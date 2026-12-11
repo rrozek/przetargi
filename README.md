@@ -31,7 +31,8 @@ answers most of these questions, but nobody reads it by hand. This tool does, an
   `do_oceny` (to judge), fit and interest 0–10, scope, hour estimate, expected number of offers, price band from similar
   past tenders, criteria and how to score on the non-price ones, risks, and every reason. Every number names its
   source; estimates are labelled.
-- **Your agent's judgement**: the service calls no LLM. Your own Claude reads each card's brief and returns fit,
+- **Your agent's judgement**: the service calls an LLM only to pull quoted fields out of tender documents (see
+  Limits); judging a card is your agent's. Your own Claude reads each card's brief and returns fit,
   interest, hours and risks in a fixed schema; the card labels those values with the agent's name and date. Money
   never comes from the agent.
 - **Niche report** (in the panel): CPV × buyer and CPV × region, number of offers, how often the
@@ -99,8 +100,10 @@ test markers and privacy hooks.
 ## Limits
 
 - BZP only: TED (above EU thresholds) and Baza Konkurencyjności (grant-funded purchases) are not fetched.
-- Participation conditions often live only in the tender documents (SWZ) on the buyer's platform, which is not fetched;
-  the card then says „warunki tylko w SWZ”, not „no conditions”.
+- Participation conditions often live only in the tender documents (SWZ) on the buyer's platform. For tenders on
+  someone's cards the service fetches them from five platforms (two only list them: their robots.txt forbids
+  downloads) and pulls quoted fields out of them with Claude; otherwise the card says „warunki tylko w SWZ”, not
+  „no conditions”.
 - Open notices rarely state the buyer's estimate, so price bands mostly come from the spread of past winning prices and
   are wide; every card shows n and the source of each number.
 - Deadline changes published as update notices are used (the latest published wins). Not seen: 2021 updates (a

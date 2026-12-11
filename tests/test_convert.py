@@ -8,7 +8,9 @@ import io
 import json
 import sys
 import tarfile
+import time
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -271,6 +273,41 @@ def test_a_set_whose_worker_keeps_failing_is_given_up(tmp_path):
 def test_run_deadline_defers_the_remaining_sets(tmp_path):
     pending(tmp_path, "ocds-1", "a", **{"1-a.txt": b"x"})
     assert convert.run(tmp_path, run_s=0) == {"sets": 0, "sets_failed": 0, "sets_deferred": 1}
+
+
+def fake_7z(monkeypatch, sizes):
+    """convert.tool as 7-Zip would answer for archives each holding files of `sizes` bytes (no 7z needed)."""
+    def tool(argv, tmp, limit=convert.MAX_FILE_TEXT, over="limit:text"):
+        if argv[:2] == ["7z", "l"]:
+            return listing(*[(f"{i}.txt", n) for i, n in enumerate(sizes)]).encode()
+        out = Path(next(a for a in argv if a.startswith("-o"))[2:])
+        out.mkdir()
+        for i, n in enumerate(sizes):
+            (out / f"{i}.txt").write_bytes(b"x" * n)
+        return b""
+    monkeypatch.setattr(convert, "tool", tool)
+
+
+@pytest.mark.parametrize("bound, value, limit", [("MAX_MEMBERS", 3, "limit:members"),
+                                                 ("MAX_UNPACKED", 300, "limit:unpacked")])
+def test_archive_bounds_count_every_archive_of_the_set(tmp_path, monkeypatch, bound, value, limit):
+    # D7: two archives of 2 files and 200 bytes each pass one at a time, but not together
+    fake_7z(monkeypatch, [100, 100])
+    monkeypatch.setattr(convert, bound, value)
+    s = pending(tmp_path, "ocds-1", "a", **{"1-a.zip": zipped(a="1"), "2-b.zip": zipped(b="2")})
+    files = convert.convert_set(s)
+    assert (files["1-a.zip"]["status"], files["2-b.zip"]["status"]) == ("ok", limit)
+
+
+def test_tool_output_over_its_limit_fails_the_file(tmp_path):
+    with pytest.raises(convert.Failed, match="limit:text"):
+        convert.tool([sys.executable, "-c", "print('x' * 5000)"], tmp_path, limit=1000)
+
+
+def test_set_deadline_leaves_the_rest_limit_deadline(tmp_path):
+    s = pending(tmp_path, "ocds-1", "a", **{"1-a.txt": b"Opis przedmiotu zamowienia"})
+    files = convert.convert_set(s, deadline=time.monotonic() - 1)
+    assert files["1-a.txt"]["status"] == "limit:deadline"
 
 
 # In the convert image: LibreOffice, pdftotext, 7z

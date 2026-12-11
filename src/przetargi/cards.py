@@ -282,6 +282,15 @@ DOC_FIELDS = {"warunki_udzialu": "warunki udziału", "doswiadczenie": "wymagane 
               "gwarancja": "gwarancja", "przedmiar": "przedmiar (ilości)"}
 
 
+# why a fetched set has no fields: the extraction's status (docs.for_tender's `extraction`; None: not extracted yet)
+NO_FIELDS = {None: "pliki pobrane, wyciąg jeszcze nie gotowy",
+             "api_error": "pliki pobrane, wyciąg przerwany błędem API, ponowiony w następnym przebiegu",
+             "no_text": "dokumenty to skany bez warstwy tekstowej, wyciągu nie będzie (brak OCR)",
+             "invalid": "odpowiedź modelu nie przeszła walidacji, wyciągu nie będzie",
+             "refusal": "model odmówił wyciągu z tych dokumentów, wyciągu nie będzie",
+             "truncated": "odpowiedź modelu ucięta (za dużo do wypisania), wyciągu nie będzie"}
+
+
 def documents_text(d):
     """The tender's documents as the brief shows them (docs.for_tender's dict, or None): extracted points with their
     quote and source, else what the platform listed and why nothing was read."""
@@ -293,7 +302,8 @@ def documents_text(d):
         return "\n".join(lines) or "w dokumentach nie znaleziono żadnego z tych punktów"
     names = ", ".join(x["name"] for x in d["docs"][:30])
     why = {"listed": "pliki dostępne tylko na platformie (robots.txt zabrania pobierania)",
-           "fetched": "pliki pobrane, wyciąg jeszcze nie gotowy"}.get(d["status"], f"nie odczytano ({d['reason'] or d['status']})")
+           "fetched": NO_FIELDS.get(d.get("extraction"), NO_FIELDS[None])}.get(
+        d["status"], f"nie odczytano ({d['reason'] or d['status']})")
     return f"{why}; strona postępowania: {d['page_url'] or 'brak'}" + (f"; pliki: {names}" if names else "")
 
 

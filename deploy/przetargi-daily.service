@@ -1,5 +1,5 @@
 [Unit]
-Description=przetargi: daily fetch -> S3 sync -> ingest -> reports (deploy/daily.sh)
+Description=przetargi: daily fetch -> S3 sync -> ingest -> reports -> docs (deploy/daily.sh)
 OnFailure=przetargi-alert@%n.service
 Requires=docker.service
 Wants=network-online.target
@@ -11,4 +11,6 @@ Type=oneshot
 User=przetargi
 WorkingDirectory=/opt/przetargi
 ExecStart=/opt/przetargi/deploy/daily.sh
+# fetch + sync + ingest + reports ≤ ~1 h (a full rebuild), docs-fetch 2 h (docs.RUN_S), docs-convert 1.5 h
+# (convert.RUN_S), docs-extract 1 h (docs.EXTRACT_S): ~5.5 h, inside the limit
 TimeoutStartSec=6h

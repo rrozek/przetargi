@@ -17,15 +17,17 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from przetargi import cards, platforms, store
+from przetargi import cards, config, platforms, store
 from przetargi.platforms import Tender, Unsupported
 from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomain, TooLarge, Transient
 
 ROOT = Path(__file__).resolve().parents[2] / "data/docs"  # repo-anchored, like fetch.ROOT
-RUN_S = 3 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
-MAX_ATTEMPTS = 3  # transient failures of one tender before it stays `failed`
-FINAL = ("fetched", "listed", "unsupported", "other_platform", "error")  # never requested again in this stage
-BUDGET_USD = 50.0  # owner decision 2026-12-10: the monthly extraction budget
+# the daily unit's steps share its 6 h (deploy/przetargi-daily.service): docs-fetch 2 h, convert 1.5 h, extract 1 h
+RUN_S = 2 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
+EXTRACT_S = 3600  # one docs-extract run; a tender not started by then waits for the next run
+MAX_ATTEMPTS = 3  # runs ending `failed` or `error` for one tender before it stays so
+FINAL = ("fetched", "listed", "unsupported", "other_platform")  # never requested again in this stage
+RETRIED = ("failed", "error")  # requested again on later runs, up to MAX_ATTEMPTS; `deferred` is not an attempt
 LOCK = 0x646F6373  # advisory lock key of the extract step ("docs")
 
 
@@ -143,7 +145,7 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
             continue
         raw, t = got
         row = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (t.tender_id,)).fetchone()
-        if row and not force and (row[0] in FINAL or (row[0] == "failed" and row[1] >= MAX_ATTEMPTS)):
+        if row and not force and (row[0] in FINAL or (row[0] in RETRIED and row[1] >= MAX_ATTEMPTS)):
             stats["skipped (done before)"] += 1
             continue
         adapter = platforms.adapter_for(t.url)
@@ -157,8 +159,9 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
         key = adapter.DOMAINS[0]
         try:
             gaps[key] = max(gaps.get(key, GAP_S), http.gap_of(t.url))
-        except (Deferred, Transient, OffDomain):
+        except Exception as e:  # whatever robots.txt answered, it never ends the run: that domain goes last
             gaps.setdefault(key, float("inf"))
+            print(f"docs-fetch: robots.txt for {t.bzp_number} {key}: {type(e).__name__}: {e}"[:300], flush=True)
     for adapter, t in sorted(todo, key=lambda x: gaps.get(x[0].DOMAINS[0], GAP_S)):
         name = adapter.DOMAINS[0]
         try:
@@ -183,7 +186,7 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
         except Transient as e:
             status, reason = "failed", "transient"
             _save(conn, t, status, str(e)[:200], name)
-        except Exception as e:  # an adapter bug or a page it cannot parse: recorded, never the whole run
+        except Exception as e:  # a page the adapter cannot parse (layout change, maintenance page): retried
             status, reason = "error", type(e).__name__
             _save(conn, t, status, f"{type(e).__name__}: {e}"[:200], name)
         stats[f"{name} {status}{' ' + reason if reason else ''}"] += 1
@@ -217,15 +220,18 @@ def month_usd(conn, now):
     return float(conn.execute("SELECT COALESCE(sum(usd), 0) FROM doc.extraction WHERE at >= %s", (start,)).fetchone()[0])
 
 
-def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None):
+def extract(conn, model=None, budget=None, root=ROOT, bzp_numbers=None, ex=None, client=None, now=None,
+            run_s=EXTRACT_S):
     """Extracts every converted document set without a row for `model` and the current extract.SCHEMA_ID, once
     (D10), under one lock; an `api_error` row is not final and is retried, its spend added up. Before each tender:
-    this month's spend + its worst case ≤ `budget`, else BudgetReached (nothing sent). An API error before any billed
+    this month's spend + its worst case ≤ `budget`, else BudgetReached (nothing sent); past `run_s` the rest waits
+    for the next run (`deferred`). An API error before any billed
     call writes nothing (retried next run); a refused key stops the step (Stopped); a billed failure writes its row."""
     if ex is None:
         from przetargi import extract as ex
-    model = model or ex.MODEL
-    stats = Counter()
+    model = model or config.extract_model()
+    budget = config.extract_budget_usd() if budget is None else budget
+    stats, end = Counter(), time.monotonic() + run_s
     conn.execute("SELECT pg_advisory_lock(%s)", (LOCK,))
     try:
         rows = conn.execute("""
@@ -235,7 +241,10 @@ def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex
                               AND e.model = %(model)s AND e.schema_id = %(sid)s
                               AND e.status <> 'api_error')
             ORDER BY t.checked_at""", {"bzp": bzp_numbers, "model": model, "sid": ex.SCHEMA_ID}).fetchall()
-        for tender_id, set_sha in rows:
+        for i, (tender_id, set_sha) in enumerate(rows):
+            if time.monotonic() >= end:  # the daily unit's limit would kill a billed call before its row
+                stats["deferred"] = len(rows) - i
+                break
             pages = _pages(root, tender_id, set_sha)
             if pages is None:
                 stats["not converted yet"] += 1
@@ -279,23 +288,22 @@ def extract(conn, model=None, budget=BUDGET_USD, root=ROOT, bzp_numbers=None, ex
 
 
 def for_tender(conn, tender_id, model=None):
-    """What the brief shows of a tender's documents: status, page link, the listed names, and the fields of the newest
-    `ok` extraction of the served model; None when the tender was never looked at."""
+    """What the brief shows of a tender's documents: status, page link, the listed names, the fields of the newest
+    `ok` extraction of the served model, and the status of that model's extraction of the current set (None: not yet
+    extracted); None when the tender was never looked at."""
     row = conn.execute("SELECT status, reason, page_url, docs FROM doc.tender WHERE tender_id = %s",
                        (tender_id,)).fetchone()
     if row is None:
         return None
-    model = model or os.environ.get("PRZETARGI_EXTRACT_MODEL") or _default_model()
+    model = model or config.extract_model()
     fields = conn.execute("""
         SELECT e.fields FROM doc.extraction e JOIN doc.tender t USING (tender_id)
         WHERE e.tender_id = %s AND e.model = %s AND e.status = 'ok' ORDER BY (e.set_sha = t.set_sha) DESC, e.at DESC
         LIMIT 1""", (tender_id, model)).fetchone()
+    current = conn.execute("""
+        SELECT e.status FROM doc.extraction e JOIN doc.tender t ON t.tender_id = e.tender_id AND t.set_sha = e.set_sha
+        WHERE e.tender_id = %s AND e.model = %s""", (tender_id, model)).fetchone()
     return {"status": row[0], "reason": row[1], "page_url": row[2],
             "docs": [{"name": d["name"], "fetched": d["fetched"]} for d in row[3] or []],
-            "fields": fields[0] if fields else None}
+            "fields": fields[0] if fields else None, "extraction": current and current[0]}
 
-
-def _default_model():
-    from przetargi import extract
-
-    return extract.MODEL

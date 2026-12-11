@@ -34,7 +34,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[2] / "data/docs"  # repo-anchored, as fetch.ROOT
 TIMEOUT_S = 120  # per tool call
 SET_S = 30 * 60  # per set: files not started by then are limit:deadline
-RUN_S = 3 * 3600  # per run: sets not started by then wait for the next run
+RUN_S = 90 * 60  # per run: sets not started by then wait for the next run (docs.RUN_S: the daily unit's share)
 MAX_ATTEMPTS = 3  # worker deaths per set before it is given up
 MAX_MEMBERS = 500  # per set, every archive level counted
 # the tmpfs holds what a set unpacks: MAX_UNPACKED + LibreOffice (~360 MB) + both Pythons stay under compose's mem_limit

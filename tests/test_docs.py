@@ -9,10 +9,10 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import example
-from przetargi import docs, platforms, store
+from przetargi import cards, docs, platforms, store
 from przetargi import extract as real_ex
 from przetargi.platforms import Doc, Found, Unsupported
-from przetargi.platforms.http import Disallowed, Transient
+from przetargi.platforms.http import Deferred, Disallowed, TooLarge, Transient
 from test_cards import CORE, EXPLORE, NOW, OPEN, cn, update
 
 URL = "https://buyer.eb2b.com.pl/open-preview-auction.html/1/x"
@@ -73,7 +73,7 @@ def test_only_selected_cards_are_fetched(conn):
     # D1: the fetch set is what cards.select puts on some stored profile's cards: an open in-profile tender of either
     # user; never a closed one, nor one no profile wants
     open_core = cn(conn, CORE, 1, **OPEN)
-    cn(conn, CORE)  # closed at NOW
+    cn(conn, CORE, 2, orderObject="Usługi doradcze w zakresie systemów IT, postępowanie zamknięte")  # closed at NOW
     explore = cn(conn, EXPLORE)
     it = example()
     store.UserStore(conn, "u1").save_profile({k: v for k, v in it.items() if k != "feedback"} | {
@@ -112,6 +112,49 @@ def test_login_recorded_and_not_retried(conn, tender, tmp_path):
     assert row(conn, tid)[:2] == ("unsupported", "login: x") and stub.calls == 1
 
 
+ALL_DOCS = [d.url for d in FOUND.docs]
+
+
+@pytest.mark.parametrize("answer, fail, status, attempts, calls", [
+    (FOUND, {}, "fetched", 1, 1),
+    (FOUND, {u: Disallowed(u) for u in ALL_DOCS}, "listed", 1, 1),  # D11: robots.txt forbids every file
+    (Unsupported("login", "x"), {}, "unsupported", 1, 1),  # D2: a wall is final
+    (Disallowed("listing"), {}, "unsupported", 1, 1),  # the listing page itself is disallowed
+    (ValueError("layout"), {}, "error", docs.MAX_ATTEMPTS, docs.MAX_ATTEMPTS),  # a page the adapter cannot parse
+    (Transient("503"), {}, "failed", docs.MAX_ATTEMPTS, docs.MAX_ATTEMPTS),
+    (FOUND, {u: Transient("503") for u in ALL_DOCS}, "failed", docs.MAX_ATTEMPTS, docs.MAX_ATTEMPTS),  # no file came
+    (Deferred("eb2b.com.pl"), {}, "deferred", 0, docs.MAX_ATTEMPTS + 1),  # nothing sent: never counts, never final
+])
+def test_outcome_table(conn, tender, tmp_path, answer, fail, status, attempts, calls):
+    # which outcome is final and which is requested again on the next run, and how many runs that takes
+    b, tid, install = tender
+    stub = install(answer)
+    for _ in range(docs.MAX_ATTEMPTS + 1):
+        docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(fail=fail))
+    got = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (tid,)).fetchone()
+    assert (*got, stub.calls) == (status, attempts, calls)
+
+
+class BadRobots(FakeHttp):
+    def gap_of(self, url):
+        if "eb2b" in url:
+            raise TooLarge(url)
+        return 2.0
+
+
+def test_a_bad_robots_txt_does_not_end_the_run(conn, tender, tmp_path, monkeypatch):
+    # a robots.txt over MAX_PAGE on one platform: the other platform's tender is still fetched
+    b, tid, install = tender
+    eb2b = install(FOUND)
+    other = Stub(Found("https://x.logintrade.net/p/1", (Doc("SWZ.pdf", "https://x.logintrade.net/a/1"),)))
+    other.DOMAINS = ("logintrade.net",)
+    monkeypatch.setattr(platforms, "ADAPTERS", (eb2b, other))
+    b2 = cn(conn, EXPLORE, 2, **OPEN)
+    conn.execute("UPDATE notice SET platform_url = 'https://x.logintrade.net/zapytania' WHERE bzp_number = %s", (b2,))
+    docs.fetch(conn, [b, b2], root=tmp_path, http=BadRobots())
+    assert other.calls == 1 and eb2b.calls == 1
+
+
 def test_disallowed_downloads_make_tender_listed(conn, tender, tmp_path):
     # D11: robots.txt forbids the files; the tender keeps its list and link, nothing is downloaded
     b, tid, install = tender
@@ -141,7 +184,7 @@ def test_failed_refetch_and_failed_extract_keep_fields(conn, tender, tmp_path):
 
 class FakeEx:
     """The extract module's surface, counting paid calls."""
-    MODEL, SCHEMA_ID = "m", "s1"
+    SCHEMA_ID = "s1"
     ApiError, KeyRefused = real_ex.ApiError, real_ex.KeyRefused
     FIELDS = {"wadium": [{"tekst": "5 000 zł", "cytat": "wadium 5 000 zł", "plik": "SWZ.pdf", "strona": 1}]}
 
@@ -176,6 +219,19 @@ def fetched(conn, tender, tmp_path):
     return tid, sha
 
 
+def test_unconverted_set_waits_for_its_text(conn, tender, tmp_path):
+    # D10: a set the converter has not reached yet is not stored as no_text (that row would be final)
+    b, tid, install = tender
+    install(FOUND)
+    docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
+    ex = FakeEx()
+    assert docs.extract(conn, "m", root=tmp_path, ex=ex)["not converted yet"] == 1
+    assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
+    pages(tmp_path, tid, row(conn, tid)[2])
+    docs.extract(conn, "m", root=tmp_path, ex=ex)
+    assert ex.calls == 1 and docs.for_tender(conn, tid, "m")["fields"] == FakeEx.FIELDS
+
+
 def test_second_extract_run_pays_nothing(conn, tender, tmp_path):
     # D10: one paid extraction per (tender, set, model); another model is one more call
     tid, sha = fetched(conn, tender, tmp_path)
@@ -204,6 +260,30 @@ def test_api_error_row_keeps_its_spend_and_is_retried(conn, tender, tmp_path):
     assert docs.for_tender(conn, tid, "m")["fields"] == FakeEx.FIELDS
 
 
+def test_brief_serves_the_configured_model(conn, tender, tmp_path, monkeypatch):
+    # one setting for the extracted and the served model: the brief shows what docs-extract paid for
+    tid, _ = fetched(conn, tender, tmp_path)
+    monkeypatch.setenv("PRZETARGI_EXTRACT_MODEL", "claude-sonnet-5-5")
+    docs.extract(conn, root=tmp_path, ex=FakeEx())
+    assert docs.for_tender(conn, tid)["fields"] == FakeEx.FIELDS
+    monkeypatch.delenv("PRZETARGI_EXTRACT_MODEL")
+    assert docs.for_tender(conn, tid)["fields"] is None
+
+
+def test_brief_says_why_a_fetched_set_has_no_extract(conn, tender, tmp_path):
+    # a scanned set (no text layer) will never get fields: the agent is told so, not "not ready yet"
+    tid, sha = fetched(conn, tender, tmp_path)
+    assert "jeszcze nie gotowy" in cards.documents_text(docs.for_tender(conn, tid, "m"))
+    pages(tmp_path, tid, sha, text=" ")
+    docs.extract(conn, "m", root=tmp_path, ex=FakeEx())
+    d = docs.for_tender(conn, tid, "m")
+    assert d["extraction"] == "no_text" and "skany" in cards.documents_text(d)
+    # an api_error row keeps the partial fields of its billed calls: they are never served
+    conn.execute("UPDATE doc.extraction SET status = 'api_error', fields = %s", (json.dumps(FakeEx.FIELDS),))
+    d = docs.for_tender(conn, tid, "m")
+    assert d["fields"] is None and "ponowiony" in cards.documents_text(d)
+
+
 def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp_path):
     # S5: only the SDK's API errors are transient; a refused key ends the step; a programming error propagates
     fetched(conn, tender, tmp_path)
@@ -215,6 +295,15 @@ def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp
     with pytest.raises(KeyError):
         docs.extract(conn, "m", root=tmp_path, ex=FakeEx(raises=KeyError("tekst")))
     assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
+
+
+def test_extract_stops_at_its_deadline_without_a_call(conn, tender, tmp_path):
+    # the daily unit's 6 h: a tender not started before docs-extract's deadline is not sent (a kill could land
+    # between a billed call and its row)
+    fetched(conn, tender, tmp_path)
+    ex = FakeEx()
+    assert docs.extract(conn, "m", root=tmp_path, ex=ex, run_s=0)["deferred"] == 1
+    assert ex.calls == 0 and conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
 
 
 def test_budget_reached_makes_no_call(conn, tender, tmp_path):
