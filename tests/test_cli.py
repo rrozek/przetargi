@@ -17,7 +17,7 @@ def test_docs_fetch_prunes_first_then_fetches_the_matches(conn, monkeypatch):
     calls = []
     monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
     monkeypatch.setattr(docs, "prune", lambda c, now, root=None: calls.append("prune") or 0)
-    monkeypatch.setattr(docs, "fetch", lambda c, todo, force=False: calls.append(("fetch", todo)) or Counter())
+    monkeypatch.setattr(docs, "fetch", lambda c, todo, force=False, now=None: calls.append(("fetch", todo)) or Counter())
     cli.main(["docs-fetch"])
     assert calls == ["prune", ("fetch", [wanted])]
 
