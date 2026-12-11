@@ -188,3 +188,10 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   value that is not a number ≥ 0 stops the command with the variable's name). `docs-extract` and the brief
   (`docs.for_tender`) read only these, and compose passes the model to `app` as well as `job`, so switching to Sonnet
   (§ 8.4) is one `.env` value and the brief serves the fields that were paid for.
+- **Fetch outcomes** (`docs.FINAL`, `docs.RETRIED`; `test_docs::test_outcome_table`). Final, never requested again
+  without `--force`: `fetched`, `listed` (robots.txt forbids every file), `unsupported` (a wall, a disallowed listing
+  page, not found) and `other_platform`. Retried on later runs up to `docs.MAX_ATTEMPTS` (3) runs: `failed` (transient,
+  or no file came) and `error` (a page the adapter cannot parse: a layout change, a maintenance page served as 200, a
+  list longer than the adapter reads). An `error` is fixed by the platform or by a code change, so a final `error`
+  would have waited for a manual `--force`; the cost is bounded by the 3 attempts. `deferred` (nothing sent before the
+  run's deadline) never counts as an attempt.

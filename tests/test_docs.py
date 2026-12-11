@@ -12,7 +12,7 @@ from conftest import example
 from przetargi import docs, platforms, store
 from przetargi import extract as real_ex
 from przetargi.platforms import Doc, Found, Unsupported
-from przetargi.platforms.http import Disallowed, Transient
+from przetargi.platforms.http import Deferred, Disallowed, Transient
 from test_cards import CORE, EXPLORE, NOW, OPEN, cn, update
 
 URL = "https://buyer.eb2b.com.pl/open-preview-auction.html/1/x"
@@ -110,6 +110,29 @@ def test_login_recorded_and_not_retried(conn, tender, tmp_path):
     docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
     docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
     assert row(conn, tid)[:2] == ("unsupported", "login: x") and stub.calls == 1
+
+
+ALL_DOCS = [d.url for d in FOUND.docs]
+
+
+@pytest.mark.parametrize("answer, fail, status, attempts, calls", [
+    (FOUND, {}, "fetched", 1, 1),
+    (FOUND, {u: Disallowed(u) for u in ALL_DOCS}, "listed", 1, 1),  # D11: robots.txt forbids every file
+    (Unsupported("login", "x"), {}, "unsupported", 1, 1),  # D2: a wall is final
+    (Disallowed("listing"), {}, "unsupported", 1, 1),  # the listing page itself is disallowed
+    (ValueError("layout"), {}, "error", docs.MAX_ATTEMPTS, docs.MAX_ATTEMPTS),  # a page the adapter cannot parse
+    (Transient("503"), {}, "failed", docs.MAX_ATTEMPTS, docs.MAX_ATTEMPTS),
+    (FOUND, {u: Transient("503") for u in ALL_DOCS}, "failed", docs.MAX_ATTEMPTS, docs.MAX_ATTEMPTS),  # no file came
+    (Deferred("eb2b.com.pl"), {}, "deferred", 0, docs.MAX_ATTEMPTS + 1),  # nothing sent: never counts, never final
+])
+def test_outcome_table(conn, tender, tmp_path, answer, fail, status, attempts, calls):
+    # which outcome is final and which is requested again on the next run, and how many runs that takes
+    b, tid, install = tender
+    stub = install(answer)
+    for _ in range(docs.MAX_ATTEMPTS + 1):
+        docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(fail=fail))
+    got = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (tid,)).fetchone()
+    assert (*got, stub.calls) == (status, attempts, calls)
 
 
 def test_disallowed_downloads_make_tender_listed(conn, tender, tmp_path):

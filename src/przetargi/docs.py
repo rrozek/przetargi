@@ -23,8 +23,9 @@ from przetargi.platforms.http import GAP_S, Deferred, Disallowed, Http, OffDomai
 
 ROOT = Path(__file__).resolve().parents[2] / "data/docs"  # repo-anchored, like fetch.ROOT
 RUN_S = 3 * 3600  # one docs-fetch run; what does not fit is deferred to the next run
-MAX_ATTEMPTS = 3  # transient failures of one tender before it stays `failed`
-FINAL = ("fetched", "listed", "unsupported", "other_platform", "error")  # never requested again in this stage
+MAX_ATTEMPTS = 3  # runs ending `failed` or `error` for one tender before it stays so
+FINAL = ("fetched", "listed", "unsupported", "other_platform")  # never requested again in this stage
+RETRIED = ("failed", "error")  # requested again on later runs, up to MAX_ATTEMPTS; `deferred` is not an attempt
 LOCK = 0x646F6373  # advisory lock key of the extract step ("docs")
 
 
@@ -142,7 +143,7 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
             continue
         raw, t = got
         row = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (t.tender_id,)).fetchone()
-        if row and not force and (row[0] in FINAL or (row[0] == "failed" and row[1] >= MAX_ATTEMPTS)):
+        if row and not force and (row[0] in FINAL or (row[0] in RETRIED and row[1] >= MAX_ATTEMPTS)):
             stats["skipped (done before)"] += 1
             continue
         adapter = platforms.adapter_for(t.url)
@@ -182,7 +183,7 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
         except Transient as e:
             status, reason = "failed", "transient"
             _save(conn, t, status, str(e)[:200], name)
-        except Exception as e:  # an adapter bug or a page it cannot parse: recorded, never the whole run
+        except Exception as e:  # a page the adapter cannot parse (layout change, maintenance page): retried
             status, reason = "error", type(e).__name__
             _save(conn, t, status, f"{type(e).__name__}: {e}"[:200], name)
         stats[f"{name} {status}{' ' + reason if reason else ''}"] += 1
