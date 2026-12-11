@@ -4,12 +4,14 @@ budget, with a stub adapter, a fake Http and a fake extract module. Each test na
 import datetime as dt
 import gzip
 import json
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from conftest import example
-from przetargi import cards, docs, platforms, store
+from przetargi import cards, convert, docs, platforms, store
 from przetargi import extract as real_ex
 from przetargi.platforms import Doc, Found, Unsupported
 from przetargi.platforms.http import Deferred, Disallowed, TooLarge, Transient
@@ -36,11 +38,12 @@ class Stub:
     """An adapter on eb2b.com.pl answering from `self.answer` (a Found or an exception), counting its calls."""
     DOMAINS = ("eb2b.com.pl",)
 
-    def __init__(self, answer):
-        self.answer, self.calls = answer, 0
+    def __init__(self, answer, log=None):
+        self.answer, self.calls, self.log = answer, 0, log if log is not None else []
 
     def find(self, t, http):
         self.calls += 1
+        self.log.append(self.DOMAINS[0])
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
@@ -142,17 +145,25 @@ class BadRobots(FakeHttp):
         return 2.0
 
 
-def test_a_bad_robots_txt_does_not_end_the_run(conn, tender, tmp_path, monkeypatch):
-    # a robots.txt over MAX_PAGE on one platform: the other platform's tender is still fetched
-    b, tid, install = tender
-    eb2b = install(FOUND)
-    other = Stub(Found("https://x.logintrade.net/p/1", (Doc("SWZ.pdf", "https://x.logintrade.net/a/1"),)))
+class SlowRobots(FakeHttp):
+    def gap_of(self, url):
+        return 900.0 if "eb2b" in url else 2.0  # platformazakupowa's real Crawl-delay
+
+
+@pytest.mark.parametrize("http", [BadRobots(), SlowRobots()], ids=["bad_robots", "crawl_delay"])
+def test_slow_and_bad_robots_domains_go_last(conn, tender, tmp_path, monkeypatch, http):
+    # a robots.txt that cannot be read (over MAX_PAGE) never ends the run, and neither it nor a long Crawl-delay
+    # starves the rest: that domain's tenders go after every other domain's, whatever the input order
+    b = tender[0]
+    order = []
+    eb2b = Stub(FOUND, order)
+    other = Stub(Found("https://x.logintrade.net/p/1", (Doc("SWZ.pdf", "https://x.logintrade.net/a/1"),)), order)
     other.DOMAINS = ("logintrade.net",)
     monkeypatch.setattr(platforms, "ADAPTERS", (eb2b, other))
     b2 = cn(conn, EXPLORE, 2, **OPEN)
     conn.execute("UPDATE notice SET platform_url = 'https://x.logintrade.net/zapytania' WHERE bzp_number = %s", (b2,))
-    docs.fetch(conn, [b, b2], root=tmp_path, http=BadRobots())
-    assert other.calls == 1 and eb2b.calls == 1
+    docs.fetch(conn, [b, b2], root=tmp_path, http=http)
+    assert order == ["logintrade.net", "eb2b.com.pl"]
 
 
 def test_disallowed_downloads_make_tender_listed(conn, tender, tmp_path):
@@ -304,6 +315,17 @@ def test_extract_stops_at_its_deadline_without_a_call(conn, tender, tmp_path):
     ex = FakeEx()
     assert docs.extract(conn, "m", root=tmp_path, ex=ex, run_s=0)["deferred"] == 1
     assert ex.calls == 0 and conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
+
+
+def test_the_docs_steps_fit_the_daily_unit():
+    # docs-fetch, docs-convert and docs-extract run one after another in the daily unit, after about an hour of fetch,
+    # sync, ingest and reports; systemd kills the unit at its TimeoutStartSec (a span such as "6h" or "5h 30min")
+    unit = (Path(__file__).parents[1] / "deploy" / "przetargi-daily.service").read_text()
+    span = re.search(r"^TimeoutStartSec=(.+)$", unit, re.M)[1]
+    assert re.fullmatch(r"(\s*\d+\s*(h|min|s))+\s*", span), span
+    seconds = {"h": 3600, "min": 60, "s": 1}
+    limit = sum(int(n) * seconds[u] for n, u in re.findall(r"(\d+)\s*(h|min|s)\b", span))
+    assert docs.RUN_S + convert.RUN_S + docs.EXTRACT_S + 3600 < limit
 
 
 def test_budget_reached_makes_no_call(conn, tender, tmp_path):

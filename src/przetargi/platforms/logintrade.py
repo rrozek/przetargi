@@ -38,6 +38,8 @@ def find(t: Tender, http) -> Found:
         if d is not None and match.pick(t, [d.row(direct)]):
             return d.found(direct)
     page = resolve(t, host, http)
+    # the list row that names `page` passed `pick` on its own title and deadline: when that is the direct link whose
+    # header did not, the list decides and the page already fetched is used
     if page != direct:
         d = fetch_detail(http, page)
     if d is None:
