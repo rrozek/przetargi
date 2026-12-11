@@ -160,3 +160,23 @@ def test_gzip_answer_decoded_once():
     body = gzip.compress(b'{"data": []}')
     http, _ = client(lambda r: httpx.Response(200, headers={"content-encoding": "gzip"}, content=body))
     assert http.get("https://a.eb2b.com.pl/x").json() == {"data": []}
+
+
+class Broken(httpx.SyncByteStream):
+    """A body cut by a read timeout after its first bytes."""
+
+    def __iter__(self):
+        yield b"PARTIAL-"
+        raise httpx.ReadTimeout("cut")
+
+
+def test_download_retry_after_broken_body_is_byte_identical(tmp_path):
+    # D3: a retried download starts the file again; the bytes of a broken attempt never end up in the document
+    tries = []
+
+    def answer(r):
+        tries.append(r.url.path)
+        return httpx.Response(200, stream=Broken()) if len(tries) == 1 else httpx.Response(200, content=b"%PDF-FULL")
+    http, _ = client(lambda r: no_robots(r, answer))
+    assert http.download("https://a.eb2b.com.pl/f", tmp_path / "f.pdf") == 9
+    assert (tmp_path / "f.pdf").read_bytes() == b"%PDF-FULL" and len(tries) == 2

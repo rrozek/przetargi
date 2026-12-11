@@ -114,9 +114,8 @@ class Http:
         try:
             with open(tmp, "wb") as f:
                 r = self._follow(url, None, f, MAX_FILE)
-            if r.status_code != 200:
-                raise Transient(f"HTTP {r.status_code} for {url}") if r.status_code >= 500 else \
-                    Unsupported("not_found", f"HTTP {r.status_code} for {url}")
+            if r.status_code != 200:  # a 5xx left _send as Transient
+                raise Unsupported("not_found", f"HTTP {r.status_code} for {url}")
             os.replace(tmp, dest)
             return dest.stat().st_size
         finally:
@@ -171,6 +170,9 @@ class Http:
             self.last[d] = self.clock()
             self.requests += 1
             retry_after = ""
+            if sink is not None:  # every attempt writes the file from its first byte
+                sink.seek(0)
+                sink.truncate()
             try:
                 r = self._one(url, params, sink, cap)
                 if r.status_code != 429 and r.status_code < 500:
@@ -187,6 +189,8 @@ class Http:
     def _one(self, url, params, sink, cap):
         with self.client.stream("GET", url, params=params) as r:
             n, chunks = 0, []
+            if r.status_code != 200:  # an error body is read as a page, never kept at a file's size
+                cap = min(cap, MAX_PAGE)
             for b in r.iter_bytes():
                 n += len(b)
                 if n > cap:
