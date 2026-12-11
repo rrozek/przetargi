@@ -35,7 +35,7 @@ Jako użytkownik `przetargi`, w `/opt/przetargi` (ADR 0001, ryzyko 17):
 aws sts get-caller-identity                     # poświadczenia S3 są na hoście, dla tego użytkownika
 aws s3 ls "$(sed -n 's/^PRZETARGI_S3=//p' .env)/" | head    # kubełek z .env jest widoczny
 deploy/sync_raw.sh down                         # surowy magazyn przed pierwszym `up` (inaczej ingest od zera)
-docker compose build
+docker compose --profile auth --profile job build   # każdy obraz: app, auth i convert
 docker compose run --rm --no-deps job python -c 'import zoneinfo; print(zoneinfo.ZoneInfo("Europe/Warsaw"))'
 ls -ln data/raw                                 # właściciel: uid/gid z .env
 ```
@@ -56,7 +56,8 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
 - `przetargi-daily.timer` (06:30 czasu warszawskiego) uruchamia `deploy/daily.sh`: `fetch` → `sync_raw.sh up` →
   `ingest` → `reports` (raporty niszy wszystkich osób) → `backup.sh check` (najnowsza kopia zapasowa młodsza niż
   26 h, inaczej usługa kończy się błędem). Błąd `reports` też kończy usługę błędem, po wykonaniu wcześniejszych kroków.
-- Aktualizacja kodu: `git pull && docker compose --profile auth build && docker compose --profile auth up -d`. Zmiana `schema.sql` sprawia, że
+- Aktualizacja kodu: `git pull && docker compose --profile auth --profile job build && docker compose --profile auth up -d`
+  (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie). Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - Ponowne uruchomienie stosu: `docker compose --profile auth stop && docker compose --profile auth up -d`. `docker compose restart` nie czeka,
@@ -180,7 +181,8 @@ kodem już nieważnym; następne uruchomienie wysyła nowy. Ręcznie, bez e-mail
 Na końcu `deploy/daily.sh`: `docs-fetch` (kontener `job`: platformy zamawiających przez `platforms.Http`, tylko GET,
 robots.txt i `Crawl-delay` szanowane, najwyżej 3 h na przebieg, reszta w następnym), `docs-convert` (kontener
 `convert`: bez sieci, bez sekretów, tylko `data/docs`) i `docs-extract` (kontener `job`, gdy w `.env` jest
-`ANTHROPIC_API_KEY`; budżet `PRZETARGI_EXTRACT_BUDGET_USD`, domyślnie 50 USD na miesiąc). Ręcznie, dla wybranych
+`ANTHROPIC_API_KEY`; budżet `PRZETARGI_EXTRACT_BUDGET_USD`, domyślnie 50 USD na miesiąc). Obraz `convert` buduje
+`docker compose --profile auth --profile job build` (jak przy aktualizacji kodu). Ręcznie, dla wybranych
 ogłoszeń: `docker compose run --rm job przetargi docs-fetch --bzp '2026/BZP 00574524'`, potem
 `docker compose run --rm convert` i `docker compose run --rm job przetargi docs-extract --bzp '2026/BZP 00574524'`
 (porównanie modeli: `--model <id>`, wiersze obok siebie w `doc.extraction`). Klucz API trafia do `.env` hosta, nigdy
