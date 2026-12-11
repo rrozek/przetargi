@@ -141,7 +141,7 @@ class Http:
     def _allowed(self, url):
         host = urlsplit(url).hostname
         if host not in self.robots:
-            r = self._send(urlunsplit(("https", host, "/robots.txt", "", "")), None, None, MAX_PAGE)
+            r = self._robots_txt(host)
             if r.status_code >= 500:
                 raise Transient(f"robots.txt of {host}: HTTP {r.status_code}")
             rules, delay = robots(r.text) if r.status_code == 200 else ([], 0.0)  # 4xx: no rules (RFC 9309 2.3.1.3)
@@ -151,6 +151,18 @@ class Http:
         u = urlsplit(url)
         if not allowed(self.robots[host], u.path + ("?" + u.query if u.query else "")):
             raise Disallowed(url)
+
+    def _robots_txt(self, host):
+        """The host's robots.txt, redirects followed (RFC 9309 2.3.1.2), every hop https on our domains (R7); the
+        rules found apply to `host`. A redirect left unresolved is Transient."""
+        url = urlunsplit(("https", host, "/robots.txt", "", ""))
+        for _ in range(MAX_HOPS + 1):
+            self._domain(url)
+            r = self._send(url, None, None, MAX_PAGE)
+            if not r.is_redirect:
+                return r
+            url = urljoin(str(r.url), r.headers["location"])
+        raise Transient(f"robots.txt of {host}: more than {MAX_HOPS} redirects")
 
     def _follow(self, url, params, sink, cap):
         for _ in range(MAX_HOPS + 1):

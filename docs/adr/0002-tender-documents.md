@@ -201,3 +201,5 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   ~5.5 h, so systemd never kills `docs-extract` between a billed call and its row.
 - **A long `Retry-After` defers.** A hint over `http.RETRY_AFTER_CAP_S` (120 s) is not shortened into quick retries:
   the domain's next request waits for it and the tender is `deferred` (not an attempt).
+- **robots.txt behind a redirect** is followed (RFC 9309 2.3.1.2), up to `MAX_HOPS`, every hop https on the adapters'
+  domains (R7); the rules found apply to the host asked. An unresolved redirect is `Transient` (no crawl).

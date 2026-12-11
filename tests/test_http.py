@@ -192,3 +192,17 @@ def test_long_retry_after_defers_instead_of_retrying():
     assert sum(u.endswith("/x") for _, u in log) == 1
     http.get("https://a.eb2b.com.pl/y")
     assert log[-1][0] - next(t for t, u in log if u.endswith("/x")) >= 900
+
+
+def test_robots_behind_a_redirect_is_honoured():
+    # D11: a host that moves robots.txt behind a redirect keeps its rules (RFC 9309 2.3.1.2)
+    def answer(r):
+        if r.url.host == "a.eb2b.com.pl" and r.url.path == "/robots.txt":
+            return httpx.Response(301, headers={"location": "https://www.eb2b.com.pl/robots.txt"})
+        if r.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /private\n")
+        return httpx.Response(200)
+    http, log = client(answer)
+    with pytest.raises(Disallowed):
+        http.get("https://a.eb2b.com.pl/private/x")
+    assert not any("/private" in u for _, u in log)
