@@ -49,16 +49,17 @@ def matches(conn, now):
     return [b for _, b in sorted(seen.values(), reverse=True)]
 
 
-def _tender(conn, bzp_number):
-    # the tender's current deadline (I1): the latest CN or notice update with one, as the platform shows it
-    r = conn.execute("""
-        SELECT n.tender_id, n.bzp_number, n.platform_url, n.title, n.buyer_name, n.published_at,
-               COALESCE((SELECT u.deadline_utc FROM bzp.notice u WHERE u.tender_id = n.tender_id
-                           AND u.notice_type IN ('ContractNotice', 'NoticeUpdateNotice') AND u.deadline_utc IS NOT NULL
-                         ORDER BY u.published_at DESC, u.bzp_number DESC LIMIT 1), n.deadline_utc)
-        FROM bzp.notice n WHERE n.bzp_number = %s""", (bzp_number,)).fetchone()
-    return r and (r[2], Tender(r[0], r[1], platforms.normalise(r[2]) or "", " ".join((r[3] or "").split()),
-                               r[4] or "", r[5], r[6]))
+def _tender(conn, bzp_number, now):
+    r = conn.execute("SELECT tender_id, platform_url, title, published_at, deadline_utc FROM bzp.notice "
+                     "WHERE bzp_number = %s", (bzp_number,)).fetchone()
+    if r is None:
+        return None
+    # the tender's current deadline (I1, as cards serves it): the one platforms show; a closed tender (only the
+    # owner's --bzp reaches one) keeps its notice's own
+    cns = cards.open_cns(conn, now, r[0])
+    deadline = cns[0]["deadline_utc"] if cns else r[4]
+    return r[1], Tender(r[0], bzp_number, platforms.normalise(r[1]) or "", " ".join((r[2] or "").split()), r[3],
+                        deadline)
 
 
 def _save(conn, t, status, reason=None, platform=None, found=None, docs=None, set_sha=None):
@@ -132,14 +133,15 @@ def _download(http, t, found, root):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
+def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now=None):
     """Lists and downloads the documents of each tender once (FINAL rows are skipped unless `force`, the owner's
     explicit request). Tenders are taken per politeness domain, the slowest domains last, so a Crawl-delay never
     starves the rest; what does not fit in `run_s` is `deferred`. Returns Counter of statuses (and reasons)."""
     http = http or Http(platforms.DOMAINS, deadline=time.monotonic() + run_s)
+    now = now or dt.datetime.now(dt.UTC)
     stats, todo = Counter(), []
     for b in bzp_numbers:
-        got = _tender(conn, b)
+        got = _tender(conn, b, now)
         if got is None:
             stats["unknown bzp number"] += 1
             continue

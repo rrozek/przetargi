@@ -1,5 +1,6 @@
-"""platformazakupowa.pl: the search prefix, the title scores, the choice among a buyer's search results, the
-identity check on the transaction page, and markup that lacks its skeleton."""
+"""platformazakupowa.pl: the search prefix, which statuses and pages of a buyer's search are read, the identity check
+on the transaction page with its fallback to the search, and markup that lacks its skeleton (the title + deadline rule
+itself is `test_platforms::test_pick`)."""
 
 import datetime as dt
 
@@ -29,15 +30,6 @@ def test_query_is_a_short_prefix_cut_at_punctuation(title, q):
     assert pz.query(title) == q
 
 
-def test_overlap_admits_a_truncated_title_and_score_ranks_it_below_an_exact_name():
-    title = "Zimowe utrzymanie dróg gminnych"
-    wider = "Zimowe utrzymanie dróg gminnych – rejon Północ"
-    assert pz.overlap(title, wider) == 1.0
-    assert pz.score(title, wider) == 0.8
-    assert pz.score("Dostawa – część 1", "Dostawa – część 2") < 1.0  # digits are words
-    assert pz.score("Usługi pocztowe", "Dostawa oleju napędowego") == 0.0
-
-
 class Site:
     """A buyer search answering per status and transaction pages by id; the searches it got, in order."""
 
@@ -62,7 +54,7 @@ PUBLISHED = dt.datetime(2026, 12, 1, 8, tzinfo=dt.UTC)
 
 
 def tender(title=TITLE, deadline=DUE, url="https://platformazakupowa.pl/pn/gmina"):
-    return Tender("ocds-148610-x", "2026/BZP 00000001", url, title, "Gmina", PUBLISHED, deadline)
+    return Tender("ocds-148610-x", "2026/BZP 00000001", url, title, PUBLISHED, deadline)
 
 
 def auction(i, ends_at, name=TITLE):
@@ -70,7 +62,7 @@ def auction(i, ends_at, name=TITLE):
 
 
 def search(http, t=None):
-    return pz.search(t or tender(), "gmina", http, ORIGIN)[0]
+    return pz.search(t or tender(), "gmina", http, ORIGIN)
 
 
 def not_found(f, *args):
@@ -98,21 +90,6 @@ def test_same_title_is_told_apart_by_the_deadline_and_stops_at_the_first_status(
     assert http.asked == ["active"]
 
 
-def test_the_closer_name_wins_a_shared_deadline_and_an_equal_score_is_not_found():
-    lots = [auction(102, "2026-12-14 13:55", "Dostawa artykułów spożywczych – część 2"),
-            auction(101, "2026-12-14 13:55", "Dostawa artykułów spożywczych – część 1")]
-    assert search(Site(active=lots), tender("Dostawa artykułów spożywczych – część 1")) == 101
-    regions = [auction(201, "2026-12-14 13:55", "Zimowe utrzymanie dróg gminnych – rejon Północ"),
-               auction(202, "2026-12-14 13:55", "Zimowe utrzymanie dróg gminnych – rejon Południe")]
-    not_found(search, Site(active=regions), tender("Zimowe utrzymanie dróg gminnych"))
-
-
-def test_a_later_deadline_is_a_candidate_only_when_unique():
-    later = auction(7, "2026-12-18 10:00")
-    assert search(Site(active=[later, auction(6, "2026-11-18 09:00")])) == 7
-    not_found(search, Site(active=[later, auction(8, "2026-12-19 10:00")]))
-
-
 def test_ended_is_searched_only_for_a_deadline_in_the_past(monkeypatch):
     http = Site(ended=[auction(4, "2026-12-14 13:55")])
     not_found(search, http)
@@ -138,13 +115,6 @@ def test_every_page_of_a_status_is_read_before_choosing():
     http = Site(active=[[auction(9, "2026-12-20 10:00")], [auction(8, "2026-12-14 13:55")]])
     assert search(http) == 8
     assert http.asked == ["active", "active/2"]
-
-
-def test_without_a_deadline_only_a_near_identical_title_of_the_same_year_is_taken():
-    title = "Dostawa oleju opałowego do budynków użyteczności publicznej na terenie gminy Cedynia w roku 2027"
-    last_year = auction(1236799, "2025-12-22 10:00", title.replace("2027", "2026"))
-    not_found(search, Site(ended=[last_year]), tender(title, None))
-    assert search(Site(active=[auction(1423000, "2026-12-22 10:00", title)]), tender(title, None)) == 1423000
 
 
 @pytest.mark.parametrize("answer", [
@@ -175,16 +145,6 @@ def test_a_direct_link_to_another_tender_falls_back_to_the_buyer_search():
     assert http.asked == ["active"]
     not_found(pz.find, tender(url="https://platformazakupowa.pl/transakcja/10"),
               Site({10: page(10, "2025-12-15 13:55", buyer="")}))
-
-
-def test_a_later_deadline_is_an_extension_only_with_documents_from_the_notice_s_days():
-    extended = Site({7: page(7, "2026-12-18 10:00", published=("2026-12-02", "2026-12-09"))},
-                    active=[auction(7, "2026-12-18 10:00")])
-    assert pz.find(tender(), extended).page_url.endswith("/transakcja/7")
-    rerun = Site({7: page(7, "2026-12-18 10:00", published=("2026-12-03",))}, active=[auction(7, "2026-12-18 10:00")])
-    not_found(pz.find, tender(), rerun)
-    weaker = Site({7: page(7, "2026-12-18 10:00", name=TITLE + " (II postępowanie) etap 2")})
-    not_found(pz.find, tender(url="https://platformazakupowa.pl/transakcja/7"), weaker)
 
 
 @pytest.mark.parametrize("html", [

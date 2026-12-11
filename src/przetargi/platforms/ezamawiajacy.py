@@ -1,35 +1,26 @@
 """ezamawiajacy.pl (Marketplanet eZam), one subdomain per buyer. A tender's public page,
 /pn/<client>/demand/notice/public/<notice>/details, is server-rendered and lists its files. BZP's platform_url is
 either a direct demand link (/pn/<client>/demand/<demand>/notice/public/details, a redirect to the notice page) or
-only the buyer's root, HomeServlet or /app/login. A direct link is taken when its page shows the tender's offer
-deadline and a plausible title (buyers copy last year's link into this year's notice); else, and for a root, the
-buyer's public lists of PZP proceedings (open, in progress, archive) are all read and the tender is the one row with
-its deadline (the tender's current one, to the Warsaw minute) whose title is the only equal one or clearly beats
-every other row with that deadline. Neither the pages nor the lists carry the BZP number. Unexpected markup raises
+only the buyer's root, HomeServlet or /app/login. Neither the pages nor the lists carry the BZP number, so identity is
+`match.pick` on deadline and title. A direct link is taken when its page passes it (buyers copy last year's link into
+this year's notice); else, and for a root, the buyer's public lists of PZP proceedings (open, in progress, archive) are
+all read and `match.pick` chooses among every row read. Unexpected markup raises
 ValueError, never a final reason. Download tokens are bound to the session that rendered the page: the URLs are only
 valid in the same Http run."""
 
-import difflib
 import html
 import re
-import unicodedata
 from datetime import datetime, timedelta
 from urllib.parse import urljoin, urlsplit
-from zoneinfo import ZoneInfo
 
-from przetargi.platforms import Doc, Found, Unsupported
+from przetargi.platforms import Doc, Found, Unsupported, match
 
 DOMAINS = ("ezamawiajacy.pl",)
 
-WARSAW = ZoneInfo("Europe/Warsaw")
 PAGE_SIZE = 100
 LISTS = ("current", "during", "expired")  # open, in progress (W toku), archive (cancelled ones go there at once)
 PAGES = 3  # per list; the archive (newest publication first) is read only back to about the notice
 ARCHIVE_REACH = timedelta(days=30)  # archive pages are read until their rows are this much older than the notice
-TITLE_MIN = 0.6  # the best title with the tender's deadline must score this…
-TITLE_MARGIN = 0.1  # …and beat the runner-up with the same deadline by this (siblings share a deadline) [review]
-PREFIX_SCORE = 0.85  # a BZP title cut short is a prefix of the platform's title [review]
-PREFIX_TOKENS = 4
 SHARED = "Dokumenty udostępnione"  # folders: some hold the design documents [recon]
 NOT_TENDER_FOLDERS = ("Informacja z otwarcia ofert", "Informacje o wynikach",
                       "Kwota przeznaczona na sfinansowanie zamówienia")
@@ -58,41 +49,9 @@ def text(fragment: str) -> str:
     return " ".join(html.unescape(TAG.sub(" ", fragment)).split())
 
 
-def tokens(s: str) -> list[str]:
-    s = unicodedata.normalize("NFKC", html.unescape(s)).lower()
-    return re.sub(r"[^\w]+", " ", s).split()
-
-
-def expand(bzp: str, platform: list[str]) -> list[str]:
-    """The BZP title's tokens, each abbreviation ("proj.") replaced by the platform title's word it starts."""
-    out = []
-    for raw in html.unescape(bzp).split():
-        for tok in tokens(raw):
-            long = raw.endswith(".") and len(tok) >= 3 and next((p for p in platform if p.startswith(tok)), None)
-            out.append(long or tok)
-    return out
-
-
-def similarity(bzp: str, platform: str) -> float:
-    """How well a platform title matches the BZP one: 1 when equal; PREFIX_SCORE when the BZP title (of at least
-    PREFIX_TOKENS words) is the start of the platform's, cut short; else the character ratio. Abbreviations in the
-    BZP title count as the words they shorten."""
-    p = tokens(platform)
-    b = expand(bzp, p)
-    if b == p:
-        return 1.0
-    ratio = difflib.SequenceMatcher(None, " ".join(b), " ".join(p)).ratio()
-    prefix = len(b) >= PREFIX_TOKENS and p[:len(b)] == b
-    return max(ratio, PREFIX_SCORE if prefix else 0.0)
-
-
-def warsaw_minute(d: datetime) -> str:
-    return d.astimezone(WARSAW).strftime("%Y-%m-%d %H:%M")
-
-
 def parse_warsaw(s: str) -> datetime | None:
     try:
-        return datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=WARSAW)
+        return datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=match.WARSAW)
     except ValueError:
         return None
 
@@ -108,22 +67,6 @@ def parse_list(body: str) -> list[dict]:
         raise ValueError(f"list columns changed: {cols}")
     return [{"id": notice} | dict(zip(cols, (text(c) for c in CELL.findall(inner))))
             for notice, inner in ROW.findall(body)]
-
-
-def choose(rows: list[dict], title: str, deadline: datetime | None) -> tuple[str | None, str]:
-    """(notice id, why not) for the tender among every row read: the rows with its deadline (Warsaw minute), of
-    which the best title must score TITLE_MIN and be the only equal one or beat the runner-up by TITLE_MARGIN."""
-    if deadline is None:
-        return None, "the notice has no offer deadline"
-    want = warsaw_minute(deadline)
-    scored = sorted(((similarity(title, r.get("name", "")), r["id"]) for r in rows if r.get("stageEndDate") == want),
-                    reverse=True)
-    if not scored or scored[0][0] < TITLE_MIN:
-        return None, f"no listed proceeding with the deadline {want} and this title"
-    exact = scored[0][0] == 1.0 and (len(scored) == 1 or scored[1][0] < 1.0)
-    if len(scored) > 1 and not exact and scored[0][0] - scored[1][0] < TITLE_MARGIN:
-        return None, f"ambiguous: notices {scored[0][1]} and {scored[1][1]} share the deadline {want} and the title"
-    return scored[0][1], ""
 
 
 def parse_page(body: str, page_url: str, sections=None) -> tuple[list[Doc], list[str]]:
@@ -177,13 +120,12 @@ def documents(http, r) -> Found:
     return Found(page_url, tuple(unique.values()))
 
 
-def is_tender(r, t) -> bool:
-    """A direct link's page is this tender: its offer deadline is the tender's and its title plausible."""
+def page_row(r) -> match.Row:
+    """A notice page as a row for `match.pick`: its title and its offer deadline."""
     m = DEADLINE.search(r.text)
     if not m:
         raise ValueError(f"notice page without the offer deadline: {r.url}")
-    title = similarity(t.title, text(TITLE.search(r.text).group(1)))
-    return t.deadline is not None and m.group(1) == warsaw_minute(t.deadline) and title >= TITLE_MIN
+    return match.Row(str(r.url), text(TITLE.search(r.text).group(1)), m.group(1))
 
 
 def client_name(http, t) -> str:
@@ -222,12 +164,13 @@ def listed(http, t, client: str) -> list[dict]:
 
 
 def find(t, http) -> Found:
+    want = match.need_deadline(t)
     if DEMAND.search(urlsplit(t.url).path):
         r = notice_page(http, t.url)
-        if is_tender(r, t):
+        if match.pick(t, [page_row(r)]):
             return documents(http, r)
     client = client_name(http, t)
-    notice, why = choose(listed(http, t, client), t.title, t.deadline)
-    if notice is None:
-        raise Unsupported("not_found", f"{client}: {why}")
-    return documents(http, notice_page(http, urljoin(t.url, f"/pn/{client}/demand/notice/public/{notice}/details")))
+    row = match.pick(t, [match.Row(x["id"], x.get("name", ""), x.get("stageEndDate")) for x in listed(http, t, client)])
+    if row is None:
+        raise Unsupported("not_found", f"{client}: no single listed proceeding with the deadline {want} and this title")
+    return documents(http, notice_page(http, urljoin(t.url, f"/pn/{client}/demand/notice/public/{row.key}/details")))

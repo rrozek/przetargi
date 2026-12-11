@@ -107,7 +107,8 @@ def _docs_fetch(args):
     print(f"docs-fetch: {docs.prune(conn, now)} closed tenders' files deleted", flush=True)
     todo = args.bzp or docs.matches(conn, now)
     print(f"docs-fetch: {len(todo)} tenders", flush=True)
-    print("docs-fetch:", json.dumps(docs.fetch(conn, todo, force=args.force), ensure_ascii=False, sort_keys=True))
+    stats = docs.fetch(conn, todo, force=args.force, now=now)
+    print("docs-fetch:", json.dumps(stats, ensure_ascii=False, sort_keys=True))
 
 
 def _docs_extract(args):

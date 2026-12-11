@@ -5,6 +5,7 @@ expected.json). E-mail addresses, phone numbers and cookie values are scrubbed; 
     uv run --env-file .env python tools/record_platform.py '2026/BZP 00574524' deep
 """
 
+import datetime as dt
 import json
 import re
 import sys
@@ -12,8 +13,8 @@ from pathlib import Path
 
 import httpx
 
-from przetargi import db, platforms
-from przetargi.platforms import Tender, Unsupported
+from przetargi import db, docs, platforms
+from przetargi.platforms import Unsupported
 from przetargi.platforms.http import Http
 
 ROOT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "platforms"
@@ -27,14 +28,13 @@ def scrub(body: bytes) -> bytes:
 
 
 def tender(conn, bzp_number):
-    r = conn.execute("SELECT tender_id, bzp_number, platform_url, title, buyer_name, published_at, deadline_utc "
-                     "FROM bzp.notice WHERE bzp_number = %s", (bzp_number,)).fetchone()
-    if r is None:
+    """The notice as `docs.fetch` passes it to the adapter (the tender's current deadline)."""
+    got = docs._tender(conn, bzp_number, dt.datetime.now(dt.UTC))
+    if got is None:
         raise SystemExit(f"{bzp_number}: not in the index")
-    url = platforms.normalise(r[2])
-    if url is None:
-        raise SystemExit(f"{bzp_number}: no platform URL in {r[2]!r}")
-    return Tender(r[0], r[1], url, " ".join(r[3].split()), r[4], r[5], r[6])
+    if not got[1].url:
+        raise SystemExit(f"{bzp_number}: no platform URL in {got[0]!r}")
+    return got[1]
 
 
 def main(bzp_number, case):
@@ -72,7 +72,7 @@ def main(bzp_number, case):
         expected = {"unsupported": e.reason}
     (out / "tender.json").write_text(json.dumps(
         {"tender_id": t.tender_id, "bzp_number": t.bzp_number, "url": t.url, "title": t.title,
-         "buyer_name": t.buyer_name, "published_at": t.published_at.isoformat(),
+         "published_at": t.published_at.isoformat(),
          "deadline": t.deadline and t.deadline.isoformat()}, ensure_ascii=False, indent=1))
     (out / "responses.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
     (out / "expected.json").write_text(json.dumps(expected, ensure_ascii=False, indent=1))

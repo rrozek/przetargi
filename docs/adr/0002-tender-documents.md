@@ -34,7 +34,9 @@ daily.sh: fetch → sync up → ingest → reports → backup check → docs-fet
 2. **Adapters.** `src/przetargi/platforms/<name>.py`, one per platform, each exactly `DOMAINS` and
    `find(t: Tender, http: Http) -> Found`, raising `Unsupported(reason)`. `platforms.adapter_for(url)` picks by host
    suffix; `platforms.normalise(platform_url)` repairs the malformed values BZP carries. No adapter holds an
-   `http(s)://` literal: URLs are built from the notice's own origin, so architecture rule R2 stays as it is.
+   `http(s)://` literal: URLs are built from the notice's own origin, so architecture rule R2 stays as it is. Where a
+   platform carries no BZP number, the adapter only produces rows (key, title, deadline) from a list or a direct
+   link's page, and one shared `platforms.match.pick` decides which row is the tender (§9 risk 2).
 3. **Platform HTTP** (`platforms/http.py`, the platform network boundary): GET only, no credentials, one anonymous
    cookie jar per run, redirects followed by hand with every hop https and inside the adapters' domains (R7),
    robots.txt checked per host before the first request to it (D11), one request in flight, ≥ 2 s between requests
@@ -61,12 +63,12 @@ daily.sh: fetch → sync up → ingest → reports → backup check → docs-fet
 ### Adapter interface (`src/przetargi/platforms/__init__.py`)
 
 ```python
-REASONS = ("bad_url", "login", "captcha", "robots", "not_found", "no_documents", "not_implemented")
+REASONS = ("bad_url", "login", "captcha", "robots", "not_found", "no_documents")
 
 @dataclass(frozen=True)
 class Tender:
-    tender_id: str; bzp_number: str; url: str; title: str; buyer_name: str
-    published_at: datetime; deadline: datetime | None   # UTC
+    tender_id: str; bzp_number: str; url: str; title: str
+    published_at: datetime; deadline: datetime | None   # UTC, the tender's current one (I1, `cards.open_cns`)
 
 @dataclass(frozen=True)
 class Doc:
@@ -103,6 +105,7 @@ publish no rule against them.
 | D9 | The API key in a tracked file, log, fixture or row | key only in the `job` service env; errors print class/status/request id | `test_extract::api_key_not_in_output_or_rows` |
 | D10 | One `(tender, document set, model)` paid twice, except a set cut short by an API error after a billed call (`api_error`: retried, its spend added up) | PK `doc.extraction(tender_id, set_sha, model)` | `test_docs::second_extract_run_pays_nothing`, `::api_error_row_keeps_its_spend_and_is_retried` |
 | D11 | A request to a URL its host's robots.txt disallows for us, or faster than its Crawl-delay | `Http` robots check | `test_http::robots_disallow_raises_before_request_and_crawl_delay_sets_gap` |
+| D12 | A platform row taken as the tender when its deadline differs from the tender's current one (Warsaw minute) or its title is below `match.MIN` or not clearly ahead of another row with that deadline | `platforms.match.pick` (every list-based adapter and direct-link check) | `test_platforms::test_pick` |
 | R7 | A request or redirect hop to a host outside the adapters' domains, or not https | `Http` hop check | `test_http::foreign_host_and_redirect_refused` |
 
 Budget: no call when this month's spend plus the call's worst case exceeds `PRZETARGI_EXTRACT_BUDGET_USD` (default
@@ -124,7 +127,11 @@ Budget: no call when this month's spend plus the call's worst case exceeds `PRZE
   every hop incl. robots.txt, bodies, `expected.json` = a `Found` or `{"unsupported": reason}`), replayed through
   `httpx.MockTransport`: an unrecorded request fails and every recorded response must be used. Adding a case adds no
   test code. Cases per adapter: a direct link, a buyer-root resolution where the platform has one, a not-found, and
-  the platform's hard shape. Fixtures are real captured answers with personal data scrubbed.
+  the platform's hard shape. Fixtures are real captured answers with personal data scrubbed. The matching rule is
+  tested once, in `test_platforms::test_pick`: one table of the hard cases the reviews built from real rows (siblings
+  sharing a deadline, parts, regions, a re-run, a cancelled original beside a wider re-run, truncated and abbreviated
+  titles, equal titles, a direct link with the right deadline and the wrong title), plus
+  `test_platforms::test_no_deadline_is_not_found_without_a_request` for every list-based adapter.
 - `tests/test_http.py`, `tests/test_convert.py` (pure bounds always; `-m convert` in the built image),
   `tests/test_extract.py` (the SDK on a mock transport serving a captured real answer), `tests/test_docs.py`
   (Postgres), `tests/test_cli.py` (the docs steps' wiring), `tests/test_config.py`, the `tender_details` path in
@@ -168,13 +175,22 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
 
 1. ezamawiajacy.pl is the least known platform; its adapter starts with its own recon.
 2. Title + deadline matching on buyer lists can pick a wrong tender (fresh reviews built such cases on every list-based
-   adapter: a wider title of another tender with the same deadline, a re-run, another part). The rule: the deadline is
-   the tender's current one (latest CN or notice update, `docs._tender`), it must be equal, the best title must win
-   without a tie, else `not_found`; a direct link is checked against the page's deadline (and title) before it is
-   trusted. Exception, proposal (unapproved): platformazakupowa.pl accepts one later platform deadline when the title
-   is ≥ 0.9 and the page's earliest buyer document is dated within a day of the BZP publication (an extension not
-   published in BZP; a re-run has later documents). Left: the tender's own row absent from every list while a wider
-   title with the same deadline is present (logintrade); only the case number would settle it (a new `Tender` field).
+   adapter: a wider title of another tender with the same deadline, a re-run, another part). The rule, implemented
+   once in `platforms.match.pick` for eb2b, ezamawiajacy, logintrade and platformazakupowa: the deadline is the
+   tender's current one (I1: `cards.open_cns`, read by `docs._tender`) and a row's must equal it to the Warsaw
+   minute; among those rows the best title must reach `match.MIN` and be either the only title equal to the tender's
+   or ahead of the runner-up by `match.MARGIN`; else `not_found`. A direct link's page is one row through the same
+   `pick`; when it fails, the adapter falls back to the list. A tender without a deadline is `not_found` without a
+   request. There is no title-only acceptance and no later-deadline exception: logintrade's title-only rule and
+   platformazakupowa's later-deadline proposal (an extension not published in BZP, accepted on a strong title and
+   the page's earliest buyer document dated within a day of the notice) were rejected by default (2026-12-11; the
+   owner may revisit), because a cancelled and re-announced tender has the same title and a later deadline. Cost,
+   measured on the 2026-12-11 answers: a tender whose platform deadline differs from BZP's (extended on the platform
+   only, or a BZP update not yet ingested) is `not_found` until the two agree, 2 of 40 sampled tenders on
+   platformazakupowa and 2 of 40 on logintrade. `MIN` (0.85) lies between the lowest true match measured (0.86, a
+   reworded title) and the closest other tender sharing a deadline (0.83); both are rows of `test_pick`. Left: the
+   tender's own row absent from every list while a single wider title with the same deadline is present is taken
+   (logintrade, pinned in `test_pick`); only the case number would settle it (a new `Tender` field).
 3. One convert container writes all of `data/docs`; an exploit could forge another tender's text (still fenced and
    quote-checked).
 4. LibreOffice beside Postgres on 2 GB: peak RSS measured decides small vs medium.

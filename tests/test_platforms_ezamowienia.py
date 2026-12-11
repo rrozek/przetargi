@@ -11,7 +11,7 @@ BASE = f"https://ezamowienia.gov.pl/mp-client/search/list/{OCDS}"
 
 
 def tender(tender_id, url):
-    return Tender(tender_id, "2026/BZP 00000001", url, "t", "b", dt.datetime(2026, 12, 1, tzinfo=dt.UTC), None)
+    return Tender(tender_id, "2026/BZP 00000001", url, "t", dt.datetime(2026, 12, 1, tzinfo=dt.UTC), None)
 
 
 def test_ocds_id_falls_back_to_the_url():
