@@ -85,8 +85,9 @@
 <h1>Informacja o przetwarzaniu danych osobowych</h1>
 
 <p class="lead">Ta strona wyjaśnia, jakie dane przetwarza serwis przetargi, w jakim celu, na jakiej podstawie i jak długo, oraz
-jakie masz prawa. Dotyczy dwóch grup osób: użytkowników serwisu (część 1) i wykonawców, których dane pochodzą z
-Biuletynu Zamówień Publicznych (część 2).</p>
+jakie masz prawa. Dotyczy trzech grup osób: użytkowników serwisu (część 1), wykonawców, których dane pochodzą z
+Biuletynu Zamówień Publicznych (część 2), i pracowników zamawiających wymienionych w dokumentach postępowań
+(część 3).</p>
 
 <h2>Administrator danych</h2>
 <p>Administratorem danych jest $controller. Kontakt we wszystkich sprawach dotyczących danych osobowych:
@@ -115,8 +116,8 @@ art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i ko
 RODO, czyli prawnie uzasadniony interes administratora.</p>
 <p><strong>Komu dane trafiają.</strong> Serwer i zaszyfrowane kopie zapasowe są u dostawcy infrastruktury chmurowej
 (Amazon Web Services), który przetwarza je na zlecenie administratora, w regionie w Unii Europejskiej (Irlandia):
-dane nie są przekazywane poza Europejski Obszar Gospodarczy. Serwis sam nie korzysta z modeli językowych:
-dane przekazywane są Twojemu agentowi AI tylko wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
+dane nie są przekazywane poza Europejski Obszar Gospodarczy. Twoje dane przekazywane są Twojemu agentowi AI tylko
+wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
 tego agenta na zasadach, które sam z nim ustaliłeś. Nie sprzedajemy danych i nie używamy ich do reklam.</p>
 <p><strong>Jak długo.</strong> Dane konta, profilu, ocen i wyników: do usunięcia konta. Po usunięciu znikają z bazy
 od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
@@ -155,9 +156,12 @@ adres kontaktowy powyżej. Każde żądanie rozpatrujemy indywidualnie.</p>
 <p>Dla przetargów dopasowanych do profili użytkowników serwis pobiera publiczne dokumenty postępowania (art. 133 ustawy
 Prawo zamówień publicznych) z platformy zamawiającego, zamienia je na tekst i wyciąga z nich warunki udziału, wadium,
 terminy, kary i ilości. Dokumenty mogą zawierać imiona, nazwiska i dane kontaktowe pracowników zamawiającego. Tekst
-dokumentów trafia do Anthropic (dostawcy modelu Claude, podmiotu przetwarzającego na zlecenie administratora) wyłącznie
-w celu tego wyciągu; nie zawiera danych użytkowników. Pliki usuwamy po zamianie na tekst, tekst po terminie składania
-ofert, a wyciąg przechowujemy przez czas działania serwisu. Podstawa: art. 6 ust. 1 lit. f RODO, jak w punkcie 2.</p>
+dokumentów trafia do Anthropic (dostawcy modelu Claude z siedzibą w USA, podmiotu przetwarzającego na zlecenie
+administratora, a więc poza Europejski Obszar Gospodarczy) wyłącznie w celu tego wyciągu; nie zawiera danych
+użytkowników. Pliki usuwamy po zamianie na tekst, a najpóźniej po terminie składania ofert, tekst po terminie
+składania ofert, a wyciąg przechowujemy przez czas działania serwisu, także w zaszyfrowanych kopiach zapasowych.
+Wyciągi i listy dokumentów nie są powiązane z żadnym kontem, więc nie są usuwane razem z kontem. Podstawa: art. 6 ust. 1
+lit. f RODO, jak w punkcie 2.</p>
 
 <h2>Twoje prawa</h2>
 <p>Masz prawo dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia (dane,
