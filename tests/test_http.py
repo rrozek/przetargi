@@ -189,14 +189,15 @@ def test_download_retry_after_broken_body_is_byte_identical(tmp_path):
 
 def test_long_retry_after_defers_instead_of_retrying():
     # the server's hint is honoured: a wait over the cap is not shortened into three quick retries, and the domain's
-    # next request starts after it
+    # next request is deferred, not slept for
     http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(429, headers={"retry-after": "900"})
                                            if r.url.path == "/x" else httpx.Response(200)))
     with pytest.raises(Deferred):
         http.get("https://a.eb2b.com.pl/x")
     assert sum(u.endswith("/x") for _, u in log) == 1
-    http.get("https://a.eb2b.com.pl/y")
-    assert log[-1][0] - next(t for t, u in log if u.endswith("/x")) >= 900
+    with pytest.raises(Deferred):  # at once, without sleeping out the 900 s: other platforms' tenders go on
+        http.get("https://b.eb2b.com.pl/y")
+    assert sum(u.endswith("/y") for _, u in log) == 0 and log[-1][0] < 900
 
 
 def test_robots_behind_a_redirect_is_honoured():

@@ -96,6 +96,7 @@ class Http:
         self.client = httpx.Client(transport=transport, follow_redirects=False, timeout=TIMEOUT_S,
                                    headers={"User-Agent": UA})
         self.gap, self.last, self.robots = {}, {}, {}  # domain -> s; domain -> last start; host -> parser|None
+        self.quiet = {}  # domain -> clock before which it asked (Retry-After over the cap) for no request
         self.requests = 0
 
     def get(self, url, params=None):
@@ -175,6 +176,8 @@ class Http:
     def _send(self, url, params, sink, cap):
         d = self._domain(url)
         for attempt in range(ATTEMPTS):
+            if self.quiet.get(d, -1e18) > self.clock():  # no sleep: the run goes on with other platforms' tenders
+                raise Deferred(f"{d}: quiet until its Retry-After")
             wait = max(0.0, self.last.get(d, -1e18) + self.gap.get(d, GAP_S) - self.clock())
             if self.clock() + wait > self.deadline:
                 raise Deferred(d)
@@ -195,7 +198,7 @@ class Http:
                 code = type(e).__name__
             ra = int(retry_after) if retry_after.strip().isdigit() else ""
             if ra != "" and ra > RETRY_AFTER_CAP_S:  # the server's hint is kept: no request to it before then
-                self.last[d] = self.clock() + ra
+                self.quiet[d] = self.clock() + ra
                 raise Deferred(f"{d}: Retry-After {ra} s")
             if attempt == ATTEMPTS - 1:
                 raise Transient(f"{code} for {url} after {ATTEMPTS} attempts")
