@@ -1,6 +1,7 @@
 """cli.py wiring of the docs steps (ADR 0002): which tenders docs-fetch takes, that it prunes first, and the budget
 docs-extract gets. The steps themselves are test_docs's."""
 
+import datetime as dt
 from collections import Counter
 
 from conftest import example
@@ -17,7 +18,7 @@ def test_docs_fetch_prunes_first_then_fetches_the_matches(conn, monkeypatch):
     calls = []
     monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
     monkeypatch.setattr(docs, "prune", lambda c, now, root=None: calls.append("prune") or 0)
-    monkeypatch.setattr(docs, "fetch", lambda c, todo, force=False, now=None, requested=False:
+    monkeypatch.setattr(docs, "fetch", lambda c, todo, force=False, now=None, requested=False, **kw:
                         calls.append(("fetch", todo, requested)) or Counter())
     cli.main(["docs-fetch"])
     assert calls == ["prune", ("fetch", [wanted], False)]
@@ -26,7 +27,7 @@ def test_docs_fetch_prunes_first_then_fetches_the_matches(conn, monkeypatch):
     conn.execute("INSERT INTO doc.request (tender_id, bzp_number, requested_at) SELECT tender_id, bzp_number, now() "
                  "FROM bzp.notice WHERE bzp_number = %s ON CONFLICT DO NOTHING", (asked,))
     cli.main(["docs-fetch", "--requested"])
-    assert calls[-1] == ("fetch", [asked], True) and docs.requested(conn) == []
+    assert calls[-1] == ("fetch", [asked], True) and docs.requested(conn, dt.datetime.now(dt.UTC)) == []
 
 
 def test_docs_extract_gets_the_budget_and_model_from_the_environment(monkeypatch):

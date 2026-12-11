@@ -76,6 +76,16 @@ def test_a_requested_download_passes_a_disallow_but_keeps_the_gap(tmp_path):
     assert len(files) == 2 and files[1] - files[0] >= 60
 
 
+def test_a_download_never_leaves_its_tenders_platform(tmp_path):
+    # D11: a logintrade file redirecting to platformazakupowa (a `list` platform) is refused, also past robots.txt
+    http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(
+        302, headers={"location": "https://platformazakupowa.pl/file/get_new/abc"})))
+    with pytest.raises(OffDomain):
+        http.download("https://x.logintrade.net/DocumentService,a.html", tmp_path / "a", past_robots=True,
+                      within=("logintrade.net",))
+    assert not any("platformazakupowa" in u for _, u in log)
+
+
 def test_foreign_host_and_redirect_refused():
     # R7: a buyer-written platform_url or a redirect cannot reach a host outside the adapters' domains, nor plain http
     http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(302, headers={"location": "https://169.254.169.254/"})))

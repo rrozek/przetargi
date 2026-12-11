@@ -98,7 +98,7 @@ def _not_a_file(path, name):
     return None
 
 
-def _download(http, t, found, root, past_robots=False):
+def _download(http, t, found, root, past_robots=False, within=None):
     """Downloads every listed document into a fresh directory; returns (docs rows, set_sha or None)."""
     tmp = Path(root) / t.tender_id / f".tmp-{os.getpid()}"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -109,7 +109,7 @@ def _download(http, t, found, root, past_robots=False):
             row = {"name": d.name, "url": d.url, "fetched": False, "error": None}
             dest = tmp / "in" / f"{i:02d}-{_safe(d.name)}"
             try:
-                http.download(d.url, dest, past_robots=past_robots)
+                http.download(d.url, dest, past_robots=past_robots, within=within)
                 why = _not_a_file(dest, d.name)
                 if why:  # an error page or message served as 200 (expired token, eb2b's download limit)
                     dest.unlink()
@@ -177,7 +177,7 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now
                 stats[f"{name} listed {mode}"] += 1
                 print(f"docs-fetch: {t.bzp_number} {name} listed {mode}", flush=True)
                 continue
-            docs, set_sha = _download(http, t, found, root, past_robots=mode == "on_demand")
+            docs, set_sha = _download(http, t, found, root, past_robots=mode == "on_demand", within=adapter.DOMAINS)
             if set_sha:
                 status, reason = "fetched", None
             elif any(d["error"] == "robots" for d in docs):
@@ -222,6 +222,8 @@ def request(conn, bzp_number, now):
     row = conn.execute("SELECT status FROM doc.tender WHERE tender_id = %s", (got[1].tender_id,)).fetchone()
     if row and row[0] == "fetched":
         return "already"
+    if conn.execute("SELECT 1 FROM doc.request WHERE tender_id = %s AND done_at IS NULL", (got[1].tender_id,)).fetchone():
+        return "queued"
     n = conn.execute("SELECT count(*) FROM doc.request WHERE requested_at > %s", (now - dt.timedelta(days=1),))
     if n.fetchone()[0] >= MAX_REQUESTS_DAY:
         return "limit"
@@ -231,9 +233,14 @@ def request(conn, bzp_number, now):
     return "queued"
 
 
-def requested(conn):
-    """BZP numbers waiting in the fetch_documents queue, oldest first."""
-    return [r[0] for r in conn.execute("SELECT bzp_number FROM doc.request WHERE done_at IS NULL ORDER BY requested_at")]
+REQUEST_TTL = dt.timedelta(days=2)  # a request still deferred after this is dropped, not retried every turn
+REQUESTED_RUN_S = 20 * 60  # one docs-requests turn: inside its unit's TimeoutStartSec (1 h) with convert and extract
+
+
+def requested(conn, now):
+    """BZP numbers waiting in the fetch_documents queue, oldest first, at most REQUEST_TTL old."""
+    return [r[0] for r in conn.execute("SELECT bzp_number FROM doc.request WHERE done_at IS NULL AND requested_at > %s "
+                                       "ORDER BY requested_at", (now - REQUEST_TTL,))]
 
 
 def requests_done(conn, bzp_numbers, now):

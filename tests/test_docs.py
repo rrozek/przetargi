@@ -27,8 +27,9 @@ class FakeHttp:
     def gap_of(self, url):
         return 2.0
 
-    def download(self, url, dest, past_robots=False):
+    def download(self, url, dest, past_robots=False, within=None):
         self.past.append(past_robots)
+        assert within == ("eb2b.com.pl",)  # the stub adapter's DOMAINS
         if url in self.fail:
             raise self.fail[url]
         dest.write_bytes(self.files.get(url, b"%PDF " + url.encode()))
@@ -413,10 +414,10 @@ def test_a_request_reads_a_listed_tender_again_and_closes(conn, tender, tmp_path
     install(FOUND, "on_demand")
     docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
     assert row(conn, tid)[0] == "listed"
-    assert docs.request(conn, b, NOW) == "queued" and docs.requested(conn) == [b]
-    docs.fetch(conn, docs.requested(conn), root=tmp_path, http=FakeHttp(), requested=True)
+    assert docs.request(conn, b, NOW) == "queued" and docs.requested(conn, NOW) == [b]
+    docs.fetch(conn, docs.requested(conn, NOW), root=tmp_path, http=FakeHttp(), requested=True)
     docs.requests_done(conn, [b], NOW)
-    assert row(conn, tid)[0] == "fetched" and docs.requested(conn) == []
+    assert row(conn, tid)[0] == "fetched" and docs.requested(conn, NOW) == []
     assert docs.request(conn, b, NOW) == "already"
 
 
@@ -426,16 +427,18 @@ def test_a_deferred_request_stays_queued(conn, tender, tmp_path):
     docs.request(conn, b, NOW)
     docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(), requested=True)
     docs.requests_done(conn, [b], NOW)
-    assert docs.requested(conn) == [b]
+    assert docs.requested(conn, NOW) == [b]
+    assert docs.requested(conn, NOW + docs.REQUEST_TTL) == []  # not retried forever
 
 
 def test_requests_refused_for_list_platforms_and_past_the_daily_limit(conn, tender, monkeypatch):
     b, tid, install = tender
     install(FOUND, "list")
-    assert docs.request(conn, b, NOW) == "list" and docs.requested(conn) == []
+    assert docs.request(conn, b, NOW) == "list" and docs.requested(conn, NOW) == []
     install(FOUND, "on_demand")
     monkeypatch.setattr(docs, "MAX_REQUESTS_DAY", 1)
     assert docs.request(conn, b, NOW) == "queued"
+    assert docs.request(conn, b, NOW) == "queued"  # asked again while waiting: still queued, not "limit"
     b2 = cn(conn, EXPLORE, 2, **OPEN)
     conn.execute("UPDATE notice SET platform_url = %s WHERE bzp_number = %s", (URL, b2))
     assert docs.request(conn, b2, NOW) == "limit"

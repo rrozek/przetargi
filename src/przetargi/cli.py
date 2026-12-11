@@ -106,9 +106,10 @@ def _docs_fetch(args):
 
     conn, now = db.connect(), dt.datetime.now(dt.UTC)
     print(f"docs-fetch: {docs.prune(conn, now)} closed tenders' files deleted", flush=True)
-    todo = docs.requested(conn) if args.requested else args.bzp or docs.matches(conn, now)
+    todo = docs.requested(conn, now) if args.requested else args.bzp or docs.matches(conn, now)
     print(f"docs-fetch: {len(todo)} tenders", flush=True)
-    stats = docs.fetch(conn, todo, force=args.force, now=now, requested=args.requested)
+    stats = docs.fetch(conn, todo, force=args.force, now=now, requested=args.requested,
+                       **({"run_s": docs.REQUESTED_RUN_S} if args.requested else {}))
     if args.requested:
         docs.requests_done(conn, todo, now)
     print("docs-fetch:", json.dumps(stats, ensure_ascii=False, sort_keys=True))
