@@ -141,9 +141,7 @@ class Http:
     def _allowed(self, url):
         host = urlsplit(url).hostname
         if host not in self.robots:
-            r = self._robots_txt(host)
-            if r.status_code >= 500:
-                raise Transient(f"robots.txt of {host}: HTTP {r.status_code}")
+            r = self._robots_txt(host)  # a 5xx after the retries is Transient there: nothing is crawled
             rules, delay = robots(r.text) if r.status_code == 200 else ([], 0.0)  # 4xx: no rules (RFC 9309 2.3.1.3)
             d = self._domain(url)
             self.gap[d] = max(self.gap.get(d, GAP_S), delay)
