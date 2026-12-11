@@ -68,7 +68,7 @@ def _rank(name):
 
 
 def render(page):
-    return f'<strona plik="{fence(page["file"])}" nr="{page["page"]}">\n{fence(page["text"])}\n</strona>'
+    return f'<strona plik="{fence(page["file"]).replace(chr(34), "'")}" nr="{page["page"]}">\n{fence(page["text"])}\n</strona>'
 
 
 def _estimate(text):
