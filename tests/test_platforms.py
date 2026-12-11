@@ -1,4 +1,5 @@
-"""Platform adapters (ADR 0002): `normalise`, `adapter_for`, and one replay runner over every recorded case in
+"""Platform adapters (ADR 0002): `normalise`, `adapter_for`, the shared matcher `match.pick` as one table of the hard
+cases the reviews built from real platform rows, and one replay runner over every recorded case in
 tests/fixtures/platforms/<domain>/<case>/ — tender.json (a Tender), responses.json (every request the adapter sent,
 in order, with its answer: robots.txt included), the bodies, expected.json (a Found, or {"unsupported": reason}).
 An unrecorded request fails, and so does a recorded answer the adapter never asked for. Adding a case adds no code."""
@@ -11,8 +12,9 @@ import httpx
 import pytest
 
 from przetargi import platforms
-from przetargi.platforms import Doc, Found, Tender, Unsupported
+from przetargi.platforms import Doc, Found, Tender, Unsupported, match
 from przetargi.platforms.http import Http
+from przetargi.platforms.match import Row
 
 CASES = Path(__file__).parent / "fixtures" / "platforms"
 
@@ -135,3 +137,122 @@ def test_replay_fails_on_unrecorded_and_reports_unused(tmp_path):
     with pytest.raises(AssertionError, match="unrecorded"):
         http.get("https://a.eb2b.com.pl/other")
     assert [x["url"] for x in replay.left] == ["https://a.eb2b.com.pl/never"]
+
+
+DPS = "dla Domu Pomocy Społecznej dla Osób Przewlekle Somatycznie Chorych w Myśliborzu na rok 2027"
+SCHOOL = "Zespołu Szkół i Placówek Oświatowych im. kpt. hm. Andrzeja Romockiego „Morro” w Barlinku"
+MOPS = "Sprzątanie pomieszczeń w budynkach należących do Miejskiego Ośrodka Pomocy Społecznej w Bielsku-Białej"
+CUW = [Row("238329", f"Sukcesywne dostawy produktów żywnościowych do {DPS[4:]}", "2026-11-16 10:00"),
+       Row("241861", f"Świadczenie usług pralniczych {DPS}", "2026-11-16 10:00")]  # cuwmysliborz: one deadline
+BARLINEK = [Row("198329", f"Zakup i dostawa wyposażenia pracowni mechanicznej {SCHOOL}", "2026-01-05 10:00"),
+            Row("198331", f"Zakup i dostawa wyposażenia pracowni hotelarsko-usługowej {SCHOOL}", "2026-01-05 10:00"),
+            Row("198346", f"Zakup i dostawa mebli stanowiących wyposażenie pracowni szkolnych {SCHOOL}",
+                "2026-01-05 10:00")]
+MOPS_ROWS = [Row("150423", MOPS, "2024-12-09 09:30"),  # cancelled, re-published 1.5 h later under a wider title
+             Row("150454", MOPS + " - 3 części", "2024-12-09 09:30")]
+UR_EDU = [Row(1, "DZP.UR.261.546.2026 Sprzedaż wraz z dostarczeniem drobnego sprzętu laboratoryjnego",
+              "2026-12-10 10:00"),
+          Row(2, "DZP.UR.261.547.2026 Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego", "2026-12-10 10:00")]
+WRZESNIA = "Dowozy szkolne w 2027 roku: dowóz dzieci do szkół na terenie Gminy Września"
+FOOD = "Dostawa artykułów spożywczych – część"
+PCEN = ("dla potrzeb Podkarpackiego Zespołu Placówek Wojewódzkich w Rzeszowie w tym projektów: RaP STEAM oraz "
+        "Dziecięca Akademia Rozwoju")
+ROADS = "Zimowe utrzymanie dróg gminnych"
+
+PICK_IDS = ["equal_title_platform_seconds", "deadline_an_hour_off_in_warsaw", "tender_without_deadline",
+            "same_title_other_deadline", "rerun_later_deadline_alone", "rerun_and_original",
+            "same_deadline_other_title", "direct_link_wrong_title", "other_branch_similar_title", "bread_vs_meat",
+            "reworded_title", "bzp_title_cut_short", "abbreviations", "bzp_drops_a_clause",
+            "wider_sibling_and_own_row_case_mark", "cuw_laundry", "cuw_food", "barlinek_furniture",
+            "barlinek_mechanical", "close_to_two_siblings", "mops_equal_beats_wider_rerun", "mops_cut_title", "part_1",
+            "parts_without_number", "two_regions", "two_equal_titles", "auction_stages_once",
+            "own_row_absent_wider_taken"]
+
+
+@pytest.mark.parametrize("title, deadline, rows, key", [
+    # rule 1: the deadline equals the tender's current one, in Warsaw time, to the minute
+    ("Dostawa paliwa", "2026-12-03 10:00", [Row(1, "Dostawa\npaliwa", "2026-12-03 10:00:00")], 1),  # eb2b: seconds
+    ("Dostawa paliwa", "2026-12-03 11:00", [Row(1, "Dostawa paliwa", "2026-12-03 10:00")], None),
+    ("Dostawa paliwa", None, [Row(1, "Dostawa paliwa", "2026-12-03 10:00")], None),
+    # a near-identical title with another deadline is another tender: no title-only path (logintrade kind 1, l10)
+    ("Sprzedaż i dostawa napojów do sklepów stacji paliw", "2026-12-07 10:00",
+     [Row(1, "Sprzedaż i dostawa napojów do sklepów stacji paliw", "2026-12-07 09:00")], None),
+    # a re-run with a later deadline is never taken, and the original at its own deadline still is (pz S2)
+    (WRZESNIA, "2026-12-07 10:55", [Row(1423714, WRZESNIA + " (II postępowanie)", "2026-12-14 13:55")], None),
+    (WRZESNIA, "2026-12-07 10:55", [Row(1423714, WRZESNIA + " (II postępowanie)", "2026-12-14 13:55"),
+                                    Row(1419155, WRZESNIA, "2026-12-07 10:55")], 1419155),
+    # rule 2: among the rows with that deadline, the best title passes MIN...
+    ("Pełnienie nadzoru inwestorskiego nad budową drogi", "2026-12-04 12:00",  # b02: same deadline, other title
+     [Row(1, "Pełnienie nadzoru inwestorskiego nad projektowaniem i realizacją Robót oraz zarządzanie Kontraktem",
+          "2026-12-04 12:00")], None),
+    ("Sukcesywna dostawa testów diagnostycznych", "2026-12-18 09:00",  # z06: a direct link's page, wrong title
+     [Row(1, "Dostawa odczynników chemicznych do laboratorium", "2026-12-18 09:00")], None),
+    ("Budowa drogi dla pieszych w ciągu DK43 w m. Pątnów", "2026-12-15 10:00",  # eb2b: another GDDKiA branch
+     [Row(1, "Budowa drogi dla pieszych w ciągu DK25 w m. Jaksice", "2026-12-15 10:00")], None),
+    (f"Sukcesywna dostawa pieczywa {PCEN}, zamówienie z podziałem na 3 części", "2026-12-17 09:00",  # logintrade: the
+     [Row(1, f"Sukcesywna dostawa mięsa i wyrobów mięsnych {PCEN}", "2026-12-17 09:00")], None),  # closest real other
+    ("Budowę budynku usługowego wraz z przyległym skwerem i infrastrukturą na działkach nr 74/5 i nr 74/6 obręb 20 "
+     "miasta Międzyzdroje", "2026-12-22 09:00",  # ezamawiajacy: the buyer reworded its title, the lowest true match
+     [Row(1, "Budowa budynku usługowego wraz z przyległym placem, niezbędną infrastrukturą techniczną na działkach nr "
+             "74/5 i 74/6, w obrębie 0020 miasta Międzyzdroje", "2026-12-22 09:00")], 1),
+    # ...when the BZP title is cut short, abbreviated, drops a clause, or the platform prefixes a case mark
+    ("Świadczenie usługi kompleksowej obsługi prawnej w sprawach związanych z zakresem działalności Politechniki "
+     "Krakowskiej", "2026-12-10 10:00",
+     [Row(1, "Świadczenie usługi kompleksowej obsługi prawnej w sprawach związanych  z zakresem działalności "
+             "Politechniki Krakowskiej, z wyłączeniem kwestii danin publiczno-prawnych", "2026-12-10 10:00")], 1),
+    ("Dostawa aktualizacji oprogram. oraz przedłużenie gwarancji Mobilnego sys. skanującego MLS w ramach projektu "
+     "Transformacja cyfr. adm. publ. szczebla wojew. poprzez zwiększenie cyfr. zas. oraz e-usług", "2026-12-11 09:00",
+     [Row(1, "Dostawa aktualizacji oprogramowania oraz przedłużenie gwarancji Mobilnego systemu skanującego MLS w "
+             "ramach projektu Transformacja cyfrowa administracji publicznej szczebla wojewódzkiego poprzez "
+             "zwiększenie cyfrowych zasobów oraz e-usług", "2026-12-11 09:00")], 1),  # logintrade dbgitr
+    ("Świadczenie usługi cateringowej dla uczestników Dziennego Domu Pomocy dla Osób Starszych w okresie 4.01.2027 r. "
+     "– 31.12.2027 r.", "2026-12-07 10:00",  # logintrade mops-pulawy: BZP drops a middle clause
+     [Row(1, "„Świadczenie usługi cateringowej w formie przygotowania i dostarczania obiadów, podwieczorków i "
+             "artykułów suchych dla uczestników Dziennego Domu Pomocy dla Osób Starszych w okresie 4.01.2027 r. – "
+             "31.12.2027 r.”",
+          "2026-12-07 10:00")], 1),
+    # ...and is unambiguous: the only equal title, or ahead of the runner-up by MARGIN
+    ("Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego", "2026-12-10 10:00", UR_EDU, 2),  # logintrade B1
+    (CUW[1].title, "2026-11-16 10:00", CUW, "241861"),  # siblings share a deadline: laundry, not food
+    (CUW[0].title, "2026-11-16 10:00", CUW, "238329"),
+    (BARLINEK[2].title, "2026-01-05 10:00", BARLINEK, "198346"),
+    (BARLINEK[0].title, "2026-01-05 10:00", BARLINEK, "198329"),  # the hotel sibling is within MARGIN, not equal
+    (f"Zakup i dostawa wyposażenia pracowni {SCHOOL}", "2026-01-05 10:00", BARLINEK, None),  # close to two
+    (MOPS, "2024-12-09 09:30", MOPS_ROWS, "150423"),  # the only equal title beats a wider re-run
+    (MOPS[:-len(" w Bielsku-Białej")], "2024-12-09 09:30", MOPS_ROWS, None),  # a cut title is a prefix of both
+    (f"{FOOD} 1", "2026-12-14 13:55", [Row(102, f"{FOOD} 2", "2026-12-14 13:55"),
+                                       Row(101, f"{FOOD} 1", "2026-12-14 13:55")], 101),  # pz S1: parts
+    (FOOD[:-len(" – część")], "2026-12-14 13:55", [Row(102, f"{FOOD} 2", "2026-12-14 13:55"),
+                                                   Row(101, f"{FOOD} 1", "2026-12-14 13:55")], None),
+    (ROADS, "2026-12-14 13:55", [Row(201, f"{ROADS} – rejon Północ", "2026-12-14 13:55"),  # pz S1: regions
+                                 Row(202, f"{ROADS} – rejon Południe", "2026-12-14 13:55")], None),
+    ("Dostawa pieczywa dla szpitala w Kole", "2026-12-07 10:00",  # z02: two equal titles tie
+     [Row(1, "Dostawa pieczywa dla szpitala w Kole", "2026-12-07 10:00"),
+      Row(2, "Dostawa pieczywa dla szpitala w Kole", "2026-12-07 10:00")], None),
+    # an auction with several stages is one candidate, not a tie with itself
+    ("Dostawa paliwa", "2026-12-03 10:00", [Row(7, "Dostawa paliwa", "2026-12-03 10:00"),
+                                            Row(7, "Dostawa paliwa", "2026-12-03 10:00:00"),
+                                            Row(7, "Dostawa paliwa", "2026-11-30 12:00")], 7),
+    # open risk (ADR 0002 §9 risk 2): the tender's own row absent, one wider title with its deadline is taken
+    ("Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego", "2026-12-10 10:00", UR_EDU[:1], 1),
+], ids=PICK_IDS)
+def test_pick(title, deadline, rows, key):
+    warsaw = deadline and dt.datetime.fromisoformat(deadline).replace(tzinfo=match.WARSAW)
+    t = Tender("ocds-148610-x", "2026/BZP 00000001", "https://x.eb2b.com.pl/", title,
+               dt.datetime(2026, 11, 1, tzinfo=dt.UTC), warsaw and warsaw.astimezone(dt.UTC))
+    got = match.pick(t, rows)
+    assert (got and got.key) == key
+
+
+@pytest.mark.parametrize("url", ["https://kowr.eb2b.com.pl/", "https://nc.ezamawiajacy.pl/",
+                                 "https://buyer.logintrade.net/rejestracja/ustawowe.html",
+                                 "https://platformazakupowa.pl/pn/gmina"])
+def test_no_deadline_is_not_found_without_a_request(url):
+    class NoHttp:
+        def get(self, *a, **k):
+            raise AssertionError("a request for a tender that cannot be matched")
+    t = Tender("ocds-148610-x", "2026/BZP 00000001", url, "Dostawa paliwa", dt.datetime(2026, 11, 1, tzinfo=dt.UTC),
+               None)
+    with pytest.raises(Unsupported) as e:
+        platforms.adapter_for(url).find(t, NoHttp())
+    assert e.value.reason == "not_found"

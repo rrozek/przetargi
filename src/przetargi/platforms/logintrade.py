@@ -2,37 +2,26 @@
 `/zapytania_email,<id>,<hash32>.html`; BZP's `platform_url` is that page, or the buyer's root or a list page. The
 buyer's statutory proceedings are on `/rejestracja/ustawowe.html` (newest first, `?szukaj=` searches title and case
 mark); `/rejestracja/przetargi.html` lists non-statutory ones and is never where a BZP tender is [recon]. Few pages
-carry the BZP number, so identity is title and deadline, on a list row or on the tender page itself (one buyer had six
-tenders with one deadline and titles that contain each other). Documents are the `#attachmentList` and
+carry the BZP number, so identity is `match.pick` on deadline and title, on list rows or on the tender page itself (one
+buyer had six tenders with one deadline and titles that contain each other). Documents are the `#attachmentList` and
 `#attachmentListQuestion` entries, downloaded through `DocumentService,getAttachmentUnlogged,<token>.html`; a link
 without `Unlogged` or an access pre-check (`data-sprawdz-dostep`) is a login wall. A wrong id or hash redirects to the
 buyer's root. A page whose known skeleton is there but yields nothing raises ValueError (a layout change, recorded as
 an error), never a final not_found."""
 
 import re
-import unicodedata
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
-from zoneinfo import ZoneInfo
 
-from przetargi.platforms import Doc, Found, Tender, Unsupported
+from przetargi.platforms import Doc, Found, Tender, Unsupported, match
 
 DOMAINS = ("logintrade.net",)
 
-WARSAW = ZoneInfo("Europe/Warsaw")
 DETAIL = re.compile(r"zapytania_email,(\d+),([0-9a-f]{32})")
 LIST_PATH = "/rejestracja/ustawowe.html"
 SECTIONS = ("attachmentList", "attachmentListQuestion")
 UNLOGGED = "DocumentService,getAttachmentUnlogged,"
-SIM_WITH_DEADLINE = 0.8  # title similarity enough when the deadline matches to the minute [recon]
-SIM_ALONE = 0.92  # title similarity enough on its own (one buyer's platform deadline differed from BZP's) [recon]
-SIM_SURE = 0.98  # a page-1 match below this is checked against the search too (a wider title may be another tender)
-CREATED_BEFORE = timedelta(days=30)  # a title-only match must be created on the platform around BZP publication,
-CREATED_AFTER = timedelta(days=2)  # so an older tender with the same title (re-announced) is not taken
-MIN_TOKENS = 4  # notice titles shorter than this are compared as a whole, not by shared words
 SEARCH_WORDS = 4
 
 
@@ -40,12 +29,13 @@ def find(t: Tender, http) -> Found:
     host = urlsplit(t.url).hostname or ""
     if host.count(".") < 2 or host.startswith("www."):
         raise Unsupported("bad_url", t.url)  # no buyer subdomain
+    match.need_deadline(t)
     m = DETAIL.search(t.url)
     direct = d = None
     if m:  # a direct link counts only if its page is this tender; else (bad hash, another tender) the buyer's list
         direct = detail_url(host, m.group(1), m.group(2))
         d = fetch_detail(http, direct)
-        if d is not None and match([d.row(direct)], t) is not None:
+        if d is not None and match.pick(t, [d.row(direct)]):
             return d.found(direct)
     page = resolve(t, host, http)
     if page != direct:
@@ -68,24 +58,32 @@ def fetch_detail(http, page):
 
 
 def resolve(t: Tender, host, http):
-    """The detail URL of `t` on the buyer's statutory list: page 1, and the search by title words unless page 1
-    holds a near-exact title with the notice's deadline; the best row over both."""
+    """The detail URL of `t` on the buyer's statutory list: `match.pick` over page 1 and, unless page 1 holds a row
+    with an equal title and the notice's deadline, the search by title words (page 1 holds only the 30 newest rows,
+    and a wider title of another tender may be among them)."""
     lst = urlunsplit(("https", host, LIST_PATH, "", ""))
     r = http.get(lst)
     if r.status_code != 200:
         raise Unsupported("not_found", f"{lst} answered {r.status_code}")
-    rows = parse_list(r.text)
-    best = rank(rows, t)
+    rows = [row(x) for x in parse_list(r.text)]
     query = search_query(t.title)
-    if not (best and best[0] == 2 and best[1] >= SIM_SURE) and len(query.split()) >= 2:
+    found = match.pick(t, rows)
+    if not (found and match.score(t.title, found.title).equal) and len(query.split()) >= 2:
         r = http.get(lst, params={"szukaj": query})
         if r.status_code == 200:
-            rows += parse_list(r.text)
-    row = match(rows, t)
-    if row is None:
+            found = match.pick(t, rows + [row(x) for x in parse_list(r.text)])
+    if found is None:
         raise Unsupported("not_found", f"no single row on {lst} matches title and deadline")
-    m = DETAIL.search(row["url"])
+    m = DETAIL.search(found.key)
     return detail_url(host, m.group(1), m.group(2))
+
+
+def row(x) -> match.Row:
+    """A list row or a tender page as a row for `match.pick`: the title without the buyer's case mark in front."""
+    title = x["title"]
+    if x["znak"] and title.startswith(x["znak"]):
+        title = title[len(x["znak"]):]
+    return match.Row(x["url"], title, x["deadline"])
 
 
 # --- list page ---
@@ -125,7 +123,7 @@ class _ListParser(HTMLParser):
 
 
 def parse_list(html):
-    """[{url, title, znak, created, deadline}] for every tender row; dates as on the page (Warsaw, minutes).
+    """[{url, title, znak, deadline}] for every tender row; the deadline as on the page (Warsaw, minutes).
     ValueError when the list table is missing, or has tender rows of which none parses (a layout change)."""
     p = _ListParser()
     p.feed(html)
@@ -145,81 +143,13 @@ def parse_list(html):
         if not href or not DETAIL.search(href) or len(by.get("data", [])) < 2:
             continue
         rows.append({"url": href, "title": title, "znak": (by.get("przetarg_znak") or [("", None)])[0][0],
-                     "created": by["data"][0][0], "deadline": by["data"][1][0]})
+                     "deadline": by["data"][1][0]})
     if tender_rows and not rows:
         raise ValueError(f"{tender_rows} list rows, none parsed")
     return rows
 
 
-# --- matching ---
-
-def norm(s):
-    s = unicodedata.normalize("NFKD", s.lower().replace("ł", "l"))
-    return " ".join(re.findall(r"[a-z0-9]+", "".join(c for c in s if not unicodedata.combining(c))))
-
-
-def similarity(row, title):
-    """(cover, exact) on normalised titles, the row's leading case mark (some buyers prefix it) dropped. cover =
-    max(sequence ratio, share of the notice's words in the row): BZP often shortens the platform's title, so it
-    decides acceptance. exact = max(ratio, the smaller of the two shared-word shares): extra words on either side
-    lower it, so it ranks a tender's own title above a wider title of another tender."""
-    a, z, b = norm(row["title"]), norm(row["znak"]), norm(title)
-    if z and a.startswith(z):
-        a = a[len(z):].strip()
-    ratio = SequenceMatcher(None, a, b).ratio()
-    wa, wb = set(a.split()), set(b.split())
-    if len(wb) < MIN_TOKENS or not wa:
-        return ratio, ratio
-    shared = len(wa & wb)
-    return max(ratio, shared / len(wb)), max(ratio, min(shared / len(wa), shared / len(wb)))
-
-
-def local_minute(dt):
-    return dt.astimezone(WARSAW).strftime("%Y-%m-%d %H:%M") if dt else None
-
-
-def parse_local(s):
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
-        try:
-            return datetime.strptime(s, fmt).replace(tzinfo=WARSAW)
-        except ValueError:
-            pass
-    return None
-
-
-def candidates(rows, t: Tender):
-    """{url: (kind, exact, cover, row)}: kind 2 = similar title and the same deadline (Warsaw), 1 = near-identical
-    title on a tender created around BZP publication."""
-    deadline = local_minute(t.deadline)
-    out = {}
-    for row in rows:
-        cover, exact = similarity(row, t.title)
-        if deadline and row["deadline"] == deadline and cover >= SIM_WITH_DEADLINE:
-            c = (2, exact, cover, row)
-        elif cover >= SIM_ALONE:
-            created = parse_local(row["created"])
-            if not (created and t.published_at - CREATED_BEFORE <= created <= t.published_at + CREATED_AFTER):
-                continue
-            c = (1, exact, cover, row)
-        else:
-            continue
-        if row["url"] not in out or c[:3] > out[row["url"]][:3]:
-            out[row["url"]] = c
-    return out
-
-
-def rank(rows, t: Tender):
-    """The best (kind, exact, cover, row), or None."""
-    return max(candidates(rows, t).values(), key=lambda c: c[:3], default=None)
-
-
-def match(rows, t: Tender):
-    """The one row that is `t`, by (kind, exact, cover); None when none qualifies or two rows tie."""
-    found = sorted(candidates(rows, t).values(), key=lambda c: c[:3], reverse=True)
-    if not found or (len(found) > 1 and found[0][:3] == found[1][:3]):
-        return None
-    return found[0][3]
-
+# --- search ---
 
 def search_query(title):
     """Words 2–5 of the title, quotes removed, words with abbreviation or list punctuation skipped [recon]."""
@@ -233,14 +163,12 @@ def search_query(title):
 class Detail:
     title: str
     znak: str
-    created: str
     deadline: str
     docs: tuple
     wall: str  # why a document needs a logged-in user, or ""
 
     def row(self, page):
-        return {"url": page, "title": self.title, "znak": self.znak, "created": self.created,
-                "deadline": self.deadline}
+        return row({"url": page, "title": self.title, "znak": self.znak, "deadline": self.deadline})
 
     def found(self, page):
         if self.wall:
@@ -249,7 +177,7 @@ class Detail:
 
 
 class _DetailParser(HTMLParser):
-    """The header (title, labelled values, creation date) and the attachment entries: per entry its section, name
+    """The header (title, labelled values) and the attachment entries: per entry its section, name
     text and document hrefs; and whether any element asks for an access pre-check."""
 
     def __init__(self):
@@ -258,7 +186,6 @@ class _DetailParser(HTMLParser):
         self.sections, self.entries, self.check = set(), [], False
         self.in_name = 0
         self.last, self.header, self.title, self.label, self.labels = None, False, "", None, {}
-        self.created, self.created_next = None, False
 
     def section(self):
         return next((s for s, _ in reversed(self.stack) if s), None)
@@ -309,10 +236,6 @@ class _DetailParser(HTMLParser):
         elif tag == "div" and "value" in cls and self.label:
             self.labels.setdefault(self.label, text)
             self.label = None
-        elif tag == "strong" and self.created_next:
-            self.created, self.created_next = text, False
-        if "Data założenia postępowania" in text and self.created is None:
-            self.created_next = True
 
 
 def parse_detail(html, page):
@@ -337,4 +260,4 @@ def parse_detail(html, page):
         if url not in seen:
             seen.add(url)
             docs.append(Doc(name, url))
-    return Detail(p.title, p.labels.get("Znak sprawy", ""), p.created or "", deadline, tuple(docs), wall)
+    return Detail(p.title, p.labels.get("Znak sprawy", ""), deadline, tuple(docs), wall)

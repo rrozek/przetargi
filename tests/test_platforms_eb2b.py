@@ -1,9 +1,8 @@
-"""eb2b.com.pl adapter: host choice, title search terms, the title + deadline match, the checked direct link and the
-answers that must raise rather than read as a miss."""
+"""eb2b.com.pl adapter: host choice, title search terms, the checked direct link and the answers that must raise rather
+than read as a miss (the title + deadline rule itself is `test_platforms::test_pick`)."""
 
 import dataclasses
 import datetime as dt
-import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,13 +17,9 @@ CASES = Path(__file__).parent / "fixtures" / "platforms" / "eb2b.com.pl"
 
 
 def tender(url="https://kowr.eb2b.com.pl/", title="Dostawa paliwa", deadline="2026-12-03T09:00:00"):
-    return Tender("ocds-148610-x", "2026/BZP 00000001", url, title, "Zamawiający",
+    return Tender("ocds-148610-x", "2026/BZP 00000001", url, title,
                   dt.datetime(2026, 11, 25, 14, 10, tzinfo=UTC),
                   deadline and dt.datetime.fromisoformat(deadline).replace(tzinfo=UTC))
-
-
-def rows(case, body="01.json"):
-    return json.loads((CASES / case / body).read_text())["data"]
 
 
 @pytest.mark.parametrize("url, host", [
@@ -44,35 +39,6 @@ def test_search_terms_are_title_substrings():
              "– część 2")
     assert eb2b.search_terms(title) == ["Pełnienie nadzoru inwestorskiego nad projektowaniem", "i realizacją Robót"]
     assert eb2b.search_terms("„”") == []
-
-
-def test_a_repeat_published_before_the_deadline_is_not_the_notice():
-    # the buyer cancelled early and republished "(powtórzony)" before the original deadline: same title, its own
-    # deadline (12-17), so it is not the notice (deadline 12-03)
-    t, listed = load_tender(CASES / "withdrawn"), rows("withdrawn")
-    repeat = next(r for r in listed if r["id"] == 541501)
-    repeat["publication_date"] = "2026-12-01 16:00:00"
-    assert eb2b.pick(t, listed) is None
-    repeat["stage"]["end_date"] = "2026-12-03 10:00:00"  # the notice's deadline in Warsaw time: the keys now hold
-    assert eb2b.pick(t, listed) == 541501
-
-
-def test_another_buyers_shorter_title_on_the_aggregator_is_not_the_notice():
-    # one title contains the other (similarity 0.95), but the deadlines differ
-    listed = rows("malformed_url")
-    other = tender(url="https://platforma.eb2b.com.pl/", deadline="2026-12-15T09:00:00",
-                   title="Przedłużenie i koterminacja subskrypcji, wsparcia technicznego oraz usług Fortinet")
-    assert eb2b.pick(other, listed) is None
-    assert eb2b.pick(dataclasses.replace(other, deadline=dt.datetime(2026, 12, 11, 9, tzinfo=UTC)), listed) == 540648
-
-
-def test_pick_needs_exactly_one_match():
-    t, listed = load_tender(CASES / "root"), rows("root")
-    assert "\n" in listed[0]["name"]  # names keep the buyer's line breaks
-    assert eb2b.pick(t, listed) == 539835
-    assert eb2b.pick(t, listed + [listed[0] | {"id": 1}]) is None
-    other_title = dataclasses.replace(t, title="Pełnienie nadzoru inwestorskiego nad budową drogi")
-    assert eb2b.pick(other_title, listed) is None
 
 
 class Answers:
@@ -132,13 +98,6 @@ def test_attachment_list_outcomes(attachments, reason):
     with pytest.raises(Unsupported) as e:
         eb2b.find(load_tender(CASES / "deep"), http)
     assert e.value.reason == reason
-
-
-def test_no_deadline_is_not_found_without_a_request():
-    http = Answers({})
-    with pytest.raises(Unsupported) as e:
-        eb2b.find(tender(deadline=None), http)
-    assert e.value.reason == "not_found" and http.paths == []
 
 
 def test_replaced_and_inactive_attachments_are_skipped():

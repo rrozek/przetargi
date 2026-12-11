@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit, urlunsplit
 
-REASONS = ("bad_url", "login", "captcha", "robots", "not_found", "no_documents", "not_implemented")
+REASONS = ("bad_url", "login", "captcha", "robots", "not_found", "no_documents")
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,6 @@ class Tender:
     bzp_number: str  # '2026/BZP 00574524'
     url: str  # normalise(platform_url): an absolute https URL on one of the adapter's DOMAINS
     title: str
-    buyer_name: str
     published_at: datetime
     deadline: datetime | None  # UTC
 

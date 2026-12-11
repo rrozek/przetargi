@@ -1,12 +1,12 @@
-"""logintrade.net adapter: row matching on title + deadline, the search before a wider title is taken, layout changes
-as errors, and the platform's own login wall."""
+"""logintrade.net adapter: the search before a wider title on page 1 is taken, layout changes as errors, and the
+platform's own login wall (the title + deadline rule itself is `test_platforms::test_pick`)."""
 
 import datetime as dt
 from pathlib import Path
 
 import pytest
 
-from przetargi.platforms import Tender, Unsupported
+from przetargi.platforms import Tender, Unsupported, match
 from przetargi.platforms import logintrade as lt
 
 UTC = dt.UTC
@@ -15,40 +15,19 @@ UR_EDU_PAGE_1 = Path(__file__).parent / "fixtures/platforms/logintrade.net/searc
 
 
 def tender(title, deadline=dt.datetime(2026, 12, 7, 9, 0, tzinfo=UTC), host=HOST):
-    return Tender("ocds-148610-x", "2026/BZP 00000001", host + "/rejestracja/ustawowe.html", title, "Buyer",
+    return Tender("ocds-148610-x", "2026/BZP 00000001", host + "/rejestracja/ustawowe.html", title,
                   dt.datetime(2026, 11, 27, 11, 0, tzinfo=UTC), deadline)
 
 
-def row(n, title, deadline="2026-12-07 10:00", created="2026-11-27 12:40", znak=""):
-    return {"url": f"{HOST}/zapytania_email,{n},{n:032x}.html", "title": title, "znak": znak,
-            "created": created, "deadline": deadline}
+def row(n, title, deadline="2026-12-07 10:00", znak=""):
+    return {"url": f"{HOST}/zapytania_email,{n},{n:032x}.html", "title": title, "znak": znak, "deadline": deadline}
 
 
 def table(*rows):
     return '<table class="przetargi"><tbody>' + "".join(
         f'<tr><td class="lp">1.</td><td class="przetarg"><a href="{r["url"]}">{r["title"]}</a></td>'
-        f'<td class="przetarg_znak">{r["znak"]}</td><td class="data">{r["created"]}</td>'
+        f'<td class="przetarg_znak">{r["znak"]}</td><td class="data">2026-11-27 12:40</td>'
         f'<td class="data">{r["deadline"]}</td></tr>' for r in rows) + "</tbody></table>"
-
-
-def test_same_deadline_needs_similar_title():
-    # one buyer had six tenders with one deadline: the deadline alone picks none of the others
-    rows = [row(1, "Dostawa odczynników chemicznych"),
-            row(2, "Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego"),
-            row(3, "DZP.UR.261.539.2026 Sprzedaż wraz z dostarczeniem sprzętu sportowego do pływania",
-                znak="DZP.UR.261.539.2026")]
-    assert lt.match(rows, tender("Sprzedaż wraz z dostarczeniem sprzętu sportowego do pływania")) is rows[2]
-    assert lt.match(rows[:2], tender("Sprzedaż wraz z dostarczeniem sprzętu sportowego do pływania")) is None
-
-
-def test_bzp_title_shorter_than_the_platforms_still_matches():
-    # real pair (mops-pulawy): BZP drops a middle clause the platform keeps
-    t = tender("Świadczenie usługi cateringowej dla uczestników Dziennego Domu Pomocy dla Osób Starszych w okresie "
-               "4.01.2027 r. – 31.12.2027 r.")
-    r = row(1, "„Świadczenie usługi cateringowej w formie przygotowania i dostarczania obiadów, podwieczorków i "
-               "artykułów suchych dla uczestników Dziennego Domu Pomocy dla Osób Starszych w okresie 4.01.2027 r. "
-               "– 31.12.2027 r.”")
-    assert lt.match([r], t) is r
 
 
 class FakeHttp:
@@ -68,29 +47,14 @@ def test_wider_title_of_another_tender_on_page_1_does_not_win_over_the_search():
     t = tender("Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego", dt.datetime(2026, 12, 10, 9, 0, tzinfo=UTC),
                host)
     page1 = UR_EDU_PAGE_1.read_text()
-    wider = lt.rank(lt.parse_list(page1), t)
-    assert "drobnego" in wider[3]["title"] and wider[1] < lt.SIM_SURE
+    wider = match.pick(t, [lt.row(x) for x in lt.parse_list(page1)])
+    assert "drobnego" in wider.title and not match.score(t.title, wider.title).equal
     own = row(247777, "DZP.UR.261.547.2026 Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego",
-              deadline="2026-12-10 10:00", created="2026-12-02 14:00", znak="DZP.UR.261.547.2026")
+              deadline="2026-12-10 10:00", znak="DZP.UR.261.547.2026")
     lst = host + lt.LIST_PATH
     http = FakeHttp({lst: page1, f"{lst}?szukaj={lt.search_query(t.title)}": table(own)})
     assert lt.resolve(t, "ur-edu.logintrade.net", http) == own["url"].replace(HOST, host)
     assert len(http.asked) == 2
-
-
-def test_title_alone_only_for_a_tender_created_around_publication():
-    t = tender("Sprzedaż i dostawa napojów do sklepów stacji paliw")
-    moved = row(1, "Sprzedaż i dostawa napojów do sklepów stacji paliw", deadline="2026-12-07 08:00")
-    old = row(2, "Sprzedaż i dostawa napojów do sklepów stacji paliw", deadline="2026-06-01 10:00",
-              created="2026-05-20 09:00")
-    assert lt.match([moved], t) is moved
-    assert lt.match([old], t) is None
-
-
-def test_two_equal_rows_are_ambiguous():
-    t = tender("Dostawa pieczywa dla szpitala w Kole")
-    assert lt.match([row(1, "Dostawa pieczywa dla szpitala w Kole"), row(2, "Dostawa pieczywa dla szpitala w Kole")],
-                    t) is None
 
 
 def test_search_query_skips_first_word_quotes_and_abbreviations():

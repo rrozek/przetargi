@@ -4,41 +4,31 @@ title and deadline. The transaction page shows the offer deadline and lists ever
 `table#allAttachmentsTable`; a first visit without a session cookie passes an anonymous OAuth `prompt=none` bounce
 through accounts.opennexus.com, which `Http` follows with its cookie jar [recon].
 
-A page is this tender only on an unambiguous match: its deadline equals the notice's, with no other candidate as close
-by title (ADR 0002 risk 2: title and deadline). A later deadline with a strong title match and original documents
-published by the day after the notice is taken as one extended on the platform, not a re-run created later [recon:
-Lubaczów]; this relaxes risk 2 and is an unapproved proposal until the ADR records it. Markup or JSON without the expected skeleton raises
-`ValueError` (recorded as an error and retried), never a final `Unsupported`."""
+A page is this tender only when `match.pick` takes it (deadline equal, title unambiguous); a later platform deadline
+is never taken: an extension not in BZP is `not_found` until a BZP update notice moves the tender's deadline. Markup
+or JSON without the expected skeleton raises `ValueError` (recorded as an error and retried), never a final
+`Unsupported`."""
 
 import datetime as dt
 import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
-from zoneinfo import ZoneInfo
 
-from przetargi.platforms import Doc, Found, Unsupported, host_in
+from przetargi.platforms import Doc, Found, Unsupported, host_in, match
 
 DOMAINS = ("platformazakupowa.pl", "opennexus.com")  # the anonymous SSO bounce on a first visit [recon]
 
-WARSAW = ZoneInfo("Europe/Warsaw")
 TRANSACTION = re.compile(r"/transakcja/(\d+)/?")  # full match
 BUYER = re.compile(r"/pn/([^/?#]+)")
 BUYER_LINK = re.compile(r'href="/pn/([^"/?#]+)"')  # the buyer's profile, linked from every transaction page
 PAGE_ID = re.compile(r'class="info-box">ID:\s*(\d+)\s*</span>\s*:?([^<]*)')  # the h1: id, then reference and name
 DUE = re.compile(r'<!-- OFFERS SUBMITTING DEADLINE -->.{0,1500}?proceeding-info-date">\s*(\d{4}-\d{2}-\d{2})\s*<'
                  r'.{0,300}?proceeding-info-time">\s*(\d{2}:\d{2})', re.DOTALL)
-DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 ENDS_AT = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
-YEAR = re.compile(r"(?<!\d)20\d\d(?!\d)")
-ORIGINAL = "Postępowanie"  # the source column of the documents published with the proceeding itself
 LATE_STATUSES = ("closed", "canceled")  # searched only when nothing at all came back
 QUERY_WORDS = 4  # the search is a literal substring match: a short prefix survives small title differences
 CUT = re.compile(r"[:\-–—„”\"()]")
 MAX_PAGES = 3  # 20 results each; one request per page costs the platform's Crawl-delay
-ACCEPT = 0.75  # title overlap for a candidate
-STRONG = 0.9  # title score for a candidate accepted with a later deadline
-EXACT = 0.95  # title score for a candidate accepted when the notice has no deadline
-WORD = re.compile(r"\w+")
 
 
 def now():
@@ -46,12 +36,13 @@ def now():
 
 
 def find(t, http):
+    want = match.need_deadline(t)
     parts = urlsplit(t.url)
     origin = (parts.scheme, parts.netloc)
     if m := TRANSACTION.fullmatch(parts.path):
         tid = int(m[1])
         page, html = transaction(http, origin, tid)
-        if fits(t, html, page_name(html, t.title)):
+        if match.pick(t, [page_row(tid, html)]):
             return Found(page, attachments(html, page))
         if not (b := BUYER_LINK.search(html)):
             raise Unsupported("not_found", f"{page} is not this tender and names no buyer profile")
@@ -60,11 +51,11 @@ def find(t, http):
         tid, html, slug = None, None, m[1]
     else:
         raise Unsupported("bad_url", t.url)
-    found, name = search(t, slug, http, origin)
+    found = search(t, slug, http, origin)
     if found != tid:
         page, html = transaction(http, origin, found)
-    if not fits(t, html, name):
-        raise Unsupported("not_found", f"{page} does not confirm the deadline {warsaw(t.deadline)} and title")
+    if found == tid or not match.pick(t, [page_row(found, html)]):
+        raise Unsupported("not_found", f"{page} does not confirm the deadline {want} and title")
     return Found(page, attachments(html, page))
 
 
@@ -85,12 +76,9 @@ def transaction(http, origin, tid):
     return page, r.text
 
 
-def page_name(html, title):
-    """The h1's proceeding name without the buyer's leading reference number (words sharing nothing with the title)."""
-    words = PAGE_ID.search(html)[2].split()
-    while words and not tokens(words[0]) & tokens(title):
-        words.pop(0)
-    return " ".join(words)
+def page_row(tid, html) -> match.Row:
+    """The transaction page as a row for `match.pick`: the h1's proceeding name and the offer deadline it shows."""
+    return match.Row(tid, PAGE_ID.search(html)[2], due(html))
 
 
 def due(html) -> str:
@@ -98,20 +86,6 @@ def due(html) -> str:
     if not (m := DUE.search(html)):
         raise ValueError("no offer deadline on the transaction page")
     return f"{m[1]} {m[2]}"
-
-
-def fits(t, html, name) -> bool:
-    """The page is this tender: the notice's deadline, or a later one (extended) on a strong title match whose
-    original documents were published by the day after the notice; with no deadline, a near-identical title."""
-    target = warsaw(t.deadline)
-    if target is None:
-        return score(t.title, name) >= EXACT and same_years(t.title, name)
-    shown = due(html)
-    if shown == target:
-        return True
-    first = min((d for d, source in published(html) if source == ORIGINAL), default=None)
-    limit = (t.published_at.astimezone(WARSAW) + dt.timedelta(days=1)).date().isoformat()
-    return shown > target and score(t.title, name) >= STRONG and first is not None and first <= limit
 
 
 # --- buyer search -------------------------------------------------------------------------------------------------
@@ -122,70 +96,31 @@ def query(title: str) -> str:
     return " ".join(CUT.split(text, maxsplit=1)[0].split()[:QUERY_WORDS])
 
 
-def tokens(text: str) -> set[str]:
-    return {w for w in WORD.findall(text.lower()) if len(w) > 1 or w.isdigit()}
-
-
-def overlap(title: str, name: str) -> float:
-    """Token overlap, the larger share of either side's words found in the other: whether a name is a candidate at
-    all (a BZP title is often truncated or extended against the platform's name)."""
-    a, b = tokens(title), tokens(name)
-    return len(a & b) / min(len(a), len(b)) if a and b else 0.0
-
-
-def score(title: str, name: str) -> float:
-    """Token overlap, symmetric (Dice): how close a candidate is. A name holding every title word and more scores
-    below 1.0, so two wider names tie instead of both scoring 1.0."""
-    a, b = tokens(title), tokens(name)
-    return 2 * len(a & b) / (len(a) + len(b)) if a and b else 0.0
-
-
-def same_years(title: str, name: str) -> bool:
-    """A title naming a year (a yearly service) matches only a name naming the same years."""
-    years = set(YEAR.findall(title))
-    return not years or years == set(YEAR.findall(name))
-
-
-def warsaw(deadline) -> str | None:
-    """The BZP deadline (UTC) as the platform shows `ends_at`: 'YYYY-MM-DD HH:MM' in Europe/Warsaw."""
-    return deadline and deadline.astimezone(WARSAW).strftime("%Y-%m-%d %H:%M")
-
-
-def search(t, slug, http, origin) -> tuple[int, str]:
-    """The transaction id and name of the tender on the buyer's profile: the single best title match whose offer
-    deadline equals the notice's (status by status, stopping at the first), else the single strong title match
-    with a later deadline (to be confirmed on its page); anything else, ties included, is `not_found`. `ended` is
-    searched only for a deadline in the past: an ended proceeding's deadline always is."""
-    q, target = query(t.title), warsaw(t.deadline)
+def search(t, slug, http, origin) -> int:
+    """The transaction id of the tender on the buyer's profile: `match.pick` over the results, status by status,
+    deciding at the first status that lists a result with the notice's deadline; `closed` and `canceled` are read only
+    when nothing at all came back, and `ended` only for a deadline in the past (an ended proceeding's always is)."""
+    q, want = query(t.title), match.minute(t.deadline)
     if not q:
         raise Unsupported("not_found", f"no search words in {t.title!r}")
-    statuses = ("active",) if t.deadline and t.deadline > now() else ("active", "ended")
-    candidates, seen = [], False
+    statuses = ("active",) if t.deadline > now() else ("active", "ended")
+    rows, seen = [], False
     for status in statuses + LATE_STATUSES:
         if status in LATE_STATUSES and seen:
             break
         for n in range(1, MAX_PAGES + 1):
             auctions, last = search_page(http, origin, slug, status, n, q)
             seen = seen or bool(auctions)
-            candidates += [(score(t.title, a["name"]), a) for a in auctions if overlap(t.title, a["name"]) >= ACCEPT]
+            rows += [match.Row(a["id"], a["name"], a["ends_at"]) for a in auctions]
             if n >= last:
                 break
-        exact = [(s, a) for s, a in candidates if a["ends_at"] == target]
-        if exact:
-            top = max(s for s, _ in exact)
-            best = {a["id"]: a for s, a in exact if s == top}
-            if len(best) > 1:
-                raise Unsupported("not_found", f"ids {sorted(best)} on /pn/{slug} tie on title and deadline")
-            a = next(iter(best.values()))
-            return a["id"], a["name"]
-    if target is None:
-        late = {a["id"]: a for s, a in candidates if s >= EXACT and same_years(t.title, a["name"])}
-    else:
-        late = {a["id"]: a for s, a in candidates if s >= STRONG and a["ends_at"] > target}
-    if len(late) == 1:
-        a = next(iter(late.values()))
-        return a["id"], a["name"]
-    raise Unsupported("not_found", f"{len(candidates)} title matches for {q!r} on /pn/{slug}, none due {target}")
+        if any(r.deadline == want for r in rows):
+            break
+    found = match.pick(t, rows)
+    if found is None:
+        raise Unsupported("not_found", f"{len(rows)} results for {q!r} on /pn/{slug}: none alone due {want} with "
+                                       "this title")
+    return found.key
 
 
 def search_page(http, origin, slug, status, n, q):
@@ -260,14 +195,6 @@ def table(html: str) -> list[tuple[list[str], str | None]]:
     if p.rows and not any(href for _, href in p.rows):
         raise ValueError("no a.proceeding-file-download in any attachment row")
     return p.rows
-
-
-def published(html: str) -> list[tuple[str, str]]:
-    """(publication date 'YYYY-MM-DD', source) of each listed file: columns 4 and 5 [recon]."""
-    rows = [(cells[3][:10], cells[4]) for cells, _ in table(html) if len(cells) >= 5]
-    if not rows or not all(DAY.fullmatch(d) for d, _ in rows):
-        raise ValueError("no publication date in the attachment rows")
-    return rows
 
 
 def attachments(html: str, page: str) -> tuple[Doc, ...]:

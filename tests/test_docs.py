@@ -266,5 +266,5 @@ def test_adapter_gets_the_deadline_after_an_extension(conn, tender, tmp_path):
     stub.find = lambda t, http: seen.append(t.deadline) or FOUND
     new = dt.datetime(2026, 11, 27, 10, tzinfo=dt.UTC)
     update(conn, tid, 1, "2026-11-10", new)
-    docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
+    docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(), now=NOW)
     assert seen == [new]
