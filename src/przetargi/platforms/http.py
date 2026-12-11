@@ -2,7 +2,8 @@
 Every request and redirect hop is https on a host under `domains` (R7); robots.txt is read per host before the first
 request to it and a disallowed URL is never requested (D11); one request at a time, at least GAP_S (or the host's
 Crawl-delay) between request starts per politeness domain (D8); 429/5xx/timeouts retried with backoff, every other
-status returned to the adapter; a wait past the run's deadline raises Deferred instead of waiting."""
+status returned to the adapter; a wait past the run's deadline, or a Retry-After over RETRY_AFTER_CAP_S, raises Deferred
+instead of waiting."""
 
 import os
 import re
@@ -73,7 +74,8 @@ class Transient(Exception):
 
 
 class Deferred(Exception):
-    """The run's deadline would pass before the domain's next request slot: nothing was sent."""
+    """The run's deadline would pass before the domain's next request slot, or the platform asked for a wait over
+    RETRY_AFTER_CAP_S: the tender waits for a later run."""
 
 
 class Disallowed(Exception):
@@ -181,9 +183,12 @@ class Http:
                 code = r.status_code
             except httpx.TransportError as e:  # timeouts, connection errors
                 code = type(e).__name__
+            ra = int(retry_after) if retry_after.strip().isdigit() else ""
+            if ra != "" and ra > RETRY_AFTER_CAP_S:  # the server's hint is kept: no request to it before then
+                self.last[d] = self.clock() + ra
+                raise Deferred(f"{d}: Retry-After {ra} s")
             if attempt == ATTEMPTS - 1:
                 raise Transient(f"{code} for {url} after {ATTEMPTS} attempts")
-            ra = min(int(retry_after), RETRY_AFTER_CAP_S) if retry_after.strip().isdigit() else ""
             self.last[d] = self.clock() + fetch.backoff(attempt, str(ra), base=GAP_S, cap=RETRY_AFTER_CAP_S)
 
     def _one(self, url, params, sink, cap):

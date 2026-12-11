@@ -199,3 +199,5 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   (`docs.RUN_S`), `docs-convert` 1.5 h (`convert.RUN_S`), `docs-extract` 1 h (`docs.EXTRACT_S`, checked before each
   tender: the rest is `deferred` to the next run, nothing sent). With the BZP steps (≤ ~1 h on a rebuild) the sum is
   ~5.5 h, so systemd never kills `docs-extract` between a billed call and its row.
+- **A long `Retry-After` defers.** A hint over `http.RETRY_AFTER_CAP_S` (120 s) is not shortened into quick retries:
+  the domain's next request waits for it and the tender is `deferred` (not an attempt).

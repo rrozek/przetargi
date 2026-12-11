@@ -180,3 +180,15 @@ def test_download_retry_after_broken_body_is_byte_identical(tmp_path):
     http, _ = client(lambda r: no_robots(r, answer))
     assert http.download("https://a.eb2b.com.pl/f", tmp_path / "f.pdf") == 9
     assert (tmp_path / "f.pdf").read_bytes() == b"%PDF-FULL" and len(tries) == 2
+
+
+def test_long_retry_after_defers_instead_of_retrying():
+    # the server's hint is honoured: a wait over the cap is not shortened into three quick retries, and the domain's
+    # next request starts after it
+    http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(429, headers={"retry-after": "900"})
+                                           if r.url.path == "/x" else httpx.Response(200)))
+    with pytest.raises(Deferred):
+        http.get("https://a.eb2b.com.pl/x")
+    assert sum(u.endswith("/x") for _, u in log) == 1
+    http.get("https://a.eb2b.com.pl/y")
+    assert log[-1][0] - next(t for t, u in log if u.endswith("/x")) >= 900
