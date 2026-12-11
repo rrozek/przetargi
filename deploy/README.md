@@ -55,7 +55,8 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   `ingest` nie zwrócił 0 (`systemctl status`). Pierwszy ingest pustego wolumenu trwa ~40 min (limit startu 2 h), każdy restart ~3 min.
 - `przetargi-daily.timer` (06:30 czasu warszawskiego) uruchamia `deploy/daily.sh`: `fetch` → `sync_raw.sh up` →
   `ingest` → `reports` (raporty niszy wszystkich osób) → `backup.sh check` (najnowsza kopia zapasowa młodsza niż
-  26 h, inaczej usługa kończy się błędem). Błąd `reports` też kończy usługę błędem, po wykonaniu wcześniejszych kroków.
+  26 h, inaczej usługa kończy się błędem) → `docs-fetch` → `docs-convert` → `docs-extract` (sekcja „Dokumenty
+  postępowań”). Błąd `reports` albo kroku dokumentów też kończy usługę błędem, po wykonaniu pozostałych kroków.
 - Aktualizacja kodu: `git pull && docker compose --profile auth --profile job build && docker compose --profile auth up -d`
   (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie). Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
@@ -195,8 +196,8 @@ docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT model, statu
 
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 
-Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki) i `auth` (konta,
-sesje, zgody, klucz podpisu) w kontenerze `db`, szyfruje go na hoście `age` do klucza publicznego
+Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki), `auth` (konta,
+sesje, zgody, klucz podpisu) i `doc` (stan pobrania dokumentów i opłacone wyciągi) w kontenerze `db`, szyfruje go na hoście `age` do klucza publicznego
 `PRZETARGI_BACKUP_RECIPIENT` i wysyła do `PRZETARGI_S3_BACKUP` jako nową wersję **jednego** obiektu
 `przetargi.dump.age` (kubełek z wersjonowaniem; starsze kopie to starsze wersje). Indeksu (`bzp`) nie
 kopiuje: odbudowuje się z surowego magazynu w S3. Na hoście ani w S3 nie ma niczego, co kopię odszyfruje.

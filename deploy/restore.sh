@@ -30,7 +30,7 @@ on_exit() {
   [ "$rc" = 0 ] && return
   case $phase in
     restore)  # pg_restore runs in one transaction: a failure leaves the schemas as they were
-      echo "restore: FAILED (exit $rc), app and auth are unchanged; starting the stack again" >&2
+      echo "restore: FAILED (exit $rc), app, auth and doc are unchanged; starting the stack again" >&2
       docker compose --profile auth up -d ;;
     replay)  # the restored schemas hold accounts deleted after the backup: nothing serves them until the replay ran
       docker compose --profile auth stop
