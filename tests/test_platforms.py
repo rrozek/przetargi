@@ -217,7 +217,8 @@ PICK_IDS = ["equal_title_platform_seconds", "deadline_an_hour_off_in_warsaw", "t
             "wider_sibling_and_own_row_case_mark", "cuw_laundry", "reworded_ahead_by_margin", "reworded_within_margin",
             "barlinek_mechanical", "close_to_two_siblings", "mops_equal_beats_wider_rerun", "mops_cut_title", "part_1",
             "parts_without_number", "two_regions", "two_equal_titles", "auction_stages_once",
-            "own_row_absent_wider_taken", "sibling_road_number", "sibling_year"]
+            "own_row_absent_wider_taken", "sibling_road_number", "sibling_year",
+            "sibling_stays_runner_up"]
 
 
 @pytest.mark.parametrize("title, deadline, rows, key", [
@@ -295,6 +296,10 @@ PICK_IDS = ["equal_title_platform_seconds", "deadline_an_hour_off_in_warsaw", "t
      [Row(1, "Remont drogi wojewódzkiej nr 1235N w m. Pątnów", "2026-12-10 10:00")], None),
     ("Zimowe utrzymanie dróg gminnych w 2027 r.", "2026-12-10 10:00",
      [Row(1, "Zimowe utrzymanie dróg gminnych w 2026 r.", "2026-12-10 10:00")], None),
+    # a numbered sibling still stands as the runner-up: the own row, reworded, is too close to it to be taken
+    ("Dostawa oleju opałowego w sezonie 2026/2027", "2026-12-10 10:00",
+     [Row(1, "Dostawa oleju opałowego w sezonie grzewczym 26/27", "2026-12-10 10:00"),
+      Row(2, "Dostawa oleju opałowego i gazu w sezonie 2026/2027", "2026-12-10 10:00")], None),
 ], ids=PICK_IDS)
 def test_pick(title, deadline, rows, key):
     warsaw = deadline and dt.datetime.fromisoformat(deadline).replace(tzinfo=match.WARSAW)

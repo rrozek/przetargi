@@ -76,6 +76,14 @@ def test_file_name_cannot_add_attributes():  # a buyer names the file
     assert 'plik="a.pdf\' nr=\'99"' in sent[0]["messages"][0]["content"]
 
 
+def test_quote_from_a_file_named_with_quotes_is_kept():  # the model names the file as it was shown
+    page = {"file": 'Załącznik "A".pdf', "page": 1, "text": "Okres gwarancji wynosi 36 miesięcy od odbioru."}
+    item = {"tekst": "Gwarancja 36 miesięcy", "cytat": "Okres gwarancji wynosi 36 miesięcy", "plik": "Załącznik 'A'.pdf",
+            "strona": 1}
+    fields, dropped = x.grounded({k: [] for k in x.CAPS} | {"gwarancja": [item]}, [page])
+    assert (fields["gwarancja"], dropped) == ([item | {"plik": page["file"]}], 0)
+
+
 @pytest.mark.parametrize("break_it", [
     lambda a: a["wadium"][0].update(kwota="1000 zł"),
     lambda a: a["wadium"][0].update(strona="17"),

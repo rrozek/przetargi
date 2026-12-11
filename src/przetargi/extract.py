@@ -67,8 +67,13 @@ def _rank(name):
     return next((i for i, p in enumerate(_RANK) if p.search(name)), len(_RANK))
 
 
+def shown(name):
+    """A file name as the model sees it in `plik="…"`: fenced, with no quote to end the attribute."""
+    return fence(name).replace('"', "'")
+
+
 def render(page):
-    return f'<strona plik="{fence(page["file"]).replace(chr(34), "'")}" nr="{page["page"]}">\n{fence(page["text"])}\n</strona>'
+    return f'<strona plik="{shown(page["file"])}" nr="{page["page"]}">\n{fence(page["text"])}\n</strona>'
 
 
 def _estimate(text):
@@ -160,7 +165,7 @@ def grounded(answer, chunk_pages):
     """Items within `_ITEM`'s bounds whose `plik` is a file sent in the chunk, `strona` a page sent for it, whose quote
     of at least `MIN_QUOTE` characters occurs on that page and holds every number of `tekst` (D4), with `plik` as the
     file's own name. Returns (fields, dropped)."""
-    files = {fence(p["file"]): p["file"] for p in chunk_pages}
+    files = {shown(p["file"]): p["file"] for p in chunk_pages}
     texts = {(p["file"], p["page"]): norm(p["text"]) for p in chunk_pages}
     fields, dropped = {k: [] for k in CAPS}, 0
     for key in CAPS:

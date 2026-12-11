@@ -68,14 +68,14 @@ def score(bzp: str, platform: str) -> Score:
     if a == b:
         return Score(1.0, 1.0, True)
     na, nb = ({int(n) for w in x for n in re.findall(r"\d+", w)} for x in (a, b))
-    if na and nb and not na & nb:  # a sibling numbered differently: road no. 1234 vs 1235, the year 2026 vs 2027
-        return Score(0.0, 0.0, False)
+    sibling = bool(na and nb and not na & nb)  # numbered differently: road no. 1234 vs 1235, the year 2026 vs 2027
     ratio = difflib.SequenceMatcher(None, " ".join(a), " ".join(b)).ratio()
     sa, sb = set(a), set(b)
     shared = len(sa & sb)
     cover = max((shared / len(s) for s in (sa, sb) if len(s) >= COVER_WORDS), default=0.0)
     rank = max(ratio, 2 * shared / (len(sa) + len(sb)))
-    return Score(max(ratio, cover), min(rank, 0.999), False)  # 1.0 is kept for equal titles
+    # A sibling is never accepted but keeps its rank, so it still stands as a runner-up within MARGIN.
+    return Score(0.0 if sibling else max(ratio, cover), min(rank, 0.999), False)  # 1.0 is kept for equal titles
 
 
 def pick(t, rows) -> Row | None:
