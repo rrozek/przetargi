@@ -166,7 +166,7 @@ PICK_IDS = ["equal_title_platform_seconds", "deadline_an_hour_off_in_warsaw", "t
             "wider_sibling_and_own_row_case_mark", "cuw_laundry", "cuw_food", "barlinek_furniture",
             "barlinek_mechanical", "close_to_two_siblings", "mops_equal_beats_wider_rerun", "mops_cut_title", "part_1",
             "parts_without_number", "two_regions", "two_equal_titles", "auction_stages_once",
-            "own_row_absent_wider_taken"]
+            "own_row_absent_wider_taken", "sibling_road_number", "sibling_year"]
 
 
 @pytest.mark.parametrize("title, deadline, rows, key", [
@@ -235,6 +235,11 @@ PICK_IDS = ["equal_title_platform_seconds", "deadline_an_hour_off_in_warsaw", "t
                                             Row(7, "Dostawa paliwa", "2026-11-30 12:00")], 7),
     # open risk (ADR 0002 §9 risk 2): the tender's own row absent, one wider title with its deadline is taken
     ("Sprzedaż wraz z dostarczeniem sprzętu laboratoryjnego", "2026-12-10 10:00", UR_EDU[:1], 1),
+    # a direct link has one row, so MARGIN cannot help: a sibling numbered differently is never this tender
+    ("Remont drogi wojewódzkiej nr 1234N w m. Pątnów", "2026-12-10 10:00",
+     [Row(1, "Remont drogi wojewódzkiej nr 1235N w m. Pątnów", "2026-12-10 10:00")], None),
+    ("Zimowe utrzymanie dróg gminnych w 2027 r.", "2026-12-10 10:00",
+     [Row(1, "Zimowe utrzymanie dróg gminnych w 2026 r.", "2026-12-10 10:00")], None),
 ], ids=PICK_IDS)
 def test_pick(title, deadline, rows, key):
     warsaw = deadline and dt.datetime.fromisoformat(deadline).replace(tzinfo=match.WARSAW)

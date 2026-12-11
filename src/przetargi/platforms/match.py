@@ -67,6 +67,9 @@ def score(bzp: str, platform: str) -> Score:
         return Score(0.0, 0.0, False)
     if a == b:
         return Score(1.0, 1.0, True)
+    na, nb = ({int(n) for w in x for n in re.findall(r"\d+", w)} for x in (a, b))
+    if na and nb and not na & nb:  # a sibling numbered differently: road no. 1234 vs 1235, the year 2026 vs 2027
+        return Score(0.0, 0.0, False)
     ratio = difflib.SequenceMatcher(None, " ".join(a), " ".join(b)).ratio()
     sa, sb = set(a), set(b)
     shared = len(sa & sb)
