@@ -76,6 +76,15 @@ def test_a_requested_download_passes_a_disallow_but_keeps_the_gap(tmp_path):
     assert len(files) == 2 and files[1] - files[0] >= 60
 
 
+def test_a_file_with_a_polish_name_in_its_headers_downloads(tmp_path):
+    # logintrade sends Content-Disposition with the raw UTF-8 name ("Ogłoszenie…"): rebuilding the response must not
+    # encode it back as ASCII
+    name = "attachment; filename=\"Ogłoszenie o zamówieniu.pdf\"".encode()
+    http, _ = client(lambda r: no_robots(r, lambda r: httpx.Response(
+        200, headers=[(b"content-disposition", name)], content=b"%PDF-1.7")))
+    assert http.download("https://x.logintrade.net/a.pdf", tmp_path / "a.pdf") == 8
+
+
 def test_a_download_never_leaves_its_tenders_platform(tmp_path):
     # D11: a logintrade file redirecting to platformazakupowa (a `list` platform) is refused, also past robots.txt
     http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(

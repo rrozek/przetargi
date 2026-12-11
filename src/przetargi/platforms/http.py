@@ -225,7 +225,8 @@ class Http:
                     sink.write(b)
                 else:
                     chunks.append(b)
-        # the body is decoded already: without these headers httpx would decode it a second time
-        headers = [(k, v) for k, v in r.headers.multi_items()
-                   if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")]
+        # the body is decoded already: without these headers httpx would decode it a second time. Raw bytes: a
+        # Content-Disposition with a Polish file name is not ASCII and cannot be encoded back
+        headers = [(k, v) for k, v in r.headers.raw
+                   if k.lower() not in (b"content-encoding", b"content-length", b"transfer-encoding")]
         return httpx.Response(r.status_code, headers=headers, content=b"".join(chunks), request=r.request)
