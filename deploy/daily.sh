@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . deploy/env.sh
+mkdir -p data/docs  # before any `job` run: a directory docker creates for a bind mount is root's (PermissionError)
 
 PRZETARGI_S3=$(env_key PRZETARGI_S3)
 export PRZETARGI_S3=${PRZETARGI_S3:?set PRZETARGI_S3 (s3://<bucket>/<prefix>) in .env}
@@ -25,7 +26,6 @@ log "backup check"
 deploy/backup.sh check || { rc=$?; log "ERROR: no backup younger than 26 h (deploy/README.md, Kopie zapasowe)"; }
 # tender documents of the tenders on users' cards (ADR 0002): last, a Crawl-delay can make the fetch long; each step's
 # failure is logged and reported in the exit code, the next one still runs on what is stored
-mkdir -p data/docs  # as the host user: a directory docker creates for a bind mount is root's
 log "docs-fetch"
 job docs-fetch || { rc=$?; log "WARN: docs-fetch failed (exit $rc)"; }
 log "docs-convert"

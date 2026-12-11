@@ -24,6 +24,8 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
    **Kopię `.env` trzymaj poza hostem** (menedżer haseł): odtworzenie kont z kopii zapasowej wymaga tego samego
    `BETTER_AUTH_SECRET` (szyfruje klucz podpisu tokenów w `auth.jwks`, ADR 0001 ryzyko 33).
 5. `age` (`apt install age`): szyfruje kopie zapasowe na hoście.
+6. `mkdir -p data/raw data/docs` jako użytkownik `przetargi`, przed pierwszym `docker compose run`: katalog, który
+   Docker tworzy dla montowania, należy do roota, a kontenery piszą jako `PRZETARGI_UID` (PermissionError).
 
 ## Pierwszy deploy: sprawdź przed `enable`
 
