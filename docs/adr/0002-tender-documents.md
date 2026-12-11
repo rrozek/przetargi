@@ -217,7 +217,8 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   tender: the rest is `deferred` to the next run, nothing sent). With the BZP steps (≤ ~1 h on a rebuild) the sum is
   ~5.5 h, so systemd never kills `docs-extract` between a billed call and its row.
 - **A long `Retry-After` defers.** A hint over `http.RETRY_AFTER_CAP_S` (120 s) is not shortened into quick retries:
-  the domain's next request waits for it and the tender is `deferred` (not an attempt).
+  the domain is quiet until it passes: its requests in this run raise `Deferred` at once, no sleep, and those
+  tenders are `deferred` (not an attempt).
 - **robots.txt behind a redirect** is followed (RFC 9309 2.3.1.2), up to `MAX_HOPS`, every hop https on the adapters'
   domains (R7); the rules found apply to the host asked. An unresolved redirect is `Transient` (no crawl).
 - **The brief says why there are no fields.** `docs.for_tender` returns the served model's extraction status for the
