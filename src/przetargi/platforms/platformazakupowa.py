@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from przetargi.platforms import Doc, Found, Unsupported, host_in, match
 
 DOMAINS = ("platformazakupowa.pl", "opennexus.com")  # the anonymous SSO bounce on a first visit
+MODE = "list"  # its terms forbid automated download, TDM and AI agents (ADR 0002 D11)
 
 TRANSACTION = re.compile(r"/transakcja/(\d+)/?")  # full match
 BUYER = re.compile(r"/pn/([^/?#]+)")

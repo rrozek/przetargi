@@ -110,13 +110,15 @@ class Http:
             raise Unsupported("captcha", str(r.url))
         return r
 
-    def download(self, url, dest: Path) -> int:
-        """Stream the document to `dest` (written .tmp, renamed when complete); bytes written. A non-200 raises."""
+    def download(self, url, dest: Path, past_robots=False) -> int:
+        """Stream the document to `dest` (written .tmp, renamed when complete); bytes written. A non-200 raises.
+        `past_robots`: a user's request for an `on_demand` platform's files (ADR 0002 D11): a Disallow does not stop it,
+        the host's robots.txt still sets the gap."""
         dest = Path(dest)
         tmp = dest.with_name(dest.name + ".tmp")
         try:
             with open(tmp, "wb") as f:
-                r = self._follow(url, None, f, MAX_FILE)
+                r = self._follow(url, None, f, MAX_FILE, past_robots)
             if r.status_code != 200:  # a 5xx left _send as Transient
                 raise Unsupported("not_found", f"HTTP {r.status_code} for {url}")
             os.replace(tmp, dest)
@@ -163,10 +165,13 @@ class Http:
             url = urljoin(str(r.url), r.headers["location"])
         raise Transient(f"robots.txt of {host}: more than {MAX_HOPS} redirects")
 
-    def _follow(self, url, params, sink, cap):
+    def _follow(self, url, params, sink, cap, past_robots=False):
         for _ in range(MAX_HOPS + 1):
             self._domain(url)
-            self._allowed(url)
+            if past_robots:
+                self.gap_of(url)
+            else:
+                self._allowed(url)
             r = self._send(url, params, sink, cap)
             if not r.is_redirect:
                 return r

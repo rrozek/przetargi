@@ -56,14 +56,14 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
 | `profile.py` | `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
 | `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 150 |
-| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
+| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`), `fetch_documents` (queues one tender, ADR 0002 §11) | 330 |
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment, the extraction model and budget | 130 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
 | `platforms/` | ADR 0002: the adapter interface (`Tender`, `Doc`, `Found`, `Unsupported`, `normalise`, `adapter_for`), `http.py` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check, walls, size limits), `match.py` (`pick`: the one deadline + title rule, D12) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
-| `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter → download → `doc.tender`), `prune`, `extract` (budget, deadline, D10), `for_tender` (fields and extraction status) | 310 |
+| `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `for_tender` (fields and extraction status) | 350 |
 | `convert.py` | documents → page text in the network-less `convert` container: archives bounded (D7), LibreOffice, `pdftotext`, every tool under `timeout` | 520 |
 | `extract.py` | one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost | 220 |
 | `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve|docs-fetch|docs-convert|docs-extract` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 130 |
@@ -162,7 +162,8 @@ All run in `uv run pytest`; there is no CI, so run the tests before every commit
 - **R5** deleted (ADR 0001 commit 13: an "only X may import Y" test).
 - **R6** no string literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in each user's profile).
 - **R7** (ADR 0002, in `platforms.Http`, `test_http`) no request or redirect hop to a host outside the adapters'
-  `DOMAINS`, or not https; with D11, no request robots.txt disallows or faster than its Crawl-delay.
+  `DOMAINS`, or not https; with D11, no request robots.txt disallows (except an `on_demand` platform's file at a user's
+  request, ADR 0002 §11) or faster than its Crawl-delay.
 Each rule carries a self-test: the checker is run on a planted violating snippet and must report it (a vacuous checker fails).
 
 ## Card set (schema 2; `app.card_set`, served by `recommendations` and the panel)

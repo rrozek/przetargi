@@ -46,9 +46,11 @@ ls -ln data/raw                                 # właściciel: uid/gid z .env
 
 ```sh
 sudo cp deploy/przetargi-compose.service deploy/przetargi-daily.service deploy/przetargi-daily.timer \
-  deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service /etc/systemd/system/
+  deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service \
+  deploy/przetargi-docs-requests.service deploy/przetargi-docs-requests.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer
+sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer \
+  przetargi-docs-requests.timer
 ```
 
 - `przetargi-compose.service`: przy starcie hosta `docker compose --profile auth up -d` (cały stos); błąd, gdy
@@ -57,6 +59,9 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   `ingest` → `reports` (raporty niszy wszystkich osób) → `backup.sh check` (najnowsza kopia zapasowa młodsza niż
   26 h, inaczej usługa kończy się błędem) → `docs-fetch` → `docs-convert` → `docs-extract` (sekcja „Dokumenty
   postępowań”). Błąd `reports` albo kroku dokumentów też kończy usługę błędem, po wykonaniu pozostałych kroków.
+- `przetargi-docs-requests.timer` (co 5 min) uruchamia `deploy/docs-requests.sh`: przetargi, o które poprosił agent
+  osoby (`fetch_documents`, ADR 0002 D11) → `docs-fetch --requested` → `docs-convert` → `docs-extract`. Gdy kroki
+  dokumentów nocnego przebiegu trzymają `data/docs/.lock`, tura jest pomijana.
 - Aktualizacja kodu: `git pull && docker compose --profile auth --profile job build && docker compose --profile auth up -d`
   (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie). Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.

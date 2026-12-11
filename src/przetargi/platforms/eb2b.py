@@ -13,6 +13,7 @@ from przetargi.platforms import Doc, Found, Unsupported, host_in, match
 
 # downloads answer 302 to a presigned S3 URL valid for 20 minutes on this exact host (its own politeness key)
 DOMAINS = ("eb2b.com.pl", "eb2b-platforma.s3.eu-central-1.amazonaws.com")
+MODE = "auto"
 
 AGGREGATOR = "platforma"  # serves every buyer's auctions; also used for a missing subdomain
 NOT_BUYER = ("platforma", "www")

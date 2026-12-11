@@ -30,9 +30,16 @@ CREATE TABLE IF NOT EXISTS doc.extraction(
   usd numeric(10, 6) NOT NULL,
   at timestamptz NOT NULL,
   PRIMARY KEY (tender_id, set_sha, model));
+-- users' fetch_documents requests (D11), one per tender and no user id; the server inserts, docs-fetch marks done
+CREATE TABLE IF NOT EXISTS doc.request(
+  tender_id text PRIMARY KEY,
+  bzp_number text NOT NULL,
+  requested_at timestamptz NOT NULL,
+  done_at timestamptz);
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
     GRANT USAGE ON SCHEMA doc TO serve;
     GRANT SELECT ON doc.tender, doc.extraction TO serve;
+    GRANT SELECT, INSERT, UPDATE ON doc.request TO serve;
   END IF;
 END $$;

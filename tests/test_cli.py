@@ -17,9 +17,16 @@ def test_docs_fetch_prunes_first_then_fetches_the_matches(conn, monkeypatch):
     calls = []
     monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
     monkeypatch.setattr(docs, "prune", lambda c, now, root=None: calls.append("prune") or 0)
-    monkeypatch.setattr(docs, "fetch", lambda c, todo, force=False, now=None: calls.append(("fetch", todo)) or Counter())
+    monkeypatch.setattr(docs, "fetch", lambda c, todo, force=False, now=None, requested=False:
+                        calls.append(("fetch", todo, requested)) or Counter())
     cli.main(["docs-fetch"])
-    assert calls == ["prune", ("fetch", [wanted])]
+    assert calls == ["prune", ("fetch", [wanted], False)]
+    # --requested: the fetch_documents queue instead of the matches, closed after the run
+    asked = cn(conn, EXPLORE, 3, **FUTURE)
+    conn.execute("INSERT INTO doc.request (tender_id, bzp_number, requested_at) SELECT tender_id, bzp_number, now() "
+                 "FROM bzp.notice WHERE bzp_number = %s ON CONFLICT DO NOTHING", (asked,))
+    cli.main(["docs-fetch", "--requested"])
+    assert calls[-1] == ("fetch", [asked], True) and docs.requested(conn) == []
 
 
 def test_docs_extract_gets_the_budget_and_model_from_the_environment(monkeypatch):

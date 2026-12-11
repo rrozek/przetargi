@@ -19,6 +19,7 @@ def main(argv=None):
     p.add_argument("--text", action="store_true", help="invite-mail: print the subject and the plain text, not the SES content")
     p.add_argument("--bzp", nargs="+", help="docs-fetch, docs-extract: only these BZP numbers (the owner's request; "
                                          "default: the tenders on some profile's cards)")
+    p.add_argument("--requested", action="store_true", help="docs-fetch: the tenders users asked for (fetch_documents)")
     p.add_argument("--force", action="store_true", help="docs-fetch: list and download again tenders done before")
     p.add_argument("--model", help="docs-extract: the model (default PRZETARGI_EXTRACT_MODEL, else config.EXTRACT_MODEL)")
     args = p.parse_args(argv)
@@ -105,9 +106,11 @@ def _docs_fetch(args):
 
     conn, now = db.connect(), dt.datetime.now(dt.UTC)
     print(f"docs-fetch: {docs.prune(conn, now)} closed tenders' files deleted", flush=True)
-    todo = args.bzp or docs.matches(conn, now)
+    todo = docs.requested(conn) if args.requested else args.bzp or docs.matches(conn, now)
     print(f"docs-fetch: {len(todo)} tenders", flush=True)
-    stats = docs.fetch(conn, todo, force=args.force, now=now)
+    stats = docs.fetch(conn, todo, force=args.force, now=now, requested=args.requested)
+    if args.requested:
+        docs.requests_done(conn, todo, now)
     print("docs-fetch:", json.dumps(stats, ensure_ascii=False, sort_keys=True))
 
 

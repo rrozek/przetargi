@@ -26,6 +26,8 @@ log "backup check"
 deploy/backup.sh check || { rc=$?; log "ERROR: no backup younger than 26 h (deploy/README.md, Kopie zapasowe)"; }
 # tender documents of the tenders on users' cards (ADR 0002): last, a Crawl-delay can make the fetch long; each step's
 # failure is logged and reported in the exit code, the next one still runs on what is stored
+exec 9>data/docs/.lock  # docs-requests.sh skips its turns until the document steps end
+flock 9
 log "docs-fetch"
 job docs-fetch || { rc=$?; log "WARN: docs-fetch failed (exit $rc)"; }
 log "docs-convert"

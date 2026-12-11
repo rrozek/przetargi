@@ -98,7 +98,7 @@ def _not_a_file(path, name):
     return None
 
 
-def _download(http, t, found, root):
+def _download(http, t, found, root, past_robots=False):
     """Downloads every listed document into a fresh directory; returns (docs rows, set_sha or None)."""
     tmp = Path(root) / t.tender_id / f".tmp-{os.getpid()}"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -109,7 +109,7 @@ def _download(http, t, found, root):
             row = {"name": d.name, "url": d.url, "fetched": False, "error": None}
             dest = tmp / "in" / f"{i:02d}-{_safe(d.name)}"
             try:
-                http.download(d.url, dest)
+                http.download(d.url, dest, past_robots=past_robots)
                 why = _not_a_file(dest, d.name)
                 if why:  # an error page or message served as 200 (expired token, eb2b's download limit)
                     dest.unlink()
@@ -133,9 +133,10 @@ def _download(http, t, found, root):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now=None):
+def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now=None, requested=False):
     """Lists and downloads the documents of each tender once (FINAL rows are skipped unless `force`, the owner's
-    explicit request). Tenders are taken per politeness domain, the slowest domains last, so a Crawl-delay never
+    explicit request). The adapter's MODE decides what is read (D11): `list` platforms and, unless `requested` (users'
+    fetch_documents), `on_demand` ones are only listed; a requested tender is read again unless already fetched. Tenders are taken per politeness domain, the slowest domains last, so a Crawl-delay never
     starves the rest; what does not fit in `run_s` is `deferred`. Returns Counter of statuses (and reasons)."""
     http = http or Http(platforms.DOMAINS, deadline=time.monotonic() + run_s)
     now = now or dt.datetime.now(dt.UTC)
@@ -147,7 +148,8 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now
             continue
         raw, t = got
         row = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (t.tender_id,)).fetchone()
-        if row and not force and (row[0] in FINAL or (row[0] in RETRIED and row[1] >= MAX_ATTEMPTS)):
+        again = force or (requested and row and row[0] != "fetched")
+        if row and not again and (row[0] in FINAL or (row[0] in RETRIED and row[1] >= MAX_ATTEMPTS)):
             stats["skipped (done before)"] += 1
             continue
         adapter = platforms.adapter_for(t.url)
@@ -168,7 +170,14 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now
         name = adapter.DOMAINS[0]
         try:
             found = adapter.find(t, http)
-            docs, set_sha = _download(http, t, found, root)
+            mode = adapter.MODE
+            if mode == "list" or (mode == "on_demand" and not requested):
+                docs = [{"name": d.name, "url": d.url, "fetched": False, "error": None} for d in found.docs]
+                _save(conn, t, "listed", mode, name, found, docs)
+                stats[f"{name} listed {mode}"] += 1
+                print(f"docs-fetch: {t.bzp_number} {name} listed {mode}", flush=True)
+                continue
+            docs, set_sha = _download(http, t, found, root, past_robots=mode == "on_demand")
             if set_sha:
                 status, reason = "fetched", None
             elif any(d["error"] == "robots" for d in docs):
@@ -195,6 +204,43 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False, now
         print(f"docs-fetch: {t.bzp_number} {name} {status} {reason or ''}", flush=True)
     stats["requests"] = http.requests
     return stats
+
+
+MAX_REQUESTS_DAY = 30  # fetch_documents requests over all users in 24 h: the platforms see a person's pace
+
+
+def request(conn, bzp_number, now):
+    """A user's fetch_documents (D11) for one open tender: queued for the next `docs-fetch --requested` run, or why
+    not: 'queued', 'already' (its files are fetched), 'list' (its platform forbids downloads), 'other' (no adapter),
+    'limit' (MAX_REQUESTS_DAY reached). Holds no user id: the queue is per tender."""
+    got = _tender(conn, bzp_number, now)
+    adapter = platforms.adapter_for(got[1].url) if got else None
+    if adapter is None:
+        return "other"
+    if adapter.MODE == "list":
+        return "list"
+    row = conn.execute("SELECT status FROM doc.tender WHERE tender_id = %s", (got[1].tender_id,)).fetchone()
+    if row and row[0] == "fetched":
+        return "already"
+    n = conn.execute("SELECT count(*) FROM doc.request WHERE requested_at > %s", (now - dt.timedelta(days=1),))
+    if n.fetchone()[0] >= MAX_REQUESTS_DAY:
+        return "limit"
+    conn.execute("""INSERT INTO doc.request (tender_id, bzp_number, requested_at) VALUES (%s, %s, %s)
+                    ON CONFLICT (tender_id) DO UPDATE SET requested_at = EXCLUDED.requested_at, done_at = NULL""",
+                 (got[1].tender_id, bzp_number, now))
+    return "queued"
+
+
+def requested(conn):
+    """BZP numbers waiting in the fetch_documents queue, oldest first."""
+    return [r[0] for r in conn.execute("SELECT bzp_number FROM doc.request WHERE done_at IS NULL ORDER BY requested_at")]
+
+
+def requests_done(conn, bzp_numbers, now):
+    """Closes the requests of a run; a `deferred` tender (a Crawl-delay or Retry-After) stays queued."""
+    conn.execute("""UPDATE doc.request r SET done_at = %s WHERE r.bzp_number = ANY(%s) AND r.done_at IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM doc.tender t WHERE t.tender_id = r.tender_id
+                                    AND t.status = 'deferred')""", (now, list(bzp_numbers)))
 
 
 def prune(conn, now, root=ROOT):

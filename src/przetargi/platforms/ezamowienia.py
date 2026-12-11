@@ -20,6 +20,7 @@ from urllib.parse import quote, urljoin, urlsplit
 from przetargi.platforms import Doc, Found, Unsupported
 
 DOMAINS = ("ezamowienia.gov.pl",)
+MODE = "auto"
 
 OCDS = re.compile(r"ocds-148610-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 API = "/mp-readmodels/api"

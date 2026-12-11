@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from przetargi.platforms import Doc, Found, Tender, Unsupported, match
 
 DOMAINS = ("logintrade.net",)
+MODE = "on_demand"  # robots.txt disallows /DocumentService; no term forbids it (ADR 0002 D11)
 
 DETAIL = re.compile(r"zapytania_email,(\d+),([0-9a-f]{32})")
 LIST_PATH = "/rejestracja/ustawowe.html"

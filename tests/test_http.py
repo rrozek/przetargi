@@ -59,6 +59,23 @@ def test_robots_disallow_raises_before_request_and_crawl_delay_sets_gap():
     assert log[-1][0] - log[0][0] >= 900
 
 
+def test_a_requested_download_passes_a_disallow_but_keeps_the_gap(tmp_path):
+    # D11 on_demand: a user's request reads a file robots.txt disallows; its Crawl-delay still spaces the requests
+    def answer(r):
+        if r.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nCrawl-delay: 60\nDisallow: /DocumentService\n")
+        return httpx.Response(200, content=b"%PDF-1.7")
+    http, log = client(answer)
+    url = "https://x.logintrade.net/DocumentService,getAttachmentUnlogged,abc.html"
+    with pytest.raises(Disallowed):
+        http.download(url, tmp_path / "a.pdf")
+    http.download(url, tmp_path / "a.pdf", past_robots=True)
+    http.download(url, tmp_path / "b.pdf", past_robots=True)
+    assert (tmp_path / "a.pdf").read_bytes() == b"%PDF-1.7"
+    files = [t for t, u in log if "DocumentService" in u]
+    assert len(files) == 2 and files[1] - files[0] >= 60
+
+
 def test_foreign_host_and_redirect_refused():
     # R7: a buyer-written platform_url or a redirect cannot reach a host outside the adapters' domains, nor plain http
     http, log = client(lambda r: no_robots(r, lambda r: httpx.Response(302, headers={"location": "https://169.254.169.254/"})))

@@ -22,12 +22,13 @@ URL = "https://buyer.eb2b.com.pl/open-preview-auction.html/1/x"
 
 class FakeHttp:
     def __init__(self, files=None, fail=None):
-        self.files, self.fail, self.requests = files or {}, fail or {}, 0
+        self.files, self.fail, self.requests, self.past = files or {}, fail or {}, 0, []
 
     def gap_of(self, url):
         return 2.0
 
-    def download(self, url, dest):
+    def download(self, url, dest, past_robots=False):
+        self.past.append(past_robots)
         if url in self.fail:
             raise self.fail[url]
         dest.write_bytes(self.files.get(url, b"%PDF " + url.encode()))
@@ -37,6 +38,7 @@ class FakeHttp:
 class Stub:
     """An adapter on eb2b.com.pl answering from `self.answer` (a Found or an exception), counting its calls."""
     DOMAINS = ("eb2b.com.pl",)
+    MODE = "auto"
 
     def __init__(self, answer, log=None):
         self.answer, self.calls, self.log = answer, 0, log if log is not None else []
@@ -56,8 +58,9 @@ def tender(conn, monkeypatch):
     conn.execute("UPDATE notice SET platform_url = %s WHERE bzp_number = %s", (URL, b))
     tid = conn.execute("SELECT tender_id FROM notice WHERE bzp_number = %s", (b,)).fetchone()[0]
 
-    def install(answer):
+    def install(answer, mode="auto"):
         stub = Stub(answer)
+        stub.MODE = mode
         monkeypatch.setattr(platforms, "ADAPTERS", (stub,))
         return stub
     return b, tid, install
@@ -379,3 +382,63 @@ def test_adapter_gets_the_deadline_after_an_extension(conn, tender, tmp_path):
     update(conn, tid, 1, "2026-11-10", new)
     docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(), now=NOW)
     assert seen == [new]
+
+
+def test_every_adapter_declares_the_owners_access_mode():  # D11, the owner's decision of 2026-12-11
+    assert {a.DOMAINS[0]: a.MODE for a in platforms.ADAPTERS} == {
+        "ezamowienia.gov.pl": "auto", "ezamawiajacy.pl": "auto", "eb2b.com.pl": "auto",
+        "logintrade.net": "on_demand", "platformazakupowa.pl": "list"}
+
+
+@pytest.mark.parametrize("mode, requested, status, past", [
+    ("list", False, "listed", None), ("list", True, "listed", None),  # never a download, even when asked
+    ("on_demand", False, "listed", None),  # the nightly run only lists
+    ("on_demand", True, "fetched", True),  # a user's request reads past robots.txt
+    ("auto", True, "fetched", False),  # an auto platform keeps robots.txt for a requested tender too
+])
+def test_the_mode_decides_what_is_downloaded(conn, tender, tmp_path, mode, requested, status, past):
+    b, tid, install = tender
+    install(FOUND, mode)
+    http = FakeHttp()
+    docs.fetch(conn, [b], root=tmp_path, http=http, requested=requested)
+    got = row(conn, tid)
+    assert got[0] == status and (got[1] == mode if status == "listed" else got[2] is not None)
+    assert http.past == ([] if past is None else [past, past])
+    if status == "listed":
+        assert [d["fetched"] for d in got[3]] == [False, False] and got[4] == FOUND.page_url
+
+
+def test_a_request_reads_a_listed_tender_again_and_closes(conn, tender, tmp_path):
+    b, tid, install = tender
+    install(FOUND, "on_demand")
+    docs.fetch(conn, [b], root=tmp_path, http=FakeHttp())
+    assert row(conn, tid)[0] == "listed"
+    assert docs.request(conn, b, NOW) == "queued" and docs.requested(conn) == [b]
+    docs.fetch(conn, docs.requested(conn), root=tmp_path, http=FakeHttp(), requested=True)
+    docs.requests_done(conn, [b], NOW)
+    assert row(conn, tid)[0] == "fetched" and docs.requested(conn) == []
+    assert docs.request(conn, b, NOW) == "already"
+
+
+def test_a_deferred_request_stays_queued(conn, tender, tmp_path):
+    b, tid, install = tender
+    install(Deferred("quiet"), "on_demand")
+    docs.request(conn, b, NOW)
+    docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(), requested=True)
+    docs.requests_done(conn, [b], NOW)
+    assert docs.requested(conn) == [b]
+
+
+def test_requests_refused_for_list_platforms_and_past_the_daily_limit(conn, tender, monkeypatch):
+    b, tid, install = tender
+    install(FOUND, "list")
+    assert docs.request(conn, b, NOW) == "list" and docs.requested(conn) == []
+    install(FOUND, "on_demand")
+    monkeypatch.setattr(docs, "MAX_REQUESTS_DAY", 1)
+    assert docs.request(conn, b, NOW) == "queued"
+    b2 = cn(conn, EXPLORE, 2, **OPEN)
+    conn.execute("UPDATE notice SET platform_url = %s WHERE bzp_number = %s", (URL, b2))
+    assert docs.request(conn, b2, NOW) == "limit"
+    assert docs.request(conn, b2, NOW + dt.timedelta(days=1, minutes=1)) == "queued"
+    b3 = cn(conn, EXPLORE, 3, **OPEN)
+    assert docs.request(conn, b3, NOW) == "other"

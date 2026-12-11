@@ -1,6 +1,7 @@
 """Procurement platforms where tender documents live (ADR 0002). One module per platform, each exactly
 `DOMAINS: tuple[str, ...]` (registrable domains; the first is its politeness key) and
-`find(t: Tender, http: Http) -> Found`, raising `Unsupported(reason)`. Adapters only call `http.get` and build URLs
+`find(t: Tender, http: Http) -> Found`, raising `Unsupported(reason)`, and `MODE`, one of MODES: how its documents may be
+read (ADR 0002 D11). Adapters only call `http.get` and build URLs
 from `t.url`'s origin: no URL literal (architecture rule R2)."""
 
 import re
@@ -8,6 +9,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit, urlunsplit
 
+# auto: the daily job downloads; on_demand: only at a user's request for one tender (fetch_documents), past a
+# robots.txt Disallow; list: file names and the tender link only, never a download
+MODES = ("auto", "on_demand", "list")
 REASONS = ("bad_url", "login", "captcha", "robots", "not_found", "no_documents")
 
 

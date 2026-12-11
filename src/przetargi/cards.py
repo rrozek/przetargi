@@ -291,6 +291,11 @@ NO_FIELDS = {None: "pliki pobrane, wyciąg jeszcze nie gotowy",
              "truncated": "odpowiedź modelu ucięta (za dużo do wypisania), wyciągu nie będzie"}
 
 
+LISTED = {"robots": "pliki dostępne tylko na platformie (robots.txt zabrania pobierania)",
+          "list": "pliki dostępne tylko na platformie (operator nie zgadza się na automatyczne pobieranie)",
+          "on_demand": "pliki pobierane tylko na prośbę osoby (fetch_documents)"}
+
+
 def documents_text(d):
     """The tender's documents as the brief shows them (docs.for_tender's dict, or None): extracted points with their
     quote and source, else what the platform listed and why nothing was read."""
@@ -301,7 +306,7 @@ def documents_text(d):
                  for k, label in DOC_FIELDS.items() for x in d["fields"].get(k, [])]
         return "\n".join(lines) or "w dokumentach nie znaleziono żadnego z tych punktów"
     names = ", ".join(x["name"] for x in d["docs"][:30])
-    why = {"listed": "pliki dostępne tylko na platformie (robots.txt zabrania pobierania)",
+    why = {"listed": LISTED.get(d["reason"], LISTED["robots"]),
            "fetched": NO_FIELDS.get(d.get("extraction"), NO_FIELDS[None])}.get(
         d["status"], f"nie odczytano ({d['reason'] or d['status']})")
     return f"{why}; strona postępowania: {d['page_url'] or 'brak'}" + (f"; pliki: {names}" if names else "")

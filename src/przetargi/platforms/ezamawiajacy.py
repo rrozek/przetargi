@@ -16,6 +16,7 @@ from urllib.parse import urljoin, urlsplit
 from przetargi.platforms import Doc, Found, Unsupported, match
 
 DOMAINS = ("ezamawiajacy.pl",)
+MODE = "auto"
 
 PAGE_SIZE = 100
 LISTS = ("current", "during", "expired")  # open, in progress (W toku), archive (cancelled ones go there at once)

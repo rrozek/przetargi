@@ -432,6 +432,27 @@ def test_tender_details_serves_document_fields_fenced(client, dsn):
             conn.execute("DELETE FROM doc.tender")
 
 
+def test_fetch_documents_queues_only_platforms_that_allow_it(client, dsn):
+    # D11: an on_demand platform's tender is queued (no user id stored); a list platform's is refused, nothing queued
+    call(client, "update_profile", profile=EXAMPLE)
+    target, other = list(cards_of(client))[:2]
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        for b, url in ((target, "https://x.logintrade.net/zapytania_email,1,ab.html"),
+                       (other, "https://platformazakupowa.pl/transakcja/1")):
+            conn.execute("UPDATE bzp.notice SET platform_url = %s WHERE bzp_number = %s", (url, b))
+    try:
+        text, err = call(client, "fetch_documents", bzp_number=target)
+        assert not err and text.startswith("Przyjęte"), text
+        text, err = call(client, "fetch_documents", bzp_number=other)
+        assert not err and "nie pobieramy" in text, text
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            assert conn.execute("SELECT bzp_number FROM doc.request").fetchall() == [(target,)]
+        assert call(client, "fetch_documents", bzp_number="2020/BZP 00000000")[1]  # not an open notice
+    finally:
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute("DELETE FROM doc.request")
+
+
 def test_invalid_profile_rejected_previous_kept(client, dsn):
     """T16 (H6): an invalid profile is stored (and every later call breaks on it), or replaces the valid one."""
     text, err = call(client, "get_profile")

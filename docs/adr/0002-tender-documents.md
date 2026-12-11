@@ -104,7 +104,7 @@ publish no rule against them.
 | D8 | Two requests in flight, or under 2 s apart, to one platform | `Http` gap per registrable domain | `test_http::subdomains_share_gap_and_retry_after` |
 | D9 | The API key in a tracked file, log, fixture or row | key only in the `job` service env; errors print class/status/request id | `test_extract::api_key_not_in_output_or_rows` |
 | D10 | One `(tender, document set, model)` paid twice, except a set cut short by an API error after a billed call (`api_error`: retried, its spend added up) | PK `doc.extraction(tender_id, set_sha, model)` | `test_docs::second_extract_run_pays_nothing`, `::api_error_row_keeps_its_spend_and_is_retried` |
-| D11 | A request to a URL its host's robots.txt disallows for us, or faster than its Crawl-delay | `Http` robots check | `test_http::robots_disallow_raises_before_request_and_crawl_delay_sets_gap` |
+| D11 | A request to a URL its host's robots.txt disallows for us, or faster than its Crawl-delay; a download from a `list` platform, or from an `on_demand` one without a user's request (§11) | `Http` robots check; the adapter's `MODE` in `docs.fetch` | `test_http::robots_disallow_raises_before_request_and_crawl_delay_sets_gap`, `test_http::a_requested_download_passes_a_disallow_but_keeps_the_gap`, `test_docs::the_mode_decides_what_is_downloaded`, `test_docs::every_adapter_declares_the_owners_access_mode` |
 | D12 | A platform row taken as the tender when its deadline differs from the tender's current one (Warsaw minute) or its title is below `match.MIN` or not clearly ahead of another row with that deadline | `platforms.match.pick` (every list-based adapter and direct-link check) | `test_platforms::test_pick` |
 | R7 | A request or redirect hop to a host outside the adapters' domains, or not https | `Http` hop check | `test_http::foreign_host_and_redirect_refused` |
 
@@ -225,3 +225,28 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   current set, and `cards.documents_text` names it (`no_text`: scans without a text layer; `invalid`, `refusal`,
   `truncated`: no extract will come; `api_error`: retried next run) instead of "not ready yet". A set the converter
   gave up on has no row and still reads "not ready yet": the app does not mount `data/docs` (open risk).
+
+## 11. Access per platform (D11 revised, the owner's decision of 2026-12-11)
+
+The first D11 obeyed every robots.txt as a business rule. Research (owner's evidence folder `d11/`: law, both
+platforms' robots.txt and terms quoted with their dates, alternative sources measured) showed two different cases:
+logintrade.net's block is robots.txt alone (its buyer-subdomain terms say nothing on automation, files are public
+without login), while platformazakupowa.pl's terms forbid automated download, text and data mining and AI agents
+outright, and its operator runs a competing aggregator. No allowed alternative source exists (the SWZ was on the
+buyer's BIP in 0 of 25 samples; TED and e-Zamówienia carry only the platform link). RFC 9309 §1: robots.txt rules "are
+not a form of access authorization".
+
+**D11.** Access to documents is a per-platform policy. Each adapter declares `MODE`:
+- `auto`: the daily job downloads documents of matched tenders (ezamowienia, ezamawiajacy, eb2b);
+- `on_demand`: only at a user's explicit request for one open tender (`fetch_documents`, queued in `doc.request`
+  without a user id, at most `docs.MAX_REQUESTS_DAY` a day over all users, run every 5 minutes by
+  `deploy/docs-requests.sh`); a robots.txt Disallow does not stop that download, its Crawl-delay still spaces it
+  (logintrade);
+- `list`: file names and the tender link only, never a download, also when asked (platformazakupowa).
+
+A platform becomes `auto` only when its robots.txt allows the document paths, its terms do not forbid automated
+access, or the operator agrees in writing; otherwise at most `on_demand`, and `list` where its terms forbid automated
+access. Every mode keeps GET only, the identified User-Agent, the per-domain gap, one download per tender and set
+(D10), and never a login, a user's account, a CAPTCHA, a token workaround or IP rotation. Users do not upload files
+(owner, 2026-12-11). Revisit: an operator's answer to the owner's requests (sent 2026-12-11) moves its platform to
+`auto` or keeps it.

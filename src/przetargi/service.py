@@ -132,6 +132,27 @@ def tender_details(c, bzp_number: str):
                  bzp={"karta": cards.plain(card), "przetarg": tender})
 
 
+FETCH_REPLY = {
+    "queued": "Przyjęte: dokumenty pobierzemy, przekonwertujemy i wyciągniemy w ciągu kilkunastu minut. Potem wywołaj "
+              "ponownie tender_details: wyciąg będzie w polu `documents`.",
+    "already": "Dokumenty tego przetargu są już pobrane; ich wyciąg (albo powód, dla którego go nie ma) jest w "
+               "tender_details.",
+    "list": "Tej platformy nie pobieramy: operator nie zgadza się na automatyczne pobieranie. Pliki są pod adresem "
+            "strony postępowania w tender_details; osoba może je otworzyć sama.",
+    "other": "Ten przetarg jest prowadzony na platformie, której nie obsługujemy; adres jest w tender_details.",
+    "limit": "Dzienny limit pobrań na żądanie został wyczerpany; spróbuj jutro."}
+
+
+def fetch_documents(c, bzp_number: str):
+    """Ask, only when the person asks for it, for one open tender's documents to be downloaded and extracted now
+    (platforms whose operator does not allow it are refused)."""
+    _short(bzp_number=bzp_number)
+    b = bzp_number.removeprefix("bzp:")
+    if cards.candidate(c.conn, b, c.now) is None:
+        raise Refused(f"{bzp_number} nie jest otwartym ogłoszeniem o zamówieniu (zamknięte albo nieznane).")
+    return Reply(FETCH_REPLY[docs.request(c.conn, b, c.now)])
+
+
 def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None = None):
     """History of a niche: awarded parts of the last 24 months with the same CPV (4 digits, else 2), optionally the
     same order type (Services, Delivery, Works); competition, prices against estimates, most frequent winners."""
