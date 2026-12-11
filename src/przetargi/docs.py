@@ -159,8 +159,9 @@ def fetch(conn, bzp_numbers, root=ROOT, http=None, run_s=RUN_S, force=False):
         key = adapter.DOMAINS[0]
         try:
             gaps[key] = max(gaps.get(key, GAP_S), http.gap_of(t.url))
-        except (Deferred, Transient, OffDomain):
+        except Exception as e:  # whatever robots.txt answered, it never ends the run: that domain goes last
             gaps.setdefault(key, float("inf"))
+            print(f"docs-fetch: robots.txt for {t.bzp_number} {key}: {type(e).__name__}: {e}"[:300], flush=True)
     for adapter, t in sorted(todo, key=lambda x: gaps.get(x[0].DOMAINS[0], GAP_S)):
         name = adapter.DOMAINS[0]
         try:

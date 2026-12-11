@@ -12,7 +12,7 @@ from conftest import example
 from przetargi import docs, platforms, store
 from przetargi import extract as real_ex
 from przetargi.platforms import Doc, Found, Unsupported
-from przetargi.platforms.http import Deferred, Disallowed, Transient
+from przetargi.platforms.http import Deferred, Disallowed, TooLarge, Transient
 from test_cards import CORE, EXPLORE, NOW, OPEN, cn, update
 
 URL = "https://buyer.eb2b.com.pl/open-preview-auction.html/1/x"
@@ -133,6 +133,26 @@ def test_outcome_table(conn, tender, tmp_path, answer, fail, status, attempts, c
         docs.fetch(conn, [b], root=tmp_path, http=FakeHttp(fail=fail))
     got = conn.execute("SELECT status, attempts FROM doc.tender WHERE tender_id = %s", (tid,)).fetchone()
     assert (*got, stub.calls) == (status, attempts, calls)
+
+
+class BadRobots(FakeHttp):
+    def gap_of(self, url):
+        if "eb2b" in url:
+            raise TooLarge(url)
+        return 2.0
+
+
+def test_a_bad_robots_txt_does_not_end_the_run(conn, tender, tmp_path, monkeypatch):
+    # a robots.txt over MAX_PAGE on one platform: the other platform's tender is still fetched
+    b, tid, install = tender
+    eb2b = install(FOUND)
+    other = Stub(Found("https://x.logintrade.net/p/1", (Doc("SWZ.pdf", "https://x.logintrade.net/a/1"),)))
+    other.DOMAINS = ("logintrade.net",)
+    monkeypatch.setattr(platforms, "ADAPTERS", (eb2b, other))
+    b2 = cn(conn, EXPLORE, 2, **OPEN)
+    conn.execute("UPDATE notice SET platform_url = 'https://x.logintrade.net/zapytania' WHERE bzp_number = %s", (b2,))
+    docs.fetch(conn, [b, b2], root=tmp_path, http=BadRobots())
+    assert other.calls == 1 and eb2b.calls == 1
 
 
 def test_disallowed_downloads_make_tender_listed(conn, tender, tmp_path):
