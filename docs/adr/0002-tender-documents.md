@@ -203,3 +203,7 @@ fixture directory) → 4 pipeline (`docs.sql`, `docs.py`, CLI `docs-fetch|docs-c
   the domain's next request waits for it and the tender is `deferred` (not an attempt).
 - **robots.txt behind a redirect** is followed (RFC 9309 2.3.1.2), up to `MAX_HOPS`, every hop https on the adapters'
   domains (R7); the rules found apply to the host asked. An unresolved redirect is `Transient` (no crawl).
+- **The brief says why there are no fields.** `docs.for_tender` returns the served model's extraction status for the
+  current set, and `cards.documents_text` names it (`no_text`: scans without a text layer; `invalid`, `refusal`,
+  `truncated`: no extract will come; `api_error`: retried next run) instead of "not ready yet". A set the converter
+  gave up on has no row and still reads "not ready yet": the app does not mount `data/docs` (open risk).

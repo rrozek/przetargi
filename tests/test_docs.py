@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import example
-from przetargi import docs, platforms, store
+from przetargi import cards, docs, platforms, store
 from przetargi import extract as real_ex
 from przetargi.platforms import Doc, Found, Unsupported
 from przetargi.platforms.http import Deferred, Disallowed, TooLarge, Transient
@@ -255,6 +255,20 @@ def test_brief_serves_the_configured_model(conn, tender, tmp_path, monkeypatch):
     assert docs.for_tender(conn, tid)["fields"] == FakeEx.FIELDS
     monkeypatch.delenv("PRZETARGI_EXTRACT_MODEL")
     assert docs.for_tender(conn, tid)["fields"] is None
+
+
+def test_brief_says_why_a_fetched_set_has_no_extract(conn, tender, tmp_path):
+    # a scanned set (no text layer) will never get fields: the agent is told so, not "not ready yet"
+    tid, sha = fetched(conn, tender, tmp_path)
+    assert "jeszcze nie gotowy" in cards.documents_text(docs.for_tender(conn, tid, "m"))
+    pages(tmp_path, tid, sha, text=" ")
+    docs.extract(conn, "m", root=tmp_path, ex=FakeEx())
+    d = docs.for_tender(conn, tid, "m")
+    assert d["extraction"] == "no_text" and "skany" in cards.documents_text(d)
+    # an api_error row keeps the partial fields of its billed calls: they are never served
+    conn.execute("UPDATE doc.extraction SET status = 'api_error', fields = %s", (json.dumps(FakeEx.FIELDS),))
+    d = docs.for_tender(conn, tid, "m")
+    assert d["fields"] is None and "ponowiony" in cards.documents_text(d)
 
 
 def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp_path):
