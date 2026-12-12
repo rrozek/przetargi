@@ -23,7 +23,7 @@ DECISIONS = ("go", "rozwaz", "do_oceny", "no_go")  # also the final card order
 
 @dataclass
 class Num:
-    value: object  # number | [low, high] | None
+    value: object  # number | [low, high] | ISO date-time | None
     unit: str
     src: str
     estimate: bool  # no default (I3): every producer says whether it is a fact
@@ -35,8 +35,8 @@ class Num:
             raise ValueError(f"Num value None needs src 'brak: …', got {self.src!r}")
 
 
-OPEN = """SELECT c.*, d.deadline_utc AS tender_deadline FROM notice c JOIN (
-  SELECT DISTINCT ON (tender_id) tender_id, deadline_utc FROM notice
+OPEN = """SELECT c.*, d.deadline_utc AS tender_deadline, d.bzp_number AS deadline_src FROM notice c JOIN (
+  SELECT DISTINCT ON (tender_id) tender_id, bzp_number, deadline_utc FROM notice
   WHERE notice_type IN ('ContractNotice', 'NoticeUpdateNotice') AND deadline_utc IS NOT NULL
     AND tender_id IN (SELECT tender_id FROM notice WHERE notice_type IN ('ContractNotice', 'NoticeUpdateNotice')
                       AND deadline_utc > %(now)s{tender})
@@ -46,7 +46,8 @@ WHERE c.notice_type = 'ContractNotice' AND d.deadline_utc > %(now)s
 
 
 def open_cns(conn, now, tender_id=None):
-    """I1 + H10: open CNs (of one tender with `tender_id`), each with its tender's deadline in `deadline_utc`."""
+    """I1 + H10: open CNs (of one tender with `tender_id`), each with its tender's deadline in `deadline_utc` and the
+    notice that set it (the CN or its latest update) in `deadline_src`."""
     rows = _rows(conn, OPEN.format(tender=" AND tender_id = %(tender)s" if tender_id else ""),
                  {"now": now, "tender": tender_id})
     for n in rows:
@@ -383,6 +384,21 @@ def metrics_from_history(est, comp, src_est, cap, n_parts=1):
     return off, band, warn
 
 
+def wadium(n):
+    """A CN's wadium as its card shows it."""
+    return {"required": None if n["wadium_required"] is None else bool(n["wadium_required"]), "text": n["wadium_text"],
+            "amount": Num(n["wadium_pln"], "PLN", f"{n['bzp_number']} §Informacje dotyczące wadium", False)
+            if n["wadium_pln"] is not None else None}
+
+
+def updates(conn, tender_id):
+    """A tender's update notices, oldest first, each change text cut at MAX_UPDATE."""
+    return [{"bzp_number": u["bzp_number"], "published_at": db.iso(u["published_at"]),
+             "text": (u["description"] or "")[:MAX_UPDATE]}
+            for u in _rows(conn, "SELECT bzp_number, published_at, description FROM notice WHERE tender_id = %s AND "
+                           "notice_type = 'NoticeUpdateNotice' ORDER BY published_at, bzp_number", (tender_id,))]
+
+
 def build(conn, n, pool, profile, answer, now):
     """One card dict: deterministic fields first, then the agent's judgement, which never sets money. `answer` is the
     stored assessment (`answer`: a dict valid against SCHEMA, `client`: the agent's id, `at`: when it was given) or
@@ -410,23 +426,18 @@ def build(conn, n, pool, profile, answer, now):
     due = n["deadline_utc"]
     title_words = sorted(set(re.findall(r"\w{6,}", (n["title"] or "").lower())), key=len, reverse=True)
     kws = [t[3:] for t in prof.matches(n, profile["pools"][pool]) if t.startswith("kw:")]
-    updates = _rows(conn, "SELECT bzp_number, published_at, description FROM notice WHERE tender_id = %s AND "
-                    "notice_type = 'NoticeUpdateNotice' ORDER BY published_at, bzp_number", (n["tender_id"],))
     card = {
         "card_id": f"bzp:{b}", "bzp_number": b, "tender_id": n["tender_id"], "rank": 0, "pool": pool,
         "title": n["title"], "buyer": {"name": n["buyer_name"], "id": n["buyer_id"], "province": n["province"]},
         "order_type": n["order_type"], "main_cpv": n["main_cpv"], "cpvs": (n["cpvs"] or "").split(),
         "match": prof.matches(n, profile["pools"][pool]), "deadline_utc": db.iso(due), "platform_url": n["platform_url"],
         "conditions": {"status": n["conditions_status"] or "none", "text": _excerpt(n["conditions_text"], MAX_CONDITIONS)},
-        "wadium": {"required": None if n["wadium_required"] is None else bool(n["wadium_required"]), "text": n["wadium_text"],
-                   "amount": Num(n["wadium_pln"], "PLN", f"{b} §Informacje dotyczące wadium", False)
-                   if n["wadium_pln"] is not None else None},
+        "wadium": wadium(n),
         "criteria": [{"part": c["part_no"], "name": c["name"], "is_price": bool(c["is_price"]),
                       "weight": Num(c["weight"], "%" if mode.get(c["part_no"]) == "Procentowo" else "pts", f"{b} §Waga", False)
                       if c["weight"] is not None else Num(None, "pts", "brak: waga nie podana", False)} for c in crit],
         "parts": parts,
-        "updates": [{"bzp_number": u["bzp_number"], "published_at": db.iso(u["published_at"]),
-                     "text": (u["description"] or "")[:MAX_UPDATE]} for u in updates],
+        "updates": updates(conn, n["tender_id"]),
         "metrics": {
             "days_left": Num((due - now).days, "days", f"{b} termin składania ofert {db.iso(due)} − {now:%Y-%m-%dT%H:%MZ}",
                              False),
