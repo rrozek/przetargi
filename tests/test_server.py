@@ -579,12 +579,21 @@ def test_search_limit_is_clamped(client, dsn):
 
 
 def test_profile_versions_are_capped(client, dsn, monkeypatch):
-    """Review 10 H1: every update_profile adds a version, forever."""
+    """Review 10 H1: every update_profile adds a version, forever; another user's saves in between (one sequence for
+    all users) must not drop this user's versions early."""
     monkeypatch.setattr(store, "PROFILE_VERSIONS", 2)
+
+    def kept():
+        return [d["company"]["executor"] for (d,) in owner_rows(
+            dsn, "SELECT doc FROM app.profile WHERE user_id = 'user-a' ORDER BY version")]
     for i in range(3):
         call(client, "update_profile", profile=EXAMPLE | {"company": EXAMPLE["company"] | {"executor": f"v{i}"}})
-    assert [d["company"]["executor"] for (d,) in owner_rows(dsn, "SELECT doc FROM app.profile ORDER BY version")] == [
-        "v1", "v2"]
+        if i == 0:
+            for _ in range(2):
+                call(client, "update_profile", "user-b", profile=EXAMPLE)
+        if i == 1:
+            assert kept() == ["v0", "v1"]
+    assert kept() == ["v1", "v2"]
 
 
 def test_exclusion_is_listed_and_can_be_lifted(client, dsn, monkeypatch):

@@ -70,8 +70,9 @@ class UserStore:
         with self.conn.transaction():
             version = self._write("INSERT INTO app.profile(user_id, doc, at) VALUES (%s, %s, %s) RETURNING version",
                                   (Jsonb(doc),)).fetchone()[0]
-            self.conn.execute("DELETE FROM app.profile WHERE user_id = %s AND version <= %s",
-                              (self.user_id, version - PROFILE_VERSIONS))
+            self.conn.execute("DELETE FROM app.profile WHERE user_id = %s AND version NOT IN (SELECT version FROM "
+                              "app.profile WHERE user_id = %s ORDER BY version DESC LIMIT %s)",
+                              (self.user_id, self.user_id, PROFILE_VERSIONS))
         return version
 
     def feedback(self):
