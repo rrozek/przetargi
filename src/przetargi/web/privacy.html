@@ -131,7 +131,10 @@ kopii zapasowych. Nie sprzedajemy danych i nie używamy ich do reklam.</p>
 od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
 losowy identyfikator usuniętego konta (bez adresu e-mail ani innych danych), dzięki któremu odtworzenie bazy z kopii
 zapasowej nie przywraca usuniętego konta. Teczkę firmy oraz śledzone przetargi i pisma możesz usunąć wcześniej sam
-(przez agenta: delete_dossier, forget_bid); z kopii zapasowych znikają najpóźniej po 31 dniach. Token dostępu wydany agentowi
+(przez agenta: delete_dossier, forget_bid); z kopii zapasowych znikają najpóźniej po 31 dniach. Odtworzenie bazy z kopii zapasowej (po awarii) przywraca
+teczkę, przetargi i pisma usunięte po wykonaniu tej kopii (usuniętego konta nie przywraca); wtedy napiszemy o tym do
+wszystkich użytkowników, żeby mogli je usunąć ponownie. Gdy kopie przestaną powstawać (awaria), ostatnia z nich zostaje
+do czasu nowej, więc dane usunięte przed nią zostają w niej dłużej niż 31 dni. Token dostępu wydany agentowi
 traci ważność najpóźniej 15 minut po usunięciu konta.</p>
 <p><strong>Pliki cookie.</strong> Używamy wyłącznie cookie sesji logowania, niezbędnego do działania konta. Nie ma
 cookie analitycznych ani reklamowych.</p>
