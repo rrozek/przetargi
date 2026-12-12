@@ -584,13 +584,15 @@ def test_delete_user_leaves_no_app_rows(dsn):
             s.save_assessment("X", "sha", NOW, ANSWER, "client", cards.SCHEMA_ID)
             s.save_card_set("2026-12-10", {"cards": []}, {})
             s.save_report(1, "raport")
+            s.save_dossier({"firma": {"nazwa": "Firma", "nip": "5270010985"}})
+            s.add_bid_line("ocds-x", {"rodzaj": "status", "status": "rozwazana"})
         tables = [t for (t,) in conn.execute("SELECT table_name FROM information_schema.columns WHERE "
                                              "table_schema = 'app' AND column_name = 'user_id'")]
-        assert len(tables) == 5
+        assert len(tables) == 7
         count = lambda u: sum(conn.execute(f"SELECT count(*) FROM app.{t} WHERE user_id = %s", (u,)).fetchone()[0]
                               for t in tables)
-        assert store.UserStore(conn, "user-a").delete() == 5
-        assert count("user-a") == 0 and count("user-b") == 5
+        assert store.UserStore(conn, "user-a").delete() == 7
+        assert count("user-a") == 0 and count("user-b") == 7
         assert store.deleted(conn, "user-a") and not store.deleted(conn, "user-b")  # the tombstone (review 10 M4)
         for t in tables + ["deleted_user"]:
             conn.execute(f"DELETE FROM app.{t}")
