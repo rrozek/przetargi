@@ -271,6 +271,7 @@ def test_contract_duration_all_live_forms_not_hours_per_contract():
     ("NIP : 6832114680, Regon: 388852797", "5270010985", "388852797", True),
     ("REGON: 527 427 667", None, "527427667", True),
     ("REGON: 14250382800000", None, "142503828", True),  # a unit's 14-digit REGON names its 9-digit company
+    ("REGON: 142503828", None, "14250382800000", True),  # and a dossier's 14-digit REGON its company's 9-digit one
     ("5527427667", "5270010985", "527427667", False),  # another NIP ending in the REGON: whole runs only
     ("5270010985", "5732395101", None, False),
     ("Regon. 241567740", "5270010985", None, None),  # a REGON, and the dossier has only a NIP: cannot tell

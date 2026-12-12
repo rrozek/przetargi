@@ -186,6 +186,16 @@ def test_example_profile_is_valid_and_complete():
     profile.validate(tomllib.loads(profile.EXAMPLE.read_text()))
 
 
+@pytest.mark.parametrize("check, number, ok", [
+    (profile.nip_ok, "5270010985", True), (profile.nip_ok, "5270010986", False),
+    (profile.nip_ok, "1234567080", False),  # remainder 10: no check digit is valid
+    (profile.regon_ok, "241567740", True), (profile.regon_ok, "241567741", False),
+    (profile.regon_ok, "123450080", True),  # remainder 10 counts as 0
+    (profile.regon_ok, "12345678512347", True), (profile.regon_ok, "12345678512348", False)])
+def test_nip_and_regon_checksums(check, number, ok):
+    assert check(number) is ok
+
+
 def test_validate_lists_every_problem_at_once():
     """A hand-written profile failed with a KeyError deep in cards, one missing key per run."""
     p = tomllib.loads(profile.EXAMPLE.read_text())

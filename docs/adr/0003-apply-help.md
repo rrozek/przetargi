@@ -59,8 +59,8 @@ winner id matching → dossier and bid storage → `bids.plan` → MCP tools →
 
 T1 cancellation kinds on captured reasons; T2 winner id matching on captured ids; T3 question day across midnight and
 DST; T4 plan gaps from the dossier; T5 buyer against niche and `MIN_N`; T6 deadline from the latest update, a tracked
-bid after closing; T7 BZP outcome apart from the stated status, forget; T8 no user data in an extraction request;
-T9–T12 extend the isolation, account deletion, role grant and fence/bounds tests.
+bid after closing; T7 BZP outcome apart from the stated status, forget; T8 dropped (`docs` reads no `app` table:
+no code path to pin); T9–T12 extend the isolation, account deletion, role grant and fence/bounds tests.
 
 ## Rejected
 

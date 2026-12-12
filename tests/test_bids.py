@@ -40,17 +40,20 @@ def test_plan_gaps_from_the_dossier(cn, dossier, todo):
     assert p["do_zrobienia"] == todo
 
 
-def test_ust5_date_only_when_an_update_moved_the_deadline_later():
-    def terminy(days):
-        return bids.plan(CN, (CN["deadline_utc"] + dt.timedelta(days=days), "U"), [], {}, DOSSIER, [], [])["terminy"]
-    assert "pytania_od_pierwotnego_terminu" in terminy(7) and "pytania_od_pierwotnego_terminu" not in terminy(-1)
+def test_plan_dates_after_an_update_moved_the_deadline():
+    """The ust. 5 date only when the deadline moved later; wadium is due by the moved deadline; the question day is an
+    estimate."""
+    def plan(days):
+        return bids.plan(CN, (CN["deadline_utc"] + dt.timedelta(days=days), "U"), [], {}, DOSSIER, [], [])
+    later, earlier = plan(7), plan(-1)
+    assert "pytania_od_pierwotnego_terminu" in later["terminy"]
+    assert "pytania_od_pierwotnego_terminu" not in earlier["terminy"]
+    assert later["wadium"]["wniesc_przed"].value == "2026-12-27T10:00:00+01:00"
+    assert later["terminy"]["pytania_do_zamawiajacego"].estimate is True
 
 
-@pytest.mark.parametrize("firma, to_ty, why", [
-    ({"nazwa": "F", "nip": "5270010985"}, None, "brak REGON w teczce"),
-    ({"nazwa": "F", "nip": "5270010985", "regon": "527427667"}, True, "REGON z teczki"),
-])
-def test_outcome_says_why_a_regon_winner_is_not_compared(firma, to_ty, why):
+def test_outcome_says_why_a_regon_winner_is_not_compared():
     result = {"bzp_number": "R", "part_no": 1, "outcome": "award", "winner_name": "w", "winner_id": "REGON: 527 427 667"}
+    firma = {"nazwa": "F", "nip": "5270010985"}
     (part,) = bids.plan(CN, None, [], {}, DOSSIER | {"firma": firma}, [], [result])["oferta"]["wynik_bzp"]["czesci"]
-    assert (part["to_ty"], part["dlaczego"]) == (to_ty, why)
+    assert (part["to_ty"], part["dlaczego"]) == (None, "brak REGON w teczce")

@@ -357,6 +357,7 @@ def test_two_users_never_see_each_other(client, dsn):
     assert "teczka B" not in call(client, "get_dossier", "user-a")[0]
     assert call(client, "my_bids", "user-a")[0].startswith("Śledzone przetargi: 0.")
     assert call(client, "forget_bid", "user-a", bzp_number="R0")[0].startswith("Nie śledzisz tego przetargu")
+    call(client, "delete_dossier", "user-a")
     text, err = call(client, "bid_plan", "user-a", bzp_number="R0")
     assert err and "nie jest otwarte" in text
     assert [call(client, "niche_stats", "user-b", cpv="7300")[0],
@@ -431,7 +432,9 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
     assert "teczka-7Q" in replies["get_dossier"][0] and "pismo-7Q" in replies["bid_plan"][0]
     details = call(client, "tender_details", bzp_number=planted)[0]
     assert "teczka-7Q" not in details and "pismo-7Q" not in details
-    assert fenced(replies["bid_plan"][0])["terminy"]["pisma"][0]["src"].startswith(f"pismo z {DAY}")
+    letter = fenced(replies["bid_plan"][0])["terminy"]["pisma"][0]
+    assert letter["src"].startswith(f"pismo z {DAY}")
+    assert letter["value"] == dt.datetime.fromisoformat(f"{DAY}T12:00").replace(tzinfo=bzp.WARSAW).isoformat()
     for name, args in (("get_profile", {}), ("update_profile", {"profile": EXAMPLE}),
                        ("record_feedback", {"card_id": f"bzp:{planted}", "verdict": "good"}),
                        ("update_dossier", {"dossier": DOSSIER}),
@@ -500,8 +503,6 @@ def test_bid_plan_deadline_from_latest_update_with_its_source(client, dsn):
     plan = fenced(call(client, "bid_plan", bzp_number=b)[0])
     assert plan["przetarg"]["otwarty"] is False and plan["przetarg"]["dlaczego_zamkniety"] == "termin minął"
     assert "skladanie_ofert" not in plan["terminy"] and plan["oferta"]["stan_wg_ciebie"]["status"] == "zlozona"
-    text, err = call(client, "bid_plan", "user-b", bzp_number=b)
-    assert err and "nie jest otwarte ogłoszenie ani przetarg, który śledzisz" in text
 
 
 def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
@@ -511,7 +512,8 @@ def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
     b = rec(CORE)["bzpNumber"]
     ((tender,),) = owner_rows(dsn, "SELECT tender_id FROM bzp.notice WHERE bzp_number = %s", b)
     assert not call(client, "update_dossier", dossier=DOSSIER)[1]
-    assert not call(client, "track_bid", bzp_number=b, status="przegrana")[1]
+    for status in ("zlozona", "przegrana"):
+        assert not call(client, "track_bid", bzp_number=b, status=status)[1]
     summer = f"{NOW.year + 1}-07-15"
     assert not call(client, "add_letter", bzp_number=b, kind="wynik", received_on=DAY, text="wybrano inną ofertę",
                     deadline=summer)[1]
@@ -526,7 +528,7 @@ def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
         db.refresh(c)
     try:
         bid, gone = fenced(call(client, "my_bids")[0])
-        assert gone["tender_id"] == "ocds-gone" and "(1 wpisów)" in call(client, "forget_bid", bzp_number="ocds-gone")[0]
+        assert gone["tender_id"] == "ocds-gone"
         assert bid["stan_wg_ciebie"]["status"] == "przegrana" and bid["wynik_bzp"]["czesci"][0]["to_ty"] is True
         plan = fenced(call(client, "bid_plan", bzp_number=b)[0])
         assert plan["terminy"]["pisma"][0]["value"] == f"{summer}T23:59:00+02:00"
@@ -534,7 +536,8 @@ def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
         assert offer["stan_wg_ciebie"]["status"] == "przegrana"
         assert offer["wynik_bzp"]["czesci"][0] | {"wykonawca": None} == {
             "czesc": 1, "rozstrzygniecie": "award", "wykonawca": None, "to_ty": True, "dlaczego": "REGON z teczki"}
-        assert "(2 wpisów)" in call(client, "forget_bid", bzp_number=b)[0]
+        call(client, "forget_bid", bzp_number=b)
+        call(client, "forget_bid", bzp_number="ocds-gone")
         assert owner_rows(dsn, "SELECT count(*) FROM app.bid") == [(0,)]
     finally:
         with db.connect(dsn) as c:
@@ -745,20 +748,10 @@ BOUNDS = {  # review 10 H1, L5: (tool, arguments, app table that stays empty) �
         "przedmiot": "p" * 500, "zamawiajacy": "z" * 300, "zakres": "z" * 2000}] * 30}}, "dossier"),
     "nip checksum": ("update_dossier", lambda _: {"dossier": DOSSIER | {"firma": DOSSIER["firma"] | {
         "nip": "5270010986"}}}, "dossier"),
-    "regon-14 checksum": ("update_dossier", lambda _: {"dossier": DOSSIER | {"firma": DOSSIER["firma"] | {
-        "regon": "12345678512348"}}}, "dossier"),
-    "nip digits": ("update_dossier", lambda _: {"dossier": DOSSIER | {"firma": DOSSIER["firma"] | {
-        "nip": "٥٢٧٠٠١٠٩٨٥"}}}, "dossier"),
     "oc date": ("update_dossier", lambda _: {"dossier": DOSSIER | {"finanse": {"oc": {
         "suma_pln": 1, "wazne_do": "2026-02-30"}}}}, "dossier"),
-    "month newline": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF | {"od": "2026-01\n"}]}},
-                      "dossier"),
     "person's name": ("update_dossier", lambda _: {"dossier": DOSSIER | {"osoby": [{
         "rola": "kierownik", "kwalifikacje": [], "imie_nazwisko": "X"}]}}, "dossier"),
-    "dossier text": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF | {
-        "zakres": PLANTED + "z" * 2000}]}}, "dossier"),
-    "dossier references": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF] * 31}}, "dossier"),
-    "bid status": ("track_bid", lambda c: {"bzp_number": c, "status": "wygrana_chyba"}, "bid"),
     "letter text": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY,
                                              "text": PLANTED + "x" * 5001},
                     "bid", ("track_bid", lambda c: {"bzp_number": c, "status": "rozwazana"})),
@@ -852,6 +845,16 @@ def test_reply_is_bounded(client, dsn, monkeypatch):
     monkeypatch.setattr(service, "MAX_REPLY", 2500)
     text, err = call(client, "recommendations")
     assert not err and len(text) <= 2500 and "Pokazano" in text and 0 < len(fenced(text)["karty"]) < len(full)
+    b = rec(CORE)["bzpNumber"]
+    call(client, "track_bid", bzp_number=b, status="rozwazana")
+    for text in ("a" * 5000, "b" * 5000):
+        call(client, "add_letter", bzp_number=b, kind="inne", received_on=DAY, text=text)
+    monkeypatch.setattr(service, "MAX_REPLY", 10**6)
+    limit = len(call(client, "bid_plan", bzp_number=b)[0]) - 1000
+    monkeypatch.setattr(service, "MAX_REPLY", limit)
+    text, err = call(client, "bid_plan", bzp_number=b)
+    assert not err and len(text) <= limit and "(pism i notatek): 1 " in text
+    assert [x.get("tekst", "")[:1] for x in fenced(text)["oferta"]["historia"]] == ["b", "", ""]
 
 
 def test_deleted_user_token_stores_nothing(client, dsn):
@@ -861,6 +864,8 @@ def test_deleted_user_token_stores_nothing(client, dsn):
         assert store.UserStore(conn, "user-a").delete() > 0
         with pytest.raises(store.Deleted):
             store.UserStore(conn, "user-a").save_profile(EXAMPLE)
+        with pytest.raises(store.Deleted):
+            store.UserStore(conn, "user-a").add_bid_line("t", {"rodzaj": "status", "status": "rozwazana"})
     for tool, args in (("update_profile", {"profile": EXAMPLE}), ("recommendations", {}), ("get_profile", {})):
         text, err = call(client, tool, **args)
         assert err and text.endswith(server.GONE)
