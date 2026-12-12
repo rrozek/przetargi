@@ -36,6 +36,10 @@ and notice formats: `docs/data-sources.md`.
    documents every key, is shown to the agent as the template (`update_profile`'s brief) and is what the tests read
    (`tests/conftest.py`). `profile.validate` checks every key the code reads, with its bounds, before a profile is
    stored. The onboarding interview is `src/przetargi/web/onboarding.md`, served to the user's agent by the MCP server.
+9. **Help with a bid** (ADR 0003). A company dossier (`app.dossier`, interview `src/przetargi/web/teczka.md`) and the
+   tracked tenders with the person's stated status and forwarded letters (`app.bid`) live in schema `app`; the plan
+   (`bids.plan`) is computed at call time from the index and never stored. The person's agent writes the drafts; the
+   server and the agent never send, sign or submit anything for the person.
 
 ## Profile: pools, screening and rank
 
@@ -53,15 +57,16 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
 | `fetch.py` | BZP endpoint URL, curl argv, retry/backoff, day loop, `.done` rule, page file layout | 90 |
-| `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
-| `profile.py` | `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
-| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 150 |
-| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`), `fetch_documents` (queues one tender, ADR 0002 §11) | 330 |
-| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
+| `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC), `names_company` (a winner id against a NIP or REGON, I12) | 360 |
+| `profile.py` | `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)`; the company dossier's schema `DOSSIER`, `nip_ok`, `regon_ok`, `SIGNATURES` (ADR 0003) | 255 |
+| `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, dossier versions, bid lines with their caps, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 220 |
+| `bids.py` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`), the bid brief (`BRIEF`), `question_day`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status), `nearest` | 160 |
+| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats` (all outcomes, the buyer's row next to the niche), `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`), `fetch_documents` (queues one tender, ADR 0002 §11); ADR 0003: `get_dossier`, `update_dossier` (bytes, `DOSSIER`, checksums), `delete_dossier`, `track_bid`, `add_letter` (`LINE`, dates; the letter's Polish deadline stored as an ISO time with offset), `bid_plan`, `my_bids`, `forget_bid` | 510 |
+| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values and the person's dossier and letters inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 260 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment, the extraction model and budget | 130 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
-| `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
-| `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
+| `report.py` | niche statistics (cancellations by `cancel_kind`), `comparables(cpv, buyer, awarded)` (consumers: report, cards, `niche_stats`), `buyer_lots`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
+| `cards.py` | `Num`, `open_cns` + `is_open` (with the notice that set the deadline, `deadline_src`), `updates`, `wadium`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
 | `platforms/` | ADR 0002: the adapter interface (`Tender`, `Doc`, `Found`, `Unsupported`, `normalise`, `adapter_for`), `http.py` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check, walls, size limits), `match.py` (`pick`: the one deadline + title rule, D12) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
 | `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `for_tender` (fields and extraction status) | 350 |
 | `convert.py` | documents → page text in the network-less `convert` container: archives bounded (D7), LibreOffice, `pdftotext`, every tool under `timeout` | 520 |
@@ -119,12 +124,16 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   `app` never references a `bzp` object, the rebuild swap drops `bzp_old` CASCADE): `invite` (sha256 of a one-time
   code, its email, `used_at`), `profile` (versions), `feedback` (lines as in § feedback), `assessment` (the agent's
   answer under `bzp_number`, `company_sha`, `basis_published_at`, with the `cards.SCHEMA_ID` it was checked against;
-  an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `deleted_user`
+  an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `dossier` (versions,
+  ADR 0003), `bid` (a tracked tender's lines, keyed by `tender_id`, joined to `bzp` by value only), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's and the tombstone's starts with `user_id`, and only `store.py` reads or writes them. Role
   `auth`, when it exists, gets `SELECT`, `UPDATE (used_at)` and `DELETE` (account deletion erases the email) on
   `app.invite` only. Role `serve` gets nothing on `app.invite`, only `SELECT` on `app.deleted_user`, and a 30 s
-  `statement_timeout`. The store keeps the newest 20 profile versions and one feedback line per card (a new line
+  `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier` and `app.bid` and their sequences by name, after
+  their `CREATE TABLE` (the blanket grant runs before them on their first apply). The store keeps the newest 20 profile
+  versions, the newest 5 dossier versions, at most 200 tracked tenders and 100 lines per tender (soft caps, counted in
+  the write's transaction), and one feedback line per card (a new line
   replaces the card's earlier one: `fold_feedback` reads only the latest).
 - Money: `449519,49 PLN`, `999999 PLN`, `2 500,00 zł`, `5 000,00 (słownie: … złotych 00/100)`, NBSP stripped, comma
   decimal; non-PLN → NULL + counted (`notice.non_pln`); a wadium with `wadium_required=1` and no PLN amount stays NULL and
@@ -145,9 +154,13 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
 | I9 | Prices join only within the same part | view `result_lot`; result estimate in `bzp.parse_result` | `test_db::multipart_prices_stay_in_part` (result 00516446), `::single_part_cn_estimate_not_onto_result_part_3`, `test_bzp::result_estimate_per_part_never_whole_order_value` |
 | I10 | A bad verdict hides that tender for good — its `tender_id` and any CN with the same duplicate key (buyer + normalised title); latest line per `card_id` wins | `profile.fold_feedback` (latest), `cards.select` (hide) | `test_profile::feedback_last_verdict_per_card_wins`, `test_cards::bad_verdict_hides_republished_notice_and_same_tender` |
 | I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; the card carries `conditions.status = pointer_only` (the panel: „tylko odesłanie do SWZ, niezweryfikowane”) | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
+| I12 | A winner id is matched to the dossier only on whole digit runs (10 = NIP, 9 or 14 = REGON on its first 9 digits), never on a substring; no id of the dossier's kind in it gives `null` („cannot tell”), never `false` | `bzp.names_company` | `test_bzp::test_names_company_on_captured_winner_ids` |
+| I13 | The status the person states (`stan_wg_ciebie`, from `app.bid`) and the result from BZP (`wynik_bzp`, from `result_lot` at call time) are two keys, never merged; nothing derived is stored | `bids.plan` | `test_server::test_bid_outcome_from_bzp_stays_apart_from_status` |
+| I14 | The person's dossier, notes and letters (and the buyer's words in them) are served only inside `<dane_bzp>`, read only by `get_dossier`, `bid_plan` and `my_bids`, and never reach a card brief or the extraction API | `service.Reply.untrusted` → `service.render` → `cards.fence_json`; `extract` takes document pages only | `test_server::test_every_tool_response_is_sourced_and_fenced`, `test_docs::test_extraction_request_holds_no_user_data` |
 
 Domain rules have one implementation: open-ness only in `cards.OPEN` (`open_cns`; `is_open` is its per-tender form), exclusion only in `profile.screen`, money only in
-`bzp.parse_pln`, comparables only in `report.comparables`; `profile.screen` holds the profile's exclusions, `cards.select`
+`bzp.parse_pln`, comparables only in `report.comparables`, cancellation kinds only in `report.cancel_kind`, winner
+matching only in `bzp.names_company`, the question day only in `bids.question_day`; `profile.screen` holds the profile's exclusions, `cards.select`
 the ones needing the DB or the open set (bad verdict, cap via `cards._in_cap`, duplicate, days left); SQL stores results, never re-implements them.
 
 ## Architecture rules (`tests/test_architecture.py`)
@@ -234,6 +247,19 @@ changes rules by itself. A malformed line is refused before it is stored (`profi
 edited by code. `cards.changes_md`: verdicts read, rules added (with the card and reason that caused each), cards gone since the previous run with
 why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
 
+## Bid line (`track_bid` / `add_letter`; `app.bid`, append-only, ADR 0003)
+
+```
+{"rodzaj": "status", "status": "rozwazana|w_przygotowaniu|zlozona|wygrana|przegrana|wycofana", "notatka": "<≤ 1000>"}
+{"rodzaj": "pismo", "typ": "wezwanie_do_uzupelnienia|wezwanie_do_wyjasnien|wyjasnienia_tresci_swz|zmiana_swz|wynik|inne",
+ "otrzymane": "RRRR-MM-DD", "termin": "<ISO with offset>", "tekst": "<≤ 5000>"}
+```
+Checked against `bids.LINE` before the insert. `track_bid` takes any notice number of a tender in the index, open or
+closed; `add_letter` needs a tracked tender, `otrzymane` not in the future nor older than 2 years, and turns the
+person's `RRRR-MM-DD[ GG:MM]` Polish time into `termin` (a day without an hour: 23:59), not before `otrzymane`.
+`bid_plan` serves an open CN or a tender the caller tracks; past `MAX_REPLY` the oldest letters lose their `tekst` and
+the reply says how many. `forget_bid` deletes a tender's lines, `delete_dossier` every dossier version.
+
 ## Agent judgement
 
 The package calls an LLM only in `extract.py`, to pull quoted fields with their source (file, page) out of tender
@@ -285,7 +311,8 @@ network, no secrets, only `data/docs`). At boot
   at `crit`, `wall`; a mail or push command is the operator's drop-in), and `daily.sh` ends with `backup.sh check`
   (fails when the newest backup is older than 26 h). Container logs are capped at 3 × 10 MB per service.
 - **`/privacy`**: `src/przetargi/web/privacy.html` (Polish; ADR 0001 § 9: account data, profile, feedback,
-  assessments; winners' names and ids from BZP under legitimate interest, art. 14(5)(b); retention; rights).
+  assessments; ADR 0003: the dossier and letters, their retention and that they never reach the extraction API;
+  winners' names and ids from BZP under legitimate interest, art. 14(5)(b); retention; rights).
   `web.privacy_page()` fills the controller and contact from `PRZETARGI_CONTROLLER` and `PRZETARGI_CONTACT` (escaped)
   and stops without them, so no name enters the repo. The app server renders it once at start (a missing key stops
   `serve`) and sends it with a CSP that allows only its own inline style.
