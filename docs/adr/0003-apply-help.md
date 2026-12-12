@@ -23,7 +23,7 @@ stay with the user (2026-12-09).
   Tools `get_dossier`, `update_dossier`, `delete_dossier`.
 - **Bid plan (AC3):** `bid_plan(bzp_number)` from `bids.plan`, pure: offer deadline from the deciding notice (update
   notices included), the question day under art. 284 ust. 2 Pzp counted cautiously (end of day D−5, Polish time,
-  marked as an estimate) and ust. 5 when an update moved the deadline, wadium (art. 97 ust. 5, 7, 10), accepted
+  marked as an estimate) and ust. 5 when an update moved the deadline later, wadium (art. 97 ust. 5, 7, 10), accepted
   signatures (art. 63 ust. 2 Pzp, art. 78¹ § 1 KC), extracted document fields, gaps against the dossier. Every date is
   a sourced `cards.Num`. Law quoted from Dz.U. 2026 poz. 793 (Pzp) and poz. 795 (KC).
 - **Tracked bids and letters (AC4):** table `app.bid` of append-only jsonb lines (`bids.LINE`: a status or a forwarded

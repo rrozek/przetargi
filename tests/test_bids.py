@@ -40,6 +40,12 @@ def test_plan_gaps_from_the_dossier(cn, dossier, todo):
     assert p["do_zrobienia"] == todo
 
 
+def test_ust5_date_only_when_an_update_moved_the_deadline_later():
+    def terminy(days):
+        return bids.plan(CN, (CN["deadline_utc"] + dt.timedelta(days=days), "U"), [], {}, DOSSIER, [], [])["terminy"]
+    assert "pytania_od_pierwotnego_terminu" in terminy(7) and "pytania_od_pierwotnego_terminu" not in terminy(-1)
+
+
 @pytest.mark.parametrize("firma, to_ty, why", [
     ({"nazwa": "F", "nip": "5270010985"}, None, "brak REGON w teczce"),
     ({"nazwa": "F", "nip": "5270010985", "regon": "527427667"}, True, "REGON z teczki"),

@@ -122,7 +122,7 @@ def plan(n, deadline, updates, docs, dossier, lines, results):
         kind = "ogłoszenie o zamówieniu" if src == n["bzp_number"] else "ogłoszenie o zmianie"
         terminy["skladanie_ofert"] = _date(_local(due), f"{src} ({kind})", False)
         terminy["pytania_do_zamawiajacego"] = _date(question_day(due).isoformat(), QUESTION_SRC, True)
-        if n["deadline_utc"] and n["deadline_utc"] != due:
+        if n["deadline_utc"] and n["deadline_utc"] < due:
             terminy["pytania_od_pierwotnego_terminu"] = _date(
                 question_day(n["deadline_utc"]).isoformat(),
                 f"art. 284 ust. 5 Pzp; wcześniejsza z dwóch dat, bezpieczna; pierwotny termin z {n['bzp_number']}", True)
