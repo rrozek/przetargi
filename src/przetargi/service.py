@@ -170,8 +170,10 @@ def fetch_documents(c, bzp_number: str):
 
 
 def _table(rows):
-    """One row of the report's table (without its winner columns) over result lots that carry no criteria."""
-    return dict(zip(report.HEAD[:-2], report.cells(report.stats([r | {"criteria": []} for r in rows]))[:-2]))
+    """One row of the report's table (without its criteria column) over result lots that carry no criteria."""
+    row = dict(zip(report.HEAD, report.cells(report.stats([r | {"criteria": []} for r in rows]))))
+    del row["top kryteria pozacenowe"]
+    return row
 
 
 def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None = None):
@@ -182,18 +184,19 @@ def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None
         raise Refused("cpv: co najmniej 4 pierwsze cyfry kodu CPV, np. 7226.")
     _short(buyer_id=buyer_id, order_type=order_type)
     comp = report.comparables(c.conn, cpv, buyer_id, c.now, order_type=order_type, awarded=False)
-    if comp is None:
-        return Reply(f"Za mało danych: mniej niż {report.MIN_N} wyników (części z ogłoszeniem o wyniku) "
-                     f"dla CPV {cpv[:4]}.")
-    wins = Counter((r["winner_id"], r["winner_name"]) for r in comp["lots"]
-                   if r["outcome"] == "award" and (r["winner_id"] or r["winner_name"]))
-    src = comp["src"]
     buyer = None
     if buyer_id:
         rows = report.buyer_lots(c.conn, buyer_id, c.now)
         span = f", {rows[0]['published_at']:%Y-%m-%d}..{rows[-1]['published_at']:%Y-%m-%d}" if rows else ""
         buyer = {"zakres": f"wyniki BZP zamawiającego {buyer_id}, wszystkie CPV, n={len(rows)}{span}",
                  "tabela": _table(rows)}
+    if comp is None:
+        return Reply(f"Za mało danych: mniej niż {report.MIN_N} wyników (części z ogłoszeniem o wyniku) dla CPV "
+                     f"{cpv[:4]}." + (" Poniżej tylko historia zamawiającego." if buyer else ""),
+                     untrusted=buyer and {"zamawiajacy": buyer})
+    wins = Counter((r["winner_id"], r["winner_name"]) for r in comp["lots"]
+                   if r["outcome"] == "award" and (r["winner_id"] or r["winner_name"]))
+    src = comp["src"]
     return Reply("Statystyki niszy z ogłoszeń o wyniku w BZP: wszystkie wyniki, także unieważnienia według powodu; z "
                  "buyer_id także historia zamawiającego obok niszy. Tylko dane publiczne, to tło, nie werdykt.",
                  untrusted={
