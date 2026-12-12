@@ -289,5 +289,4 @@ timery: `sudo systemctl stop przetargi-daily.timer przetargi-backup.timer` (i `s
 na host tylko na czas odtwarzania.
 
 Nagrobki są tylko dla kont: teczka i śledzone przetargi z pismami, które użytkownik usunął po wykonaniu kopii
-(`delete_dossier`, `forget_bid`), wracają po odtworzeniu. `/privacy` to mówi; po odtworzeniu napisz do wszystkich
-użytkowników, że wróciły i mogą je usunąć ponownie.
+(`delete_dossier`, `forget_bid`), wracają po odtworzeniu. `/privacy` to mówi.

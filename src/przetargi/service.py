@@ -513,8 +513,7 @@ def my_bids(c):
     row, shown = c.store.dossier(), []
     for tender_id, mine in lines.items():
         if (p := _plan(c, tender_id, mine, row and row[1], documents=False)) is None:
-            shown.append({"tender_id": tender_id, "najblizszy_termin": None, "uwaga": "tego przetargu nie ma w indeksie "
-                          "BZP; forget_bid z tym tender_id jako bzp_number usuwa jego wpisy"})
+            shown.append({"tender_id": tender_id, "najblizszy_termin": None, "w_indeksie_bzp": False})
             continue
         status = p["oferta"]["stan_wg_ciebie"]
         shown.append({"bzp_number": p["przetarg"]["bzp_number"], "tytul": p["przetarg"]["tytul"],
@@ -523,7 +522,8 @@ def my_bids(c):
     shown.sort(key=lambda x: (x["najblizszy_termin"] is None, x["najblizszy_termin"] and
                               dt.datetime.fromisoformat(x["najblizszy_termin"].value)))
     shown, text = cards.plain(shown), (f"Śledzone przetargi: {len(shown)}. Stan według Ciebie i wynik z BZP to dwie "
-                                       "różne rzeczy. Szczegóły i pisma: bid_plan(bzp_number).")
+                                       "różne rzeczy. Szczegóły i pisma: bid_plan(bzp_number). Wpis z `w_indeksie_bzp: false` to "
+                                       "przetarg, którego nie ma już w indeksie: forget_bid(tender_id) usuwa jego wpisy.")
     total = len(shown)
     while len(render(Reply(text, untrusted=shown))) > MAX_REPLY and shown:
         shown.pop()

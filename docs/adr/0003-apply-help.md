@@ -79,7 +79,7 @@ per-user lock (soft caps suffice, like `MAX_RATED`); server-side drafting (extra
 - Quoted law goes stale on a new consolidated text or an amendment of art. 63, 97, 266, 284.
 - Third parties in the dossier: no name field, but free text may hold names; controller/processor role undecided.
 - A restore brings back a dossier or bids deleted after the backup (tombstones are per account only); /privacy and
-  the runbook say so, and the operator writes to every user after a restore.
+  the runbook say so. Telling the users after a restore is an owner decision (proposal, unapproved).
 - A forwarded letter may talk the agent into `forget_bid` or `delete_dossier`; the damage is the caller's own rows.
 - Caps are soft (like `MAX_RATED`).
 - Ingest is daily; changes published only on a platform are not seen (stage 5).
