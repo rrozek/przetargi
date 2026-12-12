@@ -40,15 +40,16 @@ def _text(most, what):
     return {"type": "string", "maxLength": most, "description": what}
 
 
-_MONTH = {"type": "string", "pattern": r"^\d{4}-(0[1-9]|1[0-2])$", "description": "RRRR-MM"}
+_MONTH = {"type": "string", "pattern": r"^[0-9]{4}-(0[1-9]|1[0-2])\Z", "description": "RRRR-MM"}
 SIGNATURES = ("kwalifikowany", "zaufany", "osobisty")  # art. 63 ust. 2 Pzp with art. 78¹ § 1 KC
 DOSSIER = {  # the company dossier (ADR 0003), shown to the agent as its template; checksums: nip_ok, regon_ok
     "type": "object", "additionalProperties": False, "required": ["firma"],
     "properties": {
-        "firma": {"type": "object", "additionalProperties": False, "required": ["nazwa", "nip"], "properties": {
+        "firma": {"type": "object", "additionalProperties": False, "required": ["nazwa", "nip"],
+                  "description": "dane rejestrowe firmy", "properties": {
             "nazwa": _text(300, "pełna nazwa firmy, jak w KRS albo CEIDG"),
-            "nip": {"type": "string", "pattern": r"^\d{10}$", "description": "10 cyfr, bez kresek"},
-            "regon": {"type": "string", "pattern": r"^\d{9}(\d{5})?$", "description": "9 albo 14 cyfr"},
+            "nip": {"type": "string", "pattern": r"^[0-9]{10}\Z", "description": "10 cyfr, bez kresek"},
+            "regon": {"type": "string", "pattern": r"^[0-9]{9}([0-9]{5})?\Z", "description": "9 albo 14 cyfr"},
             "adres": _text(500, "adres siedziby")}},
         "referencje": {"type": "array", "maxItems": 30, "description": "wykonane zamówienia, wpisywane dosłownie",
                        "items": {"type": "object", "additionalProperties": False,
@@ -66,18 +67,23 @@ DOSSIER = {  # the company dossier (ADR 0003), shown to the agent as its templat
                                                  "certyfikat, wykształcenie"), "description": "kwalifikacje tej osoby"},
                                 "lata": {"type": "integer", "minimum": 0, "maximum": 70,
                                          "description": "lata doświadczenia"}}}},
-        "finanse": {"type": "object", "additionalProperties": False, "properties": {
+        "finanse": {"type": "object", "additionalProperties": False, "description": "obroty i polisa OC",
+                    "properties": {
             "obroty": {"type": "array", "maxItems": 5, "description": "roczne obroty",
                        "items": {"type": "object", "additionalProperties": False, "required": ["rok", "pln"],
-                                 "properties": {"rok": {"type": "integer", "minimum": 1990, "maximum": 2100},
-                                                "pln": {"type": "number", "minimum": 0}}}},
+                                 "properties": {"rok": {"type": "integer", "minimum": 1990, "maximum": 2100,
+                                                        "description": "rok obrotowy"},
+                                                "pln": {"type": "number", "minimum": 0,
+                                                        "description": "obrót w tym roku, zł"}}}},
             "oc": {"type": ["object", "null"], "additionalProperties": False, "required": ["suma_pln", "wazne_do"],
                    "description": "polisa OC albo null", "properties": {
-                       "suma_pln": {"type": "number", "minimum": 0},
-                       "wazne_do": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$", "description": "RRRR-MM-DD"}}}}},
+                       "suma_pln": {"type": "number", "minimum": 0, "description": "suma gwarancyjna, zł"},
+                       "wazne_do": {"type": "string", "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z",
+                                    "description": "RRRR-MM-DD"}}}}},
         "podpis": {"type": "array", "uniqueItems": True, "items": {"enum": list(SIGNATURES)},
                    "description": "podpisy, którymi firma podpisze ofertę"},
         "wadium": {"type": "object", "additionalProperties": False, "required": ["pieniadz", "gwarancja"],
+                   "description": "jak firma może wnieść wadium",
                    "properties": {"pieniadz": {"type": "boolean", "description": "może wnieść wadium w pieniądzu"},
                                   "gwarancja": {"type": "boolean", "description": "może uzyskać gwarancję wadialną"},
                                   "uwagi": _text(1000, "np. limit gwarancji")}}}}
@@ -89,13 +95,13 @@ def _check_digit(digits, weights):
 
 def nip_ok(nip):
     """A 10-digit NIP with a valid check digit (a remainder of 10 is never valid)."""
-    return bool(re.fullmatch(r"\d{10}", nip)) and _check_digit(nip, (6, 5, 7, 2, 3, 4, 5, 6, 7)) == int(nip[9])
+    return bool(re.fullmatch(r"[0-9]{10}", nip)) and _check_digit(nip, (6, 5, 7, 2, 3, 4, 5, 6, 7)) == int(nip[9])
 
 
 def regon_ok(regon):
     """A 9- or 14-digit REGON with a valid check digit (a remainder of 10 counts as 0)."""
     weights = {9: (8, 9, 2, 3, 4, 5, 6, 7), 14: (2, 4, 8, 5, 0, 9, 7, 3, 6, 1, 2, 4, 8)}.get(len(regon))
-    return bool(weights and re.fullmatch(r"\d+", regon)) and _check_digit(regon, weights) % 10 == int(regon[-1])
+    return bool(weights and re.fullmatch(r"[0-9]+", regon)) and _check_digit(regon, weights) % 10 == int(regon[-1])
 
 
 def validate(p, name="profile"):

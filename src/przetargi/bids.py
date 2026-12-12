@@ -2,6 +2,7 @@
 caller reads the index and `store.UserStore`; nothing here is stored."""
 
 import datetime as dt
+import re
 
 from przetargi import bzp, cards, profile
 
@@ -9,7 +10,7 @@ STATUSES = ("rozwazana", "w_przygotowaniu", "zlozona", "wygrana", "przegrana", "
 LETTER_KINDS = ("wezwanie_do_uzupelnienia", "wezwanie_do_wyjasnien", "wyjasnienia_tresci_swz", "zmiana_swz", "wynik",
                 "inne")
 MAX_NOTE, MAX_LETTER = 1000, 5000
-DATE = r"^\d{4}-\d{2}-\d{2}$"
+DATE = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z"
 LINE = {"oneOf": [  # one line of app.bid: a status the person states, or a letter they forward
     {"type": "object", "additionalProperties": False, "required": ["rodzaj", "status"], "properties": {
         "rodzaj": {"const": "status"}, "status": {"enum": list(STATUSES)},
@@ -17,11 +18,11 @@ LINE = {"oneOf": [  # one line of app.bid: a status the person states, or a lett
     {"type": "object", "additionalProperties": False, "required": ["rodzaj", "typ", "otrzymane", "tekst"], "properties": {
         "rodzaj": {"const": "pismo"}, "typ": {"enum": list(LETTER_KINDS)},
         "otrzymane": {"type": "string", "pattern": DATE},
-        "termin": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?[+-]\d{2}:\d{2}$"},
+        "termin": {"type": "string", "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?[+-][0-9]{2}:[0-9]{2}\Z"},
         "tekst": {"type": "string", "maxLength": MAX_LETTER}}}]}
 
 PZP_SRC = "Dz.U. 2026 poz. 793, tekst jednolity, stan na 2026-05-25"
-PZP = {  # quoted verbatim; revisit on a new tekst jednolity or an amendment of these articles (ADR 0003, open risks)
+_PZP = {  # quoted verbatim; revisit on a new tekst jednolity or an amendment of these articles (ADR 0003, open risks)
     "art_284_2": ("art. 284 ust. 2 Pzp", "Zamawiający jest obowiązany udzielić wyjaśnień niezwłocznie, jednak nie później "
                   "niż na 2 dni przed upływem terminu składania odpowiednio ofert albo ofert podlegających negocjacjom, pod "
                   "warunkiem że wniosek o wyjaśnienie treści odpowiednio SWZ albo opisu potrzeb i wymagań wpłynął do "
@@ -53,7 +54,8 @@ PZP = {  # quoted verbatim; revisit on a new tekst jednolity or an amendment of 
                 "125 ust. 2 i 6, art. 126, art. 127 ust. 1, art. 129, art. 130, art. 132–188, art. 220, art. 227 ust. 1, "
                 "art. 257, art. 264 i art. 265, chyba że przepisy niniejszego działu stanowią inaczej."),
 }
-PZP = {k: {"przepis": p, "tekst": t, "zrodlo": PZP_SRC} for k, (p, t) in PZP.items()} | {
+PZP = {k: {"przepis": p, "tekst": t, "zrodlo": PZP_SRC + (", w brzmieniu od 2026-07-12" if k == "art_266" else "")}
+       for k, (p, t) in _PZP.items()} | {
     "kc_78_1_1": {"przepis": "art. 78¹ § 1 KC", "tekst": "Do zachowania elektronicznej formy czynności prawnej "
                   "wystarcza złożenie oświadczenia woli w postaci elektronicznej i opatrzenie go kwalifikowanym podpisem "
                   "elektronicznym.", "zrodlo": "Dz.U. 2026 poz. 795, tekst jednolity, stan na 2026-05-19"}}
@@ -88,7 +90,10 @@ def _outcome(results, dossier):
     parts = []
     for r in results:
         mine = bzp.names_company(r["winner_id"], nip, regon) if dossier else None
-        why = "brak teczki" if not dossier else "identyfikator nie jest NIP ani REGON" if mine is None else \
+        no_regon = mine is None and not regon and any(len(re.sub(r"\D", "", x)) in (9, 14)
+                                                      for x in bzp.ID_RUN.findall(r["winner_id"] or ""))
+        why = "brak teczki" if not dossier else "brak REGON w teczce" if no_regon else \
+            "identyfikator nie jest NIP ani REGON" if mine is None else \
             "NIP z teczki" if bzp.names_company(r["winner_id"], nip, None) == mine else "REGON z teczki"
         parts.append({"czesc": r["part_no"], "rozstrzygniecie": r["outcome"], "wykonawca": r["winner_name"],
                       "to_ty": mine, "dlaczego": why})
@@ -100,11 +105,15 @@ def _todo(wadium_required, dossier):
     if dossier is None:
         return ["brak teczki: uzupełnij ją (get_dossier), żeby plan sprawdził wadium, podpis i wynik z BZP"]
     todo = []
-    w = dossier.get("wadium", {})
-    if wadium_required and not (w.get("pieniadz") or w.get("gwarancja")):
+    w = dossier.get("wadium")
+    if wadium_required and w is None:
+        todo.append("wadium wymagane, a teczka nie mówi, jak je wniesiesz")
+    elif wadium_required and not (w["pieniadz"] or w["gwarancja"]):
         todo.append("wadium wymagane, a teczka nie przewiduje ani pieniądza, ani gwarancji")
     if not set(dossier.get("podpis", [])) & set(profile.SIGNATURES):
         todo.append("w teczce brak podpisu przyjmowanego przez art. 63 ust. 2")
+    if not dossier["firma"].get("regon"):
+        todo.append("brak REGON w teczce: wynik z BZP podany REGON-em nie wskaże Twojej wygranej")
     return todo
 
 
@@ -122,7 +131,7 @@ def plan(n, deadline, updates, docs, dossier, lines, results):
         if n["deadline_utc"] and n["deadline_utc"] != due:
             terminy["pytania_od_pierwotnego_terminu"] = _date(
                 question_day(n["deadline_utc"]).isoformat(),
-                f"art. 284 ust. 5 Pzp; pierwotny termin z {n['bzp_number']}", True)
+                f"art. 284 ust. 5 Pzp; wcześniejsza z dwóch dat, bezpieczna; pierwotny termin z {n['bzp_number']}", True)
     history = [line | {"zapisano": _local(at)} for _, line, at in reversed(lines)]
     terminy["pisma"] = [_date(x["termin"], f"pismo z {x['otrzymane']} ({x['typ']}), termin podany przez osobę", False)
                         for x in history if x.get("termin")]

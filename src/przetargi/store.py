@@ -79,11 +79,13 @@ class UserStore:
         with self.conn.transaction():
             version = self._write(sql.SQL("INSERT INTO app.{}(user_id, doc, at) VALUES (%s, %s, %s) RETURNING version")
                                   .format(t), (Jsonb(doc),)).fetchone()[0]
-            self.conn.execute(sql.SQL("DELETE FROM app.{} WHERE user_id = %s AND version <= %s").format(t),
-                              (self.user_id, version - keep))
+            self.conn.execute(sql.SQL("DELETE FROM app.{0} WHERE user_id = %s AND version NOT IN (SELECT version FROM "
+                                      "app.{0} WHERE user_id = %s ORDER BY version DESC LIMIT %s)").format(t),
+                              (self.user_id, self.user_id, keep))
         return version
 
     def save_profile(self, doc):
+        """A new version; the newest PROFILE_VERSIONS stay. Returns its number."""
         return self._save_version("profile", doc, PROFILE_VERSIONS)
 
     def dossier(self):

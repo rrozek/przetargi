@@ -66,8 +66,9 @@ T9–T12 extend the isolation, account deletion, role grant and fence/bounds tes
 
 A separate `buyer_outlook` tool (duplicates `niche_stats`); dossier inside the profile (silent loss on a profile
 write, invalidates assessments); a second fence tag; storing the procedure type now (full index rebuild for ~0.2% of
-notices); deadline − 96 h (later, unsafe reading); NIP equality only (misses ~24% of winner ids); advisory locks for
-caps (deadlock with `_alive`); server-side drafting (extraction budget); a mailbox (owner, 2026-12-12).
+notices); deadline − 96 h (later, unsafe reading); NIP equality only (misses ~24% of winner ids); hard caps under a
+per-user lock (soft caps suffice, like `MAX_RATED`); server-side drafting (extraction budget); a mailbox (owner,
+2026-12-12).
 
 ## Open risks
 

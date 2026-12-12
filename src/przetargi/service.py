@@ -374,6 +374,8 @@ def update_dossier(c, dossier: dict):
         firma = dossier["firma"]
         errors = [f"firma.{k}: zła suma kontrolna" for k, ok in (("nip", prof.nip_ok), ("regon", prof.regon_ok))
                   if k in firma and not ok(firma[k])]
+        if _day((dossier.get("finanse", {}).get("oc") or {}).get("wazne_do", "2000-01-01")) is None:
+            errors.append("finanse.oc.wazne_do: nie ma takiego dnia")
     if errors:
         raise Refused("Teczka odrzucona, obowiązuje poprzednia: " + "; ".join(errors[:10]))
     return Reply(f"Zapisano teczkę, wersja {c.store.save_dossier(dossier)}.")
