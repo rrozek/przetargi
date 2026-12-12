@@ -506,7 +506,8 @@ def test_bid_plan_deadline_from_latest_update_with_its_source(client, dsn):
 
 def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
     """T7 (ADR 0003 AC4, inv. 6). Turns red when the stated status and the BZP result merge, a winner named by REGON
-    is not matched, forget_bid leaves rows, or a letter's bare deadline is not the end of that Polish day."""
+    is not matched, forget_bid leaves rows, a letter's bare deadline is not the end of that Polish day, or a tracked
+    tender missing from the index breaks my_bids or cannot be forgotten."""
     b = rec(CORE)["bzpNumber"]
     ((tender,),) = owner_rows(dsn, "SELECT tender_id FROM bzp.notice WHERE bzp_number = %s", b)
     assert not call(client, "update_dossier", dossier=DOSSIER)[1]
@@ -520,9 +521,12 @@ def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
                 "page_path": "p"}
         db._store(c, [(base, [{"bzp_number": "T7", "part_no": 1, "outcome": "award", "offers": 2,
                                "winner_id": "REGON: 241 567 740", "winner_name": "Firma A"}], [])])
+        c.execute("""INSERT INTO app.bid(user_id, tender_id, line, at) VALUES ('user-a', 'ocds-gone', '{"rodzaj": "status",
+                  "status": "zlozona"}', now())""")
         db.refresh(c)
     try:
-        (bid,) = fenced(call(client, "my_bids")[0])
+        bid, gone = fenced(call(client, "my_bids")[0])
+        assert gone["tender_id"] == "ocds-gone" and "(1 wpisów)" in call(client, "forget_bid", bzp_number="ocds-gone")[0]
         assert bid["stan_wg_ciebie"]["status"] == "przegrana" and bid["wynik_bzp"]["czesci"][0]["to_ty"] is True
         plan = fenced(call(client, "bid_plan", bzp_number=b)[0])
         assert plan["terminy"]["pisma"][0]["value"] == f"{summer}T23:59:00+02:00"

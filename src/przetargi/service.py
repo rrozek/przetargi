@@ -409,9 +409,11 @@ def _tender_id(c, bzp_number):
 
 
 def _notice(c, tender_id):
-    """The tender's CN (its own deadline), or its earliest notice when the index holds no CN of it."""
-    return cards._rows(c.conn, "SELECT * FROM notice WHERE tender_id = %s ORDER BY notice_type = 'ContractNotice' DESC, "
-                       "published_at, bzp_number LIMIT 1", (tender_id,))[0]
+    """The tender's CN (its own deadline), or its earliest notice when the index holds no CN of it, or None when the
+    index holds no notice of it."""
+    return next(iter(cards._rows(c.conn, "SELECT * FROM notice WHERE tender_id = %s ORDER BY "
+                                 "notice_type = 'ContractNotice' DESC, published_at, bzp_number LIMIT 1", (tender_id,))),
+                None)
 
 
 def _add_line(c, tender_id, line):
@@ -466,15 +468,15 @@ def add_letter(c, bzp_number: str, kind: str, received_on: str, text: str, deadl
                                                        if deadline is not None else "."))
 
 
-def _plan(c, tender_id, lines):
-    n = _notice(c, tender_id)
+def _plan(c, tender_id, lines, dossier, documents=True):
+    if (n := _notice(c, tender_id)) is None:
+        return None
     now_open = cards.open_cns(c.conn, c.now, tender_id)
     deadline = (now_open[0]["deadline_utc"], now_open[0]["deadline_src"]) if now_open else None
     results = cards._rows(c.conn, "SELECT * FROM result_lot WHERE tender_id = %s ORDER BY published_at, bzp_number, "
                           "part_no", (tender_id,))
-    row = c.store.dossier()
-    return bids.plan(n, deadline, cards.updates(c.conn, tender_id), docs.for_tender(c.conn, tender_id),
-                     row and row[1], lines, results)
+    return bids.plan(n, deadline, cards.updates(c.conn, tender_id),
+                     docs.for_tender(c.conn, tender_id) if documents else {}, dossier, lines, results)
 
 
 def bid_plan(c, bzp_number: str):
@@ -485,7 +487,8 @@ def bid_plan(c, bzp_number: str):
     lines = c.store.bid_lines(tender_id)
     if not lines and not cards.open_cns(c.conn, c.now, tender_id):
         raise Refused("bzp_number: to nie jest otwarte ogłoszenie ani przetarg, który śledzisz.")
-    plan = cards.plain(_plan(c, tender_id, lines))
+    row = c.store.dossier()
+    plan = cards.plain(_plan(c, tender_id, lines, row and row[1]))
     text, own = bids.BRIEF, {"przepisy": bids.PZP}
     trim = [x for x in reversed(plan["oferta"]["historia"]) if x.get("tekst") or x.get("notatka")]
     dropped = 0
@@ -507,9 +510,12 @@ def my_bids(c):
     lines = {}
     for tender_id, line, at in c.store.bid_lines():
         lines.setdefault(tender_id, []).append((tender_id, line, at))
-    shown = []
+    row, shown = c.store.dossier(), []
     for tender_id, mine in lines.items():
-        p = _plan(c, tender_id, mine)
+        if (p := _plan(c, tender_id, mine, row and row[1], documents=False)) is None:
+            shown.append({"tender_id": tender_id, "najblizszy_termin": None, "uwaga": "tego przetargu nie ma w indeksie "
+                          "BZP; forget_bid z tym tender_id jako bzp_number usuwa jego wpisy"})
+            continue
         status = p["oferta"]["stan_wg_ciebie"]
         shown.append({"bzp_number": p["przetarg"]["bzp_number"], "tytul": p["przetarg"]["tytul"],
                       "stan_wg_ciebie": status and {"status": status["status"], "od": status["od"]},
@@ -526,7 +532,9 @@ def my_bids(c):
 
 
 def forget_bid(c, bzp_number: str):
-    """Stops tracking a tender: deletes your status lines and letters of it."""
-    if not (gone := c.store.forget_bid(_tender_id(c, bzp_number))):
+    """Stops tracking a tender: deletes your status lines and letters of it. `bzp_number`: any notice number of it, or
+    the `tender_id` my_bids shows for a tracked tender missing from the index."""
+    _short(bzp_number=bzp_number)
+    if not (gone := c.store.forget_bid(bzp_number) or c.store.forget_bid(_tender_id(c, bzp_number))):
         return Reply("Nie śledzisz tego przetargu; nic nie usunięto.")
     return Reply(f"Usunięto śledzenie {bzp_number.removeprefix('bzp:')} ({gone} wpisów).")
