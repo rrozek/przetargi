@@ -752,6 +752,7 @@ BOUNDS = {  # review 10 H1, L5: (tool, arguments, app table that stays empty) â€
         "suma_pln": 1, "wazne_do": "2026-02-30"}}}}, "dossier"),
     "person's name": ("update_dossier", lambda _: {"dossier": DOSSIER | {"osoby": [{
         "rola": "kierownik", "kwalifikacje": [], "imie_nazwisko": "X"}]}}, "dossier"),
+    "bid status": ("track_bid", lambda c: {"bzp_number": c, "status": "wygrana_chyba"}, "bid"),
     "letter text": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY,
                                              "text": PLANTED + "x" * 5001},
                     "bid", ("track_bid", lambda c: {"bzp_number": c, "status": "rozwazana"})),

@@ -45,9 +45,9 @@ def test_plan_dates_after_an_update_moved_the_deadline():
     estimate."""
     def plan(days):
         return bids.plan(CN, (CN["deadline_utc"] + dt.timedelta(days=days), "U"), [], {}, DOSSIER, [], [])
-    later, earlier = plan(7), plan(-1)
+    later, same, earlier = plan(7), plan(0), plan(-1)
     assert "pytania_od_pierwotnego_terminu" in later["terminy"]
-    assert "pytania_od_pierwotnego_terminu" not in earlier["terminy"]
+    assert "pytania_od_pierwotnego_terminu" not in same["terminy"] | earlier["terminy"]
     assert later["wadium"]["wniesc_przed"].value == "2026-12-27T10:00:00+01:00"
     assert later["terminy"]["pytania_do_zamawiajacego"].estimate is True
 
