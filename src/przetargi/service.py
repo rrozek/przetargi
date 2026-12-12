@@ -153,23 +153,38 @@ def fetch_documents(c, bzp_number: str):
     return Reply(FETCH_REPLY[docs.request(c.conn, b, c.now)])
 
 
+def _table(rows):
+    """One row of the report's table (without its winner columns) over result lots that carry no criteria."""
+    return dict(zip(report.HEAD[:-2], report.cells(report.stats([r | {"criteria": []} for r in rows]))[:-2]))
+
+
 def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None = None):
-    """History of a niche: awarded parts of the last 24 months with the same CPV (4 digits, else 2), optionally the
-    same order type (Services, Delivery, Works); competition, prices against estimates, most frequent winners."""
+    """History of a niche: every result (awarded, cancelled by reason) of the last 24 months with the same CPV
+    (4 digits, else 2), optionally the same order type (Services, Delivery, Works); competition, prices against
+    estimates, most frequent winners. With buyer_id also that buyer's own results, any CPV, next to the niche."""
     if not (cpv.isdigit() and 4 <= len(cpv) <= 8):
         raise Refused("cpv: co najmniej 4 pierwsze cyfry kodu CPV, np. 7226.")
     _short(buyer_id=buyer_id, order_type=order_type)
-    comp = report.comparables(c.conn, cpv, buyer_id, c.now, order_type=order_type)
+    comp = report.comparables(c.conn, cpv, buyer_id, c.now, order_type=order_type, awarded=False)
     if comp is None:
         return Reply(f"Za mało danych: mniej niż {report.MIN_N} rozstrzygniętych części dla CPV {cpv[:4]}.")
-    s = report.stats([r | {"criteria": []} for r in comp["lots"]])  # comparables carry no criteria
-    wins = Counter((r["winner_id"], r["winner_name"]) for r in comp["lots"] if r["winner_id"] or r["winner_name"])
+    wins = Counter((r["winner_id"], r["winner_name"]) for r in comp["lots"]
+                   if r["outcome"] == "award" and (r["winner_id"] or r["winner_name"]))
     src = comp["src"]
-    return Reply("Statystyki niszy z ogłoszeń o wyniku w BZP (tylko dane publiczne).", untrusted={
+    buyer = None
+    if buyer_id:
+        rows = report.buyer_lots(c.conn, buyer_id, c.now)
+        span = f", {rows[0]['published_at']:%Y-%m-%d}..{rows[-1]['published_at']:%Y-%m-%d}" if rows else ""
+        buyer = {"zakres": f"wyniki BZP zamawiającego {buyer_id}, wszystkie CPV, n={len(rows)}{span}",
+                 "tabela": _table(rows)}
+    return Reply("Statystyki niszy z ogłoszeń o wyniku w BZP: wszystkie wyniki, także unieważnienia według powodu; z "
+                 "buyer_id także historia zamawiającego obok niszy. Tylko dane publiczne, to tło, nie werdykt.",
+                 untrusted={
         "porownywalne": src,
-        "tabela": dict(zip(report.HEAD[:-2], report.cells(s)[:-2])),
+        "tabela": _table(comp["lots"]),
         "u_tego_zamawiajacego": cards.plain(cards.Num(comp["n_buyer"], "count", f"części zamawiającego {buyer_id}; {src}",
                                                       False)) if buyer_id else None,
+        "zamawiajacy": buyer,
         "najczestsi_zwyciezcy": [{"nazwa": name, "nip": nip, "wygrane": cards.plain(cards.Num(k, "count", src, False))}
                                  for (nip, name), k in wins.most_common(WINNERS)]})
 

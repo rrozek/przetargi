@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
-from przetargi import auth, bzp, cards, config, db, profile, server, service, store, web
+from przetargi import auth, bzp, cards, config, db, profile, report, server, service, store, web
 from test_auth import CAPTURE
 from test_db import rec
 
@@ -407,6 +407,36 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
         args = {"update_profile": {"profile": EXAMPLE},
                 "record_feedback": {"card_id": f"bzp:{planted}", "verdict": "good"}}.get(name, {})
         assert "<dane_bzp>" not in call(client, name, **args)[0]
+
+
+def test_niche_stats_compares_buyer_with_niche(client, dsn):
+    """T5 (ADR 0003 AC1): the niche counts awarded parts only, so its cancellations read 0%; a buyer's row below MIN_N
+    shows numbers; or the buyer's history is missing next to the niche."""
+    over = "Cena najkorzystniejszej oferty przewyższa kwotę, którą zamawiający zamierza przeznaczyć na sfinansowanie"
+    lots = [("B4", "award", 3, None)] * 4 + [("B5", "award", 2, None)] * 2 + [
+        ("B5", "cancelled", 0, None), ("B5", "cancelled", None, over),
+        ("B5", "cancelled", 2, "Wszystkie złożone oferty podlegały odrzuceniu.")]
+    with db.connect(dsn) as c, c.transaction():
+        for i, (buyer, outcome, offers, reason) in enumerate(lots):
+            base = {"bzp_number": f"T5-{i}", "notice_type": "TenderResultNotice", "tender_id": f"t5-{i}",
+                    "object_id": "r", "published_at": NOW - dt.timedelta(days=10), "main_cpv": "79000000-4",
+                    "order_type": "Services", "buyer_id": buyer, "page_path": "p"}
+            db._store(c, [(base, [{"bzp_number": f"T5-{i}", "part_no": 1, "outcome": outcome, "offers": offers,
+                                   "cancel_reason": reason}], [])])
+        db.refresh(c)
+    try:
+        few, five = (fenced(call(client, "niche_stats", cpv="7900", buyer_id=b)[0]) for b in ("B4", "B5"))
+        col = report.HEAD[4]
+        assert few["tabela"][col] == "33% (3 z 9): 1 / 1 / 1 / 0"
+        assert few["zamawiajacy"]["zakres"].startswith("wyniki BZP zamawiającego B4, wszystkie CPV, n=4, ")
+        assert set(list(few["zamawiajacy"]["tabela"].values())[1:]) == {report.TOO_FEW, ""}
+        assert five["zamawiajacy"]["tabela"][col] == "60% (3 z 5): 1 / 1 / 1 / 0"
+    finally:
+        with db.connect(dsn) as c:
+            with c.transaction():
+                c.execute("DELETE FROM lot WHERE bzp_number LIKE 'T5-%'")
+                c.execute("DELETE FROM notice WHERE bzp_number LIKE 'T5-%'")
+            db.refresh(c)
 
 
 def test_tender_details_serves_document_fields_fenced(client, dsn):

@@ -13,6 +13,8 @@ MIN_NICHE = 3  # a niche is listed from this many result lots
 TOP = 20       # rows per niche table in the report
 BUCKETS = ("100%", "80–99%", "60–79%", "<60%")
 NO_OFFERS = re.compile(r"żadn\w* ofert|brak\w* ofert|nie złożono ofert|nie wpłynęł\w* ofert", re.I)
+OVER_BUDGET = re.compile(r"przewyższa\w*\s+kwot", re.I)
+CANCEL_KINDS = ("brak_ofert", "cena_ponad_budzet", "wszystkie_odrzucone", "inne")
 PROVINCES = {"PL02": "dolnośląskie", "PL04": "kujawsko-pomorskie", "PL06": "lubelskie", "PL08": "lubuskie",
              "PL10": "łódzkie", "PL12": "małopolskie", "PL14": "mazowieckie", "PL16": "opolskie", "PL18": "podkarpackie",
              "PL20": "podlaskie", "PL22": "pomorskie", "PL24": "śląskie", "PL26": "świętokrzyskie",
@@ -53,14 +55,21 @@ def criterion_label(name):
     return t[:60] + "…" * (len(t) > 60)
 
 
-def no_offers(r):
-    """Cancelled because nobody bid: offers = 0, or the reason says so (not "żadnej oferty niepodlegającej odrzuceniu")."""
+def cancel_kind(r):
+    """Why a part was cancelled (one of CANCEL_KINDS), None when it was not. Nobody bid: offers = 0, or with the count
+    unknown the reason says so ("żadnej oferty niepodlegającej odrzuceniu" is all offers rejected)."""
     if r["outcome"] != "cancelled":
-        return False
-    if r["offers"] is not None:
-        return r["offers"] == 0
+        return None
     t = r["cancel_reason"] or ""
-    return bool(NO_OFFERS.search(t)) and "odrzuc" not in t.lower()
+    if r["offers"] == 0:
+        return "brak_ofert"
+    if "odrzuc" in t.lower():
+        return "wszystkie_odrzucone"
+    if OVER_BUDGET.search(t):
+        return "cena_ponad_budzet"
+    if r["offers"] is None and NO_OFFERS.search(t):
+        return "brak_ofert"
+    return "inne"
 
 
 def lots(conn):
@@ -163,7 +172,7 @@ def stats(rows):
     return {"n": len(rows), "n_award": len(award),
             "offers_median": _median(offers), "n_offers": len(offers),
             "one_offer": sum(o == 1 for o in offers), "n_some_offer": sum(o >= 1 for o in offers),
-            "no_offers_cancel": sum(map(no_offers, rows)),
+            "cancel": Counter(k for k in map(cancel_kind, rows) if k),
             "lowest_wins": {b: (sum(v), len(v)) for b, v in lowest.items()},
             "ratio_median": _median(kept), "n_est": len(kept), "n_ratio_out": len(ratio) - len(kept),
             "price_weight_median": _median([r["price_weight"] for r in rows if r["price_weight"] is not None]),
@@ -197,32 +206,42 @@ def niches(rows, key):
 
 
 # one statement per prefix length with the length as a literal: a prepared (generic) plan keeps the partial index on
-# left(main_cpv, k) (schema.sql); CPV4 first, then CPV2
-COMPARABLES = {
-    4: "SELECT * FROM result_lot WHERE outcome = 'award' AND left(main_cpv, 4) = %s AND published_at >= %s "
-       "AND (%s::text IS NULL OR order_type = %s) ORDER BY published_at",
-    2: "SELECT * FROM result_lot WHERE outcome = 'award' AND left(main_cpv, 2) = %s AND published_at >= %s "
-       "AND (%s::text IS NULL OR order_type = %s) ORDER BY published_at"}
+# left(main_cpv, k) (schema.sql) for awarded lots; CPV4 first, then CPV2
+COMPARABLES = {(k, awarded): "SELECT * FROM result_lot WHERE " + ("outcome = 'award' AND " if awarded else "") +
+                             f"left(main_cpv, {k}) = %s AND published_at >= %s AND (%s::text IS NULL OR order_type = %s) "
+                             "ORDER BY published_at" for k in (4, 2) for awarded in (True, False)}
 
 
-def comparables(conn, main_cpv, buyer_id, now=None, order_type=None):
-    """History for one CN: awarded result lots of the last 24 months with the same CPV4, else CPV2, and the same order
-    type when given; n ≥ MIN_N else None. Returns {"src", "n", "n_buyer", "lots"}; n_buyer = lots of the same buyer."""
-    now = now or dt.datetime.now(dt.UTC)
-    since = (now - dt.timedelta(days=730)).strftime("%Y-%m-%d")
-    for k, sql in COMPARABLES.items():
+def _since(now):
+    return ((now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=730)).strftime("%Y-%m-%d")
+
+
+def _rows(cur):
+    cols = [c[0] for c in cur.description]
+    return [dict(zip(cols, x)) for x in cur]
+
+
+def comparables(conn, main_cpv, buyer_id, now=None, order_type=None, awarded=True):
+    """History for one CN: result lots (awarded only, or every outcome) of the last 24 months with the same CPV4, else
+    CPV2, and the same order type when given; n ≥ MIN_N else None. Returns {"src", "n", "n_buyer", "lots"}; n_buyer =
+    lots of the same buyer."""
+    for k in (4, 2):
         prefix = (main_cpv or "")[:k]
         if len(prefix) < k:
             return None
-        cur = conn.execute(sql, (prefix, since, order_type, order_type))
-        cols = [c[0] for c in cur.description]
-        found = [dict(zip(cols, x)) for x in cur]
+        found = _rows(conn.execute(COMPARABLES[k, awarded], (prefix, _since(now), order_type, order_type)))
         if len(found) >= MIN_N:
             kind = f" {order_type}" if order_type else ""
             return {"src": f"comparables CPV {prefix}{kind}, n={len(found)}, "
                            f"{found[0]['published_at']:%Y-%m-%d}..{found[-1]['published_at']:%Y-%m-%d}",
                     "n": len(found), "n_buyer": sum(r["buyer_id"] == buyer_id for r in found), "lots": found}
     return None
+
+
+def buyer_lots(conn, buyer_id, now=None):
+    """Every result lot of one buyer in the last 24 months, any CPV and outcome: its history next to a niche's."""
+    return _rows(conn.execute("SELECT * FROM result_lot WHERE buyer_id = %s AND published_at >= %s ORDER BY published_at",
+                              (buyer_id, _since(now))))
 
 
 # --- formatting (plain Polish, for a programmer who is not a statistician) ---
@@ -243,6 +262,11 @@ def _pct(k, n):
     return f"{round(100 * k / n)}%" if n else "–"
 
 
+def _cancelled(s):
+    c = s["cancel"]
+    return f"{_share(sum(c.values()), s['n'])}: " + " / ".join(str(c[k]) for k in CANCEL_KINDS)
+
+
 def cells(s):
     """Table cells for one stats dict; the whole row is „za mało danych” when n < MIN_N."""
     if s["n"] < MIN_N:
@@ -251,7 +275,7 @@ def cells(s):
     out = f"; {s['n_ratio_out']} poza 0,3–3 pominięte" if s["n_ratio_out"] else ""
     return [str(s["n"]), str(s["n_award"]),
             _num(s["offers_median"]) if s["n_offers"] >= MIN_N else f"{TOO_FEW} (n={s['n_offers']})",
-            _share(s["one_offer"], s["n_some_offer"]), _share(s["no_offers_cancel"], s["n"]),
+            _share(s["one_offer"], s["n_some_offer"]), _cancelled(s),
             lw or TOO_FEW,
             f"{_num(s['ratio_median'], 2)} ({s['n_est']} z {s['n_award']}{out})" if s["n_est"] >= MIN_N
             else f"{TOO_FEW} ({s['n_est']} z {s['n_award']}{out})",
@@ -260,7 +284,8 @@ def cells(s):
             else TOO_FEW]
 
 
-HEAD = ["części", "rozstrzygnięte", "mediana ofert", "dokładnie 1 oferta", "unieważnione: brak ofert",
+HEAD = ["części", "rozstrzygnięte", "mediana ofert", "dokładnie 1 oferta",
+        "unieważnione (brak ofert / cena ponad budżet / wszystkie odrzucone / inne)",
         "najtańsza wygrywa (części z ≥2 ofertami)", "wygrana / szacunek", "mediana wagi ceny", "top kryteria pozacenowe",
         "top zwycięzca (udział w wygranych)"]
 TYPES = {"Services": "usługi", "Delivery": "dostawy", "Works": "roboty budowlane"}  # report order: services first
@@ -422,8 +447,9 @@ def _legend(t, cap):
             "- **rozstrzygnięte** — części, w których wybrano wykonawcę.",
             "- **dokładnie 1 oferta** — procent części z jedną ofertą wśród części, do których wpłynęła co najmniej "
             "jedna oferta.",
-            "- **unieważnione: brak ofert** — procent wszystkich części unieważnionych, bo nikt nie złożył oferty "
-            "(nie liczymy „wszystkie oferty odrzucone”).",
+            "- **unieważnione** — procent unieważnionych części, a po dwukropku ich liczba według powodu: nikt nie "
+            "złożył oferty / cena najkorzystniejszej oferty ponad budżet zamawiającego / wszystkie oferty odrzucone / "
+            "inny powód. Powód czytamy z tekstu ogłoszenia o wyniku, więc nietypowo opisane trafiają do „inne”.",
             "- **najtańsza wygrywa** — tylko części z co najmniej 2 ofertami (przy jednej ofercie najtańsza wygrywa z "
             "definicji). Zapis „cena 60–79% → 58% (7/12)” znaczy: w przetargach, gdzie cena waży 60–79 punktów na 100, "
             "najtańsza oferta wygrała w 7 z 12 części. Niski procent = kryteria pozacenowe naprawdę decydują. Wynik poniżej 100% przy cenie 100% to szum: "
@@ -439,7 +465,7 @@ def _legend(t, cap):
             "zamawiający pochodzą z ogłoszenia o wyniku.",
             f"- **w Twojej skali** — tylko części z szacunkiem ≤ {_pln(cap)} zł netto, a bez szacunku z ceną "
             f"zwycięzcy ≤ {_pln(cap * VAT)} zł; części bez szacunku i bez ceny (np. unieważnione) tu nie wchodzą, "
-            "więc „unieważnione: brak ofert” jest w tym segmencie zaniżone.",
+            "więc „unieważnione” jest w tym segmencie zaniżone.",
             "- Tabele są osobno dla usług i dostaw: dostawy w IT to zwykle odsprzedaż sprzętu i licencji, usługi to "
             "programowanie i wdrożenia.", ""]
 

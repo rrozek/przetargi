@@ -105,14 +105,25 @@ def test_unit_price_ratio_outside_0_3_to_3_excluded_and_counted(conn):
     assert report.cells(s)[6] == "1,10 (5 z 6; 1 poza 0,3–3 pominięte)"
 
 
-def test_no_offer_cancel_not_when_offers_were_rejected(conn):
-    reasons = ["Brak ofert", "Nie złożono żadnej oferty.", "brak ofert, złożona oferta została odrzucona",
-               "nie złożono żadnej oferty niepodlegającej odrzuceniu", "Cena przewyższa kwotę"]
-    for i, why in enumerate(reasons):
-        seed(conn, i, outcome="cancelled", offers=None, reason=why)
-    seed(conn, 9, outcome="cancelled", offers=0, reason="art. 255 pkt 1")
-    seed(conn, 8, outcome="cancelled", offers=2, reason="brak ofert spełniających wymagania")
-    assert report.stats(report.lots(conn))["no_offers_cancel"] == 3
+@pytest.mark.parametrize("reason, offers, kind", [  # verbatim reasons from the index, 2026-12-12
+    ("nie złożono żadnej oferty", None, "brak_ofert"),
+    ("Brak ofert", None, "brak_ofert"),
+    ("Nie wpłynęła żadna oferta", None, "brak_ofert"),
+    ("nie złożono żadnego wniosku o dopuszczenie do udziału w postępowaniu albo żadnej oferty", None, "brak_ofert"),
+    ("Unieważnienie części postępowania zgodnie z art. 255 pkt 1 ustawy PZP.", 0, "brak_ofert"),
+    ("brak złożonych ofert", 2, "inne"),  # the offer count wins over the text
+    ("Cena najkorzystniejszej oferty przewyższa kwotę, którą zamawiający zamierza przeznaczyć na sfinansowanie "
+     "zamówienia.", None, "cena_ponad_budzet"),
+    ("Oferta z najniższą ceną przewyższa kwotę, którą Zamawiający zamierza przeznaczyć na sfinansowanie zamówienia.",
+     2, "cena_ponad_budzet"),
+    ("Wszystkie złożone oferty podlegały odrzuceniu.", None, "wszystkie_odrzucone"),
+    ("nie złożono żadnej oferty niepodlegającej odrzuceniu", None, "wszystkie_odrzucone"),
+    ("Postępowanie obarczone jest niemożliwą do usunięcia wadą uniemożliwiającą zawarcie niepodlegającej unieważnieniu "
+     "umowy w sprawie zamówienia publicznego.", None, "inne"),
+    ("Wykonawca uchylił się od zawarcia umowy w sprawie zamówienia publicznego.", 3, "inne")])
+def test_cancel_kind_on_captured_reasons(reason, offers, kind):
+    assert report.cancel_kind({"outcome": "cancelled", "offers": offers, "cancel_reason": reason}) == kind
+    assert report.cancel_kind({"outcome": "award", "offers": offers, "cancel_reason": reason}) is None
 
 
 def test_criteria_ties_rank_in_order_of_appearance_under_any_hash_seed():
