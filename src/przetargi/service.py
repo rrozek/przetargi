@@ -167,7 +167,8 @@ def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None
     _short(buyer_id=buyer_id, order_type=order_type)
     comp = report.comparables(c.conn, cpv, buyer_id, c.now, order_type=order_type, awarded=False)
     if comp is None:
-        return Reply(f"Za mało danych: mniej niż {report.MIN_N} rozstrzygniętych części dla CPV {cpv[:4]}.")
+        return Reply(f"Za mało danych: mniej niż {report.MIN_N} wyników (części z ogłoszeniem o wyniku) "
+                     f"dla CPV {cpv[:4]}.")
     wins = Counter((r["winner_id"], r["winner_name"]) for r in comp["lots"]
                    if r["outcome"] == "award" and (r["winner_id"] or r["winner_name"]))
     src = comp["src"]
@@ -232,18 +233,18 @@ def recommendations(c):
     old = next((d for r, d, _ in c.store.card_sets(2) if r != run_id), None)
     c.store.save_card_set(run_id, served, reasons)
     waiting = served["judgements"]["awaiting"]
-    bzp = {"karty": [cards.summary(x) for x in served["cards"]], "judgements": served["judgements"],
-           "excluded_counts": served["excluded_counts"], "data_as_of": served["data_as_of"],
-           "zmiany": cards.changes_md(served, old, reasons, p, CHANGES_LINES)}
+    shown = {"karty": [cards.summary(x) for x in served["cards"]], "judgements": served["judgements"],
+             "excluded_counts": served["excluded_counts"], "data_as_of": served["data_as_of"],
+             "zmiany": cards.changes_md(served, old, reasons, p, CHANGES_LINES)}
     text = (f"Karty na {run_id}: {len(served['cards'])}, bez oceny agenta: {waiting}. Karta „do_oceny” czeka na "
             "Twoją ocenę: tender_details(card_id) daje zadanie i schemat, submit_assessment(card_id, answer) ją "
             "zapisuje i daje pełną kartę. Opinia osoby o karcie (dobra/zła, powód, co wykluczyć): record_feedback. "
             "Liczby mają źródło (src); „estimate: true” to szacunek.")
-    while len(render(Reply(text, untrusted=bzp))) > MAX_REPLY and bzp["karty"]:  # the lowest-ranked cards go first
-        bzp["karty"].pop()
-        text = text.split(" Pokazano ")[0] + (f" Pokazano {len(bzp['karty'])} pierwszych kart (limit długości "
+    while len(render(Reply(text, untrusted=shown))) > MAX_REPLY and shown["karty"]:  # the lowest-ranked cards go first
+        shown["karty"].pop()
+        text = text.split(" Pokazano ")[0] + (f" Pokazano {len(shown['karty'])} pierwszych kart (limit długości "
                                               "odpowiedzi); pozostałe: tender_details(card_id) z zestawu.")
-    return Reply(text, untrusted=bzp)
+    return Reply(text, untrusted=shown)
 
 
 def submit_assessment(c, card_id: str, answer: dict):

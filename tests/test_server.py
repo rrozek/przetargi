@@ -410,16 +410,18 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
 
 
 def test_niche_stats_compares_buyer_with_niche(client, dsn):
-    """T5 (ADR 0003 AC1): the niche counts awarded parts only, so its cancellations read 0%; a buyer's row below MIN_N
-    shows numbers; or the buyer's history is missing next to the niche."""
+    """T5 (ADR 0003 AC1). Turns red when the niche counts awarded parts only (its cancellations read 0%), a buyer's row
+    below MIN_N shows numbers, or the buyer's history is missing, limited to the niche's CPV or not to 24 months."""
     over = "Cena najkorzystniejszej oferty przewyższa kwotę, którą zamawiający zamierza przeznaczyć na sfinansowanie"
     lots = [("B4", "award", 3, None)] * 4 + [("B5", "award", 2, None)] * 2 + [
         ("B5", "cancelled", 0, None), ("B5", "cancelled", None, over),
-        ("B5", "cancelled", 2, "Wszystkie złożone oferty podlegały odrzuceniu.")]
+        ("B5", "cancelled", 2, "Wszystkie złożone oferty podlegały odrzuceniu."),
+        ("B5", "award", 2, None, "45000000-7", 10), ("B5", "award", 2, None, "79000000-4", 800)]
     with db.connect(dsn) as c, c.transaction():
-        for i, (buyer, outcome, offers, reason) in enumerate(lots):
+        for i, (buyer, outcome, offers, reason, *other) in enumerate(lots):
+            cpv, days = other or ("79000000-4", 10)
             base = {"bzp_number": f"T5-{i}", "notice_type": "TenderResultNotice", "tender_id": f"t5-{i}",
-                    "object_id": "r", "published_at": NOW - dt.timedelta(days=10), "main_cpv": "79000000-4",
+                    "object_id": "r", "published_at": NOW - dt.timedelta(days=days), "main_cpv": cpv,
                     "order_type": "Services", "buyer_id": buyer, "page_path": "p"}
             db._store(c, [(base, [{"bzp_number": f"T5-{i}", "part_no": 1, "outcome": outcome, "offers": offers,
                                    "cancel_reason": reason}], [])])
@@ -430,7 +432,8 @@ def test_niche_stats_compares_buyer_with_niche(client, dsn):
         assert few["tabela"][col] == "33% (3 z 9): 1 / 1 / 1 / 0"
         assert few["zamawiajacy"]["zakres"].startswith("wyniki BZP zamawiającego B4, wszystkie CPV, n=4, ")
         assert set(list(few["zamawiajacy"]["tabela"].values())[1:]) == {report.TOO_FEW, ""}
-        assert five["zamawiajacy"]["tabela"][col] == "60% (3 z 5): 1 / 1 / 1 / 0"
+        assert five["zamawiajacy"]["zakres"].startswith("wyniki BZP zamawiającego B5, wszystkie CPV, n=6, ")
+        assert five["zamawiajacy"]["tabela"][col] == "50% (3 z 6): 1 / 1 / 1 / 0"
     finally:
         with db.connect(dsn) as c:
             with c.transaction():

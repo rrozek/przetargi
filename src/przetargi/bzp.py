@@ -287,7 +287,7 @@ def _winner_id(s):
     return d if len(d) == 10 else (s or None)
 
 
-ID_RUN = re.compile(r"\d(?:[ \u00a0-]?\d)*")  # digits with space or hyphen separators; a dot ends a run (CHE-106.032.128)
+ID_RUN = re.compile(r"\d(?:[ \u00a0-]?\d)*")
 
 
 def names_company(winner_id, nip, regon):

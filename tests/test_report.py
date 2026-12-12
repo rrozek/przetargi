@@ -111,12 +111,17 @@ def test_unit_price_ratio_outside_0_3_to_3_excluded_and_counted(conn):
     ("Nie wpłynęła żadna oferta", None, "brak_ofert"),
     ("nie złożono żadnego wniosku o dopuszczenie do udziału w postępowaniu albo żadnej oferty", None, "brak_ofert"),
     ("Unieważnienie części postępowania zgodnie z art. 255 pkt 1 ustawy PZP.", 0, "brak_ofert"),
-    ("brak złożonych ofert", 2, "inne"),  # the offer count wins over the text
+    ("Brak złożonych ofert.", None, "brak_ofert"),
+    ("Nie złożono żadnej oferty.", 2, "inne"),
     ("Cena najkorzystniejszej oferty przewyższa kwotę, którą zamawiający zamierza przeznaczyć na sfinansowanie "
      "zamówienia.", None, "cena_ponad_budzet"),
     ("Oferta z najniższą ceną przewyższa kwotę, którą Zamawiający zamierza przeznaczyć na sfinansowanie zamówienia.",
      2, "cena_ponad_budzet"),
+    ("Cena najkorzystniejszej oferty niepodlegającej odrzuceniu znacznie przewyższa kwotę jaką Zamawiający planował "
+     "przeznaczyć na sfinansowanie zamówienia.", 3, "cena_ponad_budzet"),
+    ("Cena najkorzystniejszej oferty przekracza kwotę przeznaczoną na sfinansowanie zamówienia.", 1, "cena_ponad_budzet"),
     ("Wszystkie złożone oferty podlegały odrzuceniu.", None, "wszystkie_odrzucone"),
+    ("brak ważnych ofert", None, "inne"),
     ("nie złożono żadnej oferty niepodlegającej odrzuceniu", None, "wszystkie_odrzucone"),
     ("Postępowanie obarczone jest niemożliwą do usunięcia wadą uniemożliwiającą zawarcie niepodlegającej unieważnieniu "
      "umowy w sprawie zamówienia publicznego.", None, "inne"),

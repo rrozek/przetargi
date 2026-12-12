@@ -12,8 +12,8 @@ MIN_N = 5      # below this a statistic is „za mało danych” (architecture.m
 MIN_NICHE = 3  # a niche is listed from this many result lots
 TOP = 20       # rows per niche table in the report
 BUCKETS = ("100%", "80–99%", "60–79%", "<60%")
-NO_OFFERS = re.compile(r"żadn\w* ofert|brak\w* ofert|nie złożono ofert|nie wpłynęł\w* ofert", re.I)
-OVER_BUDGET = re.compile(r"przewyższa\w*\s+kwot", re.I)
+NO_OFFERS = re.compile(r"żadn\w* ofert|brak\w*(?:\s+(?!ważn)\w+)?\s+ofert|nie złożono ofert|nie wpłynęł\w* ofert", re.I)
+OVER_BUDGET = re.compile(r"(?:przewyższa|przekracza)\w*\s+kwot", re.I)
 CANCEL_KINDS = ("brak_ofert", "cena_ponad_budzet", "wszystkie_odrzucone", "inne")
 PROVINCES = {"PL02": "dolnośląskie", "PL04": "kujawsko-pomorskie", "PL06": "lubelskie", "PL08": "lubuskie",
              "PL10": "łódzkie", "PL12": "małopolskie", "PL14": "mazowieckie", "PL16": "opolskie", "PL18": "podkarpackie",
@@ -57,16 +57,17 @@ def criterion_label(name):
 
 def cancel_kind(r):
     """Why a part was cancelled (one of CANCEL_KINDS), None when it was not. Nobody bid: offers = 0, or with the count
-    unknown the reason says so ("żadnej oferty niepodlegającej odrzuceniu" is all offers rejected)."""
+    unknown the reason says so ("żadnej oferty niepodlegającej odrzuceniu" is all offers rejected). The price over
+    budget is checked before a rejection: its reason often names the best offer "niepodlegającej odrzuceniu"."""
     if r["outcome"] != "cancelled":
         return None
     t = r["cancel_reason"] or ""
     if r["offers"] == 0:
         return "brak_ofert"
-    if "odrzuc" in t.lower():
-        return "wszystkie_odrzucone"
     if OVER_BUDGET.search(t):
         return "cena_ponad_budzet"
+    if "odrzuc" in t.lower():
+        return "wszystkie_odrzucone"
     if r["offers"] is None and NO_OFFERS.search(t):
         return "brak_ofert"
     return "inne"
@@ -232,7 +233,8 @@ def comparables(conn, main_cpv, buyer_id, now=None, order_type=None, awarded=Tru
         found = _rows(conn.execute(COMPARABLES[k, awarded], (prefix, _since(now), order_type, order_type)))
         if len(found) >= MIN_N:
             kind = f" {order_type}" if order_type else ""
-            return {"src": f"comparables CPV {prefix}{kind}, n={len(found)}, "
+            scope = "" if awarded else "wszystkie wyniki, "
+            return {"src": f"comparables CPV {prefix}{kind}, {scope}n={len(found)}, "
                            f"{found[0]['published_at']:%Y-%m-%d}..{found[-1]['published_at']:%Y-%m-%d}",
                     "n": len(found), "n_buyer": sum(r["buyer_id"] == buyer_id for r in found), "lots": found}
     return None
