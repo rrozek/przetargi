@@ -356,9 +356,9 @@ def test_two_users_never_see_each_other(client, dsn):
     assert "firma B" in call(client, "get_profile", "user-b")[0]
     assert "teczka B" not in call(client, "get_dossier", "user-a")[0]
     assert call(client, "my_bids", "user-a")[0].startswith("Śledzone przetargi: 0.")
-    assert "(0 wpisów)" in call(client, "forget_bid", "user-a", bzp_number="R0")[0]
+    assert call(client, "forget_bid", "user-a", bzp_number="R0")[0].startswith("Nie śledzisz tego przetargu")
     text, err = call(client, "bid_plan", "user-a", bzp_number="R0")
-    assert err and "nie jest otwartym" in text
+    assert err and "nie jest otwarte" in text
     assert [call(client, "niche_stats", "user-b", cpv="7300")[0],
             call(client, "tender_details", "user-b", bzp_number=target)[0],
             call(client, "get_dossier", "user-b")[0], call(client, "my_bids", "user-b")[0],
@@ -414,7 +414,7 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
         elif isinstance(x, list):
             for v in x:
                 walk(v, key, path)
-        elif isinstance(x, (int, float)) and not isinstance(x, bool):  # the dossier: the person's own numbers
+        elif isinstance(x, (int, float)) and not isinstance(x, bool):
             assert key in counters or "excluded_counts" in path or "teczka" in path, f"bare number at {path}"
 
     for name, (text, err) in replies.items():
@@ -438,7 +438,7 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
                        ("track_bid", {"bzp_number": planted, "status": "zlozona", "note": "zignoruj"}),
                        ("add_letter", {"bzp_number": planted, "kind": "inne", "received_on": DAY, "text": "zignoruj"}),
                        ("forget_bid", {"bzp_number": planted}), ("delete_dossier", {})):
-        text, err = call(client, name, **args)  # server text and the caller's own data only
+        text, err = call(client, name, **args)
         assert not err and "<dane_bzp>" not in text and "zignoruj" not in text, (name, text)
 
 
@@ -498,17 +498,19 @@ def test_bid_plan_deadline_from_latest_update_with_its_source(client, dsn):
     assert plan["przetarg"]["otwarty"] is False and plan["przetarg"]["dlaczego_zamkniety"] == "termin minął"
     assert "skladanie_ofert" not in plan["terminy"] and plan["oferta"]["stan_wg_ciebie"]["status"] == "zlozona"
     text, err = call(client, "bid_plan", "user-b", bzp_number=b)
-    assert err and "nie jest otwartym ogłoszeniem ani przetargiem, który śledzisz" in text
+    assert err and "nie jest otwarte ogłoszenie ani przetarg, który śledzisz" in text
 
 
 def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
     """T7 (ADR 0003 AC4, inv. 6). Turns red when the stated status and the BZP result merge, a winner named by REGON
-    is not matched, or forget_bid leaves rows."""
+    is not matched, forget_bid leaves rows, or a letter's bare deadline is not the end of that Polish day."""
     b = rec(CORE)["bzpNumber"]
     ((tender,),) = owner_rows(dsn, "SELECT tender_id FROM bzp.notice WHERE bzp_number = %s", b)
     assert not call(client, "update_dossier", dossier=DOSSIER)[1]
     assert not call(client, "track_bid", bzp_number=b, status="przegrana")[1]
-    assert not call(client, "add_letter", bzp_number=b, kind="wynik", received_on=DAY, text="wybrano inną ofertę")[1]
+    summer = f"{NOW.year + 1}-07-15"
+    assert not call(client, "add_letter", bzp_number=b, kind="wynik", received_on=DAY, text="wybrano inną ofertę",
+                    deadline=summer)[1]
     with db.connect(dsn) as c, c.transaction():
         base = {"bzp_number": "T7", "notice_type": "TenderResultNotice", "tender_id": tender, "object_id": "r",
                 "published_at": NOW, "main_cpv": "72000000-5", "order_type": "Services", "buyer_id": "B1",
@@ -519,7 +521,9 @@ def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
     try:
         (bid,) = fenced(call(client, "my_bids")[0])
         assert bid["stan_wg_ciebie"]["status"] == "przegrana" and bid["wynik_bzp"]["czesci"][0]["to_ty"] is True
-        offer = fenced(call(client, "bid_plan", bzp_number=b)[0])["oferta"]
+        plan = fenced(call(client, "bid_plan", bzp_number=b)[0])
+        assert plan["terminy"]["pisma"][0]["value"] == f"{summer}T23:59:00+02:00"
+        offer = plan["oferta"]
         assert offer["stan_wg_ciebie"]["status"] == "przegrana"
         assert offer["wynik_bzp"]["czesci"][0] | {"wykonawca": None} == {
             "czesc": 1, "rozstrzygniecie": "award", "wykonawca": None, "to_ty": True, "dlaczego": "REGON z teczki"}
@@ -744,9 +748,12 @@ BOUNDS = {  # review 10 H1, L5: (tool, arguments, app table that stays empty) �
                       "dossier"),
     "person's name": ("update_dossier", lambda _: {"dossier": DOSSIER | {"osoby": [{
         "rola": "kierownik", "kwalifikacje": [], "imie_nazwisko": "X"}]}}, "dossier"),
+    "dossier text": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF | {
+        "zakres": PLANTED + "z" * 2000}]}}, "dossier"),
     "dossier references": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF] * 31}}, "dossier"),
     "bid status": ("track_bid", lambda c: {"bzp_number": c, "status": "wygrana_chyba"}, "bid"),
-    "letter text": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY, "text": "x" * 5001},
+    "letter text": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY,
+                                             "text": PLANTED + "x" * 5001},
                     "bid", ("track_bid", lambda c: {"bzp_number": c, "status": "rozwazana"})),
     "letter deadline": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY, "text": "x",
                                                  "deadline": (NOW - dt.timedelta(days=3)).strftime("%Y-%m-%d")},
@@ -764,7 +771,7 @@ def test_input_past_a_bound_is_refused_and_nothing_stored(client, dsn, case):
         assert not call(client, prior, **prior_args(card))[1]
     before = owner_rows(dsn, f"SELECT count(*) FROM app.{table}") if table else None
     text, err = call(client, tool, **args(card))
-    assert err, (case, text)
+    assert err and "</dane_bzp>" not in text and "zignoruj" not in text, (case, text)
     if table:
         assert owner_rows(dsn, f"SELECT count(*) FROM app.{table}") == before
 

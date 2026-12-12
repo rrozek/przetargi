@@ -17,7 +17,7 @@ from przetargi import bids, bzp, cards, config, db, docs, profile as prof, repor
 ONBOARDING = Path(__file__).with_name("web") / "onboarding.md"
 TECZKA = Path(__file__).with_name("web") / "teczka.md"
 MAX_PROFILE_BYTES = 64_000  # a stored profile document (profile.validate bounds what screening reads)
-MAX_DOSSIER_BYTES = 64_000
+MAX_DOSSIER_BYTES = 30_000  # well under MAX_REPLY: get_dossier and bid_plan serve it whole
 MAX_TEXT = 1000  # a search query or a feedback reason
 MAX_ARG = 100  # a number, code or id argument (bzp number, card id, CPV, province, buyer id, order type)
 MAX_SEARCH = 50
@@ -48,6 +48,16 @@ def _short(**args):
     for name, v in args.items():
         if v is not None and len(v) > MAX_ARG:
             raise Refused(f"{name}: najwyżej {MAX_ARG} znaków.")
+
+
+def _schema_errors(schema, instance):
+    """Where `instance` breaks `schema`: the path and the broken rule, never the value (jsonschema's own message quotes
+    it, and a refusal is server text outside the fence, I14)."""
+    def rule(e):
+        v = e.validator_value
+        shown = isinstance(v, (int, float, str)) or isinstance(v, list) and all(isinstance(x, str) for x in v)
+        return f"{e.json_path.removeprefix('$.')}: {e.validator}" + (f" {v}" if shown else "")
+    return sorted(map(rule, jsonschema.Draft202012Validator(schema).iter_errors(instance)))
 
 
 @dataclasses.dataclass
@@ -88,7 +98,7 @@ def _served(c, card_id):
     for run_id, doc, reasons in c.store.card_sets(2):
         if any(x["card_id"] == card_id for x in doc["cards"]):
             return run_id, doc, reasons
-    raise Refused(f"Karty {card_id} nie ma w ostatnich zestawach rekomendacji: wywołaj recommendations.")
+    raise Refused("card_id: tej karty nie ma w ostatnich zestawach rekomendacji: wywołaj recommendations.")
 
 
 def _basics(n):
@@ -256,8 +266,7 @@ def submit_assessment(c, card_id: str, answer: dict):
     """Your judgement of one served card (an object valid against the schema from tender_details); the card is
     rebuilt with it and the set re-ordered."""
     _short(card_id=card_id)
-    errors = sorted(e.message[:200] for e in jsonschema.Draft202012Validator(cards.SCHEMA).iter_errors(answer))
-    if errors:
+    if errors := _schema_errors(cards.SCHEMA, answer):
         raise Refused("Odpowiedź niezgodna ze schematem: " + "; ".join(errors[:10]))
     run_id, served, _ = _served(c, card_id)
     b = card_id.removeprefix("bzp:")
@@ -368,8 +377,7 @@ def update_dossier(c, dossier: dict):
     get_dossier); an invalid one is refused and the previous version stays."""
     if len(json.dumps(dossier, ensure_ascii=False).encode()) > MAX_DOSSIER_BYTES:
         raise Refused(f"Teczka większa niż {MAX_DOSSIER_BYTES} bajtów.")
-    errors = sorted(f"{e.json_path.removeprefix('$.')}: {e.message[:200]}"
-                    for e in jsonschema.Draft202012Validator(prof.DOSSIER).iter_errors(dossier))
+    errors = _schema_errors(prof.DOSSIER, dossier)
     if not errors:
         firma = dossier["firma"]
         errors = [f"firma.{k}: zła suma kontrolna" for k, ok in (("nip", prof.nip_ok), ("regon", prof.regon_ok))
@@ -393,7 +401,7 @@ def _tender_id(c, bzp_number):
     b = bzp_number.removeprefix("bzp:")
     row = c.conn.execute("SELECT tender_id FROM notice WHERE bzp_number = %s", (b,)).fetchone()
     if row is None:
-        raise Refused(f"{b} nie jest znanym przetargiem w BZP.")
+        raise Refused("bzp_number: to nie jest znany przetarg w BZP.")
     return row[0]
 
 
@@ -405,9 +413,7 @@ def _notice(c, tender_id):
 
 def _add_line(c, tender_id, line):
     kind = next(x for x in bids.LINE["oneOf"] if x["properties"]["rodzaj"]["const"] == line["rodzaj"])
-    errors = sorted(f"{e.json_path.removeprefix('$.')}: {e.message[:200]}"
-                    for e in jsonschema.Draft202012Validator(kind).iter_errors(line))
-    if errors:
+    if errors := _schema_errors(kind, line):
         raise Refused("Wpis odrzucony: " + "; ".join(errors))
     try:
         c.store.add_bid_line(tender_id, line)
@@ -448,7 +454,7 @@ def add_letter(c, bzp_number: str, kind: str, received_on: str, text: str, deadl
         except ValueError:
             raise Refused("deadline: RRRR-MM-DD albo RRRR-MM-DD GG:MM, czas polski.") from None
         due = due.replace(tzinfo=bzp.WARSAW) if len(deadline) == 16 else \
-            dt.datetime.combine(due.date(), dt.time(23, 59), bzp.WARSAW)  # a day without an hour: its end
+            dt.datetime.combine(due.date(), dt.time(23, 59), bzp.WARSAW)
         if due.date() < got:
             raise Refused("deadline: termin z pisma nie może być wcześniejszy niż received_on.")
         line["termin"] = due.isoformat()
@@ -475,15 +481,21 @@ def bid_plan(c, bzp_number: str):
     tender_id = _tender_id(c, bzp_number)
     lines = c.store.bid_lines(tender_id)
     if not lines and not cards.open_cns(c.conn, c.now, tender_id):
-        raise Refused(f"{bzp_number.removeprefix('bzp:')} nie jest otwartym ogłoszeniem ani przetargiem, który śledzisz.")
+        raise Refused("bzp_number: to nie jest otwarte ogłoszenie ani przetarg, który śledzisz.")
     plan = cards.plain(_plan(c, tender_id, lines))
     text, own = bids.BRIEF, {"przepisy": bids.PZP}
-    letters = [x for x in reversed(plan["oferta"]["historia"]) if x.get("tekst")]  # oldest first
+    trim = [x for x in reversed(plan["oferta"]["historia"]) if x.get("tekst") or x.get("notatka")]
     dropped = 0
-    while letters and len(render(Reply(text, own, plan))) > MAX_REPLY:
-        del letters.pop(0)["tekst"]
+    while trim and len(render(Reply(text, own, plan))) > MAX_REPLY:
+        line = trim.pop(0)
+        line.pop("tekst", None)
+        line.pop("notatka", None)
         dropped += 1
-        text = bids.BRIEF + f" Treść {dropped} najstarszych pism pominięta (limit długości odpowiedzi)."
+        text = bids.BRIEF + (f" Pominięto treść najstarszych wpisów (pism i notatek): {dropped} (limit długości "
+                             "odpowiedzi).")
+    if len(render(Reply(text, own, plan))) > MAX_REPLY:
+        plan["teczka"] = "pominięta (limit długości odpowiedzi): get_dossier"
+        text += " Teczka pominięta (limit długości odpowiedzi): przeczytaj ją przez get_dossier."
     return Reply(text, own=own, untrusted=plan)
 
 
@@ -512,5 +524,6 @@ def my_bids(c):
 
 def forget_bid(c, bzp_number: str):
     """Stops tracking a tender: deletes your status lines and letters of it."""
-    tender_id = _tender_id(c, bzp_number)
-    return Reply(f"Usunięto śledzenie {bzp_number.removeprefix('bzp:')} ({c.store.forget_bid(tender_id)} wpisów).")
+    if not (gone := c.store.forget_bid(_tender_id(c, bzp_number))):
+        return Reply("Nie śledzisz tego przetargu; nic nie usunięto.")
+    return Reply(f"Usunięto śledzenie {bzp_number.removeprefix('bzp:')} ({gone} wpisów).")
