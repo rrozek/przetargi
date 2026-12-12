@@ -528,7 +528,8 @@ def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
         db.refresh(c)
     try:
         bid, gone = fenced(call(client, "my_bids")[0])
-        assert gone["tender_id"] == "ocds-gone"
+        assert gone == {"tender_id": "ocds-gone", "najblizszy_termin": None, "w_indeksie_bzp": False}
+        assert "forget_bid" in call(client, "my_bids")[0].split("<dane_bzp>")[0]
         assert bid["stan_wg_ciebie"]["status"] == "przegrana" and bid["wynik_bzp"]["czesci"][0]["to_ty"] is True
         plan = fenced(call(client, "bid_plan", bzp_number=b)[0])
         assert plan["terminy"]["pisma"][0]["value"] == f"{summer}T23:59:00+02:00"

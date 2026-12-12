@@ -274,6 +274,7 @@ def test_contract_duration_all_live_forms_not_hours_per_contract():
     ("REGON: 142503828", None, "14250382800000", (True, "REGON z teczki")),  # and a dossier's 14-digit REGON its company's 9-digit one
     ("5527427667", "5270010985", "527427667", (False, "NIP z teczki")),  # another NIP ending in the REGON: whole runs only
     ("5270010985", "5732395101", None, (False, "NIP z teczki")),
+    ("REGON: 241567740", "5270010985", "142503828", (False, "REGON z teczki")),
     ("Regon. 241567740", "5270010985", None, (None, "brak REGON w teczce")),  # a REGON, and the dossier has only a NIP: cannot tell
     ("69111502120", "5270010985", "142503828", (None, "identyfikator nie jest NIP ani REGON")),  # PESEL-shaped
     ("CHE-106.032.128", "5270010985", "142503828", (None, "identyfikator nie jest NIP ani REGON")),

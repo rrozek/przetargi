@@ -523,7 +523,7 @@ def my_bids(c):
                               dt.datetime.fromisoformat(x["najblizszy_termin"].value)))
     shown, text = cards.plain(shown), (f"Śledzone przetargi: {len(shown)}. Stan według Ciebie i wynik z BZP to dwie "
                                        "różne rzeczy. Szczegóły i pisma: bid_plan(bzp_number). Wpis z `w_indeksie_bzp: false` to "
-                                       "przetarg, którego nie ma już w indeksie: forget_bid(tender_id) usuwa jego wpisy.")
+                                       "przetarg, którego nie ma już w indeksie: forget_bid z jego tender_id jako bzp_number usuwa jego wpisy.")
     total = len(shown)
     while len(render(Reply(text, untrusted=shown))) > MAX_REPLY and shown:
         shown.pop()
