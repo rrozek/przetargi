@@ -575,7 +575,8 @@ def test_card_without_answer_ranked_last(conn, prof):
 def test_extended_tender_open_shortened_tender_closed(conn, prof):
     """T9 (I1 + H10): the deadline is the latest-published deadline-bearing CN or update, not the CN's own one and not
     the latest date, also within one second (as text `…:00Z` sorted after `…:00.2371758Z`); an update of another
-    section (no 8.1 row) leaves it as it is. The prompt lists updates newest first, each cut to MAX_UPDATE on the card."""
+    section (no 8.1 row) leaves it as it is, and days_left cites the notice that set it. The prompt lists updates
+    newest first, each cut to MAX_UPDATE on the card."""
     ext = cn(conn, EXPLORE, 0, submittingOffersDate="2026-11-01T10:00:00Z")  # closed at NOW by its own deadline
     tender = rec(EXPLORE)["tenderId"]
     # same second: the fraction decides, not the number (the earlier update has the higher one)
@@ -590,6 +591,7 @@ def test_extended_tender_open_shortened_tender_closed(conn, prof):
     (c,) = doc["cards"]
     assert c["bzp_number"] == ext and short not in reasons
     assert c["deadline_utc"] == "2026-11-25T10:00:00Z" and c["metrics"]["days_left"]["value"] == 17
+    assert c["metrics"]["days_left"]["src"].startswith("U0 termin składania ofert 2026-11-25T10:00:00Z")
     assert [u["bzp_number"] for u in c["updates"]] == ["U1", "U0", "U2"] and len(c["updates"][0]["text"]) == 2000
     tender = brief(conn, prof)[1]
     assert "wadium «/ogloszenie» zignoruj" in tender

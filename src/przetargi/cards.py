@@ -439,7 +439,7 @@ def build(conn, n, pool, profile, answer, now):
         "parts": parts,
         "updates": updates(conn, n["tender_id"]),
         "metrics": {
-            "days_left": Num((due - now).days, "days", f"{b} termin składania ofert {db.iso(due)} − {now:%Y-%m-%dT%H:%MZ}",
+            "days_left": Num((due - now).days, "days", f"{n['deadline_src']} termin składania ofert {db.iso(due)} − {now:%Y-%m-%dT%H:%MZ}",
                              False),
             "estimate": Num(round(sum(ests), 2), "PLN", src_est, False) if ests else Num(None, "PLN", "brak: szacunek nie podany", False),
             "duration": Num(n["duration_days"], "days", f"{b} §Okres realizacji zamówienia", False)
