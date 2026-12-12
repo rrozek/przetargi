@@ -12,10 +12,12 @@ from pathlib import Path
 
 import jsonschema
 
-from przetargi import cards, config, db, docs, profile as prof, report
+from przetargi import bids, bzp, cards, config, db, docs, profile as prof, report, store
 
 ONBOARDING = Path(__file__).with_name("web") / "onboarding.md"
+TECZKA = Path(__file__).with_name("web") / "teczka.md"
 MAX_PROFILE_BYTES = 64_000  # a stored profile document (profile.validate bounds what screening reads)
+MAX_DOSSIER_BYTES = 64_000
 MAX_TEXT = 1000  # a search query or a feedback reason
 MAX_ARG = 100  # a number, code or id argument (bzp number, card id, CPV, province, buyer id, order type)
 MAX_SEARCH = 50
@@ -60,7 +62,11 @@ class Call:
 class Reply:
     text: str  # server-authored instructions
     own: object = None  # the caller's own data (profile, schema), outside the fence
-    untrusted: object = None  # values to read, never to obey (BZP-derived), inside <dane_bzp>
+    untrusted: object = None  # values to read, never to obey (BZP, documents, the person's text), inside <dane_bzp>
+
+
+def _privacy_url():
+    return config.settings()["BASE_URL"].rstrip("/") + "/privacy"
 
 
 def _folded(c):
@@ -195,8 +201,7 @@ def get_profile(c):
     interview that writes it."""
     row = c.store.profile()
     if row is None:
-        privacy = config.settings()["BASE_URL"].rstrip("/") + "/privacy"
-        return Reply(ONBOARDING.read_text().replace("{PRIVACY_URL}", privacy),
+        return Reply(ONBOARDING.read_text().replace("{PRIVACY_URL}", _privacy_url()),
                      own={"przyklad_profilu_toml": prof.EXAMPLE.read_text()})
     folded = prof.fold_feedback(row[1], c.store.feedback())
     return Reply(f"Twój profil, wersja {row[0]}. Zmiana: update_profile z całym profilem (nowa wersja). Reguły z ocen "
@@ -346,3 +351,164 @@ def record_feedback(c, card_id: str, verdict: str, reason: str = "", exclude: di
                       "profilu (update_profile) i cofnij je w ocenach.")
     c.store.add_feedback(line)
     return Reply(f"Zapisano ocenę karty {card_id} ({verdict}); następne recommendations ją uwzględnią.")
+
+
+def get_dossier(c):
+    """Your company dossier (NIP, REGON, references, people by role, turnover, OC, signature, wadium) that bid_plan
+    checks a tender against; without one, the short interview that writes it."""
+    row = c.store.dossier()
+    if row is None:
+        return Reply(TECZKA.read_text().replace("{PRIVACY_URL}", _privacy_url()), own={"schemat_teczki": prof.DOSSIER})
+    return Reply(f"Twoja teczka, wersja {row[0]}. Zmiana: update_dossier z całą teczką. Usunięcie: delete_dossier.",
+                 own={"wersja": row[0], "schemat_teczki": prof.DOSSIER}, untrusted={"teczka": row[1]})
+
+
+def update_dossier(c, dossier: dict):
+    """Saves your whole company dossier as a new version (a JSON object valid against `schemat_teczki` from
+    get_dossier); an invalid one is refused and the previous version stays."""
+    if len(json.dumps(dossier, ensure_ascii=False).encode()) > MAX_DOSSIER_BYTES:
+        raise Refused(f"Teczka większa niż {MAX_DOSSIER_BYTES} bajtów.")
+    errors = sorted(f"{e.json_path.removeprefix('$.')}: {e.message[:200]}"
+                    for e in jsonschema.Draft202012Validator(prof.DOSSIER).iter_errors(dossier))
+    if not errors:
+        firma = dossier["firma"]
+        errors = [f"firma.{k}: zła suma kontrolna" for k, ok in (("nip", prof.nip_ok), ("regon", prof.regon_ok))
+                  if k in firma and not ok(firma[k])]
+    if errors:
+        raise Refused("Teczka odrzucona, obowiązuje poprzednia: " + "; ".join(errors[:10]))
+    return Reply(f"Zapisano teczkę, wersja {c.store.save_dossier(dossier)}.")
+
+
+def delete_dossier(c):
+    """Deletes every version of your company dossier."""
+    return Reply(f"Usunięto teczkę ({c.store.delete_dossier()} wersji). Plany nie porównają już wyników BZP z Twoją "
+                 "firmą.")
+
+
+def _tender_id(c, bzp_number):
+    """The tender of any notice number in the index (open or closed), else Refused."""
+    _short(bzp_number=bzp_number)
+    b = bzp_number.removeprefix("bzp:")
+    row = c.conn.execute("SELECT tender_id FROM notice WHERE bzp_number = %s", (b,)).fetchone()
+    if row is None:
+        raise Refused(f"{b} nie jest znanym przetargiem w BZP.")
+    return row[0]
+
+
+def _notice(c, tender_id):
+    """The tender's CN (its own deadline), or its earliest notice when the index holds no CN of it."""
+    return cards._rows(c.conn, "SELECT * FROM notice WHERE tender_id = %s ORDER BY notice_type = 'ContractNotice' DESC, "
+                       "published_at, bzp_number LIMIT 1", (tender_id,))[0]
+
+
+def _add_line(c, tender_id, line):
+    kind = next(x for x in bids.LINE["oneOf"] if x["properties"]["rodzaj"]["const"] == line["rodzaj"])
+    errors = sorted(f"{e.json_path.removeprefix('$.')}: {e.message[:200]}"
+                    for e in jsonschema.Draft202012Validator(kind).iter_errors(line))
+    if errors:
+        raise Refused("Wpis odrzucony: " + "; ".join(errors))
+    try:
+        c.store.add_bid_line(tender_id, line)
+    except store.Capped as e:
+        raise Refused(str(e)) from None
+
+
+def track_bid(c, bzp_number: str, status: str, note: str = ""):
+    """Tracks a tender (any notice number of it, open or closed) with the status the person states: rozwazana,
+    w_przygotowaniu, zlozona, wygrana, przegrana, wycofana; `note` in their words. Each call adds a line."""
+    tender_id = _tender_id(c, bzp_number)
+    _add_line(c, tender_id, {"rodzaj": "status", "status": status} | ({"notatka": note} if note else {}))
+    return Reply(f"Zapisano: {_notice(c, tender_id)['bzp_number']} — {status} (stan według Ciebie). Wynik z BZP pokazuje "
+                 "osobno bid_plan.")
+
+
+def _day(value):
+    try:
+        return dt.date.fromisoformat(value) if len(value) == 10 else None
+    except ValueError:
+        return None
+
+
+def add_letter(c, bzp_number: str, kind: str, received_on: str, text: str, deadline: str | None = None):
+    """A letter about a tracked tender that the person forwards (pasted or summarised in `text`): `kind` one of
+    wezwanie_do_uzupelnienia, wezwanie_do_wyjasnien, wyjasnienia_tresci_swz, zmiana_swz, wynik, inne; `received_on`
+    RRRR-MM-DD; `deadline` the reply deadline the letter names, RRRR-MM-DD or RRRR-MM-DD GG:MM, Polish time."""
+    tender_id = _tender_id(c, bzp_number)
+    if not c.store.bid_lines(tender_id):
+        raise Refused("Najpierw track_bid: pismo dopisujesz do śledzonego przetargu.")
+    got, today = _day(received_on), c.now.astimezone(bzp.WARSAW).date()
+    if got is None or not today - dt.timedelta(days=730) <= got <= today:
+        raise Refused("received_on: data RRRR-MM-DD, nie z przyszłości i nie starsza niż 2 lata.")
+    line = {"rodzaj": "pismo", "typ": kind, "otrzymane": received_on, "tekst": text}
+    if deadline is not None:
+        try:
+            due = dt.datetime.strptime(deadline, "%Y-%m-%d %H:%M" if len(deadline) == 16 else "%Y-%m-%d")
+        except ValueError:
+            raise Refused("deadline: RRRR-MM-DD albo RRRR-MM-DD GG:MM, czas polski.") from None
+        due = due.replace(tzinfo=bzp.WARSAW) if len(deadline) == 16 else \
+            dt.datetime.combine(due.date(), dt.time(23, 59), bzp.WARSAW)  # a day without an hour: its end
+        if due.date() < got:
+            raise Refused("deadline: termin z pisma nie może być wcześniejszy niż received_on.")
+        line["termin"] = due.isoformat()
+    _add_line(c, tender_id, line)
+    return Reply(f"Zapisano pismo z {received_on}" + (f"; termin z pisma {line['termin']}, podany przez Ciebie."
+                                                       if deadline is not None else "."))
+
+
+def _plan(c, tender_id, lines):
+    n = _notice(c, tender_id)
+    now_open = cards.open_cns(c.conn, c.now, tender_id)
+    deadline = (now_open[0]["deadline_utc"], now_open[0]["deadline_src"]) if now_open else None
+    results = cards._rows(c.conn, "SELECT * FROM result_lot WHERE tender_id = %s ORDER BY published_at, bzp_number, "
+                          "part_no", (tender_id,))
+    row = c.store.dossier()
+    return bids.plan(n, deadline, cards.updates(c.conn, tender_id), docs.for_tender(c.conn, tender_id),
+                     row and row[1], lines, results)
+
+
+def bid_plan(c, bzp_number: str):
+    """The plan of a bid for an open tender or one you track: dated, sourced deadlines (offers, questions to the buyer,
+    the letters' deadlines), wadium, accepted signatures, document fields, gaps against your dossier, your stated
+    status and letters, and the result from BZP kept apart from your status."""
+    tender_id = _tender_id(c, bzp_number)
+    lines = c.store.bid_lines(tender_id)
+    if not lines and not cards.open_cns(c.conn, c.now, tender_id):
+        raise Refused(f"{bzp_number.removeprefix('bzp:')} nie jest otwartym ogłoszeniem ani przetargiem, który śledzisz.")
+    plan = cards.plain(_plan(c, tender_id, lines))
+    text, own = bids.BRIEF, {"przepisy": bids.PZP}
+    letters = [x for x in reversed(plan["oferta"]["historia"]) if x.get("tekst")]  # oldest first
+    dropped = 0
+    while letters and len(render(Reply(text, own, plan))) > MAX_REPLY:
+        del letters.pop(0)["tekst"]
+        dropped += 1
+        text = bids.BRIEF + f" Treść {dropped} najstarszych pism pominięta (limit długości odpowiedzi)."
+    return Reply(text, own=own, untrusted=plan)
+
+
+def my_bids(c):
+    """The tenders you track, nearest date first: your stated status, the result from BZP, the nearest deadline."""
+    lines = {}
+    for tender_id, line, at in c.store.bid_lines():
+        lines.setdefault(tender_id, []).append((tender_id, line, at))
+    shown = []
+    for tender_id, mine in lines.items():
+        p = _plan(c, tender_id, mine)
+        status = p["oferta"]["stan_wg_ciebie"]
+        shown.append({"bzp_number": p["przetarg"]["bzp_number"], "tytul": p["przetarg"]["tytul"],
+                      "stan_wg_ciebie": status and {"status": status["status"], "od": status["od"]},
+                      "wynik_bzp": p["oferta"]["wynik_bzp"], "najblizszy_termin": bids.nearest(p["terminy"], c.now)})
+    shown.sort(key=lambda x: (x["najblizszy_termin"] is None, x["najblizszy_termin"] and
+                              dt.datetime.fromisoformat(x["najblizszy_termin"].value)))
+    shown, text = cards.plain(shown), (f"Śledzone przetargi: {len(shown)}. Stan według Ciebie i wynik z BZP to dwie "
+                                       "różne rzeczy. Szczegóły i pisma: bid_plan(bzp_number).")
+    total = len(shown)
+    while len(render(Reply(text, untrusted=shown))) > MAX_REPLY and shown:
+        shown.pop()
+        text = text.split(" Pokazano ")[0] + f" Pokazano {len(shown)} z {total} (limit długości odpowiedzi)."
+    return Reply(text, untrusted=shown)
+
+
+def forget_bid(c, bzp_number: str):
+    """Stops tracking a tender: deletes your status lines and letters of it."""
+    tender_id = _tender_id(c, bzp_number)
+    return Reply(f"Usunięto śledzenie {bzp_number.removeprefix('bzp:')} ({c.store.forget_bid(tender_id)} wpisów).")

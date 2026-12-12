@@ -312,6 +312,23 @@ def test_unbilled_errors_write_nothing_and_a_refused_key_stops(conn, tender, tmp
     assert conn.execute("SELECT count(*) FROM doc.extraction").fetchone()[0] == 0
 
 
+def test_extraction_request_holds_no_user_data(conn, tender, tmp_path):
+    # T8 (ADR 0003 inv. 8): the dossier or a forwarded letter of a tracked tender reaches the extraction API
+    tid, _ = fetched(conn, tender, tmp_path)
+    user = store.UserStore(conn, "u")
+    user.save_dossier({"firma": {"nazwa": "TOKEN-teczka", "nip": "5270010985"}})
+    user.add_bid_line(tid, {"rodzaj": "pismo", "typ": "inne", "otrzymane": "2026-12-01", "tekst": "TOKEN-pismo"})
+    sent = []
+
+    class Recording(FakeEx):
+        def extract(self, pages, model, client=None):
+            sent.append(json.dumps(pages, ensure_ascii=False, default=str))
+            return super().extract(pages, model, client)
+
+    docs.extract(conn, "m", root=tmp_path, ex=Recording())
+    assert sent and "Wadium" in sent[0] and not any("TOKEN" in x for x in sent)
+
+
 def test_extract_stops_at_its_deadline_without_a_call(conn, tender, tmp_path):
     # the daily unit's 6 h: a tender not started before docs-extract's deadline is not sent (a kill could land
     # between a billed call and its row)

@@ -17,6 +17,10 @@ DOSSIER_VERSIONS = 5  # the same for the company dossier (ADR 0003)
 MAX_BIDS, MAX_BID_LINES = 200, 100  # tracked tenders of one user, lines of one tracked tender (soft, like MAX_RATED)
 
 
+class Capped(ValueError):
+    """A write past a per-user cap; the message is Polish, for the agent."""
+
+
 class Deleted(PermissionError):
     """The user was deleted (`przetargi delete-user`): a still-valid token stores nothing (review 10 M4)."""
 
@@ -101,7 +105,7 @@ class UserStore:
                                  (self.user_id, tender_id, tender_id)).fetchall()
 
     def add_bid_line(self, tender_id, line):
-        """Appends `line` (valid against bids.LINE) to a tracked tender. ValueError past MAX_BIDS tenders or
+        """Appends `line` (valid against bids.LINE) to a tracked tender. Capped past MAX_BIDS tenders or
         MAX_BID_LINES lines, counted in the write's transaction."""
         with self.conn.transaction():
             self._alive()
@@ -109,9 +113,9 @@ class UserStore:
                 "SELECT count(DISTINCT tender_id), count(*) FILTER (WHERE tender_id = %s) FROM app.bid "
                 "WHERE user_id = %s", (tender_id, self.user_id)).fetchone()
             if not lines and tenders >= MAX_BIDS:
-                raise ValueError(f"Śledzisz już {tenders} przetargów, najwięcej {MAX_BIDS}; użyj forget_bid.")
+                raise Capped(f"Śledzisz już {tenders} przetargów, najwięcej {MAX_BIDS}; użyj forget_bid.")
             if lines >= MAX_BID_LINES:
-                raise ValueError(f"Ten przetarg ma już {lines} wpisów, najwięcej {MAX_BID_LINES}.")
+                raise Capped(f"Ten przetarg ma już {lines} wpisów, najwięcej {MAX_BID_LINES}.")
             self.conn.execute("INSERT INTO app.bid(user_id, tender_id, line, at) VALUES (%s, %s, %s, %s)",
                               (self.user_id, tender_id, Jsonb(line), dt.datetime.now(dt.UTC)))
 

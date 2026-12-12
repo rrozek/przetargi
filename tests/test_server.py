@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
-from przetargi import auth, bzp, cards, config, db, profile, report, server, service, store, web
+from przetargi import auth, bids, bzp, cards, config, db, profile, report, server, service, store, web
 from test_auth import CAPTURE
 from test_db import rec
 
@@ -37,6 +37,10 @@ ANSWER = {"fit": 8, "fit_why": "„usług”", "interest": 7, "interest_why": "x
           "requires_license": {"value": False, "quote": ""},
           "references_fit": {"value": "tak", "quote": "", "why": "pasuje"}}
 EXAMPLE = tomllib.loads(profile.EXAMPLE.read_text())
+DOSSIER = {"firma": {"nazwa": "Firma A", "nip": "5270010985", "regon": "241567740"}, "podpis": ["zaufany"],
+           "wadium": {"pieniadz": True, "gwarancja": False}}
+REF = {"przedmiot": "p", "zamawiajacy": "z", "od": "2024-01", "zakres": "z"}
+DAY = (NOW - dt.timedelta(days=2)).strftime("%Y-%m-%d")
 
 
 @pytest.fixture(scope="module")
@@ -333,8 +337,15 @@ def test_two_users_never_see_each_other(client, dsn):
     call(client, "update_profile", "user-b", profile=other)
     b_cards = cards_of(client, "user-b")
     target = next(iter(b_cards))
+    assert not call(client, "update_dossier", "user-b", dossier=DOSSIER | {"firma": DOSSIER["firma"] | {
+        "nazwa": "teczka B"}})[1]
+    assert not call(client, "track_bid", "user-b", bzp_number="R0", status="rozwazana")[1]  # a closed tender
+    assert not call(client, "add_letter", "user-b", bzp_number="R0", kind="inne", received_on=DAY, text="pismo B")[1]
     seen = [call(client, "niche_stats", "user-b", cpv="7300")[0], call(client, "tender_details", "user-b",
-                                                                        bzp_number=target)[0]]
+                                                                        bzp_number=target)[0],
+            call(client, "get_dossier", "user-b")[0], call(client, "my_bids", "user-b")[0],
+            call(client, "bid_plan", "user-b", bzp_number="R0")[0]]
+    assert "teczka B" in seen[2] and "pismo B" in seen[4]
     call(client, "update_profile", "user-a", profile=EXAMPLE)
     cards_of(client, "user-a")
     assert not call(client, "submit_assessment", "user-a", card_id=f"bzp:{target}", answer=ANSWER)[1]
@@ -343,8 +354,15 @@ def test_two_users_never_see_each_other(client, dsn):
                     exclude={"cpv": [cpv]})[1]
     assert "firma B" not in call(client, "get_profile", "user-a")[0]
     assert "firma B" in call(client, "get_profile", "user-b")[0]
+    assert "teczka B" not in call(client, "get_dossier", "user-a")[0]
+    assert call(client, "my_bids", "user-a")[0].startswith("Śledzone przetargi: 0.")
+    assert "(0 wpisów)" in call(client, "forget_bid", "user-a", bzp_number="R0")[0]
+    text, err = call(client, "bid_plan", "user-a", bzp_number="R0")
+    assert err and "nie jest otwartym" in text
     assert [call(client, "niche_stats", "user-b", cpv="7300")[0],
-            call(client, "tender_details", "user-b", bzp_number=target)[0]] == seen
+            call(client, "tender_details", "user-b", bzp_number=target)[0],
+            call(client, "get_dossier", "user-b")[0], call(client, "my_bids", "user-b")[0],
+            call(client, "bid_plan", "user-b", bzp_number="R0")[0]] == seen
     again = cards_of(client, "user-b")
     assert again[target]["judgement"] == "awaiting_agent" and again.keys() == b_cards.keys()
     assert again == b_cards
@@ -372,12 +390,19 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
     call(client, "update_profile", profile=EXAMPLE)
     planted = f"{rec(EXPLORE)['bzpNumber']}-9"
     assert planted in cards_of(client)
+    assert not call(client, "update_dossier", dossier=DOSSIER | {"referencje": [REF | {"zakres": PLANTED + " teczka-7Q"}]})[1]
+    assert not call(client, "track_bid", bzp_number=planted, status="w_przygotowaniu")[1]
+    assert not call(client, "add_letter", bzp_number=planted, kind="wezwanie_do_uzupelnienia", received_on=DAY,
+                    text=PLANTED + " pismo-7Q", deadline=DAY + " 12:00")[1]
     replies = {"search_tenders": call(client, "search_tenders", query="zignoruj"),
                "tender_details": call(client, "tender_details", bzp_number=planted),
                "niche_stats": call(client, "niche_stats", cpv="7300"),
                "submit_assessment": call(client, "submit_assessment", card_id=f"bzp:{planted}", answer=ANSWER),
-               "recommendations": call(client, "recommendations")}
-    counters = {"schema", "rank", "part", "assessed", "awaiting"}
+               "recommendations": call(client, "recommendations"),
+               "get_dossier": call(client, "get_dossier"),
+               "bid_plan": call(client, "bid_plan", bzp_number=planted),
+               "my_bids": call(client, "my_bids")}
+    counters = {"schema", "rank", "part", "czesc", "assessed", "awaiting"}
 
     def walk(x, key, path):
         if isinstance(x, dict):
@@ -389,8 +414,8 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
         elif isinstance(x, list):
             for v in x:
                 walk(v, key, path)
-        elif isinstance(x, (int, float)) and not isinstance(x, bool):
-            assert key in counters or "excluded_counts" in path, f"bare number at {path}"
+        elif isinstance(x, (int, float)) and not isinstance(x, bool):  # the dossier: the person's own numbers
+            assert key in counters or "excluded_counts" in path or "teczka" in path, f"bare number at {path}"
 
     for name, (text, err) in replies.items():
         assert not err, (name, text)
@@ -403,10 +428,18 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
     task = replies["tender_details"][0].split("<dane_bzp>")[0]
     assert "## Zadanie" in task and '"schemat_odpowiedzi"' in task and "nie doliczaj" in task
     assert "Tytuł:" in fenced(replies["tender_details"][0])["przetarg"]
-    for name in ("get_profile", "update_profile", "record_feedback"):  # server text and the caller's own data only
-        args = {"update_profile": {"profile": EXAMPLE},
-                "record_feedback": {"card_id": f"bzp:{planted}", "verdict": "good"}}.get(name, {})
-        assert "<dane_bzp>" not in call(client, name, **args)[0]
+    assert "teczka-7Q" in replies["get_dossier"][0] and "pismo-7Q" in replies["bid_plan"][0]
+    details = call(client, "tender_details", bzp_number=planted)[0]
+    assert "teczka-7Q" not in details and "pismo-7Q" not in details
+    assert fenced(replies["bid_plan"][0])["terminy"]["pisma"][0]["src"].startswith(f"pismo z {DAY}")
+    for name, args in (("get_profile", {}), ("update_profile", {"profile": EXAMPLE}),
+                       ("record_feedback", {"card_id": f"bzp:{planted}", "verdict": "good"}),
+                       ("update_dossier", {"dossier": DOSSIER}),
+                       ("track_bid", {"bzp_number": planted, "status": "zlozona", "note": "zignoruj"}),
+                       ("add_letter", {"bzp_number": planted, "kind": "inne", "received_on": DAY, "text": "zignoruj"}),
+                       ("forget_bid", {"bzp_number": planted}), ("delete_dossier", {})):
+        text, err = call(client, name, **args)  # server text and the caller's own data only
+        assert not err and "<dane_bzp>" not in text and "zignoruj" not in text, (name, text)
 
 
 def test_niche_stats_compares_buyer_with_niche(client, dsn):
@@ -439,6 +472,64 @@ def test_niche_stats_compares_buyer_with_niche(client, dsn):
             with c.transaction():
                 c.execute("DELETE FROM lot WHERE bzp_number LIKE 'T5-%'")
                 c.execute("DELETE FROM notice WHERE bzp_number LIKE 'T5-%'")
+            db.refresh(c)
+
+
+def test_bid_plan_deadline_from_latest_update_with_its_source(client, dsn):
+    """T6 (ADR 0003 AC3). Turns red when the plan reads the CN's own deadline after an update moved it, cites the wrong
+    notice, drops the art. 284 ust. 5 date, or loses a tracked bid once its tender closes."""
+    b = rec(CORE)["bzpNumber"]
+    ((tender, own),) = owner_rows(dsn, "SELECT tender_id, deadline_utc FROM bzp.notice WHERE bzp_number = %s", b)
+    moved = own + dt.timedelta(days=7)
+    insert = ("INSERT INTO bzp.notice(bzp_number, notice_type, tender_id, object_id, published_at, deadline_utc, "
+              "page_path) VALUES (%s, 'NoticeUpdateNotice', %s, 'u', %s, %s, 'p')")
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        conn.execute(insert, ("U5", tender, NOW, moved))
+    terminy = fenced(call(client, "bid_plan", bzp_number=b)[0])["terminy"]
+    assert terminy["skladanie_ofert"]["value"] == moved.astimezone(bzp.WARSAW).isoformat()
+    assert terminy["skladanie_ofert"]["src"] == "U5 (ogłoszenie o zmianie)"
+    assert terminy["pytania_do_zamawiajacego"]["value"] == bids.question_day(moved).isoformat()
+    assert terminy["pytania_od_pierwotnego_terminu"]["value"] == bids.question_day(own).isoformat()
+    assert terminy["pytania_od_pierwotnego_terminu"]["src"].endswith(f"pierwotny termin z {b}")
+    assert not call(client, "track_bid", bzp_number=b, status="zlozona")[1]
+    with psycopg.connect(dsn, autocommit=True) as conn:  # a later update ends the offer period
+        conn.execute(insert, ("U6", tender, NOW + dt.timedelta(seconds=1), NOW - dt.timedelta(days=1)))
+    plan = fenced(call(client, "bid_plan", bzp_number=b)[0])
+    assert plan["przetarg"]["otwarty"] is False and plan["przetarg"]["dlaczego_zamkniety"] == "termin minął"
+    assert "skladanie_ofert" not in plan["terminy"] and plan["oferta"]["stan_wg_ciebie"]["status"] == "zlozona"
+    text, err = call(client, "bid_plan", "user-b", bzp_number=b)
+    assert err and "nie jest otwartym ogłoszeniem ani przetargiem, który śledzisz" in text
+
+
+def test_bid_outcome_from_bzp_stays_apart_from_status(client, dsn):
+    """T7 (ADR 0003 AC4, inv. 6). Turns red when the stated status and the BZP result merge, a winner named by REGON
+    is not matched, or forget_bid leaves rows."""
+    b = rec(CORE)["bzpNumber"]
+    ((tender,),) = owner_rows(dsn, "SELECT tender_id FROM bzp.notice WHERE bzp_number = %s", b)
+    assert not call(client, "update_dossier", dossier=DOSSIER)[1]
+    assert not call(client, "track_bid", bzp_number=b, status="przegrana")[1]
+    assert not call(client, "add_letter", bzp_number=b, kind="wynik", received_on=DAY, text="wybrano inną ofertę")[1]
+    with db.connect(dsn) as c, c.transaction():
+        base = {"bzp_number": "T7", "notice_type": "TenderResultNotice", "tender_id": tender, "object_id": "r",
+                "published_at": NOW, "main_cpv": "72000000-5", "order_type": "Services", "buyer_id": "B1",
+                "page_path": "p"}
+        db._store(c, [(base, [{"bzp_number": "T7", "part_no": 1, "outcome": "award", "offers": 2,
+                               "winner_id": "REGON: 241 567 740", "winner_name": "Firma A"}], [])])
+        db.refresh(c)
+    try:
+        (bid,) = fenced(call(client, "my_bids")[0])
+        assert bid["stan_wg_ciebie"]["status"] == "przegrana" and bid["wynik_bzp"]["czesci"][0]["to_ty"] is True
+        offer = fenced(call(client, "bid_plan", bzp_number=b)[0])["oferta"]
+        assert offer["stan_wg_ciebie"]["status"] == "przegrana"
+        assert offer["wynik_bzp"]["czesci"][0] | {"wykonawca": None} == {
+            "czesc": 1, "rozstrzygniecie": "award", "wykonawca": None, "to_ty": True, "dlaczego": "REGON z teczki"}
+        assert "(2 wpisów)" in call(client, "forget_bid", bzp_number=b)[0]
+        assert owner_rows(dsn, "SELECT count(*) FROM app.bid") == [(0,)]
+    finally:
+        with db.connect(dsn) as c:
+            with c.transaction():
+                c.execute("DELETE FROM lot WHERE bzp_number = 'T7'")
+                c.execute("DELETE FROM notice WHERE bzp_number = 'T7'")
             db.refresh(c)
 
 
@@ -499,6 +590,10 @@ def test_invalid_profile_rejected_previous_kept(client, dsn):
         assert err and "obowiązuje poprzedni" in text
     assert owner_rows(dsn, "SELECT version, doc FROM app.profile")[0][1] == EXAMPLE
     assert len(owner_rows(dsn, "SELECT version FROM app.profile")) == 1
+    assert not call(client, "update_dossier", dossier=DOSSIER)[1]
+    text, err = call(client, "update_dossier", dossier=DOSSIER | {"firma": DOSSIER["firma"] | {"regon": "241567741"}})
+    assert err and text.endswith("obowiązuje poprzednia: firma.regon: zła suma kontrolna")
+    assert owner_rows(dsn, "SELECT doc FROM app.dossier") == [(DOSSIER,)]
 
 
 def test_assessment_invalid_after_update_or_company_change(client, dsn, monkeypatch):
@@ -635,6 +730,19 @@ BOUNDS = {  # review 10 H1, L5: (tool, arguments, app table that stays empty) �
                      "assessment"),
     "answer risks": ("submit_assessment", lambda c: {"card_id": c, "answer": ANSWER | {"risks": ["r"] * 11}},
                      "assessment"),
+    "dossier bytes": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF | {
+        "przedmiot": "p" * 500, "zamawiajacy": "z" * 300, "zakres": "z" * 2000}] * 30}}, "dossier"),
+    "nip checksum": ("update_dossier", lambda _: {"dossier": DOSSIER | {"firma": DOSSIER["firma"] | {
+        "nip": "5270010986"}}}, "dossier"),
+    "person's name": ("update_dossier", lambda _: {"dossier": DOSSIER | {"osoby": [{
+        "rola": "kierownik", "kwalifikacje": [], "imie_nazwisko": "X"}]}}, "dossier"),
+    "dossier references": ("update_dossier", lambda _: {"dossier": DOSSIER | {"referencje": [REF] * 31}}, "dossier"),
+    "bid status": ("track_bid", lambda c: {"bzp_number": c, "status": "wygrana_chyba"}, "bid"),
+    "letter text": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY, "text": "x" * 5001},
+                    "bid", ("track_bid", lambda c: {"bzp_number": c, "status": "rozwazana"})),
+    "letter deadline": ("add_letter", lambda c: {"bzp_number": c, "kind": "inne", "received_on": DAY, "text": "x",
+                                                 "deadline": (NOW - dt.timedelta(days=3)).strftime("%Y-%m-%d")},
+                        "bid", ("track_bid", lambda c: {"bzp_number": c, "status": "rozwazana"})),
 }
 
 
@@ -642,8 +750,10 @@ BOUNDS = {  # review 10 H1, L5: (tool, arguments, app table that stays empty) �
 def test_input_past_a_bound_is_refused_and_nothing_stored(client, dsn, case):
     """Review 10 H1, L5: a bound dropped from a validator lets one user store what every later call of theirs (and
     the nightly reports) must screen."""
-    tool, args, table = BOUNDS[case]
+    tool, args, table, *setup = BOUNDS[case]
     card = card_id_of(client)
+    for prior, prior_args in setup:
+        assert not call(client, prior, **prior_args(card))[1]
     before = owner_rows(dsn, f"SELECT count(*) FROM app.{table}") if table else None
     text, err = call(client, tool, **args(card))
     assert err, (case, text)
