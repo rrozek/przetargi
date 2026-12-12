@@ -278,4 +278,4 @@ def test_contract_duration_all_live_forms_not_hours_per_contract():
     ("CHE-106.032.128", "5270010985", "142503828", None),
     ("nie dotyczy", "5270010985", "142503828", None)])
 def test_names_company_on_captured_winner_ids(winner_id, nip, regon, named):
-    assert bzp.names_company(winner_id, nip, regon) is named
+    assert bzp.names_company(winner_id, nip, regon)[0] is named

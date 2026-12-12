@@ -2,7 +2,6 @@
 caller reads the index and `store.UserStore`; nothing here is stored."""
 
 import datetime as dt
-import re
 
 from przetargi import bzp, cards, profile
 
@@ -89,12 +88,7 @@ def _outcome(results, dossier):
     nip, regon = firma.get("nip"), firma.get("regon")
     parts = []
     for r in results:
-        mine = bzp.names_company(r["winner_id"], nip, regon) if dossier else None
-        no_regon = mine is None and not regon and any(len(re.sub(r"\D", "", x)) in (9, 14)
-                                                      for x in bzp.ID_RUN.findall(r["winner_id"] or ""))
-        why = "brak teczki" if not dossier else "brak REGON w teczce" if no_regon else \
-            "identyfikator nie jest NIP ani REGON" if mine is None else \
-            "NIP z teczki" if bzp.names_company(r["winner_id"], nip, None) == mine else "REGON z teczki"
+        mine, why = bzp.names_company(r["winner_id"], nip, regon) if dossier else (None, "brak teczki")
         parts.append({"czesc": r["part_no"], "rozstrzygniecie": r["outcome"], "wykonawca": r["winner_name"],
                       "to_ty": mine, "dlaczego": why})
     return {"ogloszenie": results[0]["bzp_number"] if results else None, "czesci": parts,
