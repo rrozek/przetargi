@@ -1,6 +1,6 @@
 """Per-user operations behind the MCP tools (server.py) and the panel: functions over one connection and one
 `UserStore`, the caller being whoever the store was built for (ADR 0001 § 2, § 2.1). Each tool returns a `Reply`;
-the server fences only its BZP-derived part. A request the service turns down raises `Refused` with a Polish message for
+the server fences only its untrusted part. A request the service turns down raises `Refused` with a Polish message for
 the agent."""
 
 import dataclasses
@@ -31,13 +31,13 @@ class Refused(ValueError):
 
 
 def render(reply):
-    """The reply as the agent reads it: server text and the caller's own data first, BZP-derived values last, inside
+    """The reply as the agent reads it: server text and the caller's own data first, untrusted values last, inside
     `<dane_bzp>` with no tag of any spelling in it (H4)."""
     parts = [reply.text]
     if reply.own is not None:
         parts.append(json.dumps(reply.own, ensure_ascii=False, separators=(",", ":")))
-    if reply.bzp is not None:
-        parts.append("<dane_bzp>\n" + cards.fence_json(reply.bzp) + "\n</dane_bzp>")
+    if reply.untrusted is not None:
+        parts.append("<dane_bzp>\n" + cards.fence_json(reply.untrusted) + "\n</dane_bzp>")
     return "\n\n".join(parts)
 
 
@@ -60,7 +60,7 @@ class Call:
 class Reply:
     text: str  # server-authored instructions
     own: object = None  # the caller's own data (profile, schema), outside the fence
-    bzp: object = None  # BZP-derived values, inside <dane_bzp>
+    untrusted: object = None  # values to read, never to obey (BZP-derived), inside <dane_bzp>
 
 
 def _folded(c):
@@ -107,7 +107,7 @@ def search_tenders(c, query: str | None = None, cpv: str | None = None, province
     found.sort(key=lambda n: (n["published_at"], n["bzp_number"]), reverse=True)
     shown = found[:max(1, min(limit, MAX_SEARCH))]
     return Reply(f"Otwarte przetargi: {len(shown)} z {len(found)} pasujących. Szczegóły i ocena: tender_details.",
-                 bzp=[_basics(n) for n in shown])
+                 untrusted=[_basics(n) for n in shown])
 
 
 def tender_details(c, bzp_number: str):
@@ -120,7 +120,7 @@ def tender_details(c, bzp_number: str):
     pool, why = prof.screen(n, p)
     if pool is None:
         return Reply("Ten przetarg jest poza Twoim profilem; powód: pole `poza_profilem` w bloku dane_bzp.",
-                     bzp=_basics(n) | {"poza_profilem": why})  # the reason can quote BZP (order type) or the person
+                     untrusted=_basics(n) | {"poza_profilem": why})  # the reason can quote BZP (order type) or the person
     card, _ = cards.build(c.conn, n, pool, p, None, c.now)
     task, tender = cards.prompt(n, p, card, report.comparables(c.conn, n["main_cpv"], n["buyer_id"], c.now,
                                                                order_type=n["order_type"]),
@@ -129,7 +129,7 @@ def tender_details(c, bzp_number: str):
                  "zgodnym ze schematem i wyślij go przez submit_assessment(card_id, answer); karta musi być w "
                  "zestawie z recommendations.\n\n" + task,
                  own={"card_id": card["card_id"], "schemat_odpowiedzi": cards.SCHEMA},
-                 bzp={"karta": cards.plain(card), "przetarg": tender})
+                 untrusted={"karta": cards.plain(card), "przetarg": tender})
 
 
 FETCH_REPLY = {
@@ -165,7 +165,7 @@ def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None
     s = report.stats([r | {"criteria": []} for r in comp["lots"]])  # comparables carry no criteria
     wins = Counter((r["winner_id"], r["winner_name"]) for r in comp["lots"] if r["winner_id"] or r["winner_name"])
     src = comp["src"]
-    return Reply("Statystyki niszy z ogłoszeń o wyniku w BZP (tylko dane publiczne).", bzp={
+    return Reply("Statystyki niszy z ogłoszeń o wyniku w BZP (tylko dane publiczne).", untrusted={
         "porownywalne": src,
         "tabela": dict(zip(report.HEAD[:-2], report.cells(s)[:-2])),
         "u_tego_zamawiajacego": cards.plain(cards.Num(comp["n_buyer"], "count", f"części zamawiającego {buyer_id}; {src}",
@@ -224,11 +224,11 @@ def recommendations(c):
             "Twoją ocenę: tender_details(card_id) daje zadanie i schemat, submit_assessment(card_id, answer) ją "
             "zapisuje i daje pełną kartę. Opinia osoby o karcie (dobra/zła, powód, co wykluczyć): record_feedback. "
             "Liczby mają źródło (src); „estimate: true” to szacunek.")
-    while len(render(Reply(text, bzp=bzp))) > MAX_REPLY and bzp["karty"]:  # the lowest-ranked cards go first
+    while len(render(Reply(text, untrusted=bzp))) > MAX_REPLY and bzp["karty"]:  # the lowest-ranked cards go first
         bzp["karty"].pop()
         text = text.split(" Pokazano ")[0] + (f" Pokazano {len(bzp['karty'])} pierwszych kart (limit długości "
                                               "odpowiedzi); pozostałe: tender_details(card_id) z zestawu.")
-    return Reply(text, bzp=bzp)
+    return Reply(text, untrusted=bzp)
 
 
 def submit_assessment(c, card_id: str, answer: dict):
@@ -258,9 +258,9 @@ def submit_assessment(c, card_id: str, answer: dict):
         c.store.save_card_set(run_id, cards.order(served, reasons), reasons)
     if excluded:  # the reason quotes the notice (the agent's licence quote): inside the fence (review 10 L4)
         return Reply("Zapisano ocenę; karta wypada z zestawu, powód: pole `powod` w bloku dane_bzp.",
-                     bzp={"powod": excluded})
+                     untrusted={"powod": excluded})
     ranked = next(x for x in served["cards"] if x["card_id"] == card_id)
-    return Reply(f"Zapisano ocenę; decyzja: {card['decision']['value']}, miejsce {ranked['rank']}.", bzp={"karta": ranked})
+    return Reply(f"Zapisano ocenę; decyzja: {card['decision']['value']}, miejsce {ranked['rank']}.", untrusted={"karta": ranked})
 
 
 def _off_card(line, card, prev):
