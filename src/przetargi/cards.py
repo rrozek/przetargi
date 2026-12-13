@@ -318,7 +318,7 @@ def prompt(n, profile, card, comp, documents=None):
     """The agent's brief as (task, tender): the task (server text and the person's own words) goes outside the
     `<dane_bzp>` block, the tender (buyer text, document extracts, BZP history) inside it. `documents` is
     docs.for_tender's answer (None: never looked at)."""
-    c, m = profile["company"], card["metrics"]
+    c, m, open_q = profile["company"], card["metrics"], profile.get("domyslne", [])
     hist = (f"{comp['src']}: mediana ofert {m['offers_expected'].value}, przedział ceny (p25–p75) {m['price_band'].value} "
             f"PLN ({m['price_band'].src})" if comp else "brak (mniej niż 5 porównywalnych)")
     parts = "; ".join(f"{x['part']}: {x['estimate'].value or 'brak'} PLN ({'powyżej limitu' if x['above_cap'] else 'w limicie'})"
@@ -330,9 +330,11 @@ def prompt(n, profile, card, comp, documents=None):
         updates="\n".join(f"- {u['published_at'][:10]} ({u['bzp_number']}): {u['text']}" for u in reversed(card["updates"]))[:3000]
         or "brak", documents=documents_text(documents)[:12000])
     task = PROMPT.format(
-        # a starter profile leaves them empty until the person answers (profile.QUESTIONS): say so, never a blank line
-        **{k: c[k] or NOT_YET for k in ("executor", "competences", "interests")},
-        references="\n".join(f"- {r}" for r in c["references"]) or NOT_YET,
+        # a starter profile leaves these empty until the person answers (profile.QUESTIONS): "not given yet" only while
+        # the question is open, so an answered "none" reads as none
+        executor=c["executor"] or "brak", competences=c["competences"] or "brak",
+        interests=c["interests"] or (NOT_YET if "zainteresowania" in open_q else "brak"),
+        references="\n".join(f"- {r}" for r in c["references"]) or (NOT_YET if "referencje" in open_q else "brak"),
         feedback=fence("\n".join(f"- {r}" for r in profile["feedback"]["reasons"]) or "brak"))
     return task, TENDER.format(
         **{k: fence(v) for k, v in tender.items()},

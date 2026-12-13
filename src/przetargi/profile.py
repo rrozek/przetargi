@@ -34,10 +34,11 @@ MAX_ITEMS, MAX_ITEM_LEN = 50, 200  # a list of CPV prefixes or title stems, and 
 MAX_REFERENCES, MAX_REFERENCE_LEN, MAX_COMPANY_TEXT = 20, 1000, 4000  # [company]: the person's own words
 # Questions the short onboarding leaves for later (owner decision 2026-12-13: "po pierwszych danych wyświetlić już
 # użytkownikowi podstawowe dopasowania, a … jego profil aktualizować na bieżąco"). The starter profile lists every id
-# in `domyslne`; a question is due once the person has rated `after` cards (`good`: rated good) and is asked until a
+# in `domyslne`; a question is due once the person has rated `after` cards (licences at once: the starter's licence
+# phrases can hide a whole trade, and an empty set gives nothing to rate) (`good`: rated good) and is asked until a
 # saved profile drops its id. Order = priority: what changes the cards most comes first.
 QUESTIONS = (
-    {"id": "uprawnienia", "after": 1, "good": 0, "klucze": ["exclude.phrases"],
+    {"id": "uprawnienia", "after": 0, "good": 0, "klucze": ["exclude.phrases"],
      "pytanie": "Czy masz uprawnienia zawodowe lub koncesje (np. budowlane, SEP, UDT, geodezyjne)? Przetargi, które ich "
                 "wymagają, a Ty ich nie masz, ukrywamy."},
     {"id": "min_dni", "after": 1, "good": 0, "klucze": ["limits.min_days_left"],

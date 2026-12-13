@@ -95,7 +95,8 @@ def _ask(doc, rows):
         return ""
     return (f" Uzupełnij profil przy okazji (najwyżej jedno pytanie w tej rozmowie, gdy pasuje do jej toku): zapytaj "
             f"osobę: „{q['pytanie']}” Odpowiedź wpisz do {', '.join(q['klucze'])}, a z `domyslne` usuń „{q['id']}” "
-            "(update_profile z całym profilem). Gdy osoba nie chce odpowiadać, też usuń: nie pytaj ponownie.")
+            "(update_profile z całym profilem). Gdy osoba nie chce odpowiadać, też usuń: nie pytaj ponownie. Zmiana w "
+            "`company` unieważnia Twoje dotychczasowe oceny kart (wrócą jako „do_oceny”).")
 
 
 def _company_sha(doc):
@@ -235,8 +236,9 @@ def get_profile(c):
 
 
 def update_profile(c, profile: dict):
-    """Saves your whole profile as a new version (a JSON object with the keys of the example profile); an invalid one
-    is refused and the previous version stays."""
+    """Saves your whole profile as a new version (a JSON object with the keys of the example profile, plus `domyslne`
+    while questions are left: keep it as get_profile shows it); an invalid one is refused and the previous version
+    stays."""
     if len(json.dumps(profile, ensure_ascii=False).encode()) > MAX_PROFILE_BYTES:
         raise Refused(f"Profil większy niż {MAX_PROFILE_BYTES} bajtów.")
     try:

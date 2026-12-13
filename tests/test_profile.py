@@ -264,13 +264,14 @@ def test_domyslne_refuses_unknown_or_repeated_question_ids(prof, bad):
 
 
 def test_question_due_after_ratings_in_order_references_after_a_good_one():
-    """No question before the person has rated anything; then the most useful open one first; references only once
+    """Before any rating only the licence question (the starter's licence phrases can empty a whole trade's set); then
+    the most useful open one first; references only once
     something was rated good; a card rated twice counts once; a question the profile no longer lists is never asked."""
     s, ask = profile.starter(), lambda p, rows: (profile.next_question(p, rows) or {}).get("id")
     drop = lambda *ids: s | {"domyslne": [x for x in s["domyslne"] if x not in ids]}
     bad = [verdict("bzp:1", "bad"), verdict("bzp:1", "bad")]
-    assert ask(s, []) is None
-    assert ask(s, bad) == "uprawnienia" and ask(drop("uprawnienia"), bad) == "min_dni"
+    assert ask(s, []) == "uprawnienia" and ask(drop("uprawnienia"), []) is None  # licences at once, the rest after ratings
+    assert ask(drop("uprawnienia"), bad) == "min_dni"
     assert ask(drop("uprawnienia", "min_dni"), bad) is None  # one card rated, none good
     two = [verdict("bzp:1", "bad"), verdict("bzp:2", "good")]
     assert ask(drop("uprawnienia", "min_dni"), two) == "zainteresowania"

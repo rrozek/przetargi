@@ -696,13 +696,14 @@ def test_starter_profile_serves_cards_and_asks_one_due_question_until_answered(c
     start["company"] |= {"executor": "jedna osoba", "competences": "programowanie 9/10"}
     assert not call(client, "update_profile", profile=start)[1]
     text, err = call(client, "recommendations")
-    assert not err and "Uzupełnij profil" not in text  # nothing rated yet: no question
+    assert not err and "„uprawnienia”" in text  # due before any rating: licence phrases may have emptied the set
+    start["domyslne"].remove("uprawnienia")
+    call(client, "update_profile", profile=start)
+    text, err = call(client, "recommendations")
+    assert not err and "Uzupełnij profil" not in text  # the rest waits for ratings
     b = next(iter(fenced(text)["karty"]))["card_id"]
     text, err = call(client, "record_feedback", card_id=b, verdict="bad", reason="nie moja branża")
-    assert not err and "Uzupełnij profil" in text and "„uprawnienia”" in text
-    assert "„uprawnienia”" in call(client, "recommendations")[0]
-    call(client, "update_profile", profile=start | {"domyslne": [x for x in start["domyslne"] if x != "uprawnienia"]})
-    assert "„min_dni”" in call(client, "recommendations")[0]
+    assert not err and "„min_dni”" in text
 
 
 def test_delete_user_leaves_no_app_rows(dsn):
