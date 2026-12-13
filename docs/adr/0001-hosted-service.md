@@ -564,7 +564,7 @@ the next backup + 30 days).
     withdraws stays in the copy; `/privacy` says so. A winner's objection is honoured by hand (risk 8: a suppression
     list on the first request). Not verified: whether a page shown by `tender_details` carries a sole trader's address
     (then `/privacy` under-lists the categories).
-40. **Invite codes under any email** (owner decision 2026-12-13: "żeby użytkownik mógł zarejestrować się podanym kodem,
+42. **Invite codes under any email** (owner decision 2026-12-13: "żeby użytkownik mógł zarejestrować się podanym kodem,
     ale żeby mógł podpiąć konto mcp z dowolnego maila"): a code is a bearer token. Whoever holds it opens one account,
     under any address, unverified (no e-mail verification exists), so a forwarded or leaked code admits someone else
     and an account can carry an address its holder does not own. Bounded by: one use per code, `przetargi invite-revoke

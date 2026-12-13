@@ -162,7 +162,7 @@ deploy/invite.sh --dry-run osoba@firma.pl   # podgląd: tekst e-maila z kodem-za
 deploy/invite.sh osoba@firma.pl             # wydaje kod i wysyła zaproszenie: "sent to osoba@firma.pl, message id …"
 ```
 
-Skrypt wydaje jednorazowy kod (`przetargi invite`; konto można nim założyć na dowolny adres, decyzja 2026-12-13 w kontenerze `job`), składa z nim e-mail
+Skrypt wydaje jednorazowy kod (`przetargi invite` w kontenerze `job`; konto można nim założyć na dowolny adres, decyzja 2026-12-13), składa z nim e-mail
 (`przetargi invite-mail`: tekst i HTML z `src/przetargi/web/invite-mail.txt` i `.html`, adresy z `BASE_URL` i
 `MCP_RESOURCE_URL`, stopka z `PRZETARGI_CONTACT`) i wysyła go na hoście przez Amazon SES (`aws sesv2 send-email`,
 rola instancji; kontenery nie sięgają IMDS). Nadawca: `PRZETARGI_MAIL_FROM` (`przetargi <adres@domena>`, domena
@@ -176,9 +176,9 @@ kodem już nieważnym; następne uruchomienie wysyła nowy. Ręcznie, bez e-mail
 Kod działa pod dowolnym adresem, więc zaproszenie, które trafiło nie tam, gdzie trzeba, unieważnia się po adresie, na
 który je wysłano: `docker compose run --rm -T job przetargi invite-revoke <email>` usuwa niewykorzystane kody tego
 adresu. Wykorzystany kod zostaje w `app.invite` z adresem konta; konto usuwa `deploy/delete-user.sh`. Przy
-aktualizacji z wersji sprzed tej decyzji najpierw schemat (`job` albo `ingest` stosuje `app.sql`, z uprawnieniem
-`auth` do `UPDATE (email)`), potem nowy obraz `auth`: w odwrotnej kolejności każda rejestracja kończy się błędem 500,
-a kod zostaje ważny.
+aktualizacji z wersji sprzed tej decyzji najpierw schemat (`app.sql` z uprawnieniem `auth` do `UPDATE (email)`:
+stosuje go `ingest` albo jednolinijkowiec z sekcji testów powyżej), potem nowy obraz `auth`: w odwrotnej kolejności
+każda rejestracja kończy się błędem, a kod zostaje ważny.
 
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 

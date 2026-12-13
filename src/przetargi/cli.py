@@ -34,6 +34,8 @@ def main(argv=None):
     elif args.command == "invite-revoke":
         from przetargi import db, store
 
+        if args.arg and "@" not in args.arg:  # a code typed as an argument would sit in the process list and history
+            sys.exit("przetargi invite-revoke: give an email address, or the code on stdin")
         if args.arg:  # by the address it was sent to: the owner never sees a code (deploy/invite.sh)
             print(f"invite-revoke: {store.revoke_invites_of(db.connect(), args.arg)} unused code(s) of this address revoked")
         else:

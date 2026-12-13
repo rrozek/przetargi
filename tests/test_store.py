@@ -36,9 +36,10 @@ def test_two_users_never_see_each_other(conn):
     assert written(a) == mine
 
 
-def test_invite_stores_only_the_hash_bound_to_email(conn):
-    """The auth hook matches sha256(code) and the email; a stored plain code would let a database reader sign up."""
-    code = store.invite(conn, " Osoba@Example.com ")  # stored as typed, `Osoba@…` could never sign up
+def test_invite_stores_only_the_hash_and_the_normalised_email(conn):
+    """The auth hook matches sha256(code); a stored plain code would let a database reader sign up. The email is
+    stored as revoke_invites_of and account deletion look it up (trimmed, lower-case)."""
+    code = store.invite(conn, " Osoba@Example.com ")
     rows = conn.execute("SELECT code_hash, email, used_at FROM app.invite").fetchall()
     assert rows == [(hashlib.sha256(code.encode()).hexdigest(), "osoba@example.com", None)]
 

@@ -66,3 +66,9 @@ def test_cli_prints_the_ses_content_with_the_code_from_stdin(monkeypatch, capsys
     with pytest.raises(SystemExit, match="PRZETARGI_CONTACT"):
         cli.main(["invite-mail", "osoba@example.test"])
     config.settings.cache_clear()
+
+
+def test_invite_revoke_refuses_a_code_as_its_argument():
+    """A code typed as the argument would land in the process list and shell history, and revoke nothing."""
+    with pytest.raises(SystemExit, match="email"):
+        cli.main(["invite-revoke", "Zx9_k-Q2wErTyUiOp3aSdF"])
