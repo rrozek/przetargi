@@ -43,6 +43,17 @@ def test_invite_stores_only_the_hash_bound_to_email(conn):
     assert rows == [(hashlib.sha256(code.encode()).hexdigest(), "osoba@example.com", None)]
 
 
+def test_revoke_invites_of_an_address_deletes_only_its_unused_codes(conn):
+    """A code opens an account under any email, so a misdirected invite must be revocable by the address it was sent
+    to, without the code; a used row (the account's record) and other addresses stay."""
+    store.invite(conn, "a@example.com"), store.invite(conn, "a@example.com")
+    used, other = store.invite(conn, "a@example.com"), store.invite(conn, "b@example.com")
+    conn.execute("UPDATE app.invite SET used_at = now() WHERE code_hash = %s", (hashlib.sha256(used.encode()).hexdigest(),))
+    assert store.revoke_invites_of(conn, " A@Example.com ") == 2
+    left = {h for (h,) in conn.execute("SELECT code_hash FROM app.invite")}
+    assert left == {hashlib.sha256(x.encode()).hexdigest() for x in (used, other)}
+
+
 def test_revoke_invite_deletes_only_that_unused_code(conn):
     """deploy/invite.sh revokes the code whose e-mail was not sent: deleting by email would drop the person's other
     invites, and deleting a used row would erase the record of a sign-up."""

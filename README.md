@@ -46,13 +46,13 @@ page of the service.
 
 ## Getting started
 
-1. **Get an invite.** Ask the person who runs the service. The invite code is bound to your email address and works once.
+1. **Get an invite.** Ask the person who runs the service. The invite code works once; you sign up under any email address.
 2. **Connect your Claude.** The service's landing page shows its MCP address (`https://<service>/mcp`).
    - claude.ai or the Claude apps: Settings → Connectors → Add custom connector, with that address.
    - Claude Code: `claude mcp add --transport http przetargi https://<service>/mcp`, then `/mcp`, pick `przetargi` and
      Authenticate.
 3. **Create your account.** On the first connection Claude opens the sign-in page: choose „Załóż je z kodem
-   zaproszenia”, enter the code, the invited email and a password, then allow Claude access to your account.
+   zaproszenia”, enter the code, your email and a password, then allow Claude access to your account.
 4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It runs a short interview (who you are,
    what you can do, what interests you, what you never want, your references and limits), checks the keywords against
    real tender titles and saves your profile.

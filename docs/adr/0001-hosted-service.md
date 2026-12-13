@@ -564,11 +564,14 @@ the next backup + 30 days).
     withdraws stays in the copy; `/privacy` says so. A winner's objection is honoured by hand (risk 8: a suppression
     list on the first request). Not verified: whether a page shown by `tender_details` carries a sole trader's address
     (then `/privacy` under-lists the categories).
-39. **Invite codes under any email** (owner decision 2026-12-13: "żeby użytkownik mógł zarejestrować się podanym kodem,
+40. **Invite codes under any email** (owner decision 2026-12-13: "żeby użytkownik mógł zarejestrować się podanym kodem,
     ale żeby mógł podpiąć konto mcp z dowolnego maila"): a code is a bearer token. Whoever holds it opens one account,
     under any address, unverified (no e-mail verification exists), so a forwarded or leaked code admits someone else
-    and an account can carry an address its holder does not own. Bounded by: one use per code, `invite-revoke` for an
-    unused one, `delete-user` for an account. Revisit when invites stop being sent one by one by the owner.
+    and an account can carry an address its holder does not own. Bounded by: one use per code, `przetargi invite-revoke
+    <email>` for the unused codes sent to an address, `delete-user` for an account. The invited address is overwritten
+    at sign-up, so which invitation an account came from is no longer recorded; a sign-up failing after the hook (risk
+    24) leaves the typed address on a used row with no account, which account deletion cannot reach (a hand `DELETE`).
+    Revisit when invites stop being sent one by one by the owner.
 39. **Alerts stay on the host** (commit 11 review): `przetargi-alert@.service` writes the journal at `crit` and `wall`;
     an operator who rarely logs in learns of a failed backup only once a mail or push `ExecStart=` is added there
     (`deploy/README.md`, Alarmy), a step before the first invite.

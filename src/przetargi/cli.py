@@ -9,7 +9,7 @@ COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revok
 def main(argv=None):
     p = argparse.ArgumentParser(prog="przetargi")
     p.add_argument("command", choices=COMMANDS)
-    p.add_argument("arg", nargs="?", help="invite, invite-mail: the person's email; delete-user: the user id (the token's sub)")
+    p.add_argument("arg", nargs="?", help="invite, invite-mail: the person's email; invite-revoke: the email its unused codes were sent to (else the code on stdin); delete-user: the user id (the token's sub)")
     p.add_argument("--since", type=dt.date.fromisoformat, help="fetch: oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)")
     p.add_argument("--root", type=Path, help="fetch, ingest: raw store root (default data/raw/bzp)")
     p.add_argument("--rebuild", action="store_true", help="ingest: re-read every page into a new schema, then swap it in")
@@ -34,8 +34,11 @@ def main(argv=None):
     elif args.command == "invite-revoke":
         from przetargi import db, store
 
-        revoked = store.revoke_invite(db.connect(), _stdin_code())
-        print(f"invite-revoke: {'revoked' if revoked else 'no unused invite with this code'}")
+        if args.arg:  # by the address it was sent to: the owner never sees a code (deploy/invite.sh)
+            print(f"invite-revoke: {store.revoke_invites_of(db.connect(), args.arg)} unused code(s) of this address revoked")
+        else:
+            revoked = store.revoke_invite(db.connect(), _stdin_code())
+            print(f"invite-revoke: {'revoked' if revoked else 'no unused invite with this code'}")
     elif args.command == "delete-user":
         _delete_user(args.arg)
     else:

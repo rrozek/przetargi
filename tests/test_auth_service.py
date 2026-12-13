@@ -85,9 +85,9 @@ def test_signup_requires_an_unused_code_under_any_email(owner):
 
 def test_session_user_and_delete_user_through_the_internal_listener(owner, settings):
     conn, emails = owner
-    a = f"del-{secrets.token_hex(4)}@example.test"
-    emails.append(a)
-    res = sign_up(a, store.invite(conn, a))
+    a, invited = (f"del-{secrets.token_hex(4)}@example.test" for _ in range(2))
+    emails += [a, invited]
+    res = sign_up(a, store.invite(conn, invited))  # signed up under another address than the invited one
     assert res.status_code == 200
     cookie = cookie_of(res)
     user_id = conn.execute('SELECT id FROM auth."user" WHERE email = %s', (a,)).fetchone()[0]
@@ -101,7 +101,7 @@ def test_session_user_and_delete_user_through_the_internal_listener(owner, setti
     assert asyncio.run(auth.session_user(cookie.replace("=", "=x", 1))) is None  # a forged cookie is signed out
     assert auth.delete_user(user_id) is True
     assert users(conn, a) == 0
-    assert conn.execute("SELECT count(*) FROM app.invite WHERE email = %s", (a,)).fetchone()[0] == 0  # RODO: the email too
+    assert conn.execute("SELECT count(*) FROM app.invite WHERE email IN (%s, %s)", (a, invited)).fetchone()[0] == 0  # RODO
     assert conn.execute('SELECT count(*) FROM auth.session WHERE "userId" = %s', (user_id,)).fetchone()[0] == 0
     assert asyncio.run(auth.session_user(cookie)) is None
     assert auth.delete_user(user_id) is False

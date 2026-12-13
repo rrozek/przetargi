@@ -116,7 +116,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's and the tombstone's starts with `user_id`, and only `store.py` reads or writes them. Role
-  `auth`, when it exists, gets `SELECT`, `UPDATE (used_at)` and `DELETE` (account deletion erases the email) on
+  `auth`, when it exists, gets `SELECT`, `UPDATE (used_at, email)` (the hook writes the account's email) and `DELETE` (account deletion erases the email) on
   `app.invite` only. Role `serve` gets nothing on `app.invite`, only `SELECT` on `app.deleted_user`, and a 30 s
   `statement_timeout`. The store keeps the newest 20 profile versions and one feedback line per card (a new line
   replaces the card's earlier one: `fold_feedback` reads only the latest).

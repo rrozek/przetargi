@@ -23,8 +23,8 @@ def deleted(conn, user_id):
 
 
 def invite(conn, email):
-    """A one-time sign-up code bound to `email`, returned once; only its sha256 is stored (the auth hook hashes what the
-    person types and marks the row used)."""
+    """A one-time sign-up code sent to `email`, returned once; only its sha256 is stored. It opens one account under any
+    email: the auth hook hashes what the person types, marks the row used and writes the account's email into it."""
     code = secrets.token_urlsafe(16)
     with conn.transaction():  # stored normalised; the hook normalises the sign-up email the same way
         conn.execute("INSERT INTO app.invite(code_hash, email) VALUES (%s, %s)",
@@ -38,6 +38,13 @@ def revoke_invite(conn, code):
     with conn.transaction():
         return conn.execute("DELETE FROM app.invite WHERE code_hash = %s AND used_at IS NULL",
                             (hashlib.sha256(code.encode()).hexdigest(),)).rowcount == 1
+
+
+def revoke_invites_of(conn, email):
+    """Deletes the unused codes sent to `email` (a code is a bearer token since 2026-12-13, and the owner never sees
+    it): the number deleted. A used row holds the account's email and goes with the account."""
+    with conn.transaction():
+        return conn.execute("DELETE FROM app.invite WHERE email = %s AND used_at IS NULL", (email.strip().lower(),)).rowcount
 
 
 class UserStore:
