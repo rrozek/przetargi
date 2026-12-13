@@ -100,8 +100,11 @@ def _ask(doc, rows):
 
 
 def _company_sha(doc):
-    """The [company] part of a profile, hashed: an assessment holds only for the company it was given for."""
-    return hashlib.sha256(json.dumps(doc["company"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    """The [company] part of a profile, hashed: an assessment holds only for the company it was given for. An open
+    company question counts too: an answer judged under "not given yet" must not outlive a declined question."""
+    open_q = sorted(set(doc.get("domyslne", [])) & {"zainteresowania", "referencje"})
+    key = doc["company"] | ({"domyslne": open_q} if open_q else {})  # no key without open ones: old hashes stay
+    return hashlib.sha256(json.dumps(key, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def _served(c, card_id):

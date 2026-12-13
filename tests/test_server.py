@@ -631,6 +631,14 @@ def test_assessment_invalid_after_update_or_company_change(client, dsn, monkeypa
     call(client, "update_profile", profile=EXAMPLE | {"company": EXAMPLE["company"] | {"competences": "inne"}})
     assert cards_of(client)[b]["judgement"] == "awaiting_agent"
     judged()
+    # a declined references question leaves `company` as it was; a judgement made under "not given yet" goes too
+    changed = EXAMPLE | {"company": EXAMPLE["company"] | {"competences": "jeszcze inne", "references": []}}
+    call(client, "update_profile", profile=changed | {"domyslne": ["referencje"]})
+    assert cards_of(client)[b]["judgement"] == "awaiting_agent"
+    judged()
+    call(client, "update_profile", profile=changed | {"domyslne": ["liczba_kart"]})  # not a company question
+    assert cards_of(client)[b]["judgement"] == "awaiting_agent"  # the open `referencje` was dropped
+    judged()
     monkeypatch.setattr(cards, "SCHEMA_ID", "next")
     assert cards_of(client)[b]["judgement"] == "awaiting_agent"
 
