@@ -43,7 +43,7 @@ def test_email_is_escaped_in_html_only():
     email = 'a<b>&"c@example.test'
     text, page = parts(email)
     assert "<b>" not in page and "a&lt;b&gt;&amp;&quot;c@example.test" in page
-    assert text.count(email) == 2
+    assert text.count(email) == 1
 
 
 def test_cli_prints_the_ses_content_with_the_code_from_stdin(monkeypatch, capsys):

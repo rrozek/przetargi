@@ -7,7 +7,8 @@ Twój kod zaproszenia:
 
     $code
 
-Kod działa raz i tylko z adresem $email.
+Kod działa raz. Zaproszenie przyszło na $email, ale konto możesz założyć na ten albo dowolny inny adres e-mail:
+będzie Twoim loginem.
 
 Jak zacząć (około dziesięciu minut; potrzebujesz konta Claude, własny konektor da się dodać na każdym planie, także
 darmowym):
@@ -19,7 +20,7 @@ darmowym):
    Na planie Team lub Enterprise konektor dodaje właściciel organizacji, w ustawieniach organizacji.
 
 2. Załóż konto z kodem. Kliknij przy konektorze Połącz (Connect): Claude otworzy stronę logowania serwisu. Wybierz
-   „Załóż je z kodem zaproszenia”, wpisz kod z tego e-maila, adres $email i hasło, a potem zgódź się na
+   „Załóż je z kodem zaproszenia”, wpisz kod z tego e-maila, swój adres e-mail i hasło, a potem zgódź się na
    dostęp Claude do Twojego konta.
 
 3. Pierwsza rozmowa. Otwórz nowy czat, włącz w nim konektor przetargi (przycisk + albo menu narzędzi pod polem

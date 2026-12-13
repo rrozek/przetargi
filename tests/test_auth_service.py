@@ -5,6 +5,7 @@ settings it fails, never skips. The database the service uses (`przetargi` on th
 own client address (X-Real-IP, as the proxy sets it), so the tests never share a rate-limit bucket."""
 
 import asyncio
+import hashlib
 import secrets
 
 import httpx
@@ -63,22 +64,23 @@ def users(conn, email):
     return conn.execute('SELECT count(*) FROM auth."user" WHERE lower(email) = %s', (email,)).fetchone()[0]
 
 
-def test_signup_requires_unused_code_bound_to_email(owner):
+def test_signup_requires_an_unused_code_under_any_email(owner):
     conn, emails = owner
-    a, b = (f"t22-{secrets.token_hex(4)}@example.test" for _ in range(2))
-    emails += [a, b]
-    code = store.invite(conn, f" {a.upper()} ")  # the owner typed it in another case: still bound to `a`
+    invited, a, b = (f"t22-{secrets.token_hex(4)}@example.test" for _ in range(3))
+    emails += [invited, a, b]
+    code = store.invite(conn, invited)
 
     assert sign_up(a).status_code == 403  # no code
-    assert sign_up(b, code).status_code == 403  # someone else's code: no email squatting
-    assert users(conn, a) == users(conn, b) == 0
-    assert sign_up(a.upper(), code).status_code == 200  # bound email, any case
-    assert users(conn, a) == 1
-    assert conn.execute("SELECT used_at IS NOT NULL FROM app.invite WHERE email = %s", (a,)).fetchone()[0]
-
-    conn.execute('DELETE FROM auth."user" WHERE lower(email) = %s', (a,))
-    assert sign_up(a, code).status_code == 403  # a used code never opens a second account
     assert users(conn, a) == 0
+    assert sign_up(a.upper(), code).status_code == 200  # another address than the invited one
+    assert users(conn, a) == 1
+    # the row now holds the account's email, as deletion finds it, and not the invited address
+    row = conn.execute("SELECT email, used_at IS NOT NULL FROM app.invite WHERE code_hash = %s",
+                       (hashlib.sha256(code.encode()).hexdigest(),)).fetchone()
+    assert row == (a, True)
+
+    assert sign_up(b, code).status_code == 403  # a used code never opens a second account
+    assert users(conn, b) == 0
 
 
 def test_session_user_and_delete_user_through_the_internal_listener(owner, settings):
@@ -175,6 +177,7 @@ def test_roles_serve_and_auth_reach_only_their_schemas(owner, database, tmp_path
                 serve.execute(f"SELECT 1 FROM {table} LIMIT 1")
     with as_role("auth", "AUTH_DB_PASSWORD", "przetargi") as role:
         for statement in ("SELECT 1 FROM bzp.notice LIMIT 1", "SELECT 1 FROM app.profile LIMIT 1",
-                          "SELECT 1 FROM app.feedback LIMIT 1", "UPDATE app.invite SET email = email"):
+                          "SELECT 1 FROM app.feedback LIMIT 1", "UPDATE app.invite SET code_hash = code_hash",
+                          "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')"):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 role.execute(statement)

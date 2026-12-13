@@ -77,7 +77,7 @@ owner's dev stack.
   `recommendations`, `submit_assessment`, `record_feedback`) are all registered through one `server.tool()` wrapper.
   It takes the user only from the token, runs `service.*` in a bounded worker thread on a `psycopg_pool` connection,
   and emits server-authored instructions **outside** the fence and BZP-derived values **inside** `<dane_bzp>…</dane_bzp>`.
-- **Auth:** CIMD only with DCR off, one-time hashed invite codes bound to an email, a short access-token lifetime,
+- **Auth:** CIMD only with DCR off, one-time hashed invite codes (bound to an email until 2026-12-13, now any email), a short access-token lifetime,
   `typ: at+jwt` and `azp` required, and the panel's profile view read-only (judge #7, #11, #12, #13, #15).
 
 The simplest design that would meet the spec is a per-user static bearer key with no Better Auth and no Node (design
@@ -150,9 +150,9 @@ Each invariant has one enforcement point and one test that fails when it is viol
 | Internal | Only the app reaches the auth service's internal listener (JWKS, get-session, account deletion) | `handleInternal` (`auth/src/server.mjs`): constant-time compare of `AUTH_INTERNAL_TOKEN` before anything else; no host port in `compose.yaml` | `.env` | T25 |
 | Throttle | Sign-in and sign-up attempts are limited per client address (3 per 10 s) | Better Auth's rate limiter, `rateLimit.enabled` + `ipAddressHeaders: ["x-real-ip"]` (`auth/src/auth.mjs`); the proxy overwrites `X-Real-IP` | in-memory, one auth process | T26 |
 | Clients | Only CIMD clients from `ALLOWED_CLIENT_HOSTS` exist, and consent shows only signed values | `isMetadataDocumentUrlAllowed` and `clientPrivileges: () => false` (`auth.mjs`); `verifyOAuthQueryParams` in `pages.mjs` | `.env` | T27, T28 |
-| Roles | The app server reads the index, writes `app`, and reads nothing of `auth`; `auth` reads only `app.invite` | role grants: `deploy/init.sql` (roles, no superuser), `app.sql` (grants, re-given on every apply into the applied schema) | Postgres catalog | T29 |
+| Roles | The app server reads the index, writes `app`, and reads nothing of `auth`; `auth` reads only `app.invite` (and writes its `used_at` and `email`) | role grants: `deploy/init.sql` (roles, no superuser), `app.sql` (grants, re-given on every apply into the applied schema) | Postgres catalog | T29 |
 | Secrets | No placeholder or short secret or password reaches a running service | `auth/src/config.mjs` (exit 2), `deploy/init.sql` (dbinit fails, `compose up` stops) | `.env` | gate log (`fix-c9-auth.log`) |
-| Invite | Sign-up only with an unused code bound to its email | Better Auth `databaseHooks.user.create.before` (`auth/src/invite.mjs`) | `app.invite`; check and mark are one `UPDATE … WHERE code_hash and email match AND used_at IS NULL` (both sides trimmed and lower-cased: `store.invite` and the hook), on the hook's own connection, **not** in the sign-up transaction (the spike's choice: the hook queries its own pool connection; risk 24) | T22 |
+| Invite | Sign-up only with an unused code, under any email (owner decision 2026-12-13; until then bound to the invited email) | Better Auth `databaseHooks.user.create.before` (`auth/src/invite.mjs`) | `app.invite`; check and mark are one `UPDATE … SET used_at = now(), email = <the account's email> WHERE code_hash matches AND used_at IS NULL` (the email trimmed and lower-cased, as `store.invite` stores it and deletion finds it), on the hook's own connection, **not** in the sign-up transaction (the spike's choice: the hook queries its own pool connection; risk 24) | T22 |
 
 H1–H7, H9 and H10 were approved under owner decision 2026-12-09 (judge Q4 + "all approved").
 
@@ -370,8 +370,8 @@ HTTP surface (`tests/test_server.py`, real Postgres, a test Ed25519 JWKS, an ASG
   `basis_published_at`.
 - T20 `submit_for_card_not_served_rejected`. Catches: assessments for arbitrary tenders.
 - T21 `feedback_at_and_run_id_set_by_server`. Catches: trusting client timestamps.
-- T22 `signup_requires_unused_code_bound_to_email` (against the compose `auth` service). Catches: email squatting
-  and code reuse.
+- T22 `signup_requires_an_unused_code_under_any_email` (against the compose `auth` service). Catches: sign-up without
+  a code, code reuse, and an invite row left with an email other than the account's (deletion would miss it).
 - T23 `delete_user_leaves_no_app_rows` (walks every table of schema `app`). Catches: a new table the delete forgets.
 - T25 `session_user_and_delete_user_through_the_internal_listener` (`-m auth`): without the token, or with a wrong
   one, the internal listener answers 401 to a delete and to get-session. Catches: the token check dropped.
@@ -564,6 +564,11 @@ the next backup + 30 days).
     withdraws stays in the copy; `/privacy` says so. A winner's objection is honoured by hand (risk 8: a suppression
     list on the first request). Not verified: whether a page shown by `tender_details` carries a sole trader's address
     (then `/privacy` under-lists the categories).
+39. **Invite codes under any email** (owner decision 2026-12-13: "żeby użytkownik mógł zarejestrować się podanym kodem,
+    ale żeby mógł podpiąć konto mcp z dowolnego maila"): a code is a bearer token. Whoever holds it opens one account,
+    under any address, unverified (no e-mail verification exists), so a forwarded or leaked code admits someone else
+    and an account can carry an address its holder does not own. Bounded by: one use per code, `invite-revoke` for an
+    unused one, `delete-user` for an account. Revisit when invites stop being sent one by one by the owner.
 39. **Alerts stay on the host** (commit 11 review): `przetargi-alert@.service` writes the journal at `crit` and `wall`;
     an operator who rarely logs in learns of a failed backup only once a mail or push `ExecStart=` is added there
     (`deploy/README.md`, Alarmy), a step before the first invite.

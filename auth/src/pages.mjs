@@ -56,7 +56,7 @@ const BODIES = {
   },
   "/sign-up": {
     title: "Rejestracja z zaproszeniem",
-    form: field("invite", "Kod zaproszenia", "text") + field("email", "E-mail (ten, na który przyszło zaproszenie)", "email") +
+    form: field("invite", "Kod zaproszenia", "text") + field("email", "E-mail (dowolny, będzie loginem)", "email") +
       field("password", "Hasło (co najmniej 8 znaków)", "password") + `<button>Załóż konto</button>`,
     after: (q) => `<p>Masz już konto? <a href="/sign-in${q ? `?${esc(q)}` : ""}">Zaloguj się</a>.</p>`,
   },

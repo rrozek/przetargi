@@ -59,3 +59,10 @@ DO $$ BEGIN
     ALTER ROLE serve SET statement_timeout = '30s';
   END IF;
 END $$;
+-- owner decision 2026-12-13: a code opens one account under any email; the hook writes the account's email into the
+-- row it marks used, so account deletion (by that email) erases it
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT UPDATE (email) ON app.invite TO auth;
+  END IF;
+END $$;
