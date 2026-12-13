@@ -88,6 +88,16 @@ def _folded(c):
     return row[1], prof.fold_feedback(row[1], c.store.feedback())
 
 
+def _ask(doc, rows):
+    """The one profile question now due (profile.next_question), as an instruction to the agent; "" when none."""
+    q = prof.next_question(doc, rows)
+    if q is None:
+        return ""
+    return (f" Uzupełnij profil przy okazji (najwyżej jedno pytanie w tej rozmowie, gdy pasuje do jej toku): zapytaj "
+            f"osobę: „{q['pytanie']}” Odpowiedź wpisz do {', '.join(q['klucze'])}, a z `domyslne` usuń „{q['id']}” "
+            "(update_profile z całym profilem). Gdy osoba nie chce odpowiadać, też usuń: nie pytaj ponownie.")
+
+
 def _company_sha(doc):
     """The [company] part of a profile, hashed: an assessment holds only for the company it was given for."""
     return hashlib.sha256(json.dumps(doc["company"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -215,7 +225,7 @@ def get_profile(c):
     row = c.store.profile()
     if row is None:
         return Reply(ONBOARDING.read_text().replace("{PRIVACY_URL}", _privacy_url()),
-                     own={"przyklad_profilu_toml": prof.EXAMPLE.read_text()})
+                     own={"profil_startowy": prof.starter(), "przyklad_profilu_toml": prof.EXAMPLE.read_text()})
     folded = prof.fold_feedback(row[1], c.store.feedback())
     return Reply(f"Twój profil, wersja {row[0]}. Zmiana: update_profile z całym profilem (nowa wersja). Reguły z ocen "
                  "kart (`reguly_z_ocen`) ukrywają pasujące przetargi; regułę cofasz przez record_feedback dla karty z "
@@ -257,7 +267,7 @@ def recommendations(c):
     text = (f"Karty na {run_id}: {len(served['cards'])}, bez oceny agenta: {waiting}. Karta „do_oceny” czeka na "
             "Twoją ocenę: tender_details(card_id) daje zadanie i schemat, submit_assessment(card_id, answer) ją "
             "zapisuje i daje pełną kartę. Opinia osoby o karcie (dobra/zła, powód, co wykluczyć): record_feedback. "
-            "Liczby mają źródło (src); „estimate: true” to szacunek.")
+            "Liczby mają źródło (src); „estimate: true” to szacunek." + _ask(doc, c.store.feedback()))
     while len(render(Reply(text, untrusted=shown))) > MAX_REPLY and shown["karty"]:  # the lowest-ranked cards go first
         shown["karty"].pop()
         text = text.split(" Pokazano ")[0] + (f" Pokazano {len(shown['karty'])} pierwszych kart (limit długości "
@@ -362,7 +372,9 @@ def record_feedback(c, card_id: str, verdict: str, reason: str = "", exclude: di
         raise Refused(f"Najwyżej {MAX_RULES} wartości exclude/boost ze wszystkich ocen; przenieś stałe wykluczenia do "
                       "profilu (update_profile) i cofnij je w ocenach.")
     c.store.add_feedback(line)
-    return Reply(f"Zapisano ocenę karty {card_id} ({verdict}); następne recommendations ją uwzględnią.")
+    row = c.store.profile()
+    return Reply(f"Zapisano ocenę karty {card_id} ({verdict}); następne recommendations ją uwzględnią."
+                 + (_ask(row[1], rest + [line]) if row else ""))
 
 
 def get_dossier(c):

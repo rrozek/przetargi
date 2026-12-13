@@ -164,6 +164,7 @@ SCHEMA = {"type": "object", "additionalProperties": False,
 SCHEMA_ID = hashlib.sha256(json.dumps(SCHEMA, sort_keys=True).encode()).hexdigest()[:16]
 _VALID = jsonschema.Draft202012Validator(SCHEMA)
 
+NOT_YET = "jeszcze nie podano (oceń bez tego; nie zgaduj)"
 PROMPT = """Jesteś doradcą wykonawcy, który rozważa start w przetargu publicznym (BZP). Oceń przetarg wyłącznie \
 na podstawie danych poniżej. Wszystkie Twoje liczby to szacunki i tak zostaną opisane.
 
@@ -329,7 +330,9 @@ def prompt(n, profile, card, comp, documents=None):
         updates="\n".join(f"- {u['published_at'][:10]} ({u['bzp_number']}): {u['text']}" for u in reversed(card["updates"]))[:3000]
         or "brak", documents=documents_text(documents)[:12000])
     task = PROMPT.format(
-        executor=c["executor"], competences=c["competences"], interests=c["interests"], references="\n".join(f"- {r}" for r in c["references"]),
+        # a starter profile leaves them empty until the person answers (profile.QUESTIONS): say so, never a blank line
+        **{k: c[k] or NOT_YET for k in ("executor", "competences", "interests")},
+        references="\n".join(f"- {r}" for r in c["references"]) or NOT_YET,
         feedback=fence("\n".join(f"- {r}" for r in profile["feedback"]["reasons"]) or "brak"))
     return task, TENDER.format(
         **{k: fence(v) for k, v in tender.items()},

@@ -595,7 +595,7 @@ def test_fetch_documents_queues_only_platforms_that_allow_it(client, dsn):
 def test_invalid_profile_rejected_previous_kept(client, dsn):
     """T16 (H6): an invalid profile is stored (and every later call breaks on it), or replaces the valid one."""
     text, err = call(client, "get_profile")
-    assert not err and "Kim jesteś zawodowo" in text and "przyklad_profilu_toml" in text  # the interview, no profile
+    assert not err and "Czym się zajmujesz" in text and "profil_startowy" in text  # the short interview, no profile
     assert f"{BASE}/privacy" in text and "{PRIVACY_URL}" not in text  # what is stored, said at the first question
     assert call(client, "recommendations")[1]
     call(client, "update_profile", profile=EXAMPLE)
@@ -685,6 +685,24 @@ def test_feedback_at_and_run_id_set_by_server(client, dsn):
     assert line["run_id"] == dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
     assert abs(dt.datetime.fromisoformat(line["at"]) - dt.datetime.now(dt.UTC)) < dt.timedelta(minutes=1)
     assert call(client, "record_feedback", card_id="bzp:2026/BZP 1", verdict="good")[1]  # not served: refused
+
+
+def test_starter_profile_serves_cards_and_asks_one_due_question_until_answered(client, dsn):
+    """Owner decision 2026-12-13: a starter profile from the short interview must already serve cards, and the profile
+    then grows by one question at a time, after ratings, until the saved profile drops its id."""
+    text, _ = call(client, "get_profile")
+    start = json.loads(text.split("\n\n")[-1])["profil_startowy"]
+    start["pools"]["core"] |= {"cpv": EXAMPLE["pools"]["core"]["cpv"]}
+    start["company"] |= {"executor": "jedna osoba", "competences": "programowanie 9/10"}
+    assert not call(client, "update_profile", profile=start)[1]
+    text, err = call(client, "recommendations")
+    assert not err and "Uzupełnij profil" not in text  # nothing rated yet: no question
+    b = next(iter(fenced(text)["karty"]))["card_id"]
+    text, err = call(client, "record_feedback", card_id=b, verdict="bad", reason="nie moja branża")
+    assert not err and "Uzupełnij profil" in text and "„uprawnienia”" in text
+    assert "„uprawnienia”" in call(client, "recommendations")[0]
+    call(client, "update_profile", profile=start | {"domyslne": [x for x in start["domyslne"] if x != "uprawnienia"]})
+    assert "„min_dni”" in call(client, "recommendations")[0]
 
 
 def test_delete_user_leaves_no_app_rows(dsn):
