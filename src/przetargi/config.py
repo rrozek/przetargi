@@ -1,5 +1,7 @@
 """Settings of the hosted service, only from the environment (`.env`, read by compose or `uv run --env-file .env`).
-No key has a default, so a missing one stops the start instead of reaching a wrong host (ADR 0001 § 2.1, R2)."""
+No key of `settings` has a default, so a missing one stops the start instead of reaching a wrong host (ADR 0001 § 2.1,
+R2). The document extraction's model and budget (ADR 0002) have defaults and are read only here, by `job` and `app`
+alike, so the extracted model is the served one."""
 
 import functools
 import os
@@ -12,6 +14,29 @@ KEYS = (
     "ALLOWED_CLIENT_HOSTS",  # the MCP clients' hosts (comma-separated): CIMD in the auth service, Origin in the app
 )
 URLS = ("BASE_URL", "MCP_RESOURCE_URL", "AUTH_INTERNAL_URL")  # no trailing slash, the same strip as auth/src/config.mjs
+
+
+EXTRACT_MODEL = "claude-haiku-5-5"  # owner decision (ADR 0002 § 8.4): Haiku unless the Sonnet comparison says otherwise
+EXTRACT_BUDGET_USD = 50.0  # owner decision 2026-12-10: the monthly extraction budget
+
+
+def extract_model() -> str:
+    """The model `docs-extract` pays for and the brief serves."""
+    return os.environ.get("PRZETARGI_EXTRACT_MODEL") or EXTRACT_MODEL
+
+
+def extract_budget_usd() -> float:
+    """This month's extraction budget in USD; a value that is not a number ≥ 0 stops the command with its name."""
+    raw = os.environ.get("PRZETARGI_EXTRACT_BUDGET_USD") or ""
+    if not raw.strip():
+        return EXTRACT_BUDGET_USD
+    try:
+        usd = float(raw)
+    except ValueError:
+        usd = float("nan")
+    if not usd >= 0:  # NaN too
+        raise SystemExit(f"przetargi: PRZETARGI_EXTRACT_BUDGET_USD must be a number of USD ≥ 0, got {raw!r}")
+    return usd
 
 
 @functools.cache

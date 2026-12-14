@@ -1,0 +1,531 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head>
+	    <title>Podgląd zapytania</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="SKYPE_TOOLBAR" content="SKYPE_TOOLBAR_PARSER_COMPATIBLE" />
+    <meta name="Language" content="pl" />
+	
+	<!-- style -->	
+    <link rel="stylesheet" type="text/css" href="css/portal/style.css" />
+	<link type="text/css" rel="stylesheet" media="all" href="css/jqModal.css" />
+	<link rel="stylesheet" type="text/css" href="public/media/vendor/flash/css/flash.css" />
+	<link type="text/css" rel="stylesheet" media="all" href="js/jquery-ui-1.7.2.custom/css/redmond/jquery-ui-1.7.2.custom.css" />
+	<link rel="stylesheet" type="text/css" href="css/superfish.css" media="screen" />
+	
+	 
+	<!-- skrypty -->
+	    <script type="text/javascript" src="js/jquery-1.6.4.min.js"></script>
+
+	
+	<script type="text/javascript">
+		var SRM_CURRENT_LOCALE = "{$smarty.session.lang}";
+		var TEMPLATE_FONT_SIZE = "{$smarty.session.template_settings.font_size}"
+		var TEMPLATE_COLOR_SCHEME = "{$smarty.session.template_settings.color_scheme}"
+
+	// convert local timestamp to pl tz
+	Date.makeSRMTimestamp = function(timestamp) {
+		// js odwraca strefy..
+		var clientTimezoneMs = (new Date().getTimezoneOffset() * (60*1000)) * (-1);
+		var plTimezoneMs = 3600 * 1000;
+		var diff = plTimezoneMs - clientTimezoneMs;
+		fixedTimestamp = timestamp + diff;
+		return new Date(fixedTimestamp);
+	};
+
+		// globalna zmienna określająca precyzję przy składaniu ofert na zapytanie ofertowe
+	var globalZapytaniaPrecision = 2;
+	var globalJezykAplikacji = "{$smarty.session.lang}";
+	var maximumSizeAttachments = 157286400;
+	var acceptedFiles = "image/bmp,image/x-windows-bmp,application/msword,application/drafting,text/plain,image/gif,application/x-compressed,application/x-gzip,multipart/x-gzip,image/x-icon,image/jpeg,image/pjpeg,application/x-latex,application/pdf,image/pict,image/png,application/mspowerpoint,application/postscript,application/rtf,application/x-rtf,text/richtext,image/tiff,image/x-tiff,application/mswrite,application/excel,application/x-excel,application/vnd.ms-excel,application/x-msexcel,application/vnd.ms-excel,text/xml,application/x-zip-compressed,application/zip,application/vnd.ms-office,image/x-ms-bmp,video/x-msvideo,audio/x-ms-wma,application/vnd.oasis.opendocument.spreadsheet,application/acad,application/x-acad,application/autocad_dwg,image/x-dwg,application/dwg,application/x-dwg,application/x-autocad,image/vnd.dwg,drawing/dwg,application/vnd.corel-draw,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,CDF V2 Document, corrupt: Cannot read summary info,application/vnd.ms-office; charset=binary,application/vnd.ms-excel; charset=binary,application/octet-stream,application/CDFV2-corrupt,application/cdr,application/coreldraw,application/x-cdr,application/x-coreldraw,application/xml,image/cdr,image/x-cdr,zz-application/zz-winassoc-cdr,CDF V2 Document, corrupt: Can't expand summary_info,Composite Document File V2 Document, No summary info,video/x-ms-asf,application/vnd.ms-asf,video/mp4,application/vnd.oasis.opendocument.text,text/csv,text/x-comma-separated-values,text/rtf,application/x-7z-compressed,application/ogg,audio/x-wav,video/mpeg,application/x-tar,image/svg+xml,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.oasis.opendocument.presentation,audio/mpeg,audio/mp4";
+	</script>
+	
+    <script src="js/integr.js?version=9.1" type="text/javascript"></script>
+	<script type="text/javascript" src="public/webmanager/js/jquery-1.4.3.min.js"></script>
+	<script src="js/jquery.validate.js" type="text/javascript"></script>
+	<script src="js/jquery-ui/development-bundle/ui/ui.datepicker.js"></script>
+	<script src="js/multifile_compressed.js" type="text/javascript"></script>
+    <script src="javascript_i18n,dictionary,pl.html" type="text/javascript"></script>
+    <script src="js/pl/aukcja.js?version=9.1" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/portal/script.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/zapytanie_oferty.js"></script>
+	<script type="text/javascript" src="js/srm/srm.uploader.js?version=2"></script>
+	<script type="text/javascript" src="js/jqModal.js"></script>
+	<script type="text/javascript" src="js/advajax.js"></script>
+	<script type="text/javascript" src="js/mintAjax.js"></script>
+	<script type="text/javascript" src="js/srm/helper.js"></script>
+	<script type="text/javascript" src="js/superfish.js"></script>
+	<script src="js/achat.js" type="text/javascript"></script>
+
+	<!-- favicona -->
+    
+</head><body>
+<header class="header-main">
+    <div class="lt-container">
+        <div class="lt-container__inner">
+            <div class="logo-wcag-row">
+                <button class="mobile-switch">
+                    <span class="lines"></span>
+                </button>
+                <div class="logo">
+                    <img src="gfx/portal/logo.png" alt="Logintrade logo">
+                </div>
+                <div class="wcag-container">
+                    <div class="wcag-contrast">
+                        <span>Kontrast:</span>
+                        <span class="switches">
+                                <span class="wcag-contrast-default cursor-pointer">X</span>
+                                <span class="wcag-contrast-high cursor-pointer">X</span>
+                            </span>
+                    </div>
+                    <div class="wcag-font-size">
+                        <span>Czcionka: </span>
+                        <span class="switches">
+                                <span class="wcag-font-size-switch wcag-font-size-default cursor-pointer">A</span>
+                                <span class="wcag-font-size-switch wcag-font-size-medium cursor-pointer">A</span>
+                                <span class="wcag-font-size-switch wcag-font-size-large cursor-pointer">A</span>
+                            </span>
+                    </div>
+                </div>
+            </div>
+            <nav class="main-nav">
+    <ul class="main-menu">
+        <li class="menu-item  ">
+                            <a href="./rejestracja/oplatformie.html">O Platformie</a>
+                    </li>
+        <li class="menu-item ">
+            <a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl">Rejestracja</a>
+        </li>
+        <li class="menu-item ">
+                                                <a href="./rejestracja/ustawowe.html">Postępowania</a>
+                                    </li>
+                    <li class="menu-item ">
+                <a href="./rejestracja/informacje_dla_wykonawcow.html">Informacje dla wykonawców</a>
+            </li>
+                        <li class="menu-item ">
+            <a href="./rejestracja/regulamin.html">Regulamin</a>
+        </li>
+                    <li class="menu-item ">
+                <a href="./rejestracja/instrukcje.html">Instrukcje</a>
+            </li>
+                <li class="menu-item class="kontakt"">
+            <a href="./rejestracja/kontakt.html">Kontakt</a>
+        </li>
+        <li class="menu-item menu-item-button">
+            <a href="../" class="logowanie">Zaloguj się</a>
+        </li>
+    </ul>
+</nav>        </div>
+    </div>
+</header>
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('#button-download-checked-all').click(function () {
+            sprawdzDostepDoZalacznikow(this, downloadAttachmentTypes);
+        });
+
+        /* Linki pobierające pojedyncze załączniki */
+        $('.attachments').find('a.btn-action, a.zal_nazwa').click(function (event) {
+            var adresZalacznika = this.href;
+
+            event.preventDefault();
+
+            sprawdzDostepDoZalacznikow(this, function () {
+                window.location.href = adresZalacznika;
+            });
+        });
+
+        /**
+         * Sprawdza w DocumentService, czy można pobrać załącznik zapytania.
+         * Akcja pobierania jest uruchamiana dopiero po pozytywnej zwrotce.
+         *
+         * @param element element, który wywołał pobieranie (link załącznika lub akcja pobierania zbiorczego)
+         * @param akcjaPobierania akcja pobierająca załącznik/załączniki
+         */
+        function sprawdzDostepDoZalacznikow(element, akcjaPobierania) {
+            var adresSprawdzenia = adresSprawdzeniaDostepu(element);
+
+            if (!adresSprawdzenia) {
+                akcjaPobierania();
+                return;
+            }
+
+            $.post(adresSprawdzenia, function (response) {
+                if (response.status === 'SUCCESS') {
+                    akcjaPobierania();
+                } else {
+                    ModalService.create('<p>' + response.message + '</p>', 'Uwaga');
+                }
+            }, 'json');
+        }
+
+        /**
+         * Buduje adres sprawdzenia dostępu do załącznika w DocumentService
+         * na podstawie adresu pobierania załącznika.
+         *
+         * @param element element, który wywołał pobieranie
+         * @returns adres sprawdzenia albo null, gdy sprawdzenie nie jest wymagane
+         */
+        function adresSprawdzeniaDostepu(element) {
+            var kontenerZalacznikow = $(element).closest('[data-sprawdz-dostep]');
+            var akcjaSprawdzenia = kontenerZalacznikow.attr('data-sprawdz-dostep');
+
+            if (!akcjaSprawdzenia) {
+                return null;
+            }
+
+            var adresZalacznika = $(element).is('a') && element.getAttribute('href') !== '#' ? $(element).attr('href') : kontenerZalacznikow.find('a.btn-action, a.zal_nazwa').first().attr('href');
+
+            if (!adresZalacznika) {
+                return null;
+            }
+
+            return adresZalacznika.replace(/DocumentService,getAttachment(Unlogged)?,/, 'DocumentService,' + akcjaSprawdzenia + ',');
+        }
+
+        /**
+         * Pobieranie załączników
+         */
+        function downloadAttachmentTypes() {
+            var hasObjects = false;
+            var checkedAttachments = {};
+            var quantity = 0;
+            var quantityLimit = 200;
+            var size = 0;
+            var sizeLimit = 1073741824; // bytes = 1 GB
+
+            $('.attachment', '#attachmentList').each(function (index, item) {
+                let element = $(item);
+                checkedAttachments[index] = {'id': element.data('id')};
+                hasObjects = true;
+                size = size + element.data('size');
+                quantity++
+            });
+
+            /* Wysyłanie wybranych załączników */
+            if (quantity > 0 && quantity <= quantityLimit && size <= sizeLimit) {
+                var postData = {
+                    'attachments': checkedAttachments,
+                };
+
+                $.post('/pobierz_zalaczniki_zapytania.html', postData, function (response) {
+                    if (response.status === 'success') {
+                        window.location.href = '/pobierz_zip_zapytanie.html?nazwa_zip=' + response.zip_filename;
+                    }
+                }, 'json');
+            }
+        }
+
+        /* Czy pokazywać załączniki odpowiedzi na pytania bez zalogowania */
+        let czyZalacznikiBezZalogowania = true;
+
+        $('.question-details-link', '#question-list').click(function (event)
+        {
+            let element = $(event.currentTarget);
+            let parent = element.parent();
+            let id = element.data('id');
+
+            $.ajax({
+                type: "GET",
+                url: 'pytanie,ajax,' + id + '.html',
+                dataType: 'json',
+                success: function (msg)
+                {
+                    if (msg.czyDozwoloneOdpowiedziCzesciowe)
+                    {
+                        let answersList = parent.find('.answers-list');
+
+                        parent.find('.answer').addClass('d-none');
+                        answersList.empty();
+
+                        if (msg.odpowiedzi)
+                        {
+                            jQuery.each(msg.odpowiedzi, function (index, answer)
+                            {
+                                let answerLabel = answer.czy_czesciowa == 1 ? 'Odpowiedź częściowa' : 'Odpowiedź';
+
+                                answersList.append(
+                                    '<div class="row mt-16px">' +
+                                        '<div class="col col-label-value">' +
+                                            '<h4 class="label mt-16 mt-0 mb-0">' + answerLabel + ':</h4>' +
+                                            '<div class="value">' + answer.tresc + '</div>' +
+                                        '</div>' +
+                                    '</div>'
+                                );
+
+                                if (czyZalacznikiBezZalogowania && answer.zalaczniki_odpowiedzi && answer.zalaczniki_odpowiedzi.length)
+                                {
+                                    let answerAttachmentsList = $('<div class="value"></div>');
+
+                                    jQuery.each(answer.zalaczniki_odpowiedzi, function (i, val)
+                                    {
+                                        answerAttachmentsList.append('<div><a href="' + val.url + '" download>' + val.name + '</a></div>');
+                                    });
+
+                                    answersList.append(
+                                        $('<div class="row mt-16px"></div>').append(
+                                            $('<div class="col col-label-value"></div>')
+                                                .append('<h4 class="label mt-16 mt-0 mb-0">Załączniki do odpowiedzi:</h4>')
+                                                .append(answerAttachmentsList)
+                                        )
+                                    );
+                                }
+                            });
+                        }
+                    }
+
+                    if (czyZalacznikiBezZalogowania && msg.zalacznikiOpowiedzi && !msg.czyDozwoloneOdpowiedziCzesciowe)
+                    {
+                        parent.find('.answer-attachments-list').empty();
+                        jQuery.each(msg.zalacznikiOpowiedzi, function (i, val) {
+                            parent.find('.answer-attachments-list').append('<div><a href="' + val.url + '" download>' + val.name + '</a></div>');
+                        });
+                    }
+
+                    let detailsElement = $('.question-details', parent);
+                    let title = detailsElement.data('modal-title');
+                    ModalService.create(detailsElement.html(), title);
+                },
+                error: function (msg) {
+                    alert('Wystąpił błąd');
+                }
+            });
+        });
+    });
+</script>
+
+    <main class="lt-container">
+        <div class="lt-container__inner">
+            <div class="main-content">
+                <div class="content-block content-block-header">
+
+                    <div class="row d-flex flex-column flex-row-lg justify-between-lg row-gap-20px column-gap-32px">
+                        <div class="col">
+                            <h2 class="mt-0 mb-8px">Przygotowanie i przeprowadzenie szkoleń z tematyki „Emisja głosu” oraz „Wystąpienia publiczne” dla nauczycieli akademickich oraz doktorantów Uniwersytetu Ekonomicznego w Krakowie wraz z walidacją efektów uczenia się uczestników w ramach projektu „UEK dla przyszłości – innowacyjność i jakość nauczania” - 2 części.</h2>
+                            <p class="mt-0 mb-0">Postępowanie nr Z56/68843</p>
+
+                            <div class="contact-data mt-32px">
+                                <span style="font-weight: 700">Osoba kontaktowa:</span>
+                                <span class="d-block">Imię Nazwisko</span>
+                                <a class="d-block w-fit c-grey-20 t-no-underline" href="tel:000000000">000000000</a>
+                                <a class="d-block w-fit"
+                                   href="mailto:adres@example.invalid">adres@example.invalid</a>
+                            </div>
+                        </div>
+                        <div class="col t-right-lg d-flex flex-column justify-between">
+                            <address class="f-n">
+                                <h4>Uniwersytet Ekonomiczny w Krakowie</h4>
+                                <span class="d-block">Rakowicka 27</span>
+                                <span class="d-block">31-510 Kraków</span>
+                                <span class="d-block">NIP: 6750006346</span>
+                            </address>
+                            <div class="date mt-32px">Data założenia postępowania:
+                                <strong>2026-12-01</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Terminy</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row d-flex flex-column flex-row-lg row-gap-20px column-gap-32px">
+
+                                                            <div class="col col-label-value w-100 w-50-lg">
+                                    <h4 class="label">Termin składania</h4>
+                                    <div class="value">2026-12-10 11:00</div>
+                                </div>
+                                                                    <div class="col col-label-value w-100 w-50-lg">
+                                        <h4 class="label">Termin otwarcia</h4>
+                                        <div class="value">2026-12-10 11:30</div>
+                                    </div>
+                                                            
+                            
+                                                    <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Termin zadawania pytań, który zobowiązuje zamawiającego do udzielenia odpowiedzi</h4>
+                                <div class="value">2026-12-07 23:59</div>
+                            </div>
+                        
+                        
+                        
+                        
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Szczegóły postępowania</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row d-flex flex-column flex-row-lg row-gap-20px column-gap-32px">
+                            <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Tryb postępowania</h4>
+                                <div class="value">
+                                    Podstawowy bez negocjacji                                                                    </div>
+                            </div>
+                            <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Znak sprawy</h4>
+                                <div class="value">FZZ.200.23.2026</div>
+                            </div>
+                        </div>
+                        <div class="row d-flex flex-column flex-row-lg row-gap-20px column-gap-32px mt-32px">
+                                                              <div class="col col-label-value w-100 w-50-lg">
+                                     <h4 class="label">Rodzaj zamówienia</h4>
+                                     <div class="value">Usługi</div>
+                                 </div>
+                                                                                     <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Progi postępowania</h4>
+                                <div class="value">Biuletynowe</div>
+                            </div>
+                                                    </div>
+                                                <div class="col col-label-value">
+                                                            <div class="mt-32px">
+                                    <h4 class="label">Data publikacji kwot</h4>
+                                    <div class="value">2026-12-10 - 11:00:00</div>
+                                </div>
+                                <div class="mt-32px">
+                                    <h4 class="label">Kwoty jaką zamawiający planuje przeznaczyć na realizację zamówienia</h4>
+                                    <div class="value">
+                                                                                    Część 1: Część 1:  Przygotowanie i przeprowadzenie szkolenia „Emisja głosu” dla nauczycieli akademickich oraz doktorantów wraz z walidacją efektów uczenia się uczestników. - 49466.66 PLN <br>
+                                                                                    Część 2: Część 2:  Przedmiotem zamówienia jest Przygotowanie i przeprowadzenie szkolenia „Wystąpienia publiczne” dla nauczycieli akademickich oraz doktorantów wraz z walidacją efektów uczenia się uczestników. - 47053.33 PLN <br>
+                                                                            </div>
+                                </div>
+                                                    </div>
+                                            </div>
+                </div>
+
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Przedmiot postępowania</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row">
+                            <div class="col col-label-value">
+                                <h4 class="label">Opis przedmiotu</h4>
+                                <div class="value"><p>Przedmiotem zamówienia jest: Przygotowanie i przeprowadzenie szkoleń z tematyki „Emisja głosu” oraz „Wystąpienia publiczne” dla nauczycieli akademickich oraz doktorantów Uniwersytetu Ekonomicznego w Krakowie wraz z walidacją efektów uczenia się uczestników w ramach projektu „UEK dla przyszłości – innowacyjność i jakość nauczania” – 2 części.</p><p><span style="color:rgb(100,100,100);font-weight:inherit;">Część 1: </span><span style="color:rgb(100,100,100);font-weight:inherit;">Przedmiotem zamówienia jest: Przygotowanie i przeprowadzenie szkolenia „Emisja głosu” dla nauczycieli akademickich oraz doktorantów wraz z walidacją efektów uczenia się uczestników. </span><span style="color:rgb(100,100,100);font-weight:inherit;">Szczegółowy opis przedmiotu zamówienia zawarty jest w: załączniku nr 6 – Opis przedmiotu zamówienia – Część 1 oraz załączniku nr 4A – wzór umowy do SWZ.</span></p><p><span style="color:rgb(100,100,100);font-weight:inherit;">Część 2: </span><span style="color:rgb(100,100,100);font-weight:inherit;">Przedmiotem zamówienia jest: Przygotowanie i przeprowadzenie szkolenia „Wystąpienia publiczne” dla nauczycieli akademickich oraz doktorantów wraz z walidacją efektów uczenia się uczestników. </span><span style="color:rgb(100,100,100);font-weight:inherit;">Szczegółowy opis przedmiotu zamówienia zawarty jest w: załączniku nr 6 – Opis przedmiotu zamówienia – Część 2 oraz załączniku nr 4B – wzór umowy do SWZ.</span></p><p><span style="color:rgb(100,100,100);font-weight:inherit;">Szkolenia, kursy są realizowane w ramach projektu pt.:„UEK dla przyszłości – innowacyjność i jakość nauczania” nr projektu FERS.01.05-IP.08-0287/25, współfinansowanego ze środków Europejskiego Funduszu Społecznego Plus (EFS+) w ramach programu Fundusze Europejskie dla Rozwoju Społecznego 2021–2027 (FERS), w ramach zadania nr 2 pn. „UEK HUB 3.0. Uniwersytecki hub dydaktyczny – kompleksowe programy szkoleniowe dla kadry akademickiej”.</span><br /></p></div>
+                            </div>
+                        </div>
+                                            </div>
+                </div>
+
+                
+                                                            <div class="content-block">
+                            <div class="content-block-title">
+                                <h2 class="title">Wyjaśnienia i/lub zmiana treści SWZ</h2>
+                            </div>
+                            <div id="attachmentListQuestion" class="content-block-content attachments">
+                                                                                                        <div class="attachment">
+                                        <span class="attachment-icon">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                              <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                            </svg>
+                                        </span>
+                                        <span class="attachment-name">
+                                            <a href="DocumentService,getAttachmentUnlogged,ZWM3YWRhZDZlYTgzMzE4ZTEwODE4ODU0NWJlMTM1NTY2MmJmMzdkZCQ2YzBkMTQzNDIwMmU1ZWRjYWNiZjAxNmUzMjk2Zjc1MzI5YTVjZTczNzg0MzY0NDY2N2E4ZDFkMjdmZDdhNjE3JFpBTEFDWk5JS0lfTU9EVUxfT0RQT1dJRURaSSQ2MDc0OTI.html" class="zal_nazwa">Wyjasnienia_SWZ_07.12.26.pdf</a>
+                                        </span>
+                                        <span class="attachment-size">397.35 KB</span>
+                                        <span class="attachment-date">07.12.2026 - 15:51:18</span>
+                                    </div>
+                                                            </div>
+                        </div>
+                    
+                                    
+                                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Załączniki</h2>
+                    </div>
+                    <div id="attachmentList" class="content-block-content attachments">
+                                                <div class="attachment" data-id="1464194" data-size="465201">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Info_z_otwarcia_ofert_FZZ.200.23.2026.pdf</span>
+                            <span class="attachment-size">465.20 KB</span>
+                            <span class="attachment-date">10.12.2026 - 13:24:46</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,ZGZiOGMwNWMwMjkwNTAzNzFlMGQ5MmVkZDEwNzgwZWJhNWY1MmU0MyQ4MjNjZWNmYTAwZTRhYzM2ZThlYmFmMzRjYjI0NThjZTBjYmUwOTE3YmFhZmE3NTk0ZDQ3YjhiZGYwY2EwMzkxJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDY0MTk0.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1458089" data-size="150129">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Ogł_o_zamówieniu_FZ.200.23.2026.pdf</span>
+                            <span class="attachment-size">150.13 KB</span>
+                            <span class="attachment-date">01.12.2026 - 15:09:36</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,MWQyZWEzMjQyODE1YWQ4MTM1YWMwZGI5OGQyMTZiZWNmZjlmZTcxMSQzY2RkMzk2YmU4NmNkZjUzM2EzNDNlOGE1ZDQ3MzRhZDU0ZWY2MjM2YTA4ZWFkY2FlNGZlMDAxMjQwZTQ4ZDI5JFpBUFlUQU5JQV9PRkVSVE9XRSQxNDU4MDg5.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1458099" data-size="2347504">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">SWZ_Szkolenia_emisja_i_wystapienia-2czesci.zip</span>
+                            <span class="attachment-size">2.35 MB</span>
+                            <span class="attachment-date">01.12.2026 - 15:09:36</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,YzY4MTQ0NjAzODUyNDEyZWI3M2E2ZmQ3ZWM5MzhkY2NlZTUzZjY1OSRhYTc4NmIyNDMwY2IwNTQyODc3NjFhZGZhZWYyM2EwMDBjY2NhOTI2ZjQ3MTBiMjBkZjU0ZTU0ZTEyMGE4NjhlJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDU4MDk5.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="actions d-flex justify-end mt-8px">
+                            <a href="#" id="button-download-checked-all" class="d-flex gap-4px nowrap">
+                                <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                Pobierz wszystkie
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Dodatkowe informacje</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row">
+                            <div class="col col-label-value">
+                                <h4 class="label">Warunki korzystania z platformy</h4>
+                                <div class="value">
+                                    <ol>
+                                         <li>Wykorzystujemy platformę zakupową Logintrade jako narzędzie do kontaktów z wykonawcami.</li>
+                                        <li>Rejestracja w bazie wykonawców, przeglądanie ogłoszeń oraz składanie ofert handlowych jest bezpłatne.</li>
+                                        <li>Jeśli nie posiadasz konta na platformie zakupowej Logintrade, zarejestruj się w bazie wykonawców w celu otrzymania loginu i hasła do swojego konta. Jedno konto wykonawcy umożliwia otrzymywanie ogłoszeń od wielu Zamawiających.</li>
+                                        <li>Regulamin Platformy zakupowej jest dostępny w panelu rejestracyjnym.</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                    <a href="/rejestracja/deklaracja_dostepnosci.html" class="accessibility_declaration">
+        Deklaracja dostępności
+    </a>
+                                <div class="actions-block d-flex justify-center gap-32px mt-32px">
+                    <a href="./s,zapytania_oferta,247012,810a829154b3fc4845ae8338b1d2c6ee.html?typ=1&button=bez_logowania" class="btn btn-primary">Złóż ofertę</a>
+                    <a href="./s,zapytania_oferta,247012,810a829154b3fc4845ae8338b1d2c6ee.html?typ=2" id="pytanieBezLogowania" class="btn btn-text">Zadaj pytanie</a>
+                </div>
+                            </div>
+        </div>
+    </main>
+    </body>
+</html>

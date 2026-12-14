@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "BZP niche report and decision cards for open tenders"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.20.0",
     "httpx>=0.28",
     "jsonschema>=4.20",
     "mcp>=2.3",
@@ -25,9 +26,10 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# `-m s3` / `-m auth` run only the S3 or auth-service tests; a later -m replaces this default
-addopts = "-m 'not s3 and not auth'"
+# `-m s3` / `-m auth` / `-m convert` run only the S3, auth-service or converter tests; a later -m replaces this default
+addopts = "-m 'not s3 and not auth and not convert'"
 markers = [
     "s3: writes to the real S3 test prefix (PRZETARGI_TEST_S3); deselected unless -m s3",
     "auth: against the running compose auth service (PRZETARGI_TEST_AUTH_URL); deselected unless -m auth",
+    "convert: needs LibreOffice, pdftotext and 7z (run inside the convert image); deselected unless -m convert",
 ]

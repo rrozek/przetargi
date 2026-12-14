@@ -1,0 +1,18 @@
+[
+ {
+  "url": "https://ezamowienia.gov.pl/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://ezamowienia.gov.pl/mp-readmodels/api/Search/GetTenderDocuments?tenderId=ocds-148610-00000000-0000-0000-0000-000000000000",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "01.json"
+ }
+]

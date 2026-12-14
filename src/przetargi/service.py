@@ -12,7 +12,7 @@ from pathlib import Path
 
 import jsonschema
 
-from przetargi import cards, config, db, profile as prof, report
+from przetargi import cards, config, db, docs, profile as prof, report
 
 ONBOARDING = Path(__file__).with_name("web") / "onboarding.md"
 MAX_PROFILE_BYTES = 64_000  # a stored profile document (profile.validate bounds what screening reads)
@@ -123,12 +123,34 @@ def tender_details(c, bzp_number: str):
                      bzp=_basics(n) | {"poza_profilem": why})  # the reason can quote BZP (order type) or the person
     card, _ = cards.build(c.conn, n, pool, p, None, c.now)
     task, tender = cards.prompt(n, p, card, report.comparables(c.conn, n["main_cpv"], n["buyer_id"], c.now,
-                                                               order_type=n["order_type"]))
+                                                               order_type=n["order_type"]),
+                                docs.for_tender(c.conn, n["tender_id"]))
     return Reply("Ocena tej karty: przeczytaj zadanie poniżej i dane w bloku dane_bzp, odpowiedz obiektem JSON "
                  "zgodnym ze schematem i wyślij go przez submit_assessment(card_id, answer); karta musi być w "
                  "zestawie z recommendations.\n\n" + task,
                  own={"card_id": card["card_id"], "schemat_odpowiedzi": cards.SCHEMA},
                  bzp={"karta": cards.plain(card), "przetarg": tender})
+
+
+FETCH_REPLY = {
+    "queued": "Przyjęte: dokumenty pobierzemy, przekonwertujemy i wyciągniemy w ciągu kilkunastu minut. Potem wywołaj "
+              "ponownie tender_details: wyciąg będzie w polu `documents`.",
+    "already": "Dokumenty tego przetargu są już pobrane; ich wyciąg (albo powód, dla którego go nie ma) jest w "
+               "tender_details.",
+    "list": "Tej platformy nie pobieramy: operator nie zgadza się na automatyczne pobieranie. Pliki są pod adresem "
+            "strony postępowania w tender_details; osoba może je otworzyć sama.",
+    "other": "Ten przetarg jest prowadzony na platformie, której nie obsługujemy; adres jest w tender_details.",
+    "limit": "Dzienny limit pobrań na żądanie został wyczerpany; spróbuj jutro."}
+
+
+def fetch_documents(c, bzp_number: str):
+    """Ask, only when the person asks for it, for one open tender's documents to be downloaded and extracted now
+    (platforms whose operator does not allow it are refused)."""
+    _short(bzp_number=bzp_number)
+    b = bzp_number.removeprefix("bzp:")
+    if cards.candidate(c.conn, b, c.now) is None:
+        raise Refused(f"{bzp_number} nie jest otwartym ogłoszeniem o zamówieniu (zamknięte albo nieznane).")
+    return Reply(FETCH_REPLY[docs.request(c.conn, b, c.now)])
 
 
 def niche_stats(c, cpv: str, buyer_id: str | None = None, order_type: str | None = None):

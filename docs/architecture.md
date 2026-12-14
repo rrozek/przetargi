@@ -27,8 +27,10 @@ and notice formats: `docs/data-sources.md`.
 6. **Feedback** = the user's ratings with structured chips (`record_feedback`, stored in schema `app`); the next card
    set folds them into the effective profile and reports what changed (`cards.changes_md`). Code never edits a profile;
    only the user's `update_profile` writes a new version.
-7. **No external writes from the Python package (`src/`):** its only network code is a curl GET to the BZP endpoint.
-   The S3 copy is `deploy/sync_raw.sh` on the host.
+7. **No external writes from the Python package (`src/`):** its network code is a curl GET to the BZP endpoint, GETs
+   through `platforms.Http` to the five tender platforms' domains (ADR 0002: robots.txt and Crawl-delay obeyed, never
+   past a login or CAPTCHA), and one call kind to the Claude Messages API (`extract.py`: no tools, no user data in the
+   prompt, a monthly budget). The S3 copy is `deploy/sync_raw.sh` on the host.
 8. **One hosted service, many users** (ADR 0001). Each user's profile, ratings, assessments, card sets and report
    live in schema `app` under their `user_id` (`store.py`); the index is shared. `profile.example.toml` is tracked,
    documents every key, is shown to the agent as the template (`update_profile`'s brief) and is what the tests read
@@ -46,7 +48,7 @@ Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
 Quota = share × max_cards; an underfull pool hands its slots to the other.
 
-## Modules (`src/przetargi/`, stdlib + `psycopg`, `psycopg_pool`, `jsonschema`, `httpx`, `pyjwt`, `mcp`; dev dep `pytest`)
+## Modules (`src/przetargi/`, stdlib + `psycopg`, `psycopg_pool`, `jsonschema`, `httpx`, `pyjwt`, `mcp`, `anthropic`; dev dep `pytest`)
 
 | File | Owns (the one home of…) | LOC |
 |---|---|---|
@@ -54,13 +56,17 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `bzp.py` | all BZP knowledge: record → metadata (CPV regex, ids), `htmlBody` linearizer, verbatim label table, CN, result and update parsers, PL money (deadline from JSON, already UTC) | 260 |
 | `profile.py` | `validate` (types and bounds), `check_feedback`, `fold_feedback(profile, rows)`, `screen(notice) → (pool, excluded_reason)` | 150 |
 | `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 150 |
-| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`) | 300 |
+| `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`), `fetch_documents` (queues one tender, ADR 0002 §11) | 330 |
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 150 |
-| `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment | 85 |
+| `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment, the extraction model and budget | 130 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics, `comparables(cpv, buyer)` (consumers: report, cards, `niche_stats`), `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 190 |
 | `cards.py` | `Num`, `open_cns` + `is_open`, selection + quota, the agent's brief (`prompt`) and answer schema (`SCHEMA`, `SCHEMA_ID`), card build, decision rule, `order`, `summary`, `plain`, `changes_md` | 280 |
-| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 110 |
+| `platforms/` | ADR 0002: the adapter interface (`Tender`, `Doc`, `Found`, `Unsupported`, `normalise`, `adapter_for`), `http.py` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check, walls, size limits), `match.py` (`pick`: the one deadline + title rule, D12) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
+| `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `for_tender` (fields and extraction status) | 350 |
+| `convert.py` | documents → page text in the network-less `convert` container: archives bounded (D7), LibreOffice, `pdftotext`, every tool under `timeout` | 520 |
+| `extract.py` | one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost | 220 |
+| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve|docs-fetch|docs-convert|docs-extract` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 130 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
@@ -135,7 +141,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
 | I5 | Fetch never re-downloads a stored page | `fetch.fetch_day` returns before any request when `.done` exists | `test_fetch::done_day_makes_no_request` (curl stub raises) |
 | I6 | A failed read never overwrites known state | page written `.tmp` → `os.replace` only after the body parses as a JSON list; `.done` only after the last page and only for a past UTC day | `test_fetch::failure_mid_day_leaves_no_done`, `::today_never_done` |
 | I7 | Excluded tenders are counted, never silently dropped | `profile.screen` returns a reason; `cards.select` counts every open CN by reason into `excluded_counts` — among in-profile candidates, before the card limit, also „duplikat ogłoszenia” (same `buyer_id` + casefolded, whitespace-collapsed title; newest `published_at` kept) and „za mało czasu (< `min_days_left` dni)” | `test_cards::open_cns_equal_candidates_plus_excluded`, `test_cards::republished_cn_same_buyer_and_title_carded_once`, `test_cards::deadline_under_3_days_excluded_before_card_limit` |
-| I8 | (deleted with `llm.py`, ADR 0001: the package calls no LLM) | — | — |
+| I8 | (deleted with `llm.py`, ADR 0001; the document invariants D1–D12 and R7 are in ADR 0002 § 3) | — | — |
 | I9 | Prices join only within the same part | view `result_lot`; result estimate in `bzp.parse_result` | `test_db::multipart_prices_stay_in_part` (result 00516446), `::single_part_cn_estimate_not_onto_result_part_3`, `test_bzp::result_estimate_per_part_never_whole_order_value` |
 | I10 | A bad verdict hides that tender for good — its `tender_id` and any CN with the same duplicate key (buyer + normalised title); latest line per `card_id` wins | `profile.fold_feedback` (latest), `cards.select` (hide) | `test_profile::feedback_last_verdict_per_card_wins`, `test_cards::bad_verdict_hides_republished_notice_and_same_tender` |
 | I11 | Pointer-only conditions are never "no conditions" | `bzp.parse_cn` sets `conditions_status`; the card carries `conditions.status = pointer_only` (the panel: „tylko odesłanie do SWZ, niezweryfikowane”) | `test_bzp::test_conditions_pointer_only` (CN 00388815 / 00515030) |
@@ -155,6 +161,9 @@ All run in `uv run pytest`; there is no CI, so run the tests before every commit
 - **R4** deleted with `llm.py` (ADR 0001).
 - **R5** deleted (ADR 0001 commit 13: an "only X may import Y" test).
 - **R6** no string literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in each user's profile).
+- **R7** (ADR 0002, in `platforms.Http`, `test_http`) no request or redirect hop to a host outside the adapters'
+  `DOMAINS`, or not https; with D11, no request robots.txt disallows (except an `on_demand` platform's file at a user's
+  request, ADR 0002 §11) or faster than its Crawl-delay.
 Each rule carries a self-test: the checker is run on a planted violating snippet and must report it (a vacuous checker fails).
 
 ## Card set (schema 2; `app.card_set`, served by `recommendations` and the panel)
@@ -227,7 +236,8 @@ why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
 
 ## Agent judgement
 
-The package calls no LLM. The person's own agent reads a card's brief (`cards.prompt` → (task, tender): the task and the
+The package calls an LLM only in `extract.py`, to pull quoted fields with their source (file, page) out of tender
+documents (ADR 0002); a card's judgement stays the person's own agent's. The person's own agent reads a card's brief (`cards.prompt` → (task, tender): the task and the
 profile's words outside the `<dane_bzp>` block, the tender and its comparables inside it) and answers in `cards.SCHEMA`; the stored answer (`answer`,
 `client` = the agent's id, `at`) enters `cards.build(conn, n, pool, profile, answer, now)`, which computes cost, margin,
 scope and sources from it before `cards.decide`; no answer → `do_oceny`, `judgement=awaiting_agent`. `cards.make(conn,
@@ -245,9 +255,12 @@ A `requires_license` answer with `value: true` excludes the card („uprawnienia
 ## Hosted deployment (ADR 0001; operator steps in `deploy/README.md`)
 
 One `compose.yaml` on the VPS: `db`, the one-shots `dbinit` (roles `auth`, `serve`; schema `auth`) and `ingest` (the
-only schema applier), and in profile `auth` the Better Auth service `auth` and the app server `app`. At boot
+only schema applier), in profile `auth` the Better Auth service `auth` and the app server `app`, and in profile
+`job` the one-off `job` (the CLI, with `data/raw` and `data/docs` mounted) and `convert` (documents → text: no
+network, no secrets, only `data/docs`). At boot
 `deploy/przetargi-compose.service` runs `docker compose --profile auth up -d`; `przetargi-daily.timer` runs
-`deploy/daily.sh` (fetch → S3 sync → ingest → `przetargi reports` → `backup.sh check`) and `przetargi-backup.timer` runs `deploy/backup.sh`.
+`deploy/daily.sh` (fetch → S3 sync → ingest → `przetargi reports` → `backup.sh check` → `docs-fetch` → `convert` →
+`docs-extract`) and `przetargi-backup.timer` runs `deploy/backup.sh`.
 
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
@@ -258,11 +271,11 @@ only schema applier), and in profile `auth` the Better Auth service `auth` and t
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
   publish their ports on `PRZETARGI_BIND_ADDR` (127.0.0.1 unless the proxy is a container, then the docker bridge
   gateway); the proxy never joins the compose network, where `auth`'s internal listener is.
-- **Backups**: nightly `pg_dump -Fc` of schemas `app` and `auth` (never `bzp`: it is rebuilt from the raw store), run
+- **Backups**: nightly `pg_dump -Fc` of schemas `app`, `auth` and `doc` (never `bzp`: it is rebuilt from the raw store), run
   in the `db` container, encrypted on the host with `age` to the public key `PRZETARGI_BACKUP_RECIPIENT`, uploaded to
   `PRZETARGI_S3_BACKUP/przetargi.dump.age`, one object in a versioned bucket: noncurrent versions expire after 30 days,
   the current one never. User data leaves the host only this way (replaces I4). `deploy/restore.sh <object> <identity>
-  [version]` decrypts first, then replaces both schemas in one `pg_restore -n app -n auth --clean --single-transaction`
+  [version]` decrypts first, then replaces the three schemas in one `pg_restore -n app -n auth -n doc --clean --single-transaction`
   with the stack stopped, then replays the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
   encrypts the signing key in `auth.jwks`).
 - **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`
@@ -310,8 +323,11 @@ only schema applier), and in profile `auth` the Better Auth service `auth` and t
   seen (latest published wins). Not seen: 2021 updates (a free-text template, not parsed; every 2021 tender is closed),
   and a change BZP wrote only into the CN JSON after its day was `.done`. Where the stored CN JSON is later than every
   8.1 change (12 tenders in 2021–2026), the update wins and the tender may show closed while BZP shows it open.
-- **Conditions often live only in the SWZ** on the buyer's platform, which is not fetched; the card says „warunki tylko
-  w SWZ” and the person's exclude chips are the backstop.
+- **Conditions often live only in the SWZ** on the buyer's platform. For tenders on users' cards the documents are
+  fetched from ezamowienia.gov.pl, ezamawiajacy.pl and eb2b.com.pl and their fields extracted (ADR 0002);
+  platformazakupowa.pl and logintrade.net disallow their download paths in robots.txt, so only the file list is kept.
+  Other platforms, scanned PDFs (no OCR) and drawings stay unread; the card says „warunki tylko w SWZ” and the
+  person's exclude chips are the backstop.
 - **Estimates are rare in open notices**, so price bands mostly come from the spread of winning prices and are wide; the
   card shows n and the source of each number.
 - **Duplicate key hides repeats**: a bad verdict hides that buyer's later tenders with the same generic title too.

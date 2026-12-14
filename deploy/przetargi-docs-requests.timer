@@ -1,0 +1,9 @@
+[Unit]
+Description=przetargi: users' document requests every 5 minutes
+
+[Timer]
+# a turn still running when the next one is due is not started twice (systemd skips an active oneshot)
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target

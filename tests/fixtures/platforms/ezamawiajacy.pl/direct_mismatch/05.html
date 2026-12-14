@@ -1,0 +1,972 @@
+
+<!DOCTYPE html>
+<html lang="pl" >
+    <head>
+	    <title>
+					Platforma Marketplanet
+        </title>
+    </head>
+<body data-szafirsdk-ready="yes">
+<div id="basic-color-light"></div>
+<div id="basic-color-dark"></div>
+<div id="loadingOverlay">
+	<div class="loadersmall"></div>
+	<div class="loaderbig"></div>
+</div>
+<div id="grayOverlay" class="hidden">
+	<div id="grayOverlayHeader"><span class="ico_close big_icon_plus"></span></div>
+	<div id="grayOverlayContent"></div>
+</div>
+<div class="ie-fix-wrapper">
+<main>
+ <section id="big-header">
+	<h2 class="hidden">Platforma Marketplanet</h2>
+ 	  <header id="header">
+		    <div class="platformLogo"><a title="Powrót do strony głównej" href="https://gminaherby.ezamawiajacy.pl/app/HERBY/dashboard"></a></div>
+						<span id="checkBrowser" class="browserNotRecommended hide">
+				Przeglądarka z której korzystasz nie jest wspierana przez System.
+			</span>
+		    <ul id="flags-user-menu">
+				<li class="infolinia">Zgłoszenia można kierować pod numerami infolinii
+Zamawiający: 000 000 000 Wykonawcy: 000 000 000</li>
+			<li class="langs">
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=pl&amp;country=PL')"></a>
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=en&amp;country=EN')"></a>
+			</li>
+				<li>
+	<a title="Zaloguj" href="https://gminaherby.ezamawiajacy.pl/app/login"     class="btn1line ico_signin"  data-scroll-to="Zaloguj">Zaloguj</a>
+			</li>
+			</ul>
+	  </header>
+	 	 <nav id="navi">
+	 			<a href="#" onclick="switchLeftMenu();" title="Zwiń menu" class="ico_menu opened anchor" id="zwina"></a>
+	 		<span id="turnOffTheLight" class="anchor ico_bulb ro"></span>
+      		<span id="scaleFont" class="anchor ico_textheight ro"></span>
+				<a href="#" onclick="switchTopMenu();" title="Zwiń nagłówek" class="ro orange_tarr" id="zwinb"></a>
+		 </nav>
+	</section>
+<div id="content">
+		<div id="sidebar" class="opened">
+			<ul id="menuItemsVisible">
+				<li id="mp_eAA_010_publicpzp" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań PZP</span></h3><ul>
+<li>
+<a href="/pn/HERBY/demand/notice/publicpzp/current/list?USER_MENU_HOVER=publicpzpCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpCurrentNoticePublicList')" >Aktualne</a><a href="/pn/HERBY/demand/notice/publicpzp/during/list?USER_MENU_HOVER=publicpzpDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpDuringNoticePublicList')" >W toku</a><a href="/pn/HERBY/demand/notice/publicpzp/expired/list?USER_MENU_HOVER=publicpzpExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_015_lowcost" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań wyłączonych z PZP</span></h3><ul>
+<li>
+<a href="/pn/HERBY/demand/notice/lowcost/current/list?USER_MENU_HOVER=lowcostCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostCurrentNoticePublicList')" >Aktualne</a><a href="/pn/HERBY/demand/notice/lowcost/during/list?USER_MENU_HOVER=lowcostDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostDuringNoticePublicList')" >W toku</a><a href="/pn/HERBY/demand/notice/lowcost/expired/list?USER_MENU_HOVER=lowcostExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_020_research" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista Wstępnych konsultacji rynkowych i Badań rynku</span></h3><ul>
+<li>
+<a href="/pn/HERBY/demand/notice/research/current/list?USER_MENU_HOVER=researchCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('researchCurrentNoticePublicList')" >Aktualne</a><a href="/pn/HERBY/demand/notice/research/expired/list?USER_MENU_HOVER=researchExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('researchExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAB_auctionResult010" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HERBY/auction/result/public/list?USER_MENU_HOVER=auctionResultPublicList" onclick="mpFrm3.sendMenuHover('auctionResultPublicList')" >Informacje o wynikach aukcji/licytacji</a>
+</span></h4>
+</li>
+<li id="mp_eAR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HERBY/demand/resultNotice/public/list?USER_MENU_HOVER=resultNoticePublicList" onclick="mpFrm3.sendMenuHover('resultNoticePublicList')" >Lista ogłoszeń o udzieleniu zamówienia</a>
+</span></h4>
+</li>
+<li id="mp_eBR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_info menu-span">
+<a href="/pn/HERBY/demand/result/public/list?USER_MENU_HOVER=resultPublicList" onclick="mpFrm3.sendMenuHover('resultPublicList')" >Informacje o wynikach</a>
+</span></h4>
+</li>
+<li id="mp_eBRR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HERBY/demand/withoutNotice/public/list?USER_MENU_HOVER=withoutNoticePublicList" onclick="mpFrm3.sendMenuHover('withoutNoticePublicList')" >Wolna ręka / negocjacje bez ogłoszenia</a>
+</span></h4>
+</li>
+<li id="mp_eBX_erfx" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HomeServlet?MP_module=outErfx&amp;MP_action=erfxRepoOut&amp;clientName=HERBY&amp;USER_MENU_HOVER=erfx_repo_out" onclick="mpFrm3.sendMenuHover('erfx_repo_out')" >Zapytanie ofertowe</a>
+</span></h4>
+</li>
+<li id="mp_eCP_publicPlan" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HERBY/planItem/public/list?USER_MENU_HOVER=planItemPublicList" onclick="mpFrm3.sendMenuHover('planItemPublicList')" >Plan postępowań</a>
+</span></h4>
+</li>
+<li id="mp_eDC_intranet" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_folder menu-span">
+<a href="/servlet/HomeServlet?MP_module=main&amp;MP_action=publicFilesList&amp;clientName=HERBY&amp;USER_MENU_HOVER=publicFilesList" onclick="mpFrm3.sendMenuHover('publicFilesList')" >Baza Wiedzy</a>
+</span></h4>
+</li>
+			</ul>
+		</div>
+		<div id="innerContent" class="subpage ">
+<form id="searchform" name="searchform" action="/pn/HERBY/demand/notice/publicpzp/expired/list?GD_pagesize=100&amp;GD_pagestart=0" method="post">
+	<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="17969450462295v22wDgWKPhoUwJS6xE" />
+	<input type="hidden" name="GD_sortOrder" value="desc" /><input type="hidden" name="GD_sortCol" value="5" />
+		<input type="hidden" class="no-clear" name="isFiredBySearchButton" value="false"/><div id="null" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><h2>Lista postępowań PZP</h2></div><fieldset class="mp_search_fieldset colset" id="mpSearchRow0"><div data-mpsearch-id="demandName" class="mp_search_col col col-6"><label for="demandName">Przedmiot postępowania</label><div class="search-field"><input type="text" maxlength="100" name="demandName" id="demandName"  value="" /></div></div><div data-mpsearch-id="demandNumber" class="mp_search_col col col-6"><label for="demandNumber">Numer postępowania</label><div class="search-field"><input type="text" maxlength="100" name="demandNumber" id="demandNumber"  value="" /></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow1"><div data-mpsearch-id="offerDeadline" class="mp_search_col col col-6"><label for="offerDeadline">Termin składania ofert</label><div class="search-field"><div class="search-field-with-label"><label title="od">od</label> <div class="datepicker-container"><input type="text" maxlength="20" class="datetime-picker datetime-mask date labeledField" name="offerDeadlineFrom" id="offerDeadlineFrom" /><span class="ico_calendar"></span></div></div><div class="search-field-with-label"><label title="do">do</label> <div class="datepicker-container"><input type="text" maxlength="20" class="datetime-picker datetime-mask date labeledField labeledField" name="offerDeadlineTo" id="offerDeadlineTo" /><span class="ico_calendar"></span></div></div></div></div><div data-mpsearch-id="demandOrderType" class="mp_search_col col col-6"><label for="demandOrderType">Rodzaj zamówienia</label><div class="search-field"></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow2"><div data-mpsearch-id="demandProcedureType" class="mp_search_col col col-6"><label for="demandProcedureType">Typ postępowania</label><div class="search-field"></div></div><div data-mpsearch-id="demandRealizationType" class="mp_search_col col col-6"><label for="demandRealizationType">Tryb postępowania</label><div class="search-field"></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow3"><div data-mpsearch-id="demandOrganization" class="mp_search_col col col-6"><label for="demandOrganization">Jednostka organizacyjna</label><div class="search-field">
+<input type="hidden" name="demandOrganization_orgName" id="demandOrganization_orgName" value="" /><a class="anchor ico_select big_icon_button" title="Dodaj" href="javascript:selectPortalOrg('demandOrganization_orgName','all_orgs','')"></a><br/><label>z komórkami podrzędnymi</label>&nbsp;<input type="checkbox" name="demandOrganization_withSuborgs" id="demandOrganization_withSuborgs" value="true" checked /></div></div></fieldset><fieldset class="mp_search_fieldset colset" id="mpSearchRow4"></fieldset><fieldset class="mp_search_aditionalOptionsControls"><div class="options"><input type="hidden" class="no-clear" name="ta_jsp.searchform.header.demand.notice.publicpzp" value="0" /><a href="#" class="orange_barr toggle-advanced" data-input="ta_jsp.searchform.header.demand.notice.publicpzp" data-open="Pomiń dodatkowe opcje" data-close="Pokaż dodatkowe opcje" title="Pokaż dodatkowe opcje">Pokaż dodatkowe opcje</a><a href="#" class="btn1line secondary ico_cancel clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" data-callback="submitSearchForm()" title="Szukaj">Szukaj</a></div></fieldset></div></div>
+<input type="hidden" name="clearGridSearchTagSearchFormScript" value="" data-clear-callback="clearGridSearchTagSearchForm()" />
+		<div class="mp_box cb"><div class="header colset"><div class="col col-6"></div><div class="col col-6 box-controls"><p class="mp_controls"><strong>Pozycje&nbsp;1-75&nbsp;z&nbsp;75</strong>&nbsp;&nbsp;pokazuj&nbsp;&nbsp;pozycji<p class="mp_controls"></p></div></div><div class="mp_inner scrollable">
+			<table id="publicList" class="mp_gridTable mp_gridable">
+				<tr>
+					<th data-mpgrid-id="number">
+						<div><a href="javascript:sort('searchform', '', '1');">Numer postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="name">
+						<div><a href="javascript:sort('searchform', '', '2');">Przedmiot postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="organization">
+						<div><a href="javascript:sort('searchform', '', '14');">Jednostka organizacyjna</a></div>
+					</th>
+					<th data-mpgrid-id="realizationType">
+						<div><a href="javascript:sort('searchform', '', '13');">Tryb postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="type">
+						<div><a href="javascript:sort('searchform', '', '11');">Rodzaj zamówienia</a></div>
+					</th>
+						<th data-mpgrid-id="publicationDate">
+							<div><a href="javascript:sort('searchform', '', '5');"><span class="tri_bottom">Termin publikacji</span></a></div>
+						</th>
+						<th data-mpgrid-id="stageEndDate">
+							<div><a href="javascript:sort('searchform', '', '12');">Termin składania ofert/wniosków</a></div>
+						</th>
+				</tr>
+		        	<tr class="dataRow" id="241713">
+		        		<td class="short">GK.IZ.271.27.2026.P</td>
+		        		<td class="long ">Us&#322;uga cateringowa dla mieszka&#324;c&oacute;w Domu Pomocy Spo&#322;ecznej w Herbach &ndash; 2027 r. - 2 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-11-03 10:09</td>
+		        			<td class="date-time">2026-11-12 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="239159">
+		        		<td class="short">GK.IZ.271.25.2026.P</td>
+		        		<td class="long ">Us&#322;uga cateringowa dla mieszka&#324;c&oacute;w Domu Pomocy Spo&#322;ecznej w Herbach &ndash; 2027 r.</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-10-19 13:41</td>
+		        			<td class="date-time">2026-10-28 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="234370">
+		        		<td class="short">GK.IZ.271.23.2026.P</td>
+		        		<td class="long ">Modernizacja zapleczy szatniowo-sanitarnych przy kompleksach sportowych w Hadrze i Olszynie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-09-18 10:18</td>
+		        			<td class="date-time">2026-10-09 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="233919">
+		        		<td class="short">GK.IZ.271.22.2026.P</td>
+		        		<td class="long ">&#346;wiadczenie us&#322;ugi odbierania odpad&oacute;w komunalnych i zagospodarowania tych odpad&oacute;w od w&#322;a&#347;cicieli nieruchomo&#347;ci, na kt&oacute;rych zamieszkuj&#261; mieszka&#324;cy, powsta&#322;ych na terenie Gminy Herby w roku 2027</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-09-17 08:08</td>
+		        			<td class="date-time">2026-10-26 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="233756">
+		        		<td class="short">GK.IZ.271.24.2026.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby  w sezonie zimowym 2026/2027</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-09-15 12:42</td>
+		        			<td class="date-time">2026-09-25 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="229749">
+		        		<td class="short">GK.IZ.271.20.2026.P</td>
+		        		<td class="long ">Dostawa &#347;redniego samochodu ratowniczo-ga&#347;niczego dla OSP Hadra</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-08-19 08:12</td>
+		        			<td class="date-time">2026-09-07 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="228366">
+		        		<td class="short">GK.IZ.271.21.2026.P</td>
+		        		<td class="long ">Budowa drogi rowerowej na odcinku Chwostek &ndash; Hadra etap II &ndash; doko&#324;czenie realizacji zadania</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-08-06 10:12</td>
+		        			<td class="date-time">2026-08-21 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="227295">
+		        		<td class="short">GK.IZ.271.19.2026.P</td>
+		        		<td class="long "> Sukcesywna dostawa pelletu drzewnego do Kot&#322;owni Osiedlowej w Lisowie w sezonie grzewczym 2026/2027 - III post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-30 09:05</td>
+		        			<td class="date-time">2026-08-07 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="226654">
+		        		<td class="short">GK.IZ.271.18.2026.P</td>
+		        		<td class="long ">Sukcesywna dostawa eko-groszku do obiekt&oacute;w administrowanych przez Gmin&#281; Herby w sezonie grzewczym 2026/2027 - II post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-27 09:22</td>
+		        			<td class="date-time">2026-08-05 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="226026">
+		        		<td class="short">GK.IZ.271.16.2026.P</td>
+		        		<td class="long ">Modernizacja drogi do miejscowo&#347;ci Brasowe &ndash; etap I</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-07-22 09:33</td>
+		        			<td class="date-time">2026-08-07 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="225727">
+		        		<td class="short">GK.IZ.271.17.2026.P</td>
+		        		<td class="long "> Sukcesywna dostawa pelletu drzewnego do Kot&#322;owni Osiedlowej w Lisowie w sezonie grzewczym 2026/2027 - II post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-20 12:27</td>
+		        			<td class="date-time">2026-07-29 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="225327">
+		        		<td class="short">GK.IZ.271.12.2026.P</td>
+		        		<td class="long ">Dow&oacute;z uczni&oacute;w niepe&#322;nosprawnych do szk&oacute;&#322; wraz z zapewnieniem opieki podczas przejazdu w roku szkolnym 2026/2027</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-07-16 11:23</td>
+		        			<td class="date-time">2026-07-24 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="224766">
+		        		<td class="short">GK.IZ.271.15.2026.P</td>
+		        		<td class="long ">Wykonanie nawodnienia nawierzchnia boiska sportowego w Lisowie - II post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-07-13 11:31</td>
+		        			<td class="date-time">2026-07-30 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="224417">
+		        		<td class="short">GK.IZ.271.14.2026.P</td>
+		        		<td class="long ">Sukcesywna dostawa eko-groszku do obiekt&oacute;w administrowanych przez Gmin&#281; Herby w sezonie grzewczym 2026/2027</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-10 10:06</td>
+		        			<td class="date-time">2026-07-24 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="224123">
+		        		<td class="short">GK.IZ.271.13.2026.P</td>
+		        		<td class="long ">Sukcesywna dostawa pelletu drzewnego do Kot&#322;owni Osiedlowej w Lisowie w sezonie grzewczym 2026/2027</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-09 10:15</td>
+		        			<td class="date-time">2026-07-17 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="223726">
+		        		<td class="short">GK.IZ.271.11.2026.P</td>
+		        		<td class="long ">Zagospodarowanie terenu mi&#281;dzy blokami przy ul. Le&#347;nej w Herbach</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-07-07 14:39</td>
+		        			<td class="date-time">2026-07-23 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="221611">
+		        		<td class="short">GK.IZ.271.10.2026.P</td>
+		        		<td class="long ">Wykonanie nawodnienia nawierzchnia boiska sportowego w Lisowie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-06-23 14:53</td>
+		        			<td class="date-time">2026-07-10 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="218971">
+		        		<td class="short">GK.IZ.271.9.2026.P</td>
+		        		<td class="long ">Modernizacja ul. Podle&#347;nej w Kalinie &ndash; 2 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-06-03 12:44</td>
+		        			<td class="date-time">2026-06-19 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="215390">
+		        		<td class="short">GK.IZ.271.7.2026.P</td>
+		        		<td class="long ">Modernizacja ul. Podle&#347;nej w Kalinie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-05-12 11:41</td>
+		        			<td class="date-time">2026-05-29 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="214407">
+		        		<td class="short">GK.IZ.271.6.2026.P</td>
+		        		<td class="long ">Poprawa efektywno&#347;ci energetycznej w sektorze publicznym - Termomodernizacja budynku LKS w Olszynie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-05-05 14:27</td>
+		        			<td class="date-time">2026-05-22 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="213216">
+		        		<td class="short">GK.IZ.271.5.2026.P</td>
+		        		<td class="long ">Przebudowa drogi gminnej w m. Kolonia Lis&oacute;w</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-04-27 10:40</td>
+		        			<td class="date-time">2026-05-15 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="205151">
+		        		<td class="short">GK.IZ.271.4.2026.P</td>
+		        		<td class="long ">Odbi&oacute;r, transport i zagospodarowanie ustabilizowanych komunalnych osad&oacute;w &#347;ciekowych, z terenu oczyszczalni &#347;ciek&oacute;w w Herbach i Lisowie w roku 2026</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-03-03 11:49</td>
+		        			<td class="date-time">2026-03-12 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="204227">
+		        		<td class="short">GK.IZ.271.3.2026.P</td>
+		        		<td class="long ">Przebudowa drogi gminnej ul. Dzia&#322;kowej w Kalinie &ndash; etap II</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-02-24 11:57</td>
+		        			<td class="date-time">2026-03-12 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="200167">
+		        		<td class="short">GK.IZ.271.2.2026.P</td>
+		        		<td class="long ">Monta&#380; nowego &#378;r&oacute;d&#322;a ciep&#322;a w kot&#322;owni osiedlowej w Lisowie </td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-01-20 14:16</td>
+		        			<td class="date-time">2026-02-06 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="200051">
+		        		<td class="short">GK.IZ.271.1.2026.P</td>
+		        		<td class="long ">Dostawa sprz&#281;tu i oprogramowania w ramach projektu &bdquo;Cyberbezpieczny samorz&#261;d&rdquo; w Gminie Herby</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-01-19 15:07</td>
+		        			<td class="date-time">2026-01-29 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="192440">
+		        		<td class="short">GK.IZ.271.25.2025.P</td>
+		        		<td class="long ">Bie&#380;&#261;ce utrzymanie sieci i przy&#322;&#261;czy wodoci&#261;gowych oraz kanalizacyjnych w roku 2026</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-11-13 14:19</td>
+		        			<td class="date-time">2025-12-01 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="190836">
+		        		<td class="short">GK.IZ.271.24.2025.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby  w sezonie zimowym 2025/2026 - IV post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-03 13:22</td>
+		        			<td class="date-time">2025-11-13 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="190087">
+		        		<td class="short">GK.IZ.271.23.2025.P</td>
+		        		<td class="long ">Uzupe&#322;nienie zasob&oacute;w Gminy Herby do dzia&#322;a&#324; w sytuacjach kryzysowych - 2 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-10-29 13:06</td>
+		        			<td class="date-time">2025-11-07 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="189869">
+		        		<td class="short">GK.IZ.271.22.2025.P</td>
+		        		<td class="long ">Zapewnienie ci&#261;g&#322;o&#347;ci dostaw podstawowych us&#322;ug w Gminie Herby &ndash; zakup i dostawa agregat&oacute;w pr&#261;dotw&oacute;rczych</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-10-28 14:03</td>
+		        			<td class="date-time">2025-11-07 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="188969">
+		        		<td class="short">GK.IZ.271.21.2025.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby  w sezonie zimowym 2025/2026 - III post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-10-23 09:02</td>
+		        			<td class="date-time">2025-10-31 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="187482">
+		        		<td class="short">GK.IZ.271.20.2025.P</td>
+		        		<td class="long ">Termomodernizacja budynk&oacute;w edukacyjnych w Gminie Herby &ndash; termomodernizacja Szko&#322;y Podstawowej im. Miko&#322;aja Kopernika w Olszynie </td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-10-14 11:57</td>
+		        			<td class="date-time">2025-10-30 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="187066">
+		        		<td class="short">GK.IZ.271.18.2025.P</td>
+		        		<td class="long ">Termomodernizacja budynk&oacute;w edukacyjnych w Gminie Herby &ndash; termomodernizacja Szko&#322;y Podstawowej w Lisowie  </td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-10-10 12:42</td>
+		        			<td class="date-time">2025-10-30 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="186945">
+		        		<td class="short">GK.IZ.271.19.2025.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby  w sezonie zimowym 2025/2026 - II post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-10-10 09:45</td>
+		        			<td class="date-time">2025-10-21 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="186037">
+		        		<td class="short">GK.IZ.271.17.2025.P</td>
+		        		<td class="long ">Uzupe&#322;nienie zasob&oacute;w Gminy Herby do dzia&#322;a&#324; w sytuacjach kryzysowych</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-10-06 11:12</td>
+		        			<td class="date-time">2025-10-15 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="184311">
+		        		<td class="short">GK.IZ.271.12.2025.P</td>
+		        		<td class="long ">&#346;wiadczenie us&#322;ugi odbierania odpad&oacute;w komunalnych i zagospodarowania tych odpad&oacute;w od w&#322;a&#347;cicieli nieruchomo&#347;ci, na kt&oacute;rych zamieszkuj&#261; mieszka&#324;cy,  powsta&#322;ych na terenie Gminy Herby w roku 2026</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-09-24 10:25</td>
+		        			<td class="date-time">2025-11-04 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="183418">
+		        		<td class="short">GK.IZ.271.16.2025.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby  w sezonie zimowym 2025/2026</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-09-17 14:23</td>
+		        			<td class="date-time">2025-10-03 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="182967">
+		        		<td class="short">GK.IZ.271.15.2025.P</td>
+		        		<td class="long ">Termomodernizacja budynk&oacute;w edukacyjnych w Gminie Herby &ndash; termomodernizacja Zespo&#322;u Plac&oacute;wek O&#347;wiatowych w Herbach</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-09-15 11:27</td>
+		        			<td class="date-time">2025-10-02 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="182186">
+		        		<td class="short">GK.IZ.271.13.2025.P</td>
+		        		<td class="long ">Termomodernizacja budynku OSP w Hadrze &ndash; 2 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-09-09 11:03</td>
+		        			<td class="date-time">2025-09-25 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="177921">
+		        		<td class="short">GK.IZ.271.11.2025.P</td>
+		        		<td class="long ">Termomodernizacja budynku OSP w Hadrze</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-08-05 14:24</td>
+		        			<td class="date-time">2025-08-26 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="176861">
+		        		<td class="short">GK.IZ.271.7.2025.P</td>
+		        		<td class="long ">Dostawa &#347;redniego samochodu ratowniczo-ga&#347;niczego dla OSP w Kalinie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-07-29 10:28</td>
+		        			<td class="date-time">2025-08-08 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="174292">
+		        		<td class="short">GK.IZ.271.9.2025.P</td>
+		        		<td class="long ">Dostawa opa&#322;u do obiekt&oacute;w administrowanych przez Gmin&#281; Herby w sezonie grzewczym 2025/2026</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-07-10 09:08</td>
+		        			<td class="date-time">2025-07-18 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="174109">
+		        		<td class="short">GK.IZ.271.10.2025.P</td>
+		        		<td class="long ">Dow&oacute;z uczni&oacute;w niepe&#322;nosprawnych do szk&oacute;&#322; wraz z zapewnieniem opieki podczas przejazdu w roku szkolnym 2025/2026</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-07-09 10:10</td>
+		        			<td class="date-time">2025-07-18 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171361">
+		        		<td class="short">GK.IZ.271.8.2025.P</td>
+		        		<td class="long ">Monta&#380; odnawialnych &#378;r&oacute;de&#322; energii oraz magazyn&oacute;w energii na obiektach JST w Gminie Herby &ndash; 2 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-06-17 12:23</td>
+		        			<td class="date-time">2025-06-30 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="166651">
+		        		<td class="short">GK.IZ.271.3.2025.P</td>
+		        		<td class="long ">Monta&#380; odnawialnych &#378;r&oacute;de&#322; energii oraz magazyn&oacute;w energii na obiektach JST  w Gminie Herby</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-05-13 11:45</td>
+		        			<td class="date-time">2025-05-30 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="159647">
+		        		<td class="short">GK.IZ.271.6.2025.P</td>
+		        		<td class="long ">Remont ul. Wojska Polskiego w Herbach</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-03-14 11:42</td>
+		        			<td class="date-time">2025-03-31 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="158613">
+		        		<td class="short">GK.IZ.271.5.2025.P</td>
+		        		<td class="long ">Przebudowa drogi gminnej ul. Dzia&#322;kowej w Kalinie &ndash; etap I</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-03-06 10:41</td>
+		        			<td class="date-time">2025-03-24 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="156155">
+		        		<td class="short">GK.IZ.271.4.2025.P</td>
+		        		<td class="long ">Rozbudowa drogi gminnej ul. Stawowej i Wiejskiej w Lisowie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-02-11 10:00</td>
+		        			<td class="date-time">2025-02-27 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="155102">
+		        		<td class="short">GK.IZ.271.2.2025.P</td>
+		        		<td class="long ">Budowa drogi rowerowej na odcinku Chwostek &ndash; Hadra etap II</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-01-30 11:43</td>
+		        			<td class="date-time">2025-02-17 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="153613">
+		        		<td class="short">GK.IZ.271.1.2025.P</td>
+		        		<td class="long ">Odbi&oacute;r, transport i zagospodarowanie ustabilizowanych komunalnych osad&oacute;w &#347;ciekowych, z terenu oczyszczalni &#347;ciek&oacute;w w Herbach i Lisowie w roku 2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-01-13 12:32</td>
+		        			<td class="date-time">2025-01-24 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="151463">
+		        		<td class="short">GK.IZ.271.28.2024.P</td>
+		        		<td class="long ">Dostawa opa&#322;u do obiekt&oacute;w administrowanych przez Gmin&#281; Herby w sezonie grzewczym 2024/2025 - II post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2024-12-09 11:38</td>
+		        			<td class="date-time">2024-12-19 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="149390">
+		        		<td class="short">GK.IZ.271.27.2024.P</td>
+		        		<td class="long ">Udra&#380;nianie i czyszczenie sieci kanalizacji oraz czyszczenie przepompowni &#347;ciek&oacute;w na terenie gminy Herby w roku 2025 &ndash; 2 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-11-21 11:22</td>
+		        			<td class="date-time">2024-12-02 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="146739">
+		        		<td class="short">GK.IZ.271.25.2024.P</td>
+		        		<td class="long ">Udra&#380;nianie i czyszczenie sieci kanalizacji oraz czyszczenie przepompowni &#347;ciek&oacute;w na terenie gminy Herby w roku 2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-10-29 12:30</td>
+		        			<td class="date-time">2024-11-12 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="146563">
+		        		<td class="short">GK.IZ.271.26.2024.P</td>
+		        		<td class="long ">Bie&#380;&#261;ce utrzymanie sieci i przy&#322;&#261;czy wodoci&#261;gowych oraz kanalizacyjnych w roku 2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-10-28 12:21</td>
+		        			<td class="date-time">2024-11-14 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="144553">
+		        		<td class="short">GK.IZ.271.24.2024.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby w sezonie zimowym 2024/2025 &ndash; II post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-10-09 14:02</td>
+		        			<td class="date-time">2024-10-18 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="144383">
+		        		<td class="short">GK.IZ.271.23.2024.P</td>
+		        		<td class="long ">Remont odcinka drogi gminnej ul. Stawowej w Lisowie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-10-08 13:11</td>
+		        			<td class="date-time">2024-10-24 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="142117">
+		        		<td class="short">GK.IZ.271.21.2024.P</td>
+		        		<td class="long ">&#346;wiadczenie us&#322;ugi odbierania odpad&oacute;w komunalnych i zagospodarowania tych odpad&oacute;w od w&#322;a&#347;cicieli nieruchomo&#347;ci, na kt&oacute;rych zamieszkuj&#261; mieszka&#324;cy,  powsta&#322;ych na terenie Gminy Herby w roku 2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-09-18 12:03</td>
+		        			<td class="date-time">2024-10-25 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="141662">
+		        		<td class="short">GK.IZ.271.22.2024.P</td>
+		        		<td class="long ">Zimowe utrzymanie dr&oacute;g i plac&oacute;w gminnych na terenie Gminy Herby  w sezonie zimowym 2024/2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-09-13 10:12</td>
+		        			<td class="date-time">2024-10-03 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="136863">
+		        		<td class="short">GK.IZ.271.20.2024.P</td>
+		        		<td class="long ">Remont budynku &bdquo;Czworaki&rdquo; w Hadrze</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-07-24 10:20</td>
+		        			<td class="date-time">2024-09-05 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="136484">
+		        		<td class="short">GK.IZ.271.19.2024.P</td>
+		        		<td class="long ">Udzielenie i obs&#322;uga kredytu d&#322;ugoterminowego na finansowanie planowanego deficytu bud&#380;etu gminy oraz sp&#322;at&#281; wcze&#347;niej zaci&#261;gni&#281;tych zobowi&#261;za&#324; z tytu&#322;u po&#380;yczek i kredyt&oacute;w</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-07-19 11:14</td>
+		        			<td class="date-time">2024-07-30 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="136058">
+		        		<td class="short">GK.IZ.271.17.2024.P</td>
+		        		<td class="long ">Dow&oacute;z uczni&oacute;w niepe&#322;nosprawnych do szk&oacute;l wraz z zapewnieniem opieki podczas przejazdu w roku szkolnym 2024/2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-07-16 11:44</td>
+		        			<td class="date-time">2024-07-25 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="135918">
+		        		<td class="short">GK.IZ.271.18.2024.P</td>
+		        		<td class="long ">Dostawa opa&#322;u do obiekt&oacute;w administrowanych przez Gmin&#281; Herby w sezonie grzewczym 2024/2025</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2024-07-15 11:49</td>
+		        			<td class="date-time">2024-07-26 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="133472">
+		        		<td class="short">GK.IZ.271.16.2024.P</td>
+		        		<td class="long ">Budowa drogi rowerowej i chodnika wzd&#322;u&#380; drogi krajowej nr 46 w miejscowo&#347;ci Lis&oacute;w &ndash; 2 post&#281;powanie
+</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-06-21 09:32</td>
+		        			<td class="date-time">2024-07-08 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="132378">
+		        		<td class="short">GK.IZ.271.15.2024.P</td>
+		        		<td class="long ">Remont budynku Urz&#281;du Gminy Herby &ndash; etap I</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-06-12 11:06</td>
+		        			<td class="date-time">2024-06-28 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="131361">
+		        		<td class="short">GK.IZ.271.11.2024.P</td>
+		        		<td class="long ">Budowa chodnika w Lisowie przy ul. Stawowej</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-06-03 09:24</td>
+		        			<td class="date-time">2024-06-19 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="130075">
+		        		<td class="short">GK.IZ.271.12.2024.P</td>
+		        		<td class="long ">Modernizacja o&#347;wietlenia ulicznego na terenie Gminy Herby</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2024-05-20 12:31</td>
+		        			<td class="date-time">2024-06-06 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="129157">
+		        		<td class="short">GK.IZ.271.14.2024.P</td>
+		        		<td class="long ">Modernizacja drogi powiatowej nr DP 2012 S</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-05-10 09:59</td>
+		        			<td class="date-time">2024-05-27 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="126624">
+		        		<td class="short">GK.IZ.271.9.2024.P</td>
+		        		<td class="long ">Budowa drogi rowerowej i chodnika wzd&#322;u&#380; drogi krajowej nr 46 w miejscowo&#347;ci Lis&oacute;w</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-04-10 11:29</td>
+		        			<td class="date-time">2024-04-26 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="126362">
+		        		<td class="short">GK.IZ.271.10.2024.P</td>
+		        		<td class="long ">Odbi&oacute;r, transport i zagospodarowanie ustabilizowanych komunalnych osad&oacute;w &#347;ciekowych, z terenu gminnej oczyszczalni &#347;ciek&oacute;w w Herbach w roku 2024
+&ndash; 3 post&#281;powanie</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-04-08 10:36</td>
+		        			<td class="date-time">2024-04-17 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="125155">
+		        		<td class="short">GK.IZ.271.8.2024.P</td>
+		        		<td class="long ">Odbi&oacute;r, transport i zagospodarowanie ustabilizowanych komunalnych osad&oacute;w &#347;ciekowych, z terenu gminnej oczyszczalni &#347;ciek&oacute;w w Herbach w roku 2024</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-03-25 10:33</td>
+		        			<td class="date-time">2024-04-03 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="123931">
+		        		<td class="short">GK.IZ.271.7.2024.P</td>
+		        		<td class="long ">Odbi&oacute;r, transport i zagospodarowanie ustabilizowanych komunalnych osad&oacute;w &#347;ciekowych, z terenu gminnej oczyszczalni &#347;ciek&oacute;w w Herbach w roku 2024</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2024-03-12 12:45</td>
+		        			<td class="date-time">2024-03-21 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="122712">
+		        		<td class="short">GK.IZ.271.6.2024.P</td>
+		        		<td class="long ">Budowa i przebudowa dr&oacute;g gminnych w miejscowo&#347;ci Olszyna</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-02-28 11:21</td>
+		        			<td class="date-time">2024-03-15 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="120901">
+		        		<td class="short">GK.IZ.271.5.2024.P</td>
+		        		<td class="long ">Modernizacja ul. Zielonej w miejscowo&#347;ci Mocha&#322;a</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-02-08 10:47</td>
+		        			<td class="date-time">2024-02-26 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="120380">
+		        		<td class="short">GK.IZ.271.4.2024.P</td>
+		        		<td class="long ">Termomodernizacja budynku OSP Chwostek</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-02-02 09:27</td>
+		        			<td class="date-time">2024-02-19 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="119800">
+		        		<td class="short">GK.IZ.271.2.2024.P</td>
+		        		<td class="long ">Termomodernizacja budynku OSP Kalina</td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-01-26 10:31</td>
+		        			<td class="date-time">2024-02-12 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="119454">
+		        		<td class="short">GK.IZ.271.1.2024.P</td>
+		        		<td class="long ">Przedmiotem zam&oacute;wienia jest przebudowa drogi gminnej ul. E. Orzeszkowej w Herbach na d&#322;. 990m, od skrzy&#380;owania z drog&#261; powiatow&#261; ul. Sportow&#261;. </td>
+		        		<td class="medium">Gmina Herby</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2024-01-23 09:49</td>
+		        			<td class="date-time">2024-02-07 12:00</td>
+		        	</tr>
+			</table>
+		</div><ul class="mp_paginator"><li><a title="Poprzedni" href="#" onclick="document.searchform.GD_pagestart.value = 1; document.searchform.submit(); return false;"></a></li><li class="current"><a href="#">1</a></li><li><a title="Następny" href="#" onclick="document.searchform.GD_pagestart.value = 0; document.searchform.submit(); return false;"></a></li></ul><input type="hidden" name="GD_pagestart" value="0"/></div>
+</form>
+<div id="popupDiv" class="hide"></div>
+<div id="htmlOutAppenderDiv" class="hide">
+</div>
+	</div>
+</div>
+</main>
+<div id="searchHelper" title="Pomoc" class="hide">
+</div>
+<div id="adminHelpDialog" title="Zarządzanie tooltipami" class="hide">
+	<form id="adminHelpDialogForm" method="POST" enctype="application/x-www-form-urlencoded" action="/app/help/save">
+		<div><input name="CSRFToken" type="hidden" value="" /></div>
+		<fieldset class="mp_common_field">
+			<h4>Klucz tooltipa: </h4>
+			<div id="adminHelpDialog_key_div"></div><input id="adminHelpDialog_key_input" type="hidden" name="key" value="" />
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;PL: </h4>
+			<div id="adminHelpDialog_msg_div_pl_PL"></div>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;EN: </h4>
+			<div id="adminHelpDialog_msg_div_en_EN"></div>
+		</fieldset>
+	</form>
+</div>
+<form id="mpPostForm" method="post" enctype="application/x-www-form-urlencoded" class="hide">
+	<div>
+		<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796945046235RHyf2WLfxE4wvuySDDZ" />
+	</div>
+</form>
+<div id="categoryPopupDialog" title="Słownik kategorii asortmentowych" class="subpage hide">
+	<div class="mp_box active"  id="categoryPopupDialogTab" >
+		<ul class="mp_tabs">
+			<li><a id="categoryPopupBasicTab" href="#">Wszystkie</a></li>
+			<li><a href="#" id="categoryPopupFavouritesTab" >Ulubione</a></li>
+		</ul>
+	</div>
+	<div class="clearfix">
+	<div id="PickCategorySearchNoAction">
+			<div id="PickCategorySearchNoActionWrapper" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+		<div id="PickCategorySearchWithAction">
+				<div id="PickCategorySearchWithActionWrapper" class="main mp_search_form"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka kodów</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+	<div id="PickCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"     class="btn1line ico_save btn-PickCategory"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	<div id="PickFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="jsp.categorypopup.pickfavouritecategory" href="javascript:void(0);"     class="btn1line ico_save btn-PickFavouriteCategory"  data-scroll-to="jsp.categorypopup.pickfavouritecategory">jsp.categorypopup.pickfavouritecategory</a>
+		</div></div></div>
+	</div>
+	<div id="PickOneFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"   onclick="MPCategory.prototype.pickButtonFavouriteCategory();"  class="btn1line ico_save"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	</div>
+	<div id="categoryTree" style="text-align: left; float: left; width: 100%;" class="mp_box active"></div>
+	<div id="favouriteCategory" style="text-align: left; width: 100%;" class="mp_box active">
+		<div class="mp_inner scrollable">
+			<table id="favouriteCategoryTbl" class="mp_gridTable">
+			    <tr>
+			     	<th id="favouriteCategoryTblCheckbox">&nbsp;</th>
+		            <th>Numer</th>
+		            <th>Nazwa</th>
+			 	</tr>
+			</table>
+		</div>
+	</div>
+</div>
+<div id="calendarLayer" style="display: none; position:absolute; width:300px; height:215px; z-index:2000; visibility: hidden"></div>
+<div id="vatCalLayer" style="display: none; position:absolute; width:150px; z-index:3; visibility: hidden">
+	<div class="CalculatorTab">
+		<table style="border: 0; width: 110px;">
+			<tr>
+				<td style="text-align: right"><a href="#" onclick="javascript:closeLayer('vatCalLayer'); return false;">x</a></td>
+			</tr>
+		</table>
+	</div>
+	<div class="CalculatorFrame">
+	<table style="border: 0; width: 100%;">
+		<tr>
+			<td class="CalculatorName" style="text-align: left;">Kalkulator VAT</td>
+		</tr>
+		<tr>
+			<td><div class="calculatorUnderline"></div></td>
+		</tr>
+	</table>
+	</div>
+</div>
+<div id="paperLayer" style="width: 300px; display: none; position:absolute; z-index:4; visibility: hidden; border: 1px solid #CCC; padding:15px; margin: 3px 3px 3px 3px; text-align: left; background-color:#FFFCF0; border: 1px solid #CCC;"></div>
+	 <div class="footer-logos">
+	 </div>
+	<div id="ticketFormPanel" class="no-padding" title="support.ticket.reportform.title"></div>
+	 <footer id="footer">
+		<div class="topFooterWrapper">
+			<div class="quick-help">
+			</div>
+		</div>
+		 <div class="footerWrapper">
+			 <div class="fl">
+		    <p>
+		    	© Copyright by <a href="http://www.marketplanet.pl/">Marketplanet</a> | Wersja 3.9.11-EZAM
+				<span class="platformVersion">Zgłoszenia można również kierować pod numerem infolinii: 000 000 000 – dla zamawiających, 000 000 000 – dla wykonawców.</span>
+			</p>
+		    </div>
+		    <div class="fr">
+		    	<a href="http://www.marketplanet.pl/"></a>
+			</div>
+		</div>
+	</footer>
+</div>
+	<div id="supportChatDiv" class="support-chat-outer">
+		<div class="support-chat-inner">
+			<a class="support-chat-link ico_comment_dots" onclick="loadThuliumChat();" ></a>
+		</div>
+	</div>
+<div id="salesNotificationDialogDiv" class="hide">
+	<div class="sales-notification-info">
+		<a class="sales-notification-info-link" name="salesNotificationLink" style="cursor: pointer;" ></a>
+	</div>
+</div>
+</body>
+</html>

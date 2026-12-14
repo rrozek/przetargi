@@ -1,0 +1,533 @@
+
+<!DOCTYPE html>
+<html lang="pl" >
+    <head>
+	    <title>
+					Platforma Marketplanet
+        </title>
+    </head>
+<body data-szafirsdk-ready="yes">
+<div id="basic-color-light"></div>
+<div id="basic-color-dark"></div>
+<div id="loadingOverlay">
+	<div class="loadersmall"></div>
+	<div class="loaderbig"></div>
+</div>
+<div id="grayOverlay" class="hidden">
+	<div id="grayOverlayHeader"><span class="ico_close big_icon_plus"></span></div>
+	<div id="grayOverlayContent"></div>
+</div>
+<div class="ie-fix-wrapper">
+<main>
+ <section id="big-header">
+	<h2 class="hidden">Platforma Marketplanet</h2>
+ 	  <header id="header">
+		    <div class="platformLogo"><a title="Powrót do strony głównej" href="https://kul.ezamawiajacy.pl/app/kul/dashboard"></a></div>
+						<span id="checkBrowser" class="browserNotRecommended hide">
+				Przeglądarka z której korzystasz nie jest wspierana przez System.
+			</span>
+		    <ul id="flags-user-menu">
+				<li class="infolinia">Zgłoszenia można kierować pod numerami infolinii
+Zamawiający: 000 000 000 Wykonawcy: 000 000 000</li>
+			<li class="langs">
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=pl&amp;country=PL')"></a>
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=en&amp;country=EN')"></a>
+			</li>
+				<li>
+	<a title="Zaloguj" href="https://kul.ezamawiajacy.pl/app/login"     class="btn1line ico_signin"  data-scroll-to="Zaloguj">Zaloguj</a>
+			</li>
+			</ul>
+	  </header>
+	 	 <nav id="navi">
+	 			<a href="#" onclick="switchLeftMenu();" title="Zwiń menu" class="ico_menu opened anchor" id="zwina"></a>
+	 		<span id="turnOffTheLight" class="anchor ico_bulb ro"></span>
+      		<span id="scaleFont" class="anchor ico_textheight ro"></span>
+				<a href="#" onclick="switchTopMenu();" title="Zwiń nagłówek" class="ro orange_tarr" id="zwinb"></a>
+		 </nav>
+	</section>
+<div id="content">
+		<div id="sidebar" class="opened">
+			<ul id="menuItemsVisible">
+				<li id="mp_eAA_010_publicpzp" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań PZP</span></h3><ul>
+<li>
+<a href="/pn/kul/demand/notice/publicpzp/current/list?USER_MENU_HOVER=publicpzpCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpCurrentNoticePublicList')" >Aktualne</a><a href="/pn/kul/demand/notice/publicpzp/during/list?USER_MENU_HOVER=publicpzpDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpDuringNoticePublicList')" >W toku</a><a href="/pn/kul/demand/notice/publicpzp/expired/list?USER_MENU_HOVER=publicpzpExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_015_lowcost" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań wyłączonych z PZP</span></h3><ul>
+<li>
+<a href="/pn/kul/demand/notice/lowcost/current/list?USER_MENU_HOVER=lowcostCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostCurrentNoticePublicList')" >Aktualne</a><a href="/pn/kul/demand/notice/lowcost/during/list?USER_MENU_HOVER=lowcostDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostDuringNoticePublicList')" >W toku</a><a href="/pn/kul/demand/notice/lowcost/expired/list?USER_MENU_HOVER=lowcostExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_020_research" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista Wstępnych konsultacji rynkowych i Badań rynku</span></h3><ul>
+<li>
+<a href="/pn/kul/demand/notice/research/current/list?USER_MENU_HOVER=researchCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('researchCurrentNoticePublicList')" >Aktualne</a><a href="/pn/kul/demand/notice/research/expired/list?USER_MENU_HOVER=researchExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('researchExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAB_auctionResult010" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/auction/result/public/list?USER_MENU_HOVER=auctionResultPublicList" onclick="mpFrm3.sendMenuHover('auctionResultPublicList')" >Informacje o wynikach aukcji/licytacji</a>
+</span></h4>
+</li>
+<li id="mp_eAR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/demand/resultNotice/public/list?USER_MENU_HOVER=resultNoticePublicList" onclick="mpFrm3.sendMenuHover('resultNoticePublicList')" >Lista ogłoszeń o udzieleniu zamówienia</a>
+</span></h4>
+</li>
+<li id="mp_eBR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_info menu-span">
+<a href="/pn/kul/demand/result/public/list?USER_MENU_HOVER=resultPublicList" onclick="mpFrm3.sendMenuHover('resultPublicList')" >Informacje o wynikach</a>
+</span></h4>
+</li>
+<li id="mp_eBRR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/demand/withoutNotice/public/list?USER_MENU_HOVER=withoutNoticePublicList" onclick="mpFrm3.sendMenuHover('withoutNoticePublicList')" >Wolna ręka / negocjacje bez ogłoszenia</a>
+</span></h4>
+</li>
+<li id="mp_eBX_erfx" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HomeServlet?MP_module=outErfx&amp;MP_action=erfxRepoOut&amp;clientName=kul&amp;USER_MENU_HOVER=erfx_repo_out" onclick="mpFrm3.sendMenuHover('erfx_repo_out')" >Zapytanie ofertowe</a>
+</span></h4>
+</li>
+<li id="mp_eCP_publicPlan" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/kul/planItem/public/list?USER_MENU_HOVER=planItemPublicList" onclick="mpFrm3.sendMenuHover('planItemPublicList')" >Plan postępowań</a>
+</span></h4>
+</li>
+<li id="mp_eDC_intranet" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_folder menu-span">
+<a href="/servlet/HomeServlet?MP_module=main&amp;MP_action=publicFilesList&amp;clientName=kul&amp;USER_MENU_HOVER=publicFilesList" onclick="mpFrm3.sendMenuHover('publicFilesList')" >Baza Wiedzy</a>
+</span></h4>
+</li>
+			</ul>
+		</div>
+		<div id="innerContent" class="subpage ">
+<form id="searchform" name="searchform" action="/pn/kul/demand/notice/publicpzp/during/list?GD_pagesize=100&amp;GD_pagestart=0" method="post">
+	<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796944996305ZPnGDCV2DB0ncIyMnLE" />
+	<input type="hidden" name="GD_sortOrder" value="desc" /><input type="hidden" name="GD_sortCol" value="5" />
+		<input type="hidden" class="no-clear" name="isFiredBySearchButton" value="false"/><div id="null" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><h2>Lista postępowań PZP</h2></div><fieldset class="mp_search_fieldset colset" id="mpSearchRow0"><div data-mpsearch-id="demandName" class="mp_search_col col col-6"><label for="demandName">Przedmiot postępowania</label><div class="search-field"><input type="text" maxlength="100" name="demandName" id="demandName"  value="" /></div></div><div data-mpsearch-id="demandNumber" class="mp_search_col col col-6"><label for="demandNumber">Numer postępowania</label><div class="search-field"><input type="text" maxlength="100" name="demandNumber" id="demandNumber"  value="" /></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow1"><div data-mpsearch-id="offerDeadline" class="mp_search_col col col-6"><label for="offerDeadline">Termin składania ofert</label><div class="search-field"><div class="search-field-with-label"><label title="od">od</label> <div class="datepicker-container"><input type="text" maxlength="20" class="datetime-picker datetime-mask date labeledField" name="offerDeadlineFrom" id="offerDeadlineFrom" /><span class="ico_calendar"></span></div></div><div class="search-field-with-label"><label title="do">do</label> <div class="datepicker-container"><input type="text" maxlength="20" class="datetime-picker datetime-mask date labeledField labeledField" name="offerDeadlineTo" id="offerDeadlineTo" /><span class="ico_calendar"></span></div></div></div></div><div data-mpsearch-id="demandOrderType" class="mp_search_col col col-6"><label for="demandOrderType">Rodzaj zamówienia</label><div class="search-field"></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow2"><div data-mpsearch-id="demandProcedureType" class="mp_search_col col col-6"><label for="demandProcedureType">Typ postępowania</label><div class="search-field"></div></div><div data-mpsearch-id="demandRealizationType" class="mp_search_col col col-6"><label for="demandRealizationType">Tryb postępowania</label><div class="search-field"></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow3"><div data-mpsearch-id="demandOrganization" class="mp_search_col col col-6"><label for="demandOrganization">Jednostka organizacyjna</label><div class="search-field">
+<input type="hidden" name="demandOrganization_orgName" id="demandOrganization_orgName" value="" /><a class="anchor ico_select big_icon_button" title="Dodaj" href="javascript:selectPortalOrg('demandOrganization_orgName','all_orgs','')"></a><br/><label>z komórkami podrzędnymi</label>&nbsp;<input type="checkbox" name="demandOrganization_withSuborgs" id="demandOrganization_withSuborgs" value="true" checked /></div></div></fieldset><fieldset class="mp_search_fieldset colset" id="mpSearchRow4"></fieldset><fieldset class="mp_search_aditionalOptionsControls"><div class="options"><input type="hidden" class="no-clear" name="ta_jsp.searchform.header.demand.notice.publicpzp" value="0" /><a href="#" class="orange_barr toggle-advanced" data-input="ta_jsp.searchform.header.demand.notice.publicpzp" data-open="Pomiń dodatkowe opcje" data-close="Pokaż dodatkowe opcje" title="Pokaż dodatkowe opcje">Pokaż dodatkowe opcje</a><a href="#" class="btn1line secondary ico_cancel clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" data-callback="submitSearchForm()" title="Szukaj">Szukaj</a></div></fieldset></div></div>
+<input type="hidden" name="clearGridSearchTagSearchFormScript" value="" data-clear-callback="clearGridSearchTagSearchForm()" />
+		<div class="mp_box cb"><div class="header colset"><div class="col col-6"></div><div class="col col-6 box-controls"><p class="mp_controls"><strong>Pozycje&nbsp;1-26&nbsp;z&nbsp;26</strong>&nbsp;&nbsp;pokazuj&nbsp;&nbsp;pozycji<p class="mp_controls"></p></div></div><div class="mp_inner scrollable">
+			<table id="publicList" class="mp_gridTable mp_gridable">
+				<tr>
+					<th data-mpgrid-id="number">
+						<div><a href="javascript:sort('searchform', '', '1');">Numer postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="name">
+						<div><a href="javascript:sort('searchform', '', '2');">Przedmiot postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="organization">
+						<div><a href="javascript:sort('searchform', '', '14');">Jednostka organizacyjna</a></div>
+					</th>
+					<th data-mpgrid-id="realizationType">
+						<div><a href="javascript:sort('searchform', '', '13');">Tryb postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="type">
+						<div><a href="javascript:sort('searchform', '', '11');">Rodzaj zamówienia</a></div>
+					</th>
+						<th data-mpgrid-id="publicationDate">
+							<div><a href="javascript:sort('searchform', '', '5');"><span class="tri_bottom">Termin publikacji</span></a></div>
+						</th>
+						<th data-mpgrid-id="stageEndDate">
+							<div><a href="javascript:sort('searchform', '', '12');">Termin składania ofert/wniosków</a></div>
+						</th>
+				</tr>
+		        	<tr class="dataRow" id="245028">
+		        		<td class="short">AZP.274.74/2026</td>
+		        		<td class="long ">Roboty budowane polegaj&#261;ce na dostosowaniu &#322;azienek dla os&oacute;b niepe&#322;nosprawnych w budynku Collegium Jana Paw&#322;a II
+Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II
+</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-11-20 16:36</td>
+		        			<td class="date-time">2026-12-08 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="244733">
+		        		<td class="short">AZP.274.70/2026</td>
+		        		<td class="long ">Dostawa prenumeraty czasopism zagranicznych w wersji elektronicznej dla Biblioteki Uniwersyteckiej Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II na rok 2027</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-11-19 14:35</td>
+		        			<td class="date-time">2026-12-04 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="243743">
+		        		<td class="short">AZP.274.65/2026</td>
+		        		<td class="long ">Roboty budowlane polegaj&#261;ce na rozbudowie system&oacute;w bezpiecze&#324;stwa (SSP oraz CCTV) obiekt&oacute;w Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II w Stalowej Woli.</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-11-13 15:16</td>
+		        			<td class="date-time">2026-12-03 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="243182">
+		        		<td class="short">AZP.274.71/2026</td>
+		        		<td class="long ">Dostawa czasopism polskich w prenumeracie rocznej na rok 2027 dla Biblioteki G&#322;&oacute;wnej Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-11-10 13:35</td>
+		        			<td class="date-time">2026-11-18 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="241009">
+		        		<td class="short">AZP.247.69/2026</td>
+		        		<td class="long ">Dostawa naczynia Dewara wraz z wyposa&#380;eniem na potrzeby Wydzia&#322;u Medycznego Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-10-29 13:18</td>
+		        			<td class="date-time">2026-11-06 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="240104">
+		        		<td class="short">AZP.274.62/2026</td>
+		        		<td class="long ">Dostawa system&oacute;w laboratoryjnych- systemu do &#347;ledzenia ruchu ga&#322;ek ocznych oraz systemu do rejestracji EKG z podzia&#322;em na 2 cz&#281;&#347;ci</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-10-23 12:46</td>
+		        			<td class="date-time">2026-11-13 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="238953">
+		        		<td class="short">AZP.274.61/2026</td>
+		        		<td class="long ">Roboty budowane zwi&#261;zane z remontem i przebudow&#261; budynku Gmachu G&#322;&oacute;wnego KUL</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-10-16 13:37</td>
+		        			<td class="date-time">2026-11-04 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="238753">
+		        		<td class="short">AZP.274.63/2026</td>
+		        		<td class="long ">Dostawa inkubatora do hodowli kom&oacute;rek w warunkach CO2 z wyposa&#380;eniem na potrzeby Wydzia&#322;u Medycznego Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-10-15 14:42</td>
+		        			<td class="date-time">2026-10-23 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="238480">
+		        		<td class="short">AZP.274.64/2026</td>
+		        		<td class="long ">Dostawa naczynia Dewara na potrzeby Wydzia&#322;u Medycznego Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-10-14 14:37</td>
+		        			<td class="date-time">2026-10-26 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="236579">
+		        		<td class="short">AZP.274.56/2026</td>
+		        		<td class="long ">Roboty budowane polegaj&#261;ce na przebudowie pomieszcze&#324; w budynku dydaktycznym przy ul. Konstantyn&oacute;w 1F dla potrzeb zwierz&#281;tarni w trybie &bdquo;zaprojektuj i wybuduj&rdquo;</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-10-02 11:39</td>
+		        			<td class="date-time">2026-10-19 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="236499">
+		        		<td class="short">AZP.274.PN.7/2026</td>
+		        		<td class="long ">Dostawa komputer&oacute;w przeno&#347;nych i akcesori&oacute;w na potrzeby Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II na podstawie umowy ramowej</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-10-02 08:52</td>
+		        			<td class="date-time">2026-11-06 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="235681">
+		        		<td class="short">AZP.274.PN.6/2026</td>
+		        		<td class="long ">Dostawa energii elektrycznej do obiekt&oacute;w  Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II w Lublinie, Kazimierzu Dolnym i Stalowej Woli
+</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-09-28 13:08</td>
+		        			<td class="date-time">2026-10-30 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="233404">
+		        		<td class="short">AZP.274.55/2026</td>
+		        		<td class="long ">Us&#322;uga opracowania dokumentacji projektowej przebudowy Domu Studenckiego &bdquo;Konstantyna&rdquo; przy ul. Konstantyn&oacute;w 1D w Lublinie</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-09-11 13:15</td>
+		        			<td class="date-time">2026-09-21 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="233263">
+		        		<td class="short">AZP.274.38/2026</td>
+		        		<td class="long ">Us&#322;uga przeprowadzenia studi&oacute;w podyplomowych dla pracownik&oacute;w Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II z podzia&#322;em na 6 cz&#281;&#347;ci.</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-09-10 15:27</td>
+		        			<td class="date-time">2026-09-18 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="229946">
+		        		<td class="short">AZP.274.42/2026</td>
+		        		<td class="long ">Realizacja szkole&#324;/kurs&oacute;w w zakresie kompetencji zarz&#261;dczych dla Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II,  z podzia&#322;em na 5 cz&#281;&#347;ci
+</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-08-18 14:57</td>
+		        			<td class="date-time">2026-08-27 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="228431">
+		        		<td class="short">AZP.274.39/2026</td>
+		        		<td class="long ">Us&#322;uga przeprowadzenia szkole&#324; w obszarze kompetencji cyfrowych z podzia&#322;em na 19 cz&#281;&#347;ci.</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-08-06 13:13</td>
+		        			<td class="date-time">2026-08-25 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="228029">
+		        		<td class="short">AZP.274.40/2026</td>
+		        		<td class="long ">Realizacja szkole&#324; w zakresie zielonej transformacji i zielonych kompetencji, z podzia&#322;em na 3 cz&#281;&#347;ci.</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-08-04 12:35</td>
+		        			<td class="date-time">2026-08-17 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="227661">
+		        		<td class="short">AZP.274.49/2026</td>
+		        		<td class="long ">Dostawa fantom&oacute;w szkoleniowych na potrzeby Wydzia&#322;u Medycznego Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II, z podzia&#322;em na 4 cz&#281;&#347;ci</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-31 12:53</td>
+		        			<td class="date-time">2026-08-12 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="226744">
+		        		<td class="short">AZP.274.51/2026</td>
+		        		<td class="long ">&#347;wiadczenie us&#322;ug profilaktycznej opieki zdrowotnej dla pracownik&oacute;w Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-07-27 13:29</td>
+		        			<td class="date-time">2026-08-07 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="226733">
+		        		<td class="short">AZP.274.47/2026</td>
+		        		<td class="long ">Roboty budowane polegaj&#261;ce na przebudowie dachu hali sportowej Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II przy ul. Konstantyn&oacute;w 1 G w Lublinie</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-07-27 13:02</td>
+		        			<td class="date-time">2026-08-27 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="226624">
+		        		<td class="short">AZP.274.36/2026</td>
+		        		<td class="long ">Us&#322;uga przeprowadzenia kurs&oacute;w specjalizacyjnych w dziedzinie psychoterapii uzale&#380;nie&#324; z podzia&#322;em na 17 cz&#281;&#347;ci.</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-07-24 17:28</td>
+		        			<td class="date-time">2026-08-04 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="223766">
+		        		<td class="short">AZP.274.PN.5/2026</td>
+		        		<td class="long ">Dostawa sprz&#281;tu laboratoryjnego (aparatura kontrolna i badawcza) na potrzeby Wydzia&#322;u Medycznego Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II, z podzia&#322;em na 2 cz&#281;&#347;ci</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-07-07 13:58</td>
+		        			<td class="date-time">2026-08-11 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="222456">
+		        		<td class="short">AZP.274.30/2026</td>
+		        		<td class="long ">Us&#322;uga druku technik&#261; cyfrow&#261;, oprawy i dostawy ksi&#261;&#380;ek dla Katolickiego Uniwersytetu Lubelskiego Jana Paw&#322;a II</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-06-29 12:55</td>
+		        			<td class="date-time">2026-07-09 12:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="213726">
+		        		<td class="short">AZP.274.20/2026</td>
+		        		<td class="long ">Roboty budowlane polegaj&#261;ce na budowie instalacji fotowoltaicznej w budynku Domu Studenckiego przy ul. Konstantyn&oacute;w 1 D w Lublinie i budynku Domu Studenckiego przy ul. Ofiar Katynia 6 w Stalowej Woli z podzia&#322;em na 2 cz&#281;&#347;ci</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-04-29 13:31</td>
+		        			<td class="date-time">2026-05-22 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="211313">
+		        		<td class="short">AZP.274.13/2026</td>
+		        		<td class="long ">Us&#322;uga opracowania dokumentacji projektowej nowego przy&#322;&#261;cza ciep&#322;owniczego wraz z w&#281;z&#322;em cieplnym dla budynku Biblioteki Uniwersyteckiej KUL przy ul. Chopina 27 w Lublinie</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-04-14 13:11</td>
+		        			<td class="date-time">2026-04-27 10:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="206287">
+		        		<td class="short">AZP.274.6/2026</td>
+		        		<td class="long ">Roboty budowlane polegaj&#261;ce na przebudowie parteru budynku Collegium Jana Paw&#322;a II przy al. Rac&#322;awickich 14 w Lublinie w trybie &bdquo;zaprojektuj i wybuduj&rdquo;.</td>
+		        		<td class="medium">Katolicki Uniwersytet Lubelski Jana Paw&#322;a II</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-03-10 13:29</td>
+		        			<td class="date-time">2026-03-25 10:00</td>
+		        	</tr>
+			</table>
+		</div><ul class="mp_paginator"><li><a title="Poprzedni" href="#" onclick="document.searchform.GD_pagestart.value = 1; document.searchform.submit(); return false;"></a></li><li class="current"><a href="#">1</a></li><li><a title="Następny" href="#" onclick="document.searchform.GD_pagestart.value = 0; document.searchform.submit(); return false;"></a></li></ul><input type="hidden" name="GD_pagestart" value="0"/></div>
+</form>
+<div id="popupDiv" class="hide"></div>
+<div id="htmlOutAppenderDiv" class="hide">
+</div>
+	</div>
+</div>
+</main>
+<div id="searchHelper" title="Pomoc" class="hide">
+</div>
+<div id="adminHelpDialog" title="Zarządzanie tooltipami" class="hide">
+	<form id="adminHelpDialogForm" method="POST" enctype="application/x-www-form-urlencoded" action="/app/help/save">
+		<div><input name="CSRFToken" type="hidden" value="" /></div>
+		<fieldset class="mp_common_field">
+			<h4>Klucz tooltipa: </h4>
+			<div id="adminHelpDialog_key_div"></div><input id="adminHelpDialog_key_input" type="hidden" name="key" value="" />
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;PL: </h4>
+			<div id="adminHelpDialog_msg_div_pl_PL"></div>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;EN: </h4>
+			<div id="adminHelpDialog_msg_div_en_EN"></div>
+		</fieldset>
+	</form>
+</div>
+<form id="mpPostForm" method="post" enctype="application/x-www-form-urlencoded" class="hide">
+	<div>
+		<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="17969449963636fyRKIXIzD3bIOgujir" />
+	</div>
+</form>
+<div id="categoryPopupDialog" title="Słownik kategorii asortmentowych" class="subpage hide">
+	<div class="mp_box active"  id="categoryPopupDialogTab" >
+		<ul class="mp_tabs">
+			<li><a id="categoryPopupBasicTab" href="#">Wszystkie</a></li>
+			<li><a href="#" id="categoryPopupFavouritesTab" >Ulubione</a></li>
+		</ul>
+	</div>
+	<div class="clearfix">
+	<div id="PickCategorySearchNoAction">
+			<div id="PickCategorySearchNoActionWrapper" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+		<div id="PickCategorySearchWithAction">
+				<div id="PickCategorySearchWithActionWrapper" class="main mp_search_form"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka kodów</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+	<div id="PickCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"     class="btn1line ico_save btn-PickCategory"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	<div id="PickFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="jsp.categorypopup.pickfavouritecategory" href="javascript:void(0);"     class="btn1line ico_save btn-PickFavouriteCategory"  data-scroll-to="jsp.categorypopup.pickfavouritecategory">jsp.categorypopup.pickfavouritecategory</a>
+		</div></div></div>
+	</div>
+	<div id="PickOneFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"   onclick="MPCategory.prototype.pickButtonFavouriteCategory();"  class="btn1line ico_save"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	</div>
+	<div id="categoryTree" style="text-align: left; float: left; width: 100%;" class="mp_box active"></div>
+	<div id="favouriteCategory" style="text-align: left; width: 100%;" class="mp_box active">
+		<div class="mp_inner scrollable">
+			<table id="favouriteCategoryTbl" class="mp_gridTable">
+			    <tr>
+			     	<th id="favouriteCategoryTblCheckbox">&nbsp;</th>
+		            <th>Numer</th>
+		            <th>Nazwa</th>
+			 	</tr>
+			</table>
+		</div>
+	</div>
+</div>
+<div id="calendarLayer" style="display: none; position:absolute; width:300px; height:215px; z-index:2000; visibility: hidden"></div>
+<div id="vatCalLayer" style="display: none; position:absolute; width:150px; z-index:3; visibility: hidden">
+	<div class="CalculatorTab">
+		<table style="border: 0; width: 110px;">
+			<tr>
+				<td style="text-align: right"><a href="#" onclick="javascript:closeLayer('vatCalLayer'); return false;">x</a></td>
+			</tr>
+		</table>
+	</div>
+	<div class="CalculatorFrame">
+	<table style="border: 0; width: 100%;">
+		<tr>
+			<td class="CalculatorName" style="text-align: left;">Kalkulator VAT</td>
+		</tr>
+		<tr>
+			<td><div class="calculatorUnderline"></div></td>
+		</tr>
+	</table>
+	</div>
+</div>
+<div id="paperLayer" style="width: 300px; display: none; position:absolute; z-index:4; visibility: hidden; border: 1px solid #CCC; padding:15px; margin: 3px 3px 3px 3px; text-align: left; background-color:#FFFCF0; border: 1px solid #CCC;"></div>
+	 <div class="footer-logos">
+	 </div>
+	<div id="ticketFormPanel" class="no-padding" title="support.ticket.reportform.title"></div>
+	 <footer id="footer">
+		<div class="topFooterWrapper">
+			<div class="quick-help">
+			</div>
+		</div>
+		 <div class="footerWrapper">
+			 <div class="fl">
+		    <p>
+		    	© Copyright by <a href="http://www.marketplanet.pl/">Marketplanet</a> | Wersja 3.9.11-EZAM
+				<span class="platformVersion">Zgłoszenia można również kierować pod numerem infolinii: 000 000 000 – dla zamawiających, 000 000 000 – dla wykonawców.</span>
+			</p>
+		    </div>
+		    <div class="fr">
+		    	<a href="http://www.marketplanet.pl/"></a>
+			</div>
+		</div>
+	</footer>
+</div>
+	<div id="supportChatDiv" class="support-chat-outer">
+		<div class="support-chat-inner">
+			<a class="support-chat-link ico_comment_dots" onclick="loadThuliumChat();" ></a>
+		</div>
+	</div>
+<div id="salesNotificationDialogDiv" class="hide">
+	<div class="sales-notification-info">
+		<a class="sales-notification-info-link" name="salesNotificationLink" style="cursor: pointer;" ></a>
+	</div>
+</div>
+</body>
+</html>
