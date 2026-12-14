@@ -1,0 +1,555 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head> 
+	<title>Logintrade.NET</title>    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="revisit-after" content="1 day" />
+    <meta name="Language" content="pl" />
+
+       <!-- style -->
+	<link rel="stylesheet" type="text/css" href="./css/reset.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_oswiadczenia.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_listy.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style.css" />
+	<link rel="stylesheet" type="text/css" href="../css/wcag-lt.css" />
+    
+	<script type="text/javascript">
+	    var SRM_CURRENT_LOCALE = "pl";
+	    var globalJezykAplikacji = "pl";
+    </script>
+	<script src="../js/integr.js?version=9.1" type="text/javascript"></script>
+
+	<script type="text/javascript" src="../js/jquery-1.6.4.min.js"></script>
+	<script src="../js/jquery.validate.js" type="text/javascript"></script>
+
+
+	<script src="js/jqModal.js" type="text/javascript"></script>
+	<script src="js/jquery.maskedinput.js" type="text/javascript"></script>
+	<script src="js/mintAjax.js" type="text/javascript"></script>
+	<script src="js/skrypt.js" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/placeholders.min.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/oswiadczenia.js"></script>
+	<script src="../js/wcag/wcag-lt.js" type="text/javascript"></script>
+        
+	
+	
+	</head>
+
+						
+			<body class="">
+<div class="skipnav"><a href="#container">Przenieś do treści</a></div>
+<div id="globalBodyContainer">
+
+<div id="top" class="top">
+    <div class="header">
+        <div class="logo sss" style="background-image: url(data:image/png;base64,)"></div>
+        <div class="napis-centrowany">
+            <span class="napis-paragraf">Platforma przetargowa</span>
+        </div>
+        <div class="prawy-top">
+                <a href="lang,pl,0.html" class="uppercase plFlag plFlagActive" >pl</a>
+    <a href="lang,en,0.html" class="uppercase enFlag " >en</a>
+            <div class="logowanie-div">
+                <a href="https://uek-krakow.logintrade.net" class="logowanie">Zaloguj się</a>
+            </div>
+        </div>
+        <div class="nav" role="navigation">
+            <ul class="menu">
+            <li><a href="./oplatformie.html"  class="oplatformie">O Platformie</a></li>
+            <li><a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl"  class="rejestracja">Rejestracja</a></li>
+                            <li><a href="./ustawowe.html" class="active sub-menu-title">Postępowania</a></li>
+                        <li><a href="informacje_dla_wykonawcow.html" >Informacje dla wykonawców</a></li>
+            <li><a href="./regulamin.html" class="regulamin">Regulamin</a></li>
+            <li><a href="./instrukcje.html" class="instrukcje">Instrukcje</a></li>
+        <li><a href="./kontakt.html" class="kontakt">Kontakt</a></li>
+    </ul>
+        <div id="menu_ogloszenia" class="nav inner-nav">
+        <ul class="menu inner-menu">
+            <li><a href="./ustawowe.html" class="ustawowe active">Zamówienia publiczne</a></li>
+                            <li><a href="./aktualneaukcje.html" class="aukcje ">Aukcje</a></li>
+                                        <li><a href="konkursy.html" >Konkursy</a></li>
+                    </ul>
+    </div>
+        </div>
+        <div class="banner" style="background-image: url(data:image/jpeg;base64,)"></div>
+    </div>
+</div>
+<div id="container">
+    <script type="text/javascript">
+        function submitform()
+        {
+            document.filtryForm.submit();
+        }
+    </script>
+
+<div id="content_top"></div>
+<div id="content" class="podstronaPrzetargi">
+    
+
+    <style>
+        .notify_info, .notify_success, .notify_warning, .notify_error, .notify_validation {border: 1px solid; margin: 10px 0; padding:15px 10px 15px 50px; background-repeat: no-repeat; background-position: 5px 4px; }
+        .notify_info {color: #00529B; background-color: #BDE5F8;  background-image: url('../gfx/info/info.png');}
+        .notify_success {color: #4F8A10; background-color: #DFF2BF; font-weight:bold; background-image:url('../gfx/info/success.png'); }
+        .notify_warning {color: #9F6000; background-color: #FEEFB3; background-image: url('../gfx/info/warning.png');}
+        .notify_error {color: #D8000C; background-color: #FFBABA; background-image: url('../gfx/info/error.png');}
+        .notify_validation {color: #D63301; background-color: #FFCCBA; background-image: url('../gfx/info/validation.png');} 
+    </style>
+
+     <div class="insideContent">
+        <h1 class="nag zapytaniaOfertoweH1">Postępowania</h1>
+        <form class="filtry" action="/rejestracja/ustawowe.html" name="filtryForm" method="get">
+             <div class="filtr">
+                 <p>Status:</p>
+                 <select name="status" class="select" onchange="submitform()">
+                     <option value="">Wszystkie</option>
+                     <option value="aktualne" >Aktualne</option>
+                     <option value="archiwalne" >Archiwalne</option>
+                 </select>
+             </div>
+                              <div class="filtr">
+                     <p>Tryb postępowania:</p>
+                     <select name="tryb_postepowania" class="select trybPostepowania" onchange="submitform()">
+                         <option value="">Wszystkie</option>
+                                                      <option value="ZAPYTANIE_O_CENE" >Zapytanie o cenę</option>
+                                                      <option value="ZAMOWIENIA_Z_WOLNEJ_REKI" >Zamówienie z wolnej ręki</option>
+                                                      <option value="PRZETARG_OGRANICZONY" >Przetarg ograniczony</option>
+                                                      <option value="NEGOCJACJE_BEZ_OGLOSZENIA" >Negocjacje bez ogłoszenia</option>
+                                                      <option value="DIALOG_KONKURENCYJNY" >Dialog konkurencyjny</option>
+                                                      <option value="NEGOCJACJE_Z_OGLOSZENIEM" >Negocjacje z ogłoszeniem</option>
+                                                      <option value="PRZETARG_NIEOGRANICZONY" >Przetarg nieograniczony</option>
+                                                      <option value="PARTNERSTWO_INNOWACYJNE" >Partnerstwo innowacyjne</option>
+                                                      <option value="LICYTACJA_ELEKTRONICZNA" >Licytacja elektroniczna</option>
+                                                      <option value="PODSTAWOWY_BEZ_NEGOCJACJI" >Podstawowy bez negocjacji</option>
+                                                      <option value="PODSTAWOWY_NEGOCJACJE" >Podstawowy z negocjacjami</option>
+                                                      <option value="PODSTAWOWY_MOZLIWOSC_NEGOCJACJI" >Podstawowy z możliwością negocjacji</option>
+                                              </select>
+                 </div>
+                          <div class="filtr">
+                 <p>Wyszukaj po znaku sprawy lub nazwie:</p>
+                 <fieldset>
+                     <input type="text" name="szukaj" class="search" value=""/>
+                     <input type="submit" class="submit" value="" />
+                 </fieldset>
+             </div>
+                    </form>
+        <div class="contentPodstrona">
+            <table class="przetargi">
+                <thead>
+                <tr>
+                    <th colspan="2">Nazwa postępowania</th>
+                    <th>Znak sprawy</th>
+                    <th>Data założenia postępowania</th>
+                    <th>Termin składania</th>
+                                                                <th>Status</th>
+                                    </tr>
+                </thead>
+                <tbody>
+                                            <tr>
+                            <td class="lp first ">1.</td>
+                            <td class="przetarg first " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,245167,cb1b428ab0db0863d8633973e72926be.html">	Remont Sali 401 A w Pawilonie A z dostosowaniem na laboratorium komputerowe na terenie kampusu UEK.  </a></td>
+                            <td class="przetarg_znak first " style="width:130px;">FZZ.200.19.2026</td>
+                            <td class="data first " style="width:200px;">
+                                2026-11-14 13:51                            </td>
+                            <td class="data first " style="width:200px;">2026-12-17 11:00</td>
+                                                                                        <td class="data first ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">2.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,247012,810a829154b3fc4845ae8338b1d2c6ee.html">Przygotowanie i przeprowadzenie szkoleń z tematyki „Emisja głosu” oraz „Wystąpienia publiczne” dla nauczycieli akademickich oraz doktorantów Uniwersytetu Ekonomicznego w Krakowie wraz z walidacją efektów uczenia się uczestników w ramach projektu „UEK dla przyszłości – innowacyjność i jakość nauczania” - 2 części.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.23.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-01 15:09                            </td>
+                            <td class="data  " style="width:200px;">2026-12-10 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">3.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,246319,bafbe659c7cbed9512d9a49479d5ca4f.html">Dostawa sprzętu komputerowego dla Uniwersytetu Ekonomicznego w Krakowie – 2 części.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.22.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-24 14:00                            </td>
+                            <td class="data  " style="width:200px;">2026-12-04 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">4.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,241671,c4a7b961eb431e1eba8807b35a3e4432.html">Wykonanie dokumentacji projektowej budowy Centrum Sportowego Uniwersytetu Ekonomicznego w Krakowie wraz z nadzorem autorskim.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.21.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-30 15:37                            </td>
+                            <td class="data  " style="width:200px;">2026-10-14 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">5.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,238321,645236217c14947cf5ffc4e5dc39f246.html">Dostawa energii elektrycznej na potrzeby Uniwersytetu Ekonomicznego w Krakowie w roku 2027</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.20.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-21 12:10                            </td>
+                            <td class="data  " style="width:200px;">2026-09-30 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">6.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,237440,c09d683c95f5371618010d0e3791fafd.html">Świadczenie usług szkoleniowych dla pracowników administracji i kadry zarządzającej realizowanych w trybie stacjonarnym dotyczących umiędzynarodowienia uczelni wyższej w ramach projektu pt.: „UEK: tworzenie przyjaznego środowiska dla międzynarodowej wymiany naukowej”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.18.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-05 10:25                            </td>
+                            <td class="data  " style="width:200px;">2026-08-20 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">7.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,234071,ef613248452596ec448fce24bcde3312.html">Dostawa urządzeń sieciowych dla Uniwersytetu Ekonomicznego w Krakowie – 2 części.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.Z200.15.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-26 10:20                            </td>
+                            <td class="data  " style="width:200px;">2026-07-31 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">8.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,233500,b2933dadb013fd5c5d126fe88a86c6da.html">Dostawa wraz z montażem wyposażenia meblowego pawilonu Centrum Obsługi Studenta </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.10.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-19 13:46                            </td>
+                            <td class="data  " style="width:200px;">2026-07-30 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">9.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,235471,a79ec0820f0202e3a2d59dd2e4b57988.html">	Remont Sali 401 A w Pawilonie A z dostosowaniem na laboratorium komputerowe na terenie kampusu UEK.    </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.16.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-08 17:05                            </td>
+                            <td class="data  " style="width:200px;">2026-07-24 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">10.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,235263,660fb49427d818291404fb8ae2f1f1e0.html">Realizacja kursów języka angielskiego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.17.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-07 11:33                            </td>
+                            <td class="data  " style="width:200px;">2026-07-21 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">11.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,234376,8e816f4aaafea70fdb8143e6b28d7f5f.html">Sukcesywne dostawy artykułów higienicznych  dla Uniwersytetu Ekonomicznego w Krakowie  </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.14.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-29 09:55                            </td>
+                            <td class="data  " style="width:200px;">2026-07-08 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">12.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,234290,71737572930600635a9475ccea7f1ccd.html">Dostawa sprzętu komputerowego </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.13.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-24 14:59                            </td>
+                            <td class="data  " style="width:200px;">2026-07-07 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">13.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,233542,f7d0a5e8b3cd01c9e1ce1913fbb0bb9f.html">Kompleksowe usługi cateringowe świadczone sukcesywnie dla Uniwersytetu Ekonomicznego w Krakowie.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.11.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-16 10:49                            </td>
+                            <td class="data  " style="width:200px;">2026-06-25 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">14.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,231574,7fbb1b9f02aa6aaf7b077319da990243.html">Organizacja Szkoły Letniej Zarządzania 2027 (SLZ2027)</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.12.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-05-19 19:44                            </td>
+                            <td class="data  " style="width:200px;">2026-05-28 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">15.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,230114,8c233acea9a6f69beef5ea999fd55dc1.html">Sukcesywne dostawy artykułów higienicznych oraz środków czystości codziennego użytku  dla Uniwersytetu Ekonomicznego w Krakowie - 2 zadania</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZZ.200.6.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-04-29 11:21                            </td>
+                            <td class="data  " style="width:200px;">2026-05-11 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">16.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,227780,7fb3dbeb59ce07c9ddd6871816dcd09a.html">Dostawa sprzętu komputerowego dla Uniwersytetu Ekonomicznego w Krakowie – 3 części</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.7.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-03-27 15:49                            </td>
+                            <td class="data  " style="width:200px;">2026-04-14 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">17.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,227132,a0cda3cb3d46b6fef9364c099ea7431a.html">Dostawa sprzętu komputerowego </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.4.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-03-20 16:02                            </td>
+                            <td class="data  " style="width:200px;">2026-04-02 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">18.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,227131,1351c26b716959a67f0fb0f0a3163b88.html">Dostawa sprzętu komputerowego – 2 części</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.8.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-03-20 15:50                            </td>
+                            <td class="data  " style="width:200px;">2026-03-31 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">19.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,226170,d414a22de5ec7822f2d035c8d1a4a867.html">Wykonanie zabezpieczenia przewiązki hali 562 (J) zlokalizowanej na terenie kampusu Uniwersytetu Ekonomicznego w Krakowie przy ul. Rakowickiej 27</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.5.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-03-11 12:33                            </td>
+                            <td class="data  " style="width:200px;">2026-03-27 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">20.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,225412,ae11a21680f713b46ee9483f36fe828c.html">„Przeprowadzenie audytu energetycznego Pawilonu Dydaktyczno-Sportowego”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.2.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-03-03 15:24                            </td>
+                            <td class="data  " style="width:200px;">2026-03-12 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">21.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,225250,e9527ee411fbd1762286edf7d9c3608f.html">Świadczenie usług medycznych na terenie miasta Krakowa z zakresu medycyny pracy oraz badań sanitarno-epidemiologicznych dla osób przyjmowanych do pracy i pracowników Uniwersytetu Ekonomicznego w Krakowie</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.3.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-02-27 14:53                            </td>
+                            <td class="data  " style="width:200px;">2026-03-11 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">22.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,221722,ff94753c37eb163bc68c1125f30c8f41.html">Świadczenie usług z zakresu prywatnej opieki medycznej dla pracowników Uniwersytetu Ekonomicznego w Krakowie</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.1.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-01-19 16:21                            </td>
+                            <td class="data  " style="width:200px;">2026-02-11 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">23.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,220040,8a21cbae1e8b44ac9daac48155e2ceb1.html">Modernizacja instalacji schładzania w Pawilonie Ustronie na terenie kampusu Uniwersytetu Ekonomicznego w Krakowie przy ul. Lubomirskiego 2</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.29.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-12-19 13:02                            </td>
+                            <td class="data  " style="width:200px;">2026-02-11 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">24.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,217055,8e0f079b3a60eedb6df6d2206739f769.html"> „Modernizacja instalacji elektrycznej zasilającej w Pawilonie B na terenie kampusu Uniwersytetu Ekonomicznego w Krakowie przy ul. Rakowickiej 27”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.25.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-11-25 16:11                            </td>
+                            <td class="data  " style="width:200px;">2025-12-18 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">25.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,217003,9250be9d74b632a7c46dcdba23de9db5.html">Wykonanie dokumentacji projektowej rozbudowy Pawilonu S wraz z nadzorem autorskim</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.27.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-11-24 15:22                            </td>
+                            <td class="data  " style="width:200px;">2025-12-04 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">26.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,215518,d9c7e6d18f94809a53d9568db8f3978f.html">Dostawa komputerów stacjonarnych</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.24.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-11-07 13:33                            </td>
+                            <td class="data  " style="width:200px;">2025-11-19 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">27.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,213304,fd9e234152a45e51c8f339e86e2d5802.html">Świadczenie dostępu do usług sportowo-rekreacyjnych, świadczonych w obiektach podmiotów trzecich dla pracowników UEK, ich dzieci oraz osób towarzyszących.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.23.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-10-17 13:42                            </td>
+                            <td class="data  " style="width:200px;">2025-10-30 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">28.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,209452,539f2791faff539004a1ced5040de197.html">Dostawa energii elektrycznej na potrzeby Uniwersytetu Ekonomicznego w Krakowie w roku 2026</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.19.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-09-17 14:06                            </td>
+                            <td class="data  " style="width:200px;">2025-10-22 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">29.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,210936,bd92b113791d4e5cadad0f68df2ceb68.html">Realizacja szkolenia pt.: „Jak adekwatnie reagować na agresję i autoagresję wśród studentów”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">FZ.200.21.2025</td>
+                            <td class="data  " style="width:200px;">
+                                2025-09-24 15:23                            </td>
+                            <td class="data  " style="width:200px;">2025-10-03 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  last">30.</td>
+                            <td class="przetarg  last" style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,208321,acc36d1c177e684d8965363d95db8c04.html">Dostawa sprzętu komputerowego</a></td>
+                            <td class="przetarg_znak  last" style="width:130px;">FZ.200.20.2025</td>
+                            <td class="data  last" style="width:200px;">
+                                2025-08-28 13:49                            </td>
+                            <td class="data  last" style="width:200px;">2025-09-05 11:00</td>
+                                                                                        <td class="data  last">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                    </tbody>
+            </table>
+        </div>
+        <div class="clear"></div>
+        <div class="pagination" style="text-align:center; padding-right:20px; padding-top: 10px;">
+              
+  	 		<a href="/rejestracja/ustawowe.html?page=1">&laquo;</a>
+ 		<a href="">&lsaquo;</a>
+ 	 	
+ 	 
+									<b id="pagination_current_page" class="active">1</b>
+												<a href="/rejestracja/ustawowe.html?page=2">2</a>
+												<a href="/rejestracja/ustawowe.html?page=3">3</a>
+												<a href="/rejestracja/ustawowe.html?page=4">4</a>
+												<a href="/rejestracja/ustawowe.html?page=5">5</a>
+							
+			<a href="/rejestracja/ustawowe.html?page=2">&rsaquo;</a>
+		<a href="/rejestracja/ustawowe.html?page=5">&raquo;</a>
+		         </div>
+                    <table style="border:0px solid; margin-top:20px;">
+                <thead>
+                <tr>
+                    <th style="text-align:left; border:0px solid; color:#000; padding-bottom:10px;" colspan="2">Legenda</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign active"></span></td>
+
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Aktualne</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign inactive"></span></td>
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Archiwalne</td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+</div>
+
+<div id="stopka2">
+    <div class="logintrade1">
+                    <p>
+                <a href="http://www.logintrade.pl" style="margin-left: 10%;">Powered by Logintrade</a>
+                <a href="/rejestracja/deklaracja_dostepnosci.html"
+                   style="text-decoration: underline; float: right; margin-right: 20px;">Deklaracja dostępności</a>
+            </p>
+            </div>
+</div>
+
+
+    
+    
+
+<div class="contentBottom"></div>
+</div>
+ 
+</div>
+
+<script>
+    
+    if($('.sub-menu-title').hasClass('active')) {
+        $('#top').css('height', '405px');
+        $('#top .banner').css('margin-top', '60px');
+    };
+    
+</script>
+
+    <script>
+        $('body').wcagLt();
+    </script>
+
+
+</body>
+</html>
+

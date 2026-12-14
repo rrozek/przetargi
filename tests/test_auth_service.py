@@ -160,6 +160,9 @@ def test_roles_serve_and_auth_reach_only_their_schemas(owner, database, tmp_path
         assert serve.execute("SELECT count(*) FROM bzp.notice").fetchone() == (0,)
         assert serve.execute("SELECT count(*) FROM bzp.result_lot").fetchone() == (0,)
         serve.execute("""INSERT INTO app.feedback(user_id, line, at) VALUES ('u', '{}', now())""")
+        # ADR 0003: tables appended after the blanket grant are usable after this one apply (the named grant block)
+        serve.execute("""INSERT INTO app.dossier(user_id, doc, at) VALUES ('u', '{}', now())""")
+        serve.execute("""INSERT INTO app.bid(user_id, tender_id, line, at) VALUES ('u', 't', '{}', now())""")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             serve.execute("INSERT INTO bzp.cpv VALUES ('x', 'y')")
         # review 10 M5, M4, H1: no invite (emails, code hashes) for the app, the tombstones read-only, statements bounded

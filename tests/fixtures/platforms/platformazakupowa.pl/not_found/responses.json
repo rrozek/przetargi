@@ -1,0 +1,18 @@
+[
+ {
+  "url": "https://platformazakupowa.pl/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain; charset=UTF-8"
+  },
+  "body": "robots.txt"
+ },
+ {
+  "url": "https://platformazakupowa.pl/transakcja/99999999",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "transakcja.html"
+ }
+]

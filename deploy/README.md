@@ -24,6 +24,8 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
    **Kopię `.env` trzymaj poza hostem** (menedżer haseł): odtworzenie kont z kopii zapasowej wymaga tego samego
    `BETTER_AUTH_SECRET` (szyfruje klucz podpisu tokenów w `auth.jwks`, ADR 0001 ryzyko 33).
 5. `age` (`apt install age`): szyfruje kopie zapasowe na hoście.
+6. `mkdir -p data/raw data/docs` jako użytkownik `przetargi`, przed pierwszym `docker compose run`: katalog, który
+   Docker tworzy dla montowania, należy do roota, a kontenery piszą jako `PRZETARGI_UID` (PermissionError).
 
 ## Pierwszy deploy: sprawdź przed `enable`
 
@@ -33,7 +35,7 @@ Jako użytkownik `przetargi`, w `/opt/przetargi` (ADR 0001, ryzyko 17):
 aws sts get-caller-identity                     # poświadczenia S3 są na hoście, dla tego użytkownika
 aws s3 ls "$(sed -n 's/^PRZETARGI_S3=//p' .env)/" | head    # kubełek z .env jest widoczny
 deploy/sync_raw.sh down                         # surowy magazyn przed pierwszym `up` (inaczej ingest od zera)
-docker compose build
+docker compose --profile auth --profile job build   # każdy obraz: app, auth i convert
 docker compose run --rm --no-deps job python -c 'import zoneinfo; print(zoneinfo.ZoneInfo("Europe/Warsaw"))'
 ls -ln data/raw                                 # właściciel: uid/gid z .env
 ```
@@ -44,17 +46,24 @@ ls -ln data/raw                                 # właściciel: uid/gid z .env
 
 ```sh
 sudo cp deploy/przetargi-compose.service deploy/przetargi-daily.service deploy/przetargi-daily.timer \
-  deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service /etc/systemd/system/
+  deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service \
+  deploy/przetargi-docs-requests.service deploy/przetargi-docs-requests.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer
+sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer \
+  przetargi-docs-requests.timer
 ```
 
 - `przetargi-compose.service`: przy starcie hosta `docker compose --profile auth up -d` (cały stos); błąd, gdy
   `ingest` nie zwrócił 0 (`systemctl status`). Pierwszy ingest pustego wolumenu trwa ~40 min (limit startu 2 h), każdy restart ~3 min.
 - `przetargi-daily.timer` (06:30 czasu warszawskiego) uruchamia `deploy/daily.sh`: `fetch` → `sync_raw.sh up` →
   `ingest` → `reports` (raporty niszy wszystkich osób) → `backup.sh check` (najnowsza kopia zapasowa młodsza niż
-  26 h, inaczej usługa kończy się błędem). Błąd `reports` też kończy usługę błędem, po wykonaniu wcześniejszych kroków.
-- Aktualizacja kodu: `git pull && docker compose --profile auth build && docker compose --profile auth up -d`. Zmiana `schema.sql` sprawia, że
+  26 h, inaczej usługa kończy się błędem) → `docs-fetch` → `docs-convert` → `docs-extract` (sekcja „Dokumenty
+  postępowań”). Błąd `reports` albo kroku dokumentów też kończy usługę błędem, po wykonaniu pozostałych kroków.
+- `przetargi-docs-requests.timer` (co 5 min) uruchamia `deploy/docs-requests.sh`: przetargi, o które poprosił agent
+  osoby (`fetch_documents`, ADR 0002 D11) → `docs-fetch --requested` → `docs-convert` → `docs-extract`. Gdy kroki
+  dokumentów nocnego przebiegu trzymają `data/docs/.lock`, tura jest pomijana.
+- Aktualizacja kodu: `git pull && docker compose --profile auth --profile job build && docker compose --profile auth up -d`
+  (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie). Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - Ponowne uruchomienie stosu: `docker compose --profile auth stop && docker compose --profile auth up -d`. `docker compose restart` nie czeka,
@@ -180,10 +189,27 @@ aktualizacji z wersji sprzed tej decyzji najpierw schemat (`app.sql` z uprawnien
 stosuje go `ingest` albo jednolinijkowiec z sekcji testów powyżej), potem nowy obraz `auth`: w odwrotnej kolejności
 każda rejestracja kończy się błędem, a kod zostaje ważny.
 
+## Dokumenty postępowań (ADR 0002)
+
+Na końcu `deploy/daily.sh`: `docs-fetch` (kontener `job`: platformy zamawiających przez `platforms.Http`, tylko GET,
+robots.txt i `Crawl-delay` szanowane, najwyżej 2 h na przebieg, reszta w następnym), `docs-convert` (kontener
+`convert`: bez sieci, bez sekretów, tylko `data/docs`) i `docs-extract` (kontener `job`, gdy w `.env` jest
+`ANTHROPIC_API_KEY`; budżet `PRZETARGI_EXTRACT_BUDGET_USD`, domyślnie 50 USD na miesiąc). Obraz `convert` buduje
+`docker compose --profile auth --profile job build` (jak przy aktualizacji kodu). Ręcznie, dla wybranych
+ogłoszeń: `docker compose run --rm job przetargi docs-fetch --bzp '2026/BZP 00574524'`, potem
+`docker compose run --rm convert` i `docker compose run --rm job przetargi docs-extract --bzp '2026/BZP 00574524'`
+(porównanie modeli: `--model <id>`, wiersze obok siebie w `doc.extraction`). Klucz API trafia do `.env` hosta, nigdy
+do repozytorium ani do treści polecenia SSM. Stan i koszt:
+
+```sh
+docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT platform, status, reason, count(*) FROM doc.tender GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC"
+docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT model, status, count(*), sum(input_tokens), sum(output_tokens), sum(usd) FROM doc.extraction WHERE at >= date_trunc('month', now()) GROUP BY 1, 2"
+```
+
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 
-Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki) i `auth` (konta,
-sesje, zgody, klucz podpisu) w kontenerze `db`, szyfruje go na hoście `age` do klucza publicznego
+Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki, teczki firm, śledzone przetargi i pisma), `auth` (konta,
+sesje, zgody, klucz podpisu) i `doc` (stan pobrania dokumentów i opłacone wyciągi) w kontenerze `db`, szyfruje go na hoście `age` do klucza publicznego
 `PRZETARGI_BACKUP_RECIPIENT` i wysyła do `PRZETARGI_S3_BACKUP` jako nową wersję **jednego** obiektu
 `przetargi.dump.age` (kubełek z wersjonowaniem; starsze kopie to starsze wersje). Indeksu (`bzp`) nie
 kopiuje: odbudowuje się z surowego magazynu w S3. Na hoście ani w S3 nie ma niczego, co kopię odszyfruje.
@@ -209,7 +235,8 @@ znikają z kopii najpóźniej po 31 dniach). Wersja bieżąca nigdy nie wygasa; 
 wygasa 30 dni później. Dlaczego nie klucze z datą i `Expiration`: gdyby kopie przestały powstawać (wygasłe
 poświadczenia, brak `age`, `db` nie działa o 03:15), 31. dnia reguła usunęłaby ostatnią dobrą kopię. Tu ostatnia kopia
 zostaje, a `backup.sh check` (codziennie w `daily.sh`) i alarm mówią, że nowych nie ma. Koszt: gdy kopie stoją, dane
-konta usuniętego po ostatniej kopii zostają w niej dłużej niż 31 dni; przywrócić się nie dadzą (nagrobki, niżej).
+konta usuniętego po ostatniej kopii zostają w niej dłużej niż 31 dni; przywrócić się nie dadzą (nagrobki, niżej). Tak
+samo teczka i śledzone przetargi, które użytkownik usunął sam; te przywrócić się dadzą (odtworzenie, niżej).
 
 Raz: wersjonowanie (`aws s3api get-bucket-versioning --bucket <bucket>` ma pokazać `Enabled`, inaczej
 `aws s3api put-bucket-versioning --bucket <bucket> --versioning-configuration Status=Enabled`) i reguła. Wersjonowanie
@@ -254,7 +281,7 @@ deploy/restore.sh s3://<bucket>/backup/przetargi.dump.age ~/przetargi-backup.key
 ```
 
 Pobiera i odszyfrowuje kopię (zły klucz albo uszkodzony plik kończy skrypt, zanim cokolwiek zostanie usunięte),
-zatrzymuje stos, w jednej transakcji zastępuje schematy `app` i `auth` zawartością kopii (`pg_restore -n app -n auth`:
+zatrzymuje stos, w jednej transakcji zastępuje schematy `app`, `auth` i `doc` zawartością kopii (`pg_restore -n app -n auth -n doc`:
 nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii przepada), uruchamia usługę kont i usuwa każde
 konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`: nagrobek już
 jest w S3), potem `docker compose --profile auth up -d`. Gdy `pg_restore` się nie
@@ -267,3 +294,6 @@ zaszyfrowany klucz podpisu) leży w katalogu `mktemp -d` (0700) do końca skrypt
 `docker compose --profile auth up -d` (pierwszy ingest ~40 min), potem `restore.sh`. Na czas odtwarzania zatrzymaj
 timery: `sudo systemctl stop przetargi-daily.timer przetargi-backup.timer` (i `start` po). Plik tożsamości przenieś
 na host tylko na czas odtwarzania.
+
+Nagrobki są tylko dla kont: teczka i śledzone przetargi z pismami, które użytkownik usunął po wykonaniu kopii
+(`delete_dossier`, `forget_bid`), wracają po odtworzeniu. `/privacy` to mówi.

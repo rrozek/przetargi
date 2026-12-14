@@ -1,0 +1,29 @@
+[
+ {
+  "url": "https://gminaherby.ezamawiajacy.pl/robots.txt",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://gminaherby.ezamawiajacy.pl/pn/HERBY/demand/339941/notice/public/details",
+  "status": 302,
+  "headers": {
+   "location": "https://gminaherby.ezamawiajacy.pl/pn/HERBY/demand/notice/public/245311/details",
+   "set-cookie": "JSESSIONID=x; Path=/; Secure; HttpOnly, Secure; HttpOnly; SameSite=Strict"
+  },
+  "body": null
+ },
+ {
+  "url": "https://gminaherby.ezamawiajacy.pl/pn/HERBY/demand/notice/public/245311/details",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "02.html"
+ }
+]

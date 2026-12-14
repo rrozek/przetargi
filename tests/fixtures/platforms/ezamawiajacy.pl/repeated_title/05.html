@@ -1,0 +1,609 @@
+
+<!DOCTYPE html>
+<html lang="pl" >
+    <head>
+	    <title>
+					Platforma Marketplanet
+        </title>
+    </head>
+<body data-szafirsdk-ready="yes">
+<div id="basic-color-light"></div>
+<div id="basic-color-dark"></div>
+<div id="loadingOverlay">
+	<div class="loadersmall"></div>
+	<div class="loaderbig"></div>
+</div>
+<div id="grayOverlay" class="hidden">
+	<div id="grayOverlayHeader"><span class="ico_close big_icon_plus"></span></div>
+	<div id="grayOverlayContent"></div>
+</div>
+<div class="ie-fix-wrapper">
+<main>
+ <section id="big-header">
+	<h2 class="hidden">Platforma Marketplanet</h2>
+ 	  <header id="header">
+		    <div class="platformLogo"><a title="Powrót do strony głównej" href="https://zkmgdynia.ezamawiajacy.pl/app/ZKMGDYNIA/dashboard"></a></div>
+						<span id="checkBrowser" class="browserNotRecommended hide">
+				Przeglądarka z której korzystasz nie jest wspierana przez System.
+			</span>
+		    <ul id="flags-user-menu">
+				<li class="infolinia">Zgłoszenia można kierować pod numerami infolinii
+Zamawiający: 000 000 000 Wykonawcy: 000 000 000</li>
+			<li class="langs">
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=pl&amp;country=PL')"></a>
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=en&amp;country=EN')"></a>
+			</li>
+				<li>
+	<a title="Zaloguj" href="https://zkmgdynia.ezamawiajacy.pl/app/login"     class="btn1line ico_signin"  data-scroll-to="Zaloguj">Zaloguj</a>
+			</li>
+			</ul>
+	  </header>
+	 	 <nav id="navi">
+	 			<a href="#" onclick="switchLeftMenu();" title="Zwiń menu" class="ico_menu opened anchor" id="zwina"></a>
+	 		<span id="turnOffTheLight" class="anchor ico_bulb ro"></span>
+      		<span id="scaleFont" class="anchor ico_textheight ro"></span>
+				<a href="#" onclick="switchTopMenu();" title="Zwiń nagłówek" class="ro orange_tarr" id="zwinb"></a>
+		 </nav>
+	</section>
+<div id="content">
+		<div id="sidebar" class="opened">
+			<ul id="menuItemsVisible">
+				<li id="mp_eAA_010_publicpzp" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań PZP</span></h3><ul>
+<li>
+<a href="/pn/ZKMGDYNIA/demand/notice/publicpzp/current/list?USER_MENU_HOVER=publicpzpCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpCurrentNoticePublicList')" >Aktualne</a><a href="/pn/ZKMGDYNIA/demand/notice/publicpzp/during/list?USER_MENU_HOVER=publicpzpDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpDuringNoticePublicList')" >W toku</a><a href="/pn/ZKMGDYNIA/demand/notice/publicpzp/expired/list?USER_MENU_HOVER=publicpzpExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_015_lowcost" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań wyłączonych z PZP</span></h3><ul>
+<li>
+<a href="/pn/ZKMGDYNIA/demand/notice/lowcost/current/list?USER_MENU_HOVER=lowcostCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostCurrentNoticePublicList')" >Aktualne</a><a href="/pn/ZKMGDYNIA/demand/notice/lowcost/during/list?USER_MENU_HOVER=lowcostDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostDuringNoticePublicList')" >W toku</a><a href="/pn/ZKMGDYNIA/demand/notice/lowcost/expired/list?USER_MENU_HOVER=lowcostExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_020_research" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista Wstępnych konsultacji rynkowych i Badań rynku</span></h3><ul>
+<li>
+<a href="/pn/ZKMGDYNIA/demand/notice/research/current/list?USER_MENU_HOVER=researchCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('researchCurrentNoticePublicList')" >Aktualne</a><a href="/pn/ZKMGDYNIA/demand/notice/research/expired/list?USER_MENU_HOVER=researchExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('researchExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAB_auctionResult010" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/ZKMGDYNIA/auction/result/public/list?USER_MENU_HOVER=auctionResultPublicList" onclick="mpFrm3.sendMenuHover('auctionResultPublicList')" >Informacje o wynikach aukcji/licytacji</a>
+</span></h4>
+</li>
+<li id="mp_eAR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/ZKMGDYNIA/demand/resultNotice/public/list?USER_MENU_HOVER=resultNoticePublicList" onclick="mpFrm3.sendMenuHover('resultNoticePublicList')" >Lista ogłoszeń o udzieleniu zamówienia</a>
+</span></h4>
+</li>
+<li id="mp_eBR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_info menu-span">
+<a href="/pn/ZKMGDYNIA/demand/result/public/list?USER_MENU_HOVER=resultPublicList" onclick="mpFrm3.sendMenuHover('resultPublicList')" >Informacje o wynikach</a>
+</span></h4>
+</li>
+<li id="mp_eBRR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/ZKMGDYNIA/demand/withoutNotice/public/list?USER_MENU_HOVER=withoutNoticePublicList" onclick="mpFrm3.sendMenuHover('withoutNoticePublicList')" >Wolna ręka / negocjacje bez ogłoszenia</a>
+</span></h4>
+</li>
+<li id="mp_eBX_erfx" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HomeServlet?MP_module=outErfx&amp;MP_action=erfxRepoOut&amp;clientName=ZKMGDYNIA&amp;USER_MENU_HOVER=erfx_repo_out" onclick="mpFrm3.sendMenuHover('erfx_repo_out')" >Zapytanie ofertowe</a>
+</span></h4>
+</li>
+<li id="mp_eCP_publicPlan" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/ZKMGDYNIA/planItem/public/list?USER_MENU_HOVER=planItemPublicList" onclick="mpFrm3.sendMenuHover('planItemPublicList')" >Plan postępowań</a>
+</span></h4>
+</li>
+<li id="mp_eDC_intranet" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_folder menu-span">
+<a href="/servlet/HomeServlet?MP_module=main&amp;MP_action=publicFilesList&amp;clientName=ZKMGDYNIA&amp;USER_MENU_HOVER=publicFilesList" onclick="mpFrm3.sendMenuHover('publicFilesList')" >Baza Wiedzy</a>
+</span></h4>
+</li>
+			</ul>
+		</div>
+		<div id="innerContent" class="subpage ">
+<div class="mp_box active">
+	<div class="box-header">
+		<h2>Świadczenie usług w zakresie utrzymania czystości na pętlach i przystankach komunikacji miejskiej</h2>
+	</div>
+	<div class="main-wrapper">
+		<div class="main">
+			<ul class="mp_infolist">
+				<li class="colset">
+					<span class="col col-4">Numer postępowania</span>
+					<strong class="col col-8">ZKM/ZP/13/2026</strong>
+				</li>
+				<li class="colset">
+					<span class="col col-4">Typ postępowania</span>
+					<span class="col col-8">
+						Postępowanie krajowe
+					</span>
+				</li>
+				<li class="colset">
+					<span class="col col-4">Tryb udzielania zamówienia</span>
+					<span class="col col-8">Tryb podstawowy</span>
+				</li>
+			</ul>
+		</div>
+		<div class="main-buttons">
+		</div>
+	</div>
+	<ul class="mp_tabs"></ul>
+</div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-4"><h2>Uwagi  </h2></div><div class="col col-8"></div></div><div class="mp_inner scrollable null">
+	<div class="actions-grid">
+        <p id="warningsParagraph" class="message error"><span>Postępowanie unieważnione</span></p>
+			<p class="message warning"><span>Upłynął termin na zadawanie pytań w postępowaniu, na które Zamawiający musi udzielić odpowiedzi: 2026-11-27</span></p>
+    </div>
+</div><div class="frame-data"></div></div>
+	<div class="mp_box null active"><div class="header colset"><div class="col col-4"><h2>Ogłoszenie  </h2></div><div class="col col-8"></div></div><div class="mp_inner scrollable null">
+	<fieldset class="mp_common_field">
+		<span class="h4span">Rodzaj zamówienia:</span>
+		<section>Usługi</section>
+	</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Informacja:</span>
+		<section>Tak</section>
+	</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Data składania ofert/opracowań studialnych:</span>
+		<section>
+			2026-12-01 10:00
+					&nbsp;-&nbsp;Postępowanie unieważnione
+		</section>
+	</fieldset>
+		<fieldset class="mp_common_field">
+			<span class="h4span">Data otwarcia ofert/opracowań studialnych:</span>
+			<section>
+				2026-12-01 10:15
+					&nbsp;-&nbsp;Postępowanie unieważnione
+			</section>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<span class="h4span">Czy Zamawiający zamierza zastosować aukcję elektroniczną:</span>
+			<section>Nie</section>
+		</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Publikacja w strefie publicznej:</span>
+		<section>2026-11-23 13:31</section>
+	</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Termin zakończenia postępowania:</span>
+		<section>2026-12-10 19:32</section>
+	</fieldset>
+</div><div class="frame-data"></div></div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-4"><h2>Dokumenty zamówienia  </h2></div><div class="col col-8"><div class="frame-data"><div class="buttons-wrapper">
+	<a title="Pobierz" href="javascript:void(0);"   onclick="downloadZipByUrl('[name=odselectedFile]', '/app/demand/notice/public/245153/downloadsiwz/register/zip?requestParamName=requestParamNameToReplace&CSRFToken=');"  class="btn1line  ico_download"  data-scroll-to="Pobierz">Pobierz</a>
+    </div></div></div></div><div class="mp_inner scrollable null">
+        <table class="mp_gridTable">
+            <tr>
+                    <th class="checkbox"><input type="checkbox" data-select-all-field-name="odselectedFile" /></th>
+                <th></th>
+                <th>Nazwa</th>
+                    <th>Opis</th>
+                <th>Data publikacji</th>
+                <th>Rozmiar pliku</th>
+            </tr>
+                <tr class="fileDataRow" id="_-2">
+                                <td></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Dane kontaktowe
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">-</td>
+                    <script>
+                            $("#_-2").data({
+                                    downloadUrl: '/pn/ZKMGDYNIA/demand/notice/public/245153/preview?iRfxRound=-1',
+                                    printUrl: '/pn/ZKMGDYNIA/demand/notice/public/245153/print',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424916">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946078Kb1Eh1YsJEdmFLCveWy"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-1_ZKM-ZP-13-2026 - OPZ.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">229 KB</td>
+                    <script>
+                            $("#_2424916").data({
+                                    downloadPostUrl: '/repository/download/1796944946078Kb1Eh1YsJEdmFLCveWy',
+                                    previewUrl: '/repository/download/1796944946078Kb1Eh1YsJEdmFLCveWy?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424917">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946079Un3UEHfFa2CaFAqux3s"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-1a_ZKM-ZP-13-2026 - Szczegółowy wykaz przystanków.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">123 KB</td>
+                    <script>
+                            $("#_2424917").data({
+                                    downloadPostUrl: '/repository/download/1796944946079Un3UEHfFa2CaFAqux3s',
+                                    previewUrl: '/repository/download/1796944946079Un3UEHfFa2CaFAqux3s?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424918">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946080yswt53NNYUiIyzxZ7dg"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-2_ZKM-ZP-13-2026 - Formularz Oferta.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">33 KB</td>
+                    <script>
+                            $("#_2424918").data({
+                                    downloadPostUrl: '/repository/download/1796944946080yswt53NNYUiIyzxZ7dg',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424919">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946081QMZohXHp26GnD5Ejr5M"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-3_ZKM-ZP-13-2026 - Oświadczenie.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">30 KB</td>
+                    <script>
+                            $("#_2424919").data({
+                                    downloadPostUrl: '/repository/download/1796944946081QMZohXHp26GnD5Ejr5M',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424920">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946082QeMDpCEYI1Ek4IgjCmH"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-4_ZKM-ZP-13-2026 - Oświadczenie grupa kapitałowa.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">26 KB</td>
+                    <script>
+                            $("#_2424920").data({
+                                    downloadPostUrl: '/repository/download/1796944946082QeMDpCEYI1Ek4IgjCmH',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424921">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946083Y7vIeSc3QHUQztUo1eO"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-5_ZKM-ZP-13-2026 - Wykaz Doświadczenie.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">19 KB</td>
+                    <script>
+                            $("#_2424921").data({
+                                    downloadPostUrl: '/repository/download/1796944946083Y7vIeSc3QHUQztUo1eO',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424922">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946084HD4v3Xi9AKA4f6sz02Y"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-6_ZKM-ZP-13-2026 - Zobowiązanie.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">25 KB</td>
+                    <script>
+                            $("#_2424922").data({
+                                    downloadPostUrl: '/repository/download/1796944946084HD4v3Xi9AKA4f6sz02Y',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424923">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="17969449460856l5tUWxgrFiM4I6sfjp"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Zal-7_ZKM-ZP-13-2026 - Projekt umowy.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">264 KB</td>
+                    <script>
+                            $("#_2424923").data({
+                                    downloadPostUrl: '/repository/download/17969449460856l5tUWxgrFiM4I6sfjp',
+                                    previewUrl: '/repository/download/17969449460856l5tUWxgrFiM4I6sfjp?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424924">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796944946086VC2gIV8Y7FHE0vDXLyI"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                SWZ_ZKM-ZP-13-2026.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">389 KB</td>
+                    <script>
+                            $("#_2424924").data({
+                                    downloadPostUrl: '/repository/download/1796944946086VC2gIV8Y7FHE0vDXLyI',
+                                    previewUrl: '/repository/download/1796944946086VC2gIV8Y7FHE0vDXLyI?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2424925">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="17969449460874lDChmGMvzVercbzsLj"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Ogłoszenie o zamówieniu.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-11-23 13:31</td>
+                    <td class="text medium">117 KB</td>
+                    <script>
+                            $("#_2424925").data({
+                                    downloadPostUrl: '/repository/download/17969449460874lDChmGMvzVercbzsLj',
+                                    previewUrl: '/repository/download/17969449460874lDChmGMvzVercbzsLj?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+        </table>
+</div><div class="frame-data"><div class="buttons-wrapper">
+	<a title="Pobierz" href="javascript:void(0);"   onclick="downloadZipByUrl('[name=odselectedFile]', '/app/demand/notice/public/245153/downloadsiwz/register/zip?requestParamName=requestParamNameToReplace&CSRFToken=');"  class="btn1line  ico_download"  data-scroll-to="Pobierz">Pobierz</a>
+    </div></div></div>
+	<div class="mp_box null active"><div class="header colset"><div class="col col-6"><h2>Informacja o kwocie na sfinansowanie zamówienia  </h2></div><div class="col col-6"></div></div><div class="mp_inner scrollable null">
+    <table class="mp_gridTable">
+        <tr>
+            <th class="short">Numer części</th>
+            <th>Nazwa części</th>
+            <th class="long">Wartość brutto zamówienia</th>
+            <th class="long">Data publikacji</th>
+        </tr>
+	        <tr>
+                <td class="text">
+                    1
+                </td>
+	            <td class="text">
+	                Część I– Rejon: Południe
+	            </td>
+	            <td class="text">
+	        		120 000,00 PLN
+	        	</td>
+                <td class="text">
+                    2026-12-01 10:29:09
+                </td>
+	        </tr>
+	        <tr>
+                <td class="text">
+                    2
+                </td>
+	            <td class="text">
+	                Część II – Rejon: Kosakowo
+	            </td>
+	            <td class="text">
+	        		130 000,00 PLN
+	        	</td>
+                <td class="text">
+                    2026-12-01 10:29:09
+                </td>
+	        </tr>
+    </table>
+</div><div class="frame-data"></div></div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-6"><h2>Dokumenty udostępnione  </h2></div><div class="col col-6"><div class="frame-data"><div class="buttons-wrapper">
+    </div></div></div></div><div class="mp_inner scrollable null">
+        <table class="mp_gridTable">
+            <tr>
+                <th></th>
+                <th>Nazwa</th>
+                    <th>Opis</th>
+                <th>Data publikacji</th>
+                <th>Rozmiar pliku</th>
+            </tr>
+                <tr class="fileDataRow" id="0001_4397426">
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                <a href="/pn/ZKMGDYNIA/demand/notice/public/245153/details?folder=0001&">Informacja z otwarcia ofert</a>
+                    </td>
+                        <td class="text long">Informacje z otwarcia ofert</td>
+                    <td class="date-time"></td>
+                    <td class="text medium">-</td>
+                    <script>
+                            $("#0001_4397426").data({
+                                    enterFolderUrl: '/pn/ZKMGDYNIA/demand/notice/public/245153/details?folder=0001&',
+                            });
+                    </script>
+                </tr>
+        </table>
+</div><div class="frame-data"><div class="buttons-wrapper">
+    </div></div></div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-6"><h2>Informacje o wynikach  </h2></div><div class="col col-6"></div></div><div class="mp_inner scrollable null">
+        <table class="mp_gridTable">
+            <tr>
+                <th>Nazwa części</th>
+                <th>Data publikacji</th>
+            </tr>
+                <tr class="resultFileDataRow" id="260914">
+                    <td class="text long">Informacja o wynikach dotyczy części: 1, 2</td>
+                    <td class="date-time">2026-12-02 14:40</td>
+                </tr>
+        </table>
+</div><div class="frame-data"></div></div>
+<div class="back-button-wrapper">
+	<a title="Powrót" class="back-button" href="/pn/ZKMGDYNIA/demand/notice/public/expired/list" ><span>Powrót</span></a>
+</div>
+<div id="htmlOutAppenderDiv" class="hide">
+</div>
+	</div>
+</div>
+</main>
+<div id="searchHelper" title="Pomoc" class="hide">
+</div>
+<div id="adminHelpDialog" title="Zarządzanie tooltipami" class="hide">
+	<form id="adminHelpDialogForm" method="POST" enctype="application/x-www-form-urlencoded" action="/app/help/save">
+		<div><input name="CSRFToken" type="hidden" value="" /></div>
+		<fieldset class="mp_common_field">
+			<h4>Klucz tooltipa: </h4>
+			<div id="adminHelpDialog_key_div"></div><input id="adminHelpDialog_key_input" type="hidden" name="key" value="" />
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;PL: </h4>
+			<div id="adminHelpDialog_msg_div_pl_PL"></div>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;EN: </h4>
+			<div id="adminHelpDialog_msg_div_en_EN"></div>
+		</fieldset>
+	</form>
+</div>
+<form id="mpPostForm" method="post" enctype="application/x-www-form-urlencoded" class="hide">
+	<div>
+		<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796944946088rpjJyByvH5I9UUvQ5Zi" />
+	</div>
+</form>
+<div id="categoryPopupDialog" title="Słownik kategorii asortmentowych" class="subpage hide">
+	<div class="mp_box active"  id="categoryPopupDialogTab" >
+		<ul class="mp_tabs">
+			<li><a id="categoryPopupBasicTab" href="#">Wszystkie</a></li>
+			<li><a href="#" id="categoryPopupFavouritesTab" >Ulubione</a></li>
+		</ul>
+	</div>
+	<div class="clearfix">
+	<div id="PickCategorySearchNoAction">
+			<div id="PickCategorySearchNoActionWrapper" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+		<div id="PickCategorySearchWithAction">
+				<div id="PickCategorySearchWithActionWrapper" class="main mp_search_form"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka kodów</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+	<div id="PickCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"     class="btn1line ico_save btn-PickCategory"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	<div id="PickFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="jsp.categorypopup.pickfavouritecategory" href="javascript:void(0);"     class="btn1line ico_save btn-PickFavouriteCategory"  data-scroll-to="jsp.categorypopup.pickfavouritecategory">jsp.categorypopup.pickfavouritecategory</a>
+		</div></div></div>
+	</div>
+	<div id="PickOneFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"   onclick="MPCategory.prototype.pickButtonFavouriteCategory();"  class="btn1line ico_save"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	</div>
+	<div id="categoryTree" style="text-align: left; float: left; width: 100%;" class="mp_box active"></div>
+	<div id="favouriteCategory" style="text-align: left; width: 100%;" class="mp_box active">
+		<div class="mp_inner scrollable">
+			<table id="favouriteCategoryTbl" class="mp_gridTable">
+			    <tr>
+			     	<th id="favouriteCategoryTblCheckbox">&nbsp;</th>
+		            <th>Numer</th>
+		            <th>Nazwa</th>
+			 	</tr>
+			</table>
+		</div>
+	</div>
+</div>
+<div id="calendarLayer" style="display: none; position:absolute; width:300px; height:215px; z-index:2000; visibility: hidden"></div>
+<div id="vatCalLayer" style="display: none; position:absolute; width:150px; z-index:3; visibility: hidden">
+	<div class="CalculatorTab">
+		<table style="border: 0; width: 110px;">
+			<tr>
+				<td style="text-align: right"><a href="#" onclick="javascript:closeLayer('vatCalLayer'); return false;">x</a></td>
+			</tr>
+		</table>
+	</div>
+	<div class="CalculatorFrame">
+	<table style="border: 0; width: 100%;">
+		<tr>
+			<td class="CalculatorName" style="text-align: left;">Kalkulator VAT</td>
+		</tr>
+		<tr>
+			<td><div class="calculatorUnderline"></div></td>
+		</tr>
+	</table>
+	</div>
+</div>
+<div id="paperLayer" style="width: 300px; display: none; position:absolute; z-index:4; visibility: hidden; border: 1px solid #CCC; padding:15px; margin: 3px 3px 3px 3px; text-align: left; background-color:#FFFCF0; border: 1px solid #CCC;"></div>
+	 <div class="footer-logos">
+	 </div>
+	<div id="ticketFormPanel" class="no-padding" title="support.ticket.reportform.title"></div>
+	 <footer id="footer">
+		<div class="topFooterWrapper">
+			<div class="quick-help">
+			</div>
+		</div>
+		 <div class="footerWrapper">
+			 <div class="fl">
+		    <p>
+		    	© Copyright by <a href="http://www.marketplanet.pl/">Marketplanet</a> | Wersja 3.9.11-EZAM
+				<span class="platformVersion">Zgłoszenia można również kierować pod numerem infolinii: 000 000 000 – dla zamawiających, 000 000 000 – dla wykonawców.</span>
+			</p>
+		    </div>
+		    <div class="fr">
+		    	<a href="http://www.marketplanet.pl/"></a>
+			</div>
+		</div>
+	</footer>
+</div>
+	<div id="supportChatDiv" class="support-chat-outer">
+		<div class="support-chat-inner">
+			<a class="support-chat-link ico_comment_dots" onclick="loadThuliumChat();" ></a>
+		</div>
+	</div>
+<div id="salesNotificationDialogDiv" class="hide">
+	<div class="sales-notification-info">
+		<a class="sales-notification-info-link" name="salesNotificationLink" style="cursor: pointer;" ></a>
+	</div>
+</div>
+</body>
+</html>

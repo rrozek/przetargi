@@ -1,0 +1,12 @@
+[Unit]
+Description=przetargi: documents users asked for (deploy/docs-requests.sh)
+OnFailure=przetargi-alert@%n.service
+Requires=docker.service
+After=docker.service network-online.target przetargi-compose.service
+
+[Service]
+Type=oneshot
+User=przetargi
+WorkingDirectory=/opt/przetargi
+ExecStart=/opt/przetargi/deploy/docs-requests.sh
+TimeoutStartSec=1h

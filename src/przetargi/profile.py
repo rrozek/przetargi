@@ -1,7 +1,9 @@
 """A user's profile and feedback lines (stored by the server, `store.UserStore`): validation, the effective profile,
 screening (docs/architecture.md)."""
 
+import copy
 import re
+import tomllib
 from pathlib import Path
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "profile.example.toml"  # shown to the agent as the template
@@ -30,15 +32,140 @@ BOUNDS = {("limits", "max_cards"): (1, 40), ("limits", "max_contract_pln"): (0, 
 MAX_PHRASES, MAX_PHRASE_LEN = 30, 200
 MAX_ITEMS, MAX_ITEM_LEN = 50, 200  # a list of CPV prefixes or title stems, and one entry of it
 MAX_REFERENCES, MAX_REFERENCE_LEN, MAX_COMPANY_TEXT = 20, 1000, 4000  # [company]: the person's own words
+# Questions the short onboarding leaves for later (owner decision 2026-12-13: "po pierwszych danych wyświetlić już
+# użytkownikowi podstawowe dopasowania, a … jego profil aktualizować na bieżąco"). The starter profile lists every id
+# in `domyslne`; a question is due once the person has rated `after` cards (licences at once: the starter's licence
+# phrases can hide a whole trade, and an empty set gives nothing to rate) (`good`: rated good) and is asked until a
+# saved profile drops its id. Order = priority: what changes the cards most comes first.
+QUESTIONS = (
+    {"id": "uprawnienia", "after": 0, "good": 0, "klucze": ["exclude.phrases"],
+     "pytanie": "Czy masz uprawnienia zawodowe lub koncesje (np. budowlane, SEP, UDT, geodezyjne)? Przetargi, które ich "
+                "wymagają, a Ty ich nie masz, ukrywamy."},
+    {"id": "min_dni", "after": 1, "good": 0, "klucze": ["limits.min_days_left"],
+     "pytanie": "Ile dni najmniej potrzebujesz na przygotowanie oferty?"},
+    {"id": "zainteresowania", "after": 2, "good": 0, "klucze": ["company.interests", "rank.penalty_title_keywords",
+                                                                "rank.penalty_cpv", "rank.penalty_order_types"],
+     "pytanie": "Jakie zlecenia byłyby ciekawe, a jakie nudne, nawet jeśli dobrze płatne? Czego raczej nie chcesz "
+                "(pokażemy to niżej, nie ukryjemy)?"},
+    {"id": "referencje", "after": 1, "good": 1, "klucze": ["company.references"],
+     "pytanie": "Jakie podobne zlecenia już zrealizowałaś/eś: dla kogo, co dokładnie (wykonanie, wdrożenie, "
+                "utrzymanie)? Bez kwot. Z tego ocenimy, czy spełniasz warunek doświadczenia."},
+    {"id": "godziny_stawka", "after": 3, "good": 0, "klucze": ["limits.hours_per_month", "limits.rate_pln_h"],
+     "pytanie": "Ile godzin w miesiącu możesz poświęcić na zlecenia z przetargów i jaka jest Twoja stawka godzinowa?"},
+    {"id": "nowe_obszary", "after": 5, "good": 0, "klucze": ["pools.explore", "pools.core.share"],
+     "pytanie": "Czy chcesz też dostawać przetargi spoza swojej głównej branży, do spróbowania? Jakie obszary i jaka "
+                "część kart (np. co czwarta)?"},
+    {"id": "liczba_kart", "after": 5, "good": 0, "klucze": ["limits.max_cards"],
+     "pytanie": "Ile kart przetargów chcesz dostawać za jednym razem (najwyżej 40)?"},
+)
+QUESTION_IDS = tuple(q["id"] for q in QUESTIONS)
+STARTER_CARDS = 15  # few enough to rate in one sitting
 MAX_CHIPS = 20  # exclude + boost values on one feedback line
 QUANTIFIED_GROUP = re.compile(r"(?<!\\)(?:\\\\)*\)[*+{]")  # an unescaped `)` followed by *, + or {n}: backtracking blow-up
 # (?x) / (?x:…) drop whitespace and comments, so `(a+) +b` is `(a+)+b` and slips past QUANTIFIED_GROUP
 VERBOSE = re.compile(r"(?<!\\)(?:\\\\)*\(\?[aiLmsu]*x")
 
 
+def _text(most, what):
+    return {"type": "string", "maxLength": most, "description": what}
+
+
+_MONTH = {"type": "string", "pattern": r"^[0-9]{4}-(0[1-9]|1[0-2])\Z", "description": "RRRR-MM"}
+SIGNATURES = ("kwalifikowany", "zaufany", "osobisty")  # art. 63 ust. 2 Pzp with art. 78¹ § 1 KC
+DOSSIER = {  # the company dossier (ADR 0003), shown to the agent as its template; checksums: nip_ok, regon_ok
+    "type": "object", "additionalProperties": False, "required": ["firma"],
+    "properties": {
+        "firma": {"type": "object", "additionalProperties": False, "required": ["nazwa", "nip"],
+                  "description": "dane rejestrowe firmy", "properties": {
+            "nazwa": _text(300, "pełna nazwa firmy, jak w KRS albo CEIDG"),
+            "nip": {"type": "string", "pattern": r"^[0-9]{10}\Z", "description": "10 cyfr, bez kresek"},
+            "regon": {"type": "string", "pattern": r"^[0-9]{9}([0-9]{5})?\Z", "description": "9 albo 14 cyfr"},
+            "adres": _text(500, "adres siedziby")}},
+        "referencje": {"type": "array", "maxItems": 30, "description": "wykonane zamówienia, wpisywane dosłownie",
+                       "items": {"type": "object", "additionalProperties": False,
+                                 "required": ["przedmiot", "zamawiajacy", "od", "zakres"], "properties": {
+                                     "przedmiot": _text(500, "przedmiot zamówienia"),
+                                     "zamawiajacy": _text(300, "dla kogo"),
+                                     "wartosc_pln": {"type": "number", "minimum": 0, "description": "wartość brutto"},
+                                     "od": _MONTH, "do": _MONTH,
+                                     "zakres": _text(2000, "co firma wykonała")}}},
+        "osoby": {"type": "array", "maxItems": 20, "description": "role w zespole, bez imion i nazwisk",
+                  "items": {"type": "object", "additionalProperties": False, "required": ["rola", "kwalifikacje"],
+                            "properties": {
+                                "rola": _text(200, "np. kierownik projektu"),
+                                "kwalifikacje": {"type": "array", "maxItems": 20, "items": _text(300, "uprawnienie, "
+                                                 "certyfikat, wykształcenie"), "description": "kwalifikacje tej osoby"},
+                                "lata": {"type": "integer", "minimum": 0, "maximum": 70,
+                                         "description": "lata doświadczenia"}}}},
+        "finanse": {"type": "object", "additionalProperties": False, "description": "obroty i polisa OC",
+                    "properties": {
+            "obroty": {"type": "array", "maxItems": 5, "description": "roczne obroty",
+                       "items": {"type": "object", "additionalProperties": False, "required": ["rok", "pln"],
+                                 "properties": {"rok": {"type": "integer", "minimum": 1990, "maximum": 2100,
+                                                        "description": "rok obrotowy"},
+                                                "pln": {"type": "number", "minimum": 0,
+                                                        "description": "obrót w tym roku, zł"}}}},
+            "oc": {"type": ["object", "null"], "additionalProperties": False, "required": ["suma_pln", "wazne_do"],
+                   "description": "polisa OC albo null", "properties": {
+                       "suma_pln": {"type": "number", "minimum": 0, "description": "suma gwarancyjna, zł"},
+                       "wazne_do": {"type": "string", "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z",
+                                    "description": "RRRR-MM-DD"}}}}},
+        "podpis": {"type": "array", "uniqueItems": True, "items": {"enum": list(SIGNATURES)},
+                   "description": "podpisy, którymi firma podpisze ofertę"},
+        "wadium": {"type": "object", "additionalProperties": False, "required": ["pieniadz", "gwarancja"],
+                   "description": "jak firma może wnieść wadium",
+                   "properties": {"pieniadz": {"type": "boolean", "description": "może wnieść wadium w pieniądzu"},
+                                  "gwarancja": {"type": "boolean", "description": "może uzyskać gwarancję wadialną"},
+                                  "uwagi": _text(1000, "np. limit gwarancji")}}}}
+
+
+def _check_digit(digits, weights):
+    return sum(int(d) * w for d, w in zip(digits, weights)) % 11
+
+
+def nip_ok(nip):
+    """A 10-digit NIP with a valid check digit (a remainder of 10 is never valid)."""
+    return bool(re.fullmatch(r"[0-9]{10}", nip)) and _check_digit(nip, (6, 5, 7, 2, 3, 4, 5, 6, 7)) == int(nip[9])
+
+
+def regon_ok(regon):
+    """A 9- or 14-digit REGON with a valid check digit (a remainder of 10 counts as 0)."""
+    weights = {9: (8, 9, 2, 3, 4, 5, 6, 7), 14: (2, 4, 8, 5, 0, 9, 7, 3, 6, 1, 2, 4, 8)}.get(len(regon))
+    return bool(weights and re.fullmatch(r"[0-9]+", regon)) and _check_digit(regon, weights) % 10 == int(regon[-1])
+
+
+def starter():
+    """The profile the short onboarding completes: the example's limits and licence phrases, everything person-specific
+    empty (a default must never put the example company's words or trades into someone else's cards), one pool, and
+    every question of QUESTIONS still open in `domyslne`."""
+    p = tomllib.loads(EXAMPLE.read_text())
+    blank = {"share": 0.0, "main_cpv_only": True, "cpv": [], "keywords": []}
+    p["limits"]["max_cards"] = STARTER_CARDS
+    p["pools"] = {"core": blank | {"share": 1.0}, "explore": copy.deepcopy(blank)}
+    p["rank"] = {k: [] for k in p["rank"]}
+    p["exclude"] = {"order_types": [], "order_types_unless_main_cpv_in_pool": [], "main_cpv": [],
+                    "phrases": p["exclude"]["phrases"]}
+    p["company"] = {"executor": "", "competences": "", "interests": "", "references": []}
+    p["domyslne"] = list(QUESTION_IDS)
+    return p
+
+
+def next_question(p, rows):
+    """The first question of QUESTIONS the profile still lists in `domyslne` and the person's ratings have made due,
+    else None. `rows`: their feedback lines (a card rated twice counts once, by its latest verdict)."""
+    latest = {r["card_id"]: r["verdict"] for r in rows}
+    rated, good = len(latest), sum(v == "good" for v in latest.values())
+    open_ids = set(p.get("domyslne", []))
+    return next((q for q in QUESTIONS if q["id"] in open_ids and rated >= q["after"] and good >= q["good"]), None)
+
+
 def validate(p, name="profile"):
     """Every key the code reads, with its type; one ValueError listing all problems."""
     errs, shares = [], []
+    if "domyslne" in p:
+        d = p["domyslne"]
+        if not isinstance(d, list) or not all(isinstance(x, str) and x in QUESTION_IDS for x in d) or len(set(d)) < len(d):
+            errs.append(f"domyslne: lista bez powtórzeń z wartości {', '.join(QUESTION_IDS)}")
     for section, keys in SPEC.items():
         sec = p
         for part in section.split("."):

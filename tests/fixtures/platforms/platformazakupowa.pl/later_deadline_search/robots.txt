@@ -1,0 +1,31 @@
+User-agent: *
+Crawl-delay: 900
+Allow: /
+Disallow: /file/get_new/*
+
+User-agent: PetalBot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: DotBot/1.2
+Disallow: /
+
+User-agent: Mail.RU_Bot
+Disallow: /
+
+User-agent: DuckDuckGo-Favicons-Bot
+Disallow: /
+
+User-agent: BLEXBot
+Disallow: /
+
+User-agent: YandexBot
+Disallow: /

@@ -1,0 +1,43 @@
+[
+ {
+  "url": "https://uek-krakow.logintrade.net/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/zapytania_email,246319,bafbe659c7cbed9512d9a49479d5ca4f.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 23:12:11 GMT; Max-Age=63158400; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 23:12:11 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "01.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/rejestracja/ustawowe.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "02.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/rejestracja/ustawowe.html?szukaj=i+przeprowadzenie+szkole%C5%84+z",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "03.html"
+ },
+ {
+  "url": "https://uek-krakow.logintrade.net/zapytania_email,247012,810a829154b3fc4845ae8338b1d2c6ee.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "04.html"
+ }
+]

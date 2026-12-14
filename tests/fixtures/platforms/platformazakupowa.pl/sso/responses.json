@@ -1,0 +1,50 @@
+[
+ {
+  "url": "https://platformazakupowa.pl/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain; charset=UTF-8"
+  },
+  "body": "robots.txt"
+ },
+ {
+  "url": "https://platformazakupowa.pl/transakcja/1401150",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://accounts.opennexus.com/sso/v1/oauth/authorize?client_id=ca6d01a5-f5a1-4489-85ee-9b083ad54a93&state=d9a87b4aec893e68453e8b9ef2caf723f9ed606eac669448014f2104a57533e6&redirect_uri=https%3A%2F%2Fplatformazakupowa.pl%2Fsso%2Fauthorize&prompt=none",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly; SameSite=Lax"
+  }
+ },
+ {
+  "url": "https://accounts.opennexus.com/robots.txt",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  }
+ },
+ {
+  "url": "https://accounts.opennexus.com/sso/v1/oauth/authorize?client_id=ca6d01a5-f5a1-4489-85ee-9b083ad54a93&state=d9a87b4aec893e68453e8b9ef2caf723f9ed606eac669448014f2104a57533e6&redirect_uri=https%3A%2F%2Fplatformazakupowa.pl%2Fsso%2Fauthorize&prompt=none",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "https://platformazakupowa.pl/sso/authorize?error=login_required&error_description=The+user+is+not+authenticated.&state=d9a87b4aec893e68453e8b9ef2caf723f9ed606eac669448014f2104a57533e6"
+  }
+ },
+ {
+  "url": "https://platformazakupowa.pl/sso/authorize?error=login_required&error_description=The+user+is+not+authenticated.&state=d9a87b4aec893e68453e8b9ef2caf723f9ed606eac669448014f2104a57533e6",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://platformazakupowa.pl/transakcja/1401150"
+  }
+ },
+ {
+  "url": "https://platformazakupowa.pl/transakcja/1401150",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "transakcja.html"
+ }
+]

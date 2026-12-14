@@ -59,6 +59,19 @@ DO $$ BEGIN
     ALTER ROLE serve SET statement_timeout = '30s';
   END IF;
 END $$;
+-- the company dossier (ADR 0003): versioned like app.profile, newest DOSSIER_VERSIONS kept; never sent to extraction
+CREATE TABLE IF NOT EXISTS app.dossier(user_id text, version bigserial, doc jsonb NOT NULL, at timestamptz NOT NULL,
+  PRIMARY KEY(user_id, version));
+-- a tracked tender's lines (bids.LINE: a status or a forwarded letter), append-only; tender_id joins bzp by value
+CREATE TABLE IF NOT EXISTS app.bid(user_id text, id bigserial, tender_id text NOT NULL, line jsonb NOT NULL,
+  at timestamptz NOT NULL, PRIMARY KEY(user_id, id));
+-- the blanket grant above runs before these tables exist on their first apply; named, so app.invite stays revoked
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.dossier, app.bid TO serve;
+    GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
+  END IF;
+END $$;
 -- owner decision 2026-12-13: a code opens one account under any email; the hook writes the account's email into the
 -- row it marks used, so account deletion (by that email) erases it
 DO $$ BEGIN

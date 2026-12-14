@@ -263,3 +263,21 @@ def test_contract_duration_all_live_forms_not_hours_per_contract():
     assert list(days.values()) == [30, 180, 730, 414]
     assert bzp.duration_days("do 2026-01-01", dt.datetime.fromisoformat("2026-11-12T10:00:00Z")) is None
     assert bzp.duration_days("brak", "x") is None
+
+
+@pytest.mark.parametrize("winner_id, nip, regon, named", [  # winner ids as BZP carries them, 2026-12-12
+    ("5270010985", "5270010985", None, (True, "NIP z teczki")),
+    ("NIP : 6832114680, Regon: 388852797", "6832114680", None, (True, "NIP z teczki")),
+    ("NIP : 6832114680, Regon: 388852797", "5270010985", "388852797", (True, "REGON z teczki")),
+    ("REGON: 527 427 667", None, "527427667", (True, "REGON z teczki")),
+    ("REGON: 14250382800000", None, "142503828", (True, "REGON z teczki")),  # a unit's 14-digit REGON names its 9-digit company
+    ("REGON: 142503828", None, "14250382800000", (True, "REGON z teczki")),  # and a dossier's 14-digit REGON its company's 9-digit one
+    ("5527427667", "5270010985", "527427667", (False, "NIP z teczki")),  # another NIP ending in the REGON: whole runs only
+    ("5270010985", "5732395101", None, (False, "NIP z teczki")),
+    ("REGON: 241567740", "5270010985", "142503828", (False, "REGON z teczki")),
+    ("Regon. 241567740", "5270010985", None, (None, "brak REGON w teczce")),  # a REGON, and the dossier has only a NIP: cannot tell
+    ("69111502120", "5270010985", "142503828", (None, "identyfikator nie jest NIP ani REGON")),  # PESEL-shaped
+    ("CHE-106.032.128", "5270010985", "142503828", (None, "identyfikator nie jest NIP ani REGON")),
+    ("nie dotyczy", "5270010985", "142503828", (None, "identyfikator nie jest NIP ani REGON"))])
+def test_names_company_on_captured_winner_ids(winner_id, nip, regon, named):
+    assert bzp.names_company(winner_id, nip, regon) == named

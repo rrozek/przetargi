@@ -287,6 +287,28 @@ def _winner_id(s):
     return d if len(d) == 10 else (s or None)
 
 
+ID_RUN = re.compile(r"\d(?:[ \u00a0-]?\d)*")
+
+
+def names_company(winner_id, nip, regon):
+    """Whether a result's winner id names the company of this NIP or REGON, and why: (True or False, the id that
+    decided) or (None, why it cannot be compared: no id of the dossier's kind in it). Ids are whole digit runs of 10
+    (NIP), 9 or 14 (REGON, compared on its first 9 digits: a 14-digit REGON is a unit of the 9-digit one), never
+    substrings of a longer run."""
+    runs = [re.sub(r"\D", "", r) for r in ID_RUN.findall(winner_id or "")]
+    nips = {r for r in runs if len(r) == 10}
+    regons = {r[:9] for r in runs if len(r) in (9, 14)}
+    if nip and nip in nips:
+        return True, "NIP z teczki"
+    if regon and regon[:9] in regons:
+        return True, "REGON z teczki"
+    if nip and nips:
+        return False, "NIP z teczki"
+    if regon and regons:
+        return False, "REGON z teczki"
+    return None, "brak REGON w teczce" if regons else "identyfikator nie jest NIP ani REGON"
+
+
 def parse_result(rec):
     """TenderResultNotice record → (notice row, lot rows). Lot = part; part_no 1 when not multi-part."""
     rows = linearize(rec["htmlBody"])
