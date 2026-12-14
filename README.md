@@ -54,9 +54,10 @@ page of the service.
      Authenticate.
 3. **Create your account.** On the first connection Claude opens the sign-in page: choose „Załóż je z kodem
    zaproszenia”, enter the code, the invited email and a password, then allow Claude access to your account.
-4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It runs a short interview (who you are,
-   what you can do, what interests you, what you never want, your references and limits), checks the keywords against
-   real tender titles and saves your profile.
+4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It asks three questions (what you do and
+   do best, what you never want, the largest contract), checks the keywords against real tender titles, saves your
+   profile and shows the first cards at once. The rest (licences, references, capacity, new areas) it asks one question
+   at a time, as you rate cards.
 5. **Review and rate cards.** Ask Claude for tender recommendations, or open the panel (`/panel`): the latest card set,
    your profile and your niche report, with one-click ratings.
 

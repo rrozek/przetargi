@@ -35,7 +35,10 @@ and notice formats: `docs/data-sources.md`.
    live in schema `app` under their `user_id` (`store.py`); the index is shared. `profile.example.toml` is tracked,
    documents every key, is shown to the agent as the template (`update_profile`'s brief) and is what the tests read
    (`tests/conftest.py`). `profile.validate` checks every key the code reads, with its bounds, before a profile is
-   stored. The onboarding interview is `src/przetargi/web/onboarding.md`, served to the user's agent by the MCP server.
+   stored. The onboarding interview is `src/przetargi/web/onboarding.md`, served to the user's agent by the MCP server: three
+   questions fill `profile.starter()`, whose `domyslne` lists the questions left for later; `profile.next_question`
+   picks the one due after the person's ratings, and `recommendations` and `record_feedback` pass it on until a saved
+   profile drops its id (owner decision 2026-12-13).
 9. **Help with a bid** (ADR 0003). A company dossier (`app.dossier`, interview `src/przetargi/web/teczka.md`) and the
    tracked tenders with the person's stated status and forwarded letters (`app.bid`) live in schema `app`; the plan
    (`bids.plan`) is computed at call time from the index and never stored. The person's agent writes the drafts; the

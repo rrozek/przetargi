@@ -63,7 +63,8 @@ FEEDBACK_KEYS = ("card_id", "verdict", "reason", "exclude", "boost")  # what the
 REFUSED_STATUS = {GONE: 403, BUSY_USER: 429, BUSY: 503, TOO_LONG: 503}  # a panel refusal's status; others 400
 PANEL_CLIENT = "panel"  # Call.client of panel calls (names an agent's estimates only in submit_assessment, not served here)
 INSTRUCTIONS = """Przetargi: polskie przetargi publiczne (BZP) dopasowane do profilu tej osoby; Ty oceniasz karty.
-- Zacznij od get_profile. Bez profilu dostaniesz wywiad: przeprowadź go z osobą i zapisz profil przez update_profile.
+- Zacznij od get_profile. Bez profilu dostaniesz krótki wywiad (trzy pytania): przeprowadź go, zapisz profil
+  przez update_profile i od razu pokaż karty; resztę profilu uzupełniasz później, po jednym pytaniu.
 - recommendations daje dzisiejsze karty. Karta „do_oceny” czeka na Twoją ocenę: tender_details(card_id) daje zadanie
   i schemat odpowiedzi, submit_assessment(card_id, answer) zapisuje ocenę. Opinię osoby o karcie zapisz przez
   record_feedback. Reguły z ocen (exclude) pokazuje get_profile; cofasz je przez record_feedback tej samej karty.

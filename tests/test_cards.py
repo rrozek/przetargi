@@ -563,6 +563,15 @@ def test_hours_prompt_takes_the_executor_from_the_profile_team_goes_to_risks():
     assert not any(w in cards.PROMPT.lower() for w in ("pisze kod", "webow", "z narzędziami ai"))
 
 
+def test_prompt_says_not_given_yet_only_while_the_question_is_open(conn, prof):
+    """An empty references list reads as "no references" (references_fit: no) once the person answered or declined,
+    and as "not given yet" (do not guess) only while the question is still open in `domyslne`."""
+    cn(conn, CORE, **OPEN)
+    empty = prof | {"company": prof["company"] | {"references": []}}
+    assert cards.NOT_YET not in brief(conn, empty)[0]
+    assert cards.NOT_YET in brief(conn, empty | {"domyslne": ["referencje"]})[0]
+
+
 def test_card_without_answer_ranked_last(conn, prof):
     """do_oceny has fit None (counted as 0): it must still sit after every scored card, not only by luck of the sum."""
     core = cn(conn, CORE, **OPEN)  # ranked first by pool, gets no answer

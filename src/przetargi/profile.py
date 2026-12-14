@@ -1,7 +1,9 @@
 """A user's profile and feedback lines (stored by the server, `store.UserStore`): validation, the effective profile,
 screening (docs/architecture.md)."""
 
+import copy
 import re
+import tomllib
 from pathlib import Path
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "profile.example.toml"  # shown to the agent as the template
@@ -30,6 +32,34 @@ BOUNDS = {("limits", "max_cards"): (1, 40), ("limits", "max_contract_pln"): (0, 
 MAX_PHRASES, MAX_PHRASE_LEN = 30, 200
 MAX_ITEMS, MAX_ITEM_LEN = 50, 200  # a list of CPV prefixes or title stems, and one entry of it
 MAX_REFERENCES, MAX_REFERENCE_LEN, MAX_COMPANY_TEXT = 20, 1000, 4000  # [company]: the person's own words
+# Questions the short onboarding leaves for later (owner decision 2026-12-13: "po pierwszych danych wyświetlić już
+# użytkownikowi podstawowe dopasowania, a … jego profil aktualizować na bieżąco"). The starter profile lists every id
+# in `domyslne`; a question is due once the person has rated `after` cards (licences at once: the starter's licence
+# phrases can hide a whole trade, and an empty set gives nothing to rate) (`good`: rated good) and is asked until a
+# saved profile drops its id. Order = priority: what changes the cards most comes first.
+QUESTIONS = (
+    {"id": "uprawnienia", "after": 0, "good": 0, "klucze": ["exclude.phrases"],
+     "pytanie": "Czy masz uprawnienia zawodowe lub koncesje (np. budowlane, SEP, UDT, geodezyjne)? Przetargi, które ich "
+                "wymagają, a Ty ich nie masz, ukrywamy."},
+    {"id": "min_dni", "after": 1, "good": 0, "klucze": ["limits.min_days_left"],
+     "pytanie": "Ile dni najmniej potrzebujesz na przygotowanie oferty?"},
+    {"id": "zainteresowania", "after": 2, "good": 0, "klucze": ["company.interests", "rank.penalty_title_keywords",
+                                                                "rank.penalty_cpv", "rank.penalty_order_types"],
+     "pytanie": "Jakie zlecenia byłyby ciekawe, a jakie nudne, nawet jeśli dobrze płatne? Czego raczej nie chcesz "
+                "(pokażemy to niżej, nie ukryjemy)?"},
+    {"id": "referencje", "after": 1, "good": 1, "klucze": ["company.references"],
+     "pytanie": "Jakie podobne zlecenia już zrealizowałaś/eś: dla kogo, co dokładnie (wykonanie, wdrożenie, "
+                "utrzymanie)? Bez kwot. Z tego ocenimy, czy spełniasz warunek doświadczenia."},
+    {"id": "godziny_stawka", "after": 3, "good": 0, "klucze": ["limits.hours_per_month", "limits.rate_pln_h"],
+     "pytanie": "Ile godzin w miesiącu możesz poświęcić na zlecenia z przetargów i jaka jest Twoja stawka godzinowa?"},
+    {"id": "nowe_obszary", "after": 5, "good": 0, "klucze": ["pools.explore", "pools.core.share"],
+     "pytanie": "Czy chcesz też dostawać przetargi spoza swojej głównej branży, do spróbowania? Jakie obszary i jaka "
+                "część kart (np. co czwarta)?"},
+    {"id": "liczba_kart", "after": 5, "good": 0, "klucze": ["limits.max_cards"],
+     "pytanie": "Ile kart przetargów chcesz dostawać za jednym razem (najwyżej 40)?"},
+)
+QUESTION_IDS = tuple(q["id"] for q in QUESTIONS)
+STARTER_CARDS = 15  # few enough to rate in one sitting
 MAX_CHIPS = 20  # exclude + boost values on one feedback line
 QUANTIFIED_GROUP = re.compile(r"(?<!\\)(?:\\\\)*\)[*+{]")  # an unescaped `)` followed by *, + or {n}: backtracking blow-up
 # (?x) / (?x:…) drop whitespace and comments, so `(a+) +b` is `(a+)+b` and slips past QUANTIFIED_GROUP
@@ -104,9 +134,38 @@ def regon_ok(regon):
     return bool(weights and re.fullmatch(r"[0-9]+", regon)) and _check_digit(regon, weights) % 10 == int(regon[-1])
 
 
+def starter():
+    """The profile the short onboarding completes: the example's limits and licence phrases, everything person-specific
+    empty (a default must never put the example company's words or trades into someone else's cards), one pool, and
+    every question of QUESTIONS still open in `domyslne`."""
+    p = tomllib.loads(EXAMPLE.read_text())
+    blank = {"share": 0.0, "main_cpv_only": True, "cpv": [], "keywords": []}
+    p["limits"]["max_cards"] = STARTER_CARDS
+    p["pools"] = {"core": blank | {"share": 1.0}, "explore": copy.deepcopy(blank)}
+    p["rank"] = {k: [] for k in p["rank"]}
+    p["exclude"] = {"order_types": [], "order_types_unless_main_cpv_in_pool": [], "main_cpv": [],
+                    "phrases": p["exclude"]["phrases"]}
+    p["company"] = {"executor": "", "competences": "", "interests": "", "references": []}
+    p["domyslne"] = list(QUESTION_IDS)
+    return p
+
+
+def next_question(p, rows):
+    """The first question of QUESTIONS the profile still lists in `domyslne` and the person's ratings have made due,
+    else None. `rows`: their feedback lines (a card rated twice counts once, by its latest verdict)."""
+    latest = {r["card_id"]: r["verdict"] for r in rows}
+    rated, good = len(latest), sum(v == "good" for v in latest.values())
+    open_ids = set(p.get("domyslne", []))
+    return next((q for q in QUESTIONS if q["id"] in open_ids and rated >= q["after"] and good >= q["good"]), None)
+
+
 def validate(p, name="profile"):
     """Every key the code reads, with its type; one ValueError listing all problems."""
     errs, shares = [], []
+    if "domyslne" in p:
+        d = p["domyslne"]
+        if not isinstance(d, list) or not all(isinstance(x, str) and x in QUESTION_IDS for x in d) or len(set(d)) < len(d):
+            errs.append(f"domyslne: lista bez powtórzeń z wartości {', '.join(QUESTION_IDS)}")
     for section, keys in SPEC.items():
         sec = p
         for part in section.split("."):
