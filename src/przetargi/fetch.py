@@ -34,6 +34,12 @@ def curl_argv(params):
             f"{URL}?{q}"]
 
 
+def backoff(attempt, retry_after, base=BASE_S, cap=CAP_S):
+    """Seconds before retry `attempt` (0-based): full jitter up to base·2^attempt (≤ cap), at least a numeric Retry-After."""
+    wait = random.uniform(0, min(cap, base * 2 ** attempt))
+    return max(wait, int(retry_after)) if retry_after.strip().isdigit() else wait
+
+
 def get(params):
     """Body bytes of a 200 answer; 400 and other 4xx raise at once, 403/429/5xx/curl errors retried with jitter."""
     for attempt in range(ATTEMPTS):
@@ -52,9 +58,7 @@ def get(params):
             raise FetchError(f"HTTP {code} for {params}: {body[:300]!r}")
         if attempt == ATTEMPTS - 1:
             break
-        wait = random.uniform(0, min(CAP_S, BASE_S * 2 ** attempt))
-        if retry_after.strip().isdigit():
-            wait = max(wait, int(retry_after))
+        wait = backoff(attempt, retry_after)
         print(f"retry {attempt} in {wait:.0f}s: {params} rc={r.returncode} http={code} {r.stderr[:200]!r}", flush=True)
         time.sleep(wait)
     raise FetchError(f"giving up on {params} after {ATTEMPTS} attempts")

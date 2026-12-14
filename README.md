@@ -31,7 +31,8 @@ answers most of these questions, but nobody reads it by hand. This tool does, an
   `do_oceny` (to judge), fit and interest 0–10, scope, hour estimate, expected number of offers, price band from similar
   past tenders, criteria and how to score on the non-price ones, risks, and every reason. Every number names its
   source; estimates are labelled.
-- **Your agent's judgement**: the service calls no LLM. Your own Claude reads each card's brief and returns fit,
+- **Your agent's judgement**: the service calls an LLM only to pull quoted fields out of tender documents (see
+  Limits); judging a card is your agent's. Your own Claude reads each card's brief and returns fit,
   interest, hours and risks in a fixed schema; the card labels those values with the agent's name and date. Money
   never comes from the agent.
 - **Niche report** (in the panel): CPV × buyer and CPV × region, number of offers, how often the
@@ -46,16 +47,17 @@ page of the service.
 
 ## Getting started
 
-1. **Get an invite.** Ask the person who runs the service. The invite code is bound to your email address and works once.
+1. **Get an invite.** Ask the person who runs the service. The invite code works once; you sign up under any email address.
 2. **Connect your Claude.** The service's landing page shows its MCP address (`https://<service>/mcp`).
    - claude.ai or the Claude apps: Settings → Connectors → Add custom connector, with that address.
    - Claude Code: `claude mcp add --transport http przetargi https://<service>/mcp`, then `/mcp`, pick `przetargi` and
      Authenticate.
 3. **Create your account.** On the first connection Claude opens the sign-in page: choose „Załóż je z kodem
-   zaproszenia”, enter the code, the invited email and a password, then allow Claude access to your account.
-4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It runs a short interview (who you are,
-   what you can do, what interests you, what you never want, your references and limits), checks the keywords against
-   real tender titles and saves your profile.
+   zaproszenia”, enter the code, your email and a password, then allow Claude access to your account.
+4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It asks three questions (what you do and
+   do best, what you never want, the largest contract), checks the keywords against real tender titles, saves your
+   profile and shows the first cards at once. The rest (licences, references, capacity, new areas) it asks one question
+   at a time, as you rate cards.
 5. **Review and rate cards.** Ask Claude for tender recommendations, or open the panel (`/panel`): the latest card set,
    your profile and your niche report, with one-click ratings.
 
@@ -99,8 +101,10 @@ test markers and privacy hooks.
 ## Limits
 
 - BZP only: TED (above EU thresholds) and Baza Konkurencyjności (grant-funded purchases) are not fetched.
-- Participation conditions often live only in the tender documents (SWZ) on the buyer's platform, which is not fetched;
-  the card then says „warunki tylko w SWZ”, not „no conditions”.
+- Participation conditions often live only in the tender documents (SWZ) on the buyer's platform. For tenders on
+  someone's cards the service fetches them from five platforms (two only list them: their robots.txt forbids
+  downloads) and pulls quoted fields out of them with Claude; otherwise the card says „warunki tylko w SWZ”, not
+  „no conditions”.
 - Open notices rarely state the buyer's estimate, so price bands mostly come from the spread of past winning prices and
   are wide; every card shows n and the source of each number.
 - Deadline changes published as update notices are used (the latest published wins). Not seen: 2021 updates (a

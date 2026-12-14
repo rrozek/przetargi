@@ -1,0 +1,228 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head> 
+	<title>Logintrade.NET</title>    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="revisit-after" content="1 day" />
+    <meta name="Language" content="pl" />
+
+       <!-- style -->
+	<link rel="stylesheet" type="text/css" href="./css/reset.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_oswiadczenia.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_listy.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style.css" />
+	<link rel="stylesheet" type="text/css" href="../css/wcag-lt.css" />
+    
+	<script type="text/javascript">
+	    var SRM_CURRENT_LOCALE = "pl";
+	    var globalJezykAplikacji = "pl";
+    </script>
+	<script src="../js/integr.js?version=9.1" type="text/javascript"></script>
+
+	<script type="text/javascript" src="../js/jquery-1.6.4.min.js"></script>
+	<script src="../js/jquery.validate.js" type="text/javascript"></script>
+
+
+	<script src="js/jqModal.js" type="text/javascript"></script>
+	<script src="js/jquery.maskedinput.js" type="text/javascript"></script>
+	<script src="js/mintAjax.js" type="text/javascript"></script>
+	<script src="js/skrypt.js" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/placeholders.min.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/oswiadczenia.js"></script>
+	<script src="../js/wcag/wcag-lt.js" type="text/javascript"></script>
+        
+	
+	
+	</head>
+
+						
+			<body class="">
+<div class="skipnav"><a href="#container">Przenieś do treści</a></div>
+<div id="globalBodyContainer">
+
+<div id="top" class="top">
+    <div class="header">
+        <div class="logo sss" style="background-image: url(data:image/png;base64,)"></div>
+        <div class="napis-centrowany">
+            <span class="napis-paragraf">Platforma przetargowa</span>
+        </div>
+        <div class="prawy-top">
+                <a href="lang,pl,0.html" class="uppercase plFlag plFlagActive" >pl</a>
+    <a href="lang,en,0.html" class="uppercase enFlag " >en</a>
+            <div class="logowanie-div">
+                <a href="https://uek-krakow.logintrade.net" class="logowanie">Zaloguj się</a>
+            </div>
+        </div>
+        <div class="nav" role="navigation">
+            <ul class="menu">
+            <li><a href="./oplatformie.html"  class="oplatformie">O Platformie</a></li>
+            <li><a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl"  class="rejestracja">Rejestracja</a></li>
+                            <li><a href="./ustawowe.html" class="active sub-menu-title">Postępowania</a></li>
+                        <li><a href="informacje_dla_wykonawcow.html" >Informacje dla wykonawców</a></li>
+            <li><a href="./regulamin.html" class="regulamin">Regulamin</a></li>
+            <li><a href="./instrukcje.html" class="instrukcje">Instrukcje</a></li>
+        <li><a href="./kontakt.html" class="kontakt">Kontakt</a></li>
+    </ul>
+        <div id="menu_ogloszenia" class="nav inner-nav">
+        <ul class="menu inner-menu">
+            <li><a href="./ustawowe.html" class="ustawowe active">Zamówienia publiczne</a></li>
+                            <li><a href="./aktualneaukcje.html" class="aukcje ">Aukcje</a></li>
+                                        <li><a href="konkursy.html" >Konkursy</a></li>
+                    </ul>
+    </div>
+        </div>
+        <div class="banner" style="background-image: url(data:image/jpeg;base64,)"></div>
+    </div>
+</div>
+<div id="container">
+    <script type="text/javascript">
+        function submitform()
+        {
+            document.filtryForm.submit();
+        }
+    </script>
+
+<div id="content_top"></div>
+<div id="content" class="podstronaPrzetargi">
+    
+
+    <style>
+        .notify_info, .notify_success, .notify_warning, .notify_error, .notify_validation {border: 1px solid; margin: 10px 0; padding:15px 10px 15px 50px; background-repeat: no-repeat; background-position: 5px 4px; }
+        .notify_info {color: #00529B; background-color: #BDE5F8;  background-image: url('../gfx/info/info.png');}
+        .notify_success {color: #4F8A10; background-color: #DFF2BF; font-weight:bold; background-image:url('../gfx/info/success.png'); }
+        .notify_warning {color: #9F6000; background-color: #FEEFB3; background-image: url('../gfx/info/warning.png');}
+        .notify_error {color: #D8000C; background-color: #FFBABA; background-image: url('../gfx/info/error.png');}
+        .notify_validation {color: #D63301; background-color: #FFCCBA; background-image: url('../gfx/info/validation.png');} 
+    </style>
+
+     <div class="insideContent">
+        <h1 class="nag zapytaniaOfertoweH1">Postępowania</h1>
+        <form class="filtry" action="/rejestracja/ustawowe.html?szukaj=i+przeprowadzenie+szkole%C5%84+z" name="filtryForm" method="get">
+             <div class="filtr">
+                 <p>Status:</p>
+                 <select name="status" class="select" onchange="submitform()">
+                     <option value="">Wszystkie</option>
+                     <option value="aktualne" >Aktualne</option>
+                     <option value="archiwalne" >Archiwalne</option>
+                 </select>
+             </div>
+                              <div class="filtr">
+                     <p>Tryb postępowania:</p>
+                     <select name="tryb_postepowania" class="select trybPostepowania" onchange="submitform()">
+                         <option value="">Wszystkie</option>
+                                                      <option value="ZAPYTANIE_O_CENE" >Zapytanie o cenę</option>
+                                                      <option value="ZAMOWIENIA_Z_WOLNEJ_REKI" >Zamówienie z wolnej ręki</option>
+                                                      <option value="PRZETARG_OGRANICZONY" >Przetarg ograniczony</option>
+                                                      <option value="NEGOCJACJE_BEZ_OGLOSZENIA" >Negocjacje bez ogłoszenia</option>
+                                                      <option value="DIALOG_KONKURENCYJNY" >Dialog konkurencyjny</option>
+                                                      <option value="NEGOCJACJE_Z_OGLOSZENIEM" >Negocjacje z ogłoszeniem</option>
+                                                      <option value="PRZETARG_NIEOGRANICZONY" >Przetarg nieograniczony</option>
+                                                      <option value="PARTNERSTWO_INNOWACYJNE" >Partnerstwo innowacyjne</option>
+                                                      <option value="LICYTACJA_ELEKTRONICZNA" >Licytacja elektroniczna</option>
+                                                      <option value="PODSTAWOWY_BEZ_NEGOCJACJI" >Podstawowy bez negocjacji</option>
+                                                      <option value="PODSTAWOWY_NEGOCJACJE" >Podstawowy z negocjacjami</option>
+                                                      <option value="PODSTAWOWY_MOZLIWOSC_NEGOCJACJI" >Podstawowy z możliwością negocjacji</option>
+                                              </select>
+                 </div>
+                          <div class="filtr">
+                 <p>Wyszukaj po znaku sprawy lub nazwie:</p>
+                 <fieldset>
+                     <input type="text" name="szukaj" class="search" value="i przeprowadzenie szkoleń z"/>
+                     <input type="submit" class="submit" value="" />
+                 </fieldset>
+             </div>
+                    </form>
+        <div class="contentPodstrona">
+            <table class="przetargi">
+                <thead>
+                <tr>
+                    <th colspan="2">Nazwa postępowania</th>
+                    <th>Znak sprawy</th>
+                    <th>Data założenia postępowania</th>
+                    <th>Termin składania</th>
+                                                                <th>Status</th>
+                                    </tr>
+                </thead>
+                <tbody>
+                                            <tr>
+                            <td class="lp first last">1.</td>
+                            <td class="przetarg first last" style="width:370px;"><a href="https://uek-krakow.logintrade.net/zapytania_email,247012,810a829154b3fc4845ae8338b1d2c6ee.html">Przygotowanie i przeprowadzenie szkoleń z tematyki „Emisja głosu” oraz „Wystąpienia publiczne” dla nauczycieli akademickich oraz doktorantów Uniwersytetu Ekonomicznego w Krakowie wraz z walidacją efektów uczenia się uczestników w ramach projektu „UEK dla przyszłości – innowacyjność i jakość nauczania” - 2 części.</a></td>
+                            <td class="przetarg_znak first last" style="width:130px;">FZZ.200.23.2026</td>
+                            <td class="data first last" style="width:200px;">
+                                2026-12-01 15:09                            </td>
+                            <td class="data first last" style="width:200px;">2026-12-10 11:00</td>
+                                                                                        <td class="data first last">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                    </tbody>
+            </table>
+        </div>
+        <div class="clear"></div>
+        <div class="pagination" style="text-align:center; padding-right:20px; padding-top: 10px;">
+              
+  	 	
+ 	 
+									<b id="pagination_current_page" class="active">1</b>
+							
+		         </div>
+                    <table style="border:0px solid; margin-top:20px;">
+                <thead>
+                <tr>
+                    <th style="text-align:left; border:0px solid; color:#000; padding-bottom:10px;" colspan="2">Legenda</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign active"></span></td>
+
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Aktualne</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign inactive"></span></td>
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Archiwalne</td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+</div>
+
+<div id="stopka2">
+    <div class="logintrade1">
+                    <p>
+                <a href="http://www.logintrade.pl" style="margin-left: 10%;">Powered by Logintrade</a>
+                <a href="/rejestracja/deklaracja_dostepnosci.html"
+                   style="text-decoration: underline; float: right; margin-right: 20px;">Deklaracja dostępności</a>
+            </p>
+            </div>
+</div>
+
+
+    
+    
+
+<div class="contentBottom"></div>
+</div>
+ 
+</div>
+
+<script>
+    
+    if($('.sub-menu-title').hasClass('active')) {
+        $('#top').css('height', '405px');
+        $('#top .banner').css('margin-top', '60px');
+    };
+    
+</script>
+
+    <script>
+        $('body').wcagLt();
+    </script>
+
+
+</body>
+</html>
+

@@ -85,8 +85,9 @@
 <h1>Informacja o przetwarzaniu danych osobowych</h1>
 
 <p class="lead">Ta strona wyjaśnia, jakie dane przetwarza serwis przetargi, w jakim celu, na jakiej podstawie i jak długo, oraz
-jakie masz prawa. Dotyczy dwóch grup osób: użytkowników serwisu (część 1) i wykonawców, których dane pochodzą z
-Biuletynu Zamówień Publicznych (część 2).</p>
+jakie masz prawa. Dotyczy trzech grup osób: użytkowników serwisu (część 1), wykonawców, których dane pochodzą z
+Biuletynu Zamówień Publicznych (część 2), i pracowników zamawiających wymienionych w dokumentach postępowań
+lub w pismach przekazanych przez użytkowników (część 3).</p>
 
 <h2>Administrator danych</h2>
 <p>Administratorem danych jest $controller. Kontakt we wszystkich sprawach dotyczących danych osobowych:
@@ -98,30 +99,41 @@ $contact.</p>
   <li><strong>Konto:</strong> adres e-mail, hasło (przechowujemy tylko jego skrót), sesje logowania, zgody udzielone
     agentom (klientom MCP) i ich tokeny dostępu.</li>
   <li><strong>Profil:</strong> to, co wpisujesz lub co wpisze Twój agent: opis działalności, kompetencje, referencje,
-    kody CPV, słowa kluczowe, wykluczenia i limity. Każda wersja profilu jest zapisywana.</li>
+    kody CPV, słowa kluczowe, wykluczenia i limity. Każda wersja profilu jest zapisywana (20 ostatnich).</li>
   <li><strong>Oceny kart:</strong> Twoje werdykty i uzasadnienia do proponowanych przetargów.</li>
   <li><strong>Oceny agenta:</strong> odpowiedzi Twojego agenta AI do kart (dopasowanie, szacunek godzin, ryzyka),
     z oznaczeniem agenta i czasu.</li>
   <li><strong>Wyniki:</strong> zestawy kart wyliczone dla Ciebie i raport niszy.</li>
+  <li><strong>Teczka firmy:</strong> dane firmy (nazwa, NIP, REGON, adres), referencje (przedmiot, zamawiający,
+    wartość, daty, zakres prac), osoby z kwalifikacjami (rola, kwalifikacje, np. uprawnienia, certyfikaty,
+    wykształcenie, lata doświadczenia; nie zbieramy imion i nazwisk), obroty, polisa OC, rodzaj podpisu, możliwość
+    wniesienia wadium z uwagami. Każda wersja jest zapisywana (5 ostatnich).</li>
+  <li><strong>Śledzone przetargi i pisma:</strong> statusy Twoich ofert z notatkami i treść pism od zamawiających,
+    które przekażesz (wklejone albo streszczone), z datą wpływu i terminem.</li>
   <li><strong>Adres IP:</strong> służy do ograniczania liczby prób logowania i rejestracji; licznik jest tylko w pamięci
     usługi kont. Adres trafia też do logów serwera: logi serwera proxy przechowujemy 14 dni, a logi usług serwisu są
     ograniczone rozmiarem (najwyżej 3 pliki po 10 MB na usługę) i nadpisywane przez nowsze wpisy.</li>
 </ul>
 <p><strong>Czy musisz podać dane.</strong> Podanie adresu e-mail jest dobrowolne, ale bez niego nie założysz konta:
-konto zakłada się zaproszeniem wydanym na ten adres i nim się logujesz. Profil wypełniasz w takim zakresie, w jakim
+konto zakłada się kodem zaproszenia, a adresem e-mail się logujesz. Profil wypełniasz w takim zakresie, w jakim
 chcesz.</p>
-<p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, karty, raport):
-art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
+<p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, karty, raport,
+plan oferty i projekty pism przygotowywane przez Twojego agenta z teczki i pism): art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
 RODO, czyli prawnie uzasadniony interes administratora.</p>
 <p><strong>Komu dane trafiają.</strong> Serwer i zaszyfrowane kopie zapasowe są u dostawcy infrastruktury chmurowej
 (Amazon Web Services), który przetwarza je na zlecenie administratora, w regionie w Unii Europejskiej (Irlandia):
-dane nie są przekazywane poza Europejski Obszar Gospodarczy. Serwis sam nie korzysta z modeli językowych:
-dane przekazywane są Twojemu agentowi AI tylko wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
-tego agenta na zasadach, które sam z nim ustaliłeś. Nie sprzedajemy danych i nie używamy ich do reklam.</p>
+dane nie są przekazywane poza Europejski Obszar Gospodarczy. Twoje dane przekazywane są Twojemu agentowi AI tylko
+wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
+tego agenta na zasadach, które sam z nim ustaliłeś. Teczki, notatek i pism nie wysyłamy do modelu, który czyta dokumenty
+postępowań (Claude API), ani nikomu innemu; trafiają tylko do Twojego agenta, gdy o nie poprosi, i do zaszyfrowanych
+kopii zapasowych. Nie sprzedajemy danych i nie używamy ich do reklam.</p>
 <p><strong>Jak długo.</strong> Dane konta, profilu, ocen i wyników: do usunięcia konta. Po usunięciu znikają z bazy
 od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
 losowy identyfikator usuniętego konta (bez adresu e-mail ani innych danych), dzięki któremu odtworzenie bazy z kopii
-zapasowej nie przywraca usuniętego konta. Token dostępu wydany agentowi
+zapasowej nie przywraca usuniętego konta. Teczkę firmy oraz śledzone przetargi i pisma możesz usunąć wcześniej sam
+(przez agenta: delete_dossier, forget_bid); z kopii zapasowych znikają najpóźniej po 31 dniach. Odtworzenie bazy z kopii zapasowej (po awarii) przywraca
+teczkę, przetargi i pisma usunięte po wykonaniu tej kopii (usuniętego konta nie przywraca). Gdy kopie przestaną powstawać (awaria), ostatnia z nich zostaje do czasu nowej, więc dane usunięte po jej
+wykonaniu zostają w niej dłużej niż 31 dni. Token dostępu wydany agentowi
 traci ważność najpóźniej 15 minut po usunięciu konta.</p>
 <p><strong>Pliki cookie.</strong> Używamy wyłącznie cookie sesji logowania, niezbędnego do działania konta. Nie ma
 cookie analitycznych ani reklamowych.</p>
@@ -150,6 +162,19 @@ niewspółmiernie dużego wysiłku, dlatego zgodnie z art. 14 ust. 5 lit. b RODO
 tej stronie.</p>
 <p><strong>Sprzeciw.</strong> Możesz w każdej chwili wnieść sprzeciw wobec przetwarzania (art. 21 RODO), pisząc na
 adres kontaktowy powyżej. Każde żądanie rozpatrujemy indywidualnie.</p>
+
+<h2>3. Dokumenty postępowań (SWZ i załączniki)</h2>
+<p>Dla przetargów dopasowanych do profili użytkowników serwis pobiera publiczne dokumenty postępowania (art. 133 ustawy
+Prawo zamówień publicznych) z platformy zamawiającego, zamienia je na tekst i wyciąga z nich warunki udziału, wadium,
+terminy, kary i ilości. Dokumenty, a także pisma zamawiającego, które użytkownik przekaże do swojego śledzonego
+przetargu (część 1), mogą zawierać imiona, nazwiska i dane kontaktowe pracowników zamawiającego; pisma są przechowywane
+na koncie użytkownika, nie trafiają do Anthropic i są usuwane razem z nim albo wcześniej przez niego. Tekst
+dokumentów (nie pism) trafia do Anthropic (dostawcy modelu Claude z siedzibą w USA, podmiotu przetwarzającego na zlecenie
+administratora, a więc poza Europejski Obszar Gospodarczy) wyłącznie w celu tego wyciągu; nie zawiera danych
+użytkowników. Pliki usuwamy po zamianie na tekst, a najpóźniej po terminie składania ofert, tekst po terminie
+składania ofert, a wyciąg przechowujemy przez czas działania serwisu, także w zaszyfrowanych kopiach zapasowych.
+Wyciągi i listy dokumentów nie są powiązane z żadnym kontem, więc nie są usuwane razem z kontem. Podstawa: art. 6 ust. 1
+lit. f RODO, jak w punkcie 2.</p>
 
 <h2>Twoje prawa</h2>
 <p>Masz prawo dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia (dane,

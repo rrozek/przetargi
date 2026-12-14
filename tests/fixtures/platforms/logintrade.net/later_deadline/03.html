@@ -1,0 +1,553 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head> 
+	<title>Logintrade.NET</title>    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="revisit-after" content="1 day" />
+    <meta name="Language" content="pl" />
+
+       <!-- style -->
+	<link rel="stylesheet" type="text/css" href="./css/reset.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_oswiadczenia.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_listy.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_interbroker.css" />
+	<link rel="stylesheet" type="text/css" href="../css/wcag-lt.css" />
+    
+	<script type="text/javascript">
+	    var SRM_CURRENT_LOCALE = "pl";
+	    var globalJezykAplikacji = "pl";
+    </script>
+	<script src="../js/integr.js?version=9.1" type="text/javascript"></script>
+
+	<script type="text/javascript" src="../js/jquery-1.6.4.min.js"></script>
+	<script src="../js/jquery.validate.js" type="text/javascript"></script>
+
+
+	<script src="js/jqModal.js" type="text/javascript"></script>
+	<script src="js/jquery.maskedinput.js" type="text/javascript"></script>
+	<script src="js/mintAjax.js" type="text/javascript"></script>
+	<script src="js/skrypt.js" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/placeholders.min.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/oswiadczenia.js"></script>
+	<script src="../js/wcag/wcag-lt.js" type="text/javascript"></script>
+        
+	
+	
+	</head>
+
+						
+			<body class="">
+<div class="skipnav"><a href="#container">Przenieś do treści</a></div>
+<div id="globalBodyContainer">
+
+<div id="top" class="top">
+    <div class="header">
+        
+        <div class="banner">
+            <div class="nav">
+                <ul class="menu">
+            <li><a href="./oplatformie.html"  class="oplatformie">O Platformie</a></li>
+            <li><a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl"  class="rejestracja">Rejestracja</a></li>
+                        <li><a href="./przetargi.html" class="active">Postępowania</a></li>
+                        <li><a href="informacje_dla_wykonawcow.html" >Informacje dla wykonawców</a></li>
+            <li><a href="./regulamin.html" class="regulamin">Regulamin</a></li>
+            <li><a href="./instrukcje.html" class="instrukcje">Instrukcje</a></li>
+        <li><a href="./kontakt.html" class="kontakt">Kontakt</a></li>
+            <li><a href="../" class='zaloguj'>Zaloguj</a></li>
+    </ul>
+        <div id="menu_ogloszenia" class="nav inner-nav">
+        <ul class="menu inner-menu">
+                                        <li class="regulaminowe"><a href="przetargi.html" >REGULAMINOWE</a></li>
+                <li class="ustawowe"><a href="ustawowe.html" class="active przetargi_active">USTAWOWE</a></li>
+                                        <li><a href="./aktualneaukcje.html" >AUKCJE</a></li>
+                    </ul>
+    </div>
+<div class="both"></div>            </div>
+        </div>
+    </div>
+</div>
+<div id="container">
+    <script type="text/javascript">
+        function submitform()
+        {
+            document.filtryForm.submit();
+        }
+    </script>
+
+<div id="content_top"></div>
+<div id="content" class="podstronaPrzetargi">
+    
+
+    <style>
+        .notify_info, .notify_success, .notify_warning, .notify_error, .notify_validation {border: 1px solid; margin: 10px 0; padding:15px 10px 15px 50px; background-repeat: no-repeat; background-position: 5px 4px; }
+        .notify_info {color: #00529B; background-color: #BDE5F8;  background-image: url('../gfx/info/info.png');}
+        .notify_success {color: #4F8A10; background-color: #DFF2BF; font-weight:bold; background-image:url('../gfx/info/success.png'); }
+        .notify_warning {color: #9F6000; background-color: #FEEFB3; background-image: url('../gfx/info/warning.png');}
+        .notify_error {color: #D8000C; background-color: #FFBABA; background-image: url('../gfx/info/error.png');}
+        .notify_validation {color: #D63301; background-color: #FFCCBA; background-image: url('../gfx/info/validation.png');} 
+    </style>
+
+     <div class="insideContent">
+        <h1 class="nag zapytaniaOfertoweH1">Postępowania</h1>
+        <form class="filtry" action="/rejestracja/ustawowe.html?szukaj=MAJ%C4%84TKU+I+INNYCH+INTERES%C3%93W" name="filtryForm" method="get">
+             <div class="filtr">
+                 <p>Status:</p>
+                 <select name="status" class="select" onchange="submitform()">
+                     <option value="">Wszystkie</option>
+                     <option value="aktualne" >Aktualne</option>
+                     <option value="archiwalne" >Archiwalne</option>
+                 </select>
+             </div>
+                              <div class="filtr">
+                     <p>Tryb postępowania:</p>
+                     <select name="tryb_postepowania" class="select trybPostepowania" onchange="submitform()">
+                         <option value="">Wszystkie</option>
+                                                      <option value="ZAPYTANIE_O_CENE" >Zapytanie o cenę</option>
+                                                      <option value="ZAMOWIENIA_Z_WOLNEJ_REKI" >Zamówienie z wolnej ręki</option>
+                                                      <option value="PRZETARG_OGRANICZONY" >Przetarg ograniczony</option>
+                                                      <option value="NEGOCJACJE_BEZ_OGLOSZENIA" >Negocjacje bez ogłoszenia</option>
+                                                      <option value="DIALOG_KONKURENCYJNY" >Dialog konkurencyjny</option>
+                                                      <option value="NEGOCJACJE_Z_OGLOSZENIEM" >Negocjacje z ogłoszeniem</option>
+                                                      <option value="PRZETARG_NIEOGRANICZONY" >Przetarg nieograniczony</option>
+                                                      <option value="PARTNERSTWO_INNOWACYJNE" >Partnerstwo innowacyjne</option>
+                                                      <option value="LICYTACJA_ELEKTRONICZNA" >Licytacja elektroniczna</option>
+                                                      <option value="PODSTAWOWY_BEZ_NEGOCJACJI" >Podstawowy bez negocjacji</option>
+                                                      <option value="PODSTAWOWY_NEGOCJACJE" >Podstawowy z negocjacjami</option>
+                                                      <option value="PODSTAWOWY_MOZLIWOSC_NEGOCJACJI" >Podstawowy z możliwością negocjacji</option>
+                                              </select>
+                 </div>
+                          <div class="filtr">
+                 <p>Wyszukaj po znaku sprawy lub nazwie:</p>
+                 <fieldset>
+                     <input type="text" name="szukaj" class="search" value="MAJĄTKU I INNYCH INTERESÓW"/>
+                     <input type="submit" class="submit" value="" />
+                 </fieldset>
+             </div>
+                    </form>
+        <div class="contentPodstrona">
+            <table class="przetargi">
+                <thead>
+                <tr>
+                    <th colspan="2">Nazwa postępowania</th>
+                    <th>Znak sprawy</th>
+                    <th>Data założenia postępowania</th>
+                    <th>Termin składania</th>
+                                                                <th>Status</th>
+                                    </tr>
+                </thead>
+                <tbody>
+                                            <tr>
+                            <td class="lp first ">1.</td>
+                            <td class="przetarg first " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,244793,8a5e478ef3e682df793d169b2f5ed6a8.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY MIEJSKIEJ WĄGROWIEC</a></td>
+                            <td class="przetarg_znak first " style="width:130px;">SZ.271.25.2026</td>
+                            <td class="data first " style="width:200px;">
+                                2026-11-10 11:39                            </td>
+                            <td class="data first " style="width:200px;">2026-12-17 13:00</td>
+                                                                                        <td class="data first ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">2.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,246069,5169988f007396176f224882aa33713d.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY KŁOCZEW ORAZ JEDNOSTEK ORGANIZACYJNYCH I INSTYTUCJI KULTURY </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.213.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-23 07:31                            </td>
+                            <td class="data  " style="width:200px;">2026-12-17 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">3.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,246095,acd442d55f63667a72d4962455438419.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY GIERAŁTOWICE</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.209.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-23 09:03                            </td>
+                            <td class="data  " style="width:200px;">2026-12-08 13:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">4.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,245853,b3fcb0c3121bb944c28467534f7c52f1.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY ZABRODZIE</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.242.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-20 10:43                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">5.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,246564,5592f8d2511291e8a7cb1b476b984e4f.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY POLANKA WIELKA</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.245.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-26 09:08                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">6.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,245593,aa327ae29713cf92d465d26d9b0ef83d.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY SIEWIERZ</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.211.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-17 12:36                            </td>
+                            <td class="data  " style="width:200px;">2026-12-03 13:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">7.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,245449,90d58f7feba04d3074d2a7fe7b7a6eab.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW SPÓŁDZIELNI MIESZKANIOWEJ W ŚWIDNIKU</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP- IB. 271.236.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-18 10:07                            </td>
+                            <td class="data  " style="width:200px;">2026-11-30 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">8.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,243912,5bd0983a215caaa8ae37d16b755ed8ba.html"> „UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY SŁAWATYCZE ORAZ JEDNOSTEK ORGANIZACYJNYCH I INSTYTUCJI KULTURY”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.216.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-30 11:59                            </td>
+                            <td class="data  " style="width:200px;">2026-11-27 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">9.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,244266,a7fbb5b404d7a4e2429ffa0e8d4549ed.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY ŁOMIANKI</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.222.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-03 14:25                            </td>
+                            <td class="data  " style="width:200px;">2026-11-20 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">10.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,244921,02432a9b3e70a2ec6cd19ce3720d446f.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY ŻARNOWIEC</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.225.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-09 12:06                            </td>
+                            <td class="data  " style="width:200px;">2026-11-20 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">11.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,244318,7b0d3370975bd3e08398fe86c9730b42.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY PAŁECZNICA</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.210.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-03 09:54                            </td>
+                            <td class="data  " style="width:200px;">2026-11-20 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">12.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,241951,81e35bb913005578d610fdc4983fefe2.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY MIASTO OŁAWA</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.199.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-07 09:55                            </td>
+                            <td class="data  " style="width:200px;">2026-11-19 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">13.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,244017,54650ca787fae8485b5e51ef696f69ba.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY CZERNICHÓW</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.207.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-29 12:03                            </td>
+                            <td class="data  " style="width:200px;">2026-11-13 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">14.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,239595,7c66f53875ae866200d6c2fc1744f8ad.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY NOWA SARZYNA</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP- IB. 271.208.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-14 13:41                            </td>
+                            <td class="data  " style="width:200px;">2026-11-06 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">15.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,242261,bdb1dab8a3c054fb739041057f9f3796.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW POWIATU STARACHOWICKIEGO</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.206.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-08 13:33                            </td>
+                            <td class="data  " style="width:200px;">2026-11-03 13:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">16.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,240882,c83c0654cf47f0f18310ff461cac7f25.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY WYSZKÓW</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.188.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-23 13:26                            </td>
+                            <td class="data  " style="width:200px;">2026-10-30 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">17.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,241737,c034baa3562f3a53313b43adf0e8ecc7.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY MILANÓW ORAZ JEDNOSTEK ORGANIZACYJNYCH I INSTYTUCJI KULTURY </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.173.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-01 14:52                            </td>
+                            <td class="data  " style="width:200px;">2026-10-16 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">18.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,240711,6a9d820921536105e7df422b97448ef9.html">„ UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY WOHYŃ RAZ JEDNOSTEK ORGANIZACYJNYCH I INSTYTUCJI KULTURY A TAKŻE ZAKŁADU KOMUNALNEGO „PRYZMAT” SP. Z O.O. W WOHYNIU”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.176.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-20 21:37                            </td>
+                            <td class="data  " style="width:200px;">2026-09-29 14:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">19.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,239379,75d02cae87d52cacf9cfc8c736d1ddf6.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  POWIATU OBORNICKIEGO</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.180.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-03 15:11                            </td>
+                            <td class="data  " style="width:200px;">2026-09-23 13:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">20.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,239296,c78a227e1d7a2ba6493f0c3ef9250de9.html">„UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  POWIATU BIALSKIEGO ORAZ JEDNOSTEK ORGANIZACYJNYCH I INSTYTUCJI KULTURY”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.175.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-01 14:26                            </td>
+                            <td class="data  " style="width:200px;">2026-09-16 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">21.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,238752,cbc74edb3387d5d674abd4681118f9e2.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW SPÓŁDZIELNI MIESZKANIOWEJ „ENERGETYK&quot;</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.178.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-25 11:37                            </td>
+                            <td class="data  " style="width:200px;">2026-09-08 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">22.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,237322,526036b4d64da34c121b20bd62c16f7a.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY KOZŁÓW</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.164.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-03 12:19                            </td>
+                            <td class="data  " style="width:200px;">2026-08-19 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">23.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,234704,547089029f5b623b032ce577e50eed81.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY ZŁOTY STOK</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.158.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-01 14:10                            </td>
+                            <td class="data  " style="width:200px;">2026-07-23 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">24.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,233317,7fc9c1171f36202516b83a30680728d5.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY POMIECHÓWEK</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.154.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-12 12:48                            </td>
+                            <td class="data  " style="width:200px;">2026-06-26 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">25.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,233260,674243c32adeb674dca2c9e7fa120a69.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY PUCHACZÓW ORAZ JEDNOSTEK ORGANIZACYJNYCH I INSTYTUCJI KULTURY,  A TAKŻE ZAKŁADU GOSPODARKI KOMUNALNEJ SP. Z O.O. W PUCHACZOWIE </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP.271.146.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-11 19:59                            </td>
+                            <td class="data  " style="width:200px;">2026-06-26 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">26.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,233438,3ad372e14c1f54d8d2e9b8cf801f1cbd.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY STALOWA WOLA</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.155.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-15 17:13                            </td>
+                            <td class="data  " style="width:200px;">2026-06-25 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">27.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,232637,174e130d626c9e46410d89f621c0e8d0.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  POWIATU PAJĘCZAŃSKIEGO</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.152.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-02 13:43                            </td>
+                            <td class="data  " style="width:200px;">2026-06-24 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">28.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,231801,e15503a5c673451770e6e8446b8fe5fc.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY TYCZYN.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">ZP-IB.271.148.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-02 14:55                            </td>
+                            <td class="data  " style="width:200px;">2026-06-16 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">29.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,231880,b77d6332dda35ce57a27a84c9d7edbfd.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW  GMINY WĄGROWIEC	</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RI.271.6.2026.F2</td>
+                            <td class="data  " style="width:200px;">
+                                2026-05-22 15:34                            </td>
+                            <td class="data  " style="width:200px;">2026-06-11 13:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  last">30.</td>
+                            <td class="przetarg  last" style="width:370px;"><a href="https://interbroker.logintrade.net/zapytania_email,231731,154956cbdef54f414f3af0e3a7409f81.html">UBEZPIECZENIE MAJĄTKU I INNYCH INTERESÓW GMINY ŁAZY</a></td>
+                            <td class="przetarg_znak  last" style="width:130px;">ZP-IB.271.144.2026</td>
+                            <td class="data  last" style="width:200px;">
+                                2026-05-20 15:19                            </td>
+                            <td class="data  last" style="width:200px;">2026-06-10 11:00</td>
+                                                                                        <td class="data  last">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                    </tbody>
+            </table>
+        </div>
+        <div class="clear"></div>
+        <div class="pagination" style="text-align:center; padding-right:20px; padding-top: 10px;">
+              
+  	 		<a href="/rejestracja/ustawowe.html?page=1&szukaj=MAJĄTKU I INNYCH INTERESÓW">&laquo;</a>
+ 		<a href="">&lsaquo;</a>
+ 	 	
+ 	 
+									<b id="pagination_current_page" class="active">1</b>
+												<a href="/rejestracja/ustawowe.html?page=2&szukaj=MAJĄTKU I INNYCH INTERESÓW">2</a>
+												<a href="/rejestracja/ustawowe.html?page=3&szukaj=MAJĄTKU I INNYCH INTERESÓW">3</a>
+												<a href="/rejestracja/ustawowe.html?page=4&szukaj=MAJĄTKU I INNYCH INTERESÓW">4</a>
+												<a href="/rejestracja/ustawowe.html?page=5&szukaj=MAJĄTKU I INNYCH INTERESÓW">5</a>
+												<a href="/rejestracja/ustawowe.html?page=6&szukaj=MAJĄTKU I INNYCH INTERESÓW">6</a>
+												<a href="/rejestracja/ustawowe.html?page=7&szukaj=MAJĄTKU I INNYCH INTERESÓW">7</a>
+												<a href="/rejestracja/ustawowe.html?page=8&szukaj=MAJĄTKU I INNYCH INTERESÓW">8</a>
+												<a href="/rejestracja/ustawowe.html?page=9&szukaj=MAJĄTKU I INNYCH INTERESÓW">9</a>
+												<a href="/rejestracja/ustawowe.html?page=10&szukaj=MAJĄTKU I INNYCH INTERESÓW">10</a>
+												<a href="/rejestracja/ustawowe.html?page=11&szukaj=MAJĄTKU I INNYCH INTERESÓW">11</a>
+							
+			<a href="/rejestracja/ustawowe.html?page=2&szukaj=MAJĄTKU I INNYCH INTERESÓW">&rsaquo;</a>
+		<a href="/rejestracja/ustawowe.html?page=11&szukaj=MAJĄTKU I INNYCH INTERESÓW">&raquo;</a>
+		         </div>
+                    <table style="border:0px solid; margin-top:20px;">
+                <thead>
+                <tr>
+                    <th style="text-align:left; border:0px solid; color:#000; padding-bottom:10px;" colspan="2">Legenda</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign active"></span></td>
+
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Aktualne</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign inactive"></span></td>
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Archiwalne</td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+</div>
+
+<div id="stopka2">
+    <div class="logintrade1">
+                    <p>
+                <a href="http://www.logintrade.pl" style="margin-left: 10%;">Powered by Logintrade</a>
+                <a href="/rejestracja/deklaracja_dostepnosci.html"
+                   style="text-decoration: underline; float: right; margin-right: 20px;">Deklaracja dostępności</a>
+            </p>
+            </div>
+</div>
+
+
+    
+    
+
+<div class="contentBottom"></div>
+</div>
+ 
+</div>
+
+<script>
+    
+    if($('.sub-menu-title').hasClass('active')) {
+        $('#top').css('height', '405px');
+        $('#top .banner').css('margin-top', '60px');
+    };
+    
+</script>
+
+    <script>
+        $('body').wcagLt();
+    </script>
+
+
+</body>
+</html>
+

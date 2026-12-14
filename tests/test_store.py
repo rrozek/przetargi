@@ -36,11 +36,23 @@ def test_two_users_never_see_each_other(conn):
     assert written(a) == mine
 
 
-def test_invite_stores_only_the_hash_bound_to_email(conn):
-    """The auth hook matches sha256(code) and the email; a stored plain code would let a database reader sign up."""
-    code = store.invite(conn, " Osoba@Example.com ")  # stored as typed, `Osoba@…` could never sign up
+def test_invite_stores_only_the_hash_and_the_normalised_email(conn):
+    """The auth hook matches sha256(code); a stored plain code would let a database reader sign up. The email is
+    stored as revoke_invites_of and account deletion look it up (trimmed, lower-case)."""
+    code = store.invite(conn, " Osoba@Example.com ")
     rows = conn.execute("SELECT code_hash, email, used_at FROM app.invite").fetchall()
     assert rows == [(hashlib.sha256(code.encode()).hexdigest(), "osoba@example.com", None)]
+
+
+def test_revoke_invites_of_an_address_deletes_only_its_unused_codes(conn):
+    """A code opens an account under any email, so a misdirected invite must be revocable by the address it was sent
+    to, without the code; a used row (the account's record) and other addresses stay."""
+    store.invite(conn, "a@example.com"), store.invite(conn, "a@example.com")
+    used, other = store.invite(conn, "a@example.com"), store.invite(conn, "b@example.com")
+    conn.execute("UPDATE app.invite SET used_at = now() WHERE code_hash = %s", (hashlib.sha256(used.encode()).hexdigest(),))
+    assert store.revoke_invites_of(conn, " A@Example.com ") == 2
+    left = {h for (h,) in conn.execute("SELECT code_hash FROM app.invite")}
+    assert left == {hashlib.sha256(x.encode()).hexdigest() for x in (used, other)}
 
 
 def test_revoke_invite_deletes_only_that_unused_code(conn):

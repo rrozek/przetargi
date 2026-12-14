@@ -1,0 +1,35 @@
+[
+ {
+  "url": "https://interbroker.logintrade.net/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://interbroker.logintrade.net/zapytania_email,246069,5169988f007396176f224882aa33713d.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "LOGINTRADE_LANG=x; expires=Mon, 11 Dec 2028 00:24:51 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "01.html"
+ },
+ {
+  "url": "https://interbroker.logintrade.net/rejestracja/ustawowe.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "02.html"
+ },
+ {
+  "url": "https://interbroker.logintrade.net/rejestracja/ustawowe.html?szukaj=MAJ%C4%84TKU+I+INNYCH+INTERES%C3%93W",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "03.html"
+ }
+]

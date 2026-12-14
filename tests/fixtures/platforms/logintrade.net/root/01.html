@@ -1,0 +1,562 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head> 
+	<title>Logintrade.NET</title>    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="revisit-after" content="1 day" />
+    <meta name="Language" content="pl" />
+
+       <!-- style -->
+	<link rel="stylesheet" type="text/css" href="./css/reset.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_oswiadczenia.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_listy.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style.css" />
+	<link rel="stylesheet" type="text/css" href="../css/wcag-lt.css" />
+    
+	<script type="text/javascript">
+	    var SRM_CURRENT_LOCALE = "pl";
+	    var globalJezykAplikacji = "pl";
+    </script>
+	<script src="../js/integr.js?version=9.1" type="text/javascript"></script>
+
+	<script type="text/javascript" src="../js/jquery-1.6.4.min.js"></script>
+	<script src="../js/jquery.validate.js" type="text/javascript"></script>
+
+
+	<script src="js/jqModal.js" type="text/javascript"></script>
+	<script src="js/jquery.maskedinput.js" type="text/javascript"></script>
+	<script src="js/mintAjax.js" type="text/javascript"></script>
+	<script src="js/skrypt.js" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/placeholders.min.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/oswiadczenia.js"></script>
+	<script src="../js/wcag/wcag-lt.js" type="text/javascript"></script>
+        
+	
+	
+	</head>
+
+						
+			<body class="">
+<div class="skipnav"><a href="#container">Przenieś do treści</a></div>
+<div id="globalBodyContainer">
+
+<div id="top" class="top">
+    <div class="header">
+        <div class="logo sss" ></div>
+        <div class="napis-centrowany">
+            <span class="napis-paragraf">Platforma przetargowa</span>
+        </div>
+        <div class="prawy-top">
+                <a href="lang,pl,0.html" class="uppercase plFlag plFlagActive" >pl</a>
+    <a href="lang,en,0.html" class="uppercase enFlag " >en</a>
+            <div class="logowanie-div">
+                <a href="https://skierniewice.logintrade.net" class="logowanie">Zaloguj się</a>
+            </div>
+        </div>
+        <div class="nav" role="navigation">
+            <ul class="menu">
+            <li><a href="./oplatformie.html"  class="oplatformie">O Platformie</a></li>
+            <li><a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl"  class="rejestracja">Rejestracja</a></li>
+                            <li><a href="./przetargi.html" class="active sub-menu-title">Postępowania</a></li>
+                        <li><a href="informacje_dla_wykonawcow.html" >Informacje dla wykonawców</a></li>
+            <li><a href="./regulamin.html" class="regulamin">Regulamin</a></li>
+            <li><a href="./instrukcje.html" class="instrukcje">Instrukcje</a></li>
+        <li><a href="./kontakt.html" class="kontakt">Kontakt</a></li>
+    </ul>
+        <div id="menu_ogloszenia" class="nav inner-nav">
+        <ul class="menu inner-menu">
+                            <li><a href="./plany_postepowan.html" class="plany_zamowien ">Plany postępowań</a></li>
+                                        <li><a href="przetargi.html" >Postępowania z wyłączeniem ustawy</a></li>
+                                    <li><a href="ustawowe.html" class="active przetargi_active">Zamówienia publiczne</a></li>
+                                                        <li><a href="./aktualneaukcje.html" class="przetargi">Aukcje</a></li>
+                                                    <li><a href="konkursy.html" >Konkursy</a></li>
+                    </ul>
+    </div>
+        </div>
+        <div class="banner" ></div>
+    </div>
+</div>
+<div id="container">
+    <script type="text/javascript">
+        function submitform()
+        {
+            document.filtryForm.submit();
+        }
+    </script>
+
+<div id="content_top"></div>
+<div id="content" class="podstronaPrzetargi">
+    
+
+    <style>
+        .notify_info, .notify_success, .notify_warning, .notify_error, .notify_validation {border: 1px solid; margin: 10px 0; padding:15px 10px 15px 50px; background-repeat: no-repeat; background-position: 5px 4px; }
+        .notify_info {color: #00529B; background-color: #BDE5F8;  background-image: url('../gfx/info/info.png');}
+        .notify_success {color: #4F8A10; background-color: #DFF2BF; font-weight:bold; background-image:url('../gfx/info/success.png'); }
+        .notify_warning {color: #9F6000; background-color: #FEEFB3; background-image: url('../gfx/info/warning.png');}
+        .notify_error {color: #D8000C; background-color: #FFBABA; background-image: url('../gfx/info/error.png');}
+        .notify_validation {color: #D63301; background-color: #FFCCBA; background-image: url('../gfx/info/validation.png');} 
+    </style>
+
+     <div class="insideContent">
+        <h1 class="nag zapytaniaOfertoweH1">Postępowania</h1>
+        <form class="filtry" action="/rejestracja/ustawowe.html" name="filtryForm" method="get">
+             <div class="filtr">
+                 <p>Status:</p>
+                 <select name="status" class="select" onchange="submitform()">
+                     <option value="">Wszystkie</option>
+                     <option value="aktualne" >Aktualne</option>
+                     <option value="archiwalne" >Archiwalne</option>
+                 </select>
+             </div>
+                              <div class="filtr">
+                     <p>Tryb postępowania:</p>
+                     <select name="tryb_postepowania" class="select trybPostepowania" onchange="submitform()">
+                         <option value="">Wszystkie</option>
+                                                      <option value="ZAPYTANIE_O_CENE" >Zapytanie o cenę</option>
+                                                      <option value="ZAMOWIENIA_Z_WOLNEJ_REKI" >Zamówienie z wolnej ręki</option>
+                                                      <option value="PRZETARG_OGRANICZONY" >Przetarg ograniczony</option>
+                                                      <option value="NEGOCJACJE_BEZ_OGLOSZENIA" >Negocjacje bez ogłoszenia</option>
+                                                      <option value="DIALOG_KONKURENCYJNY" >Dialog konkurencyjny</option>
+                                                      <option value="NEGOCJACJE_Z_OGLOSZENIEM" >Negocjacje z ogłoszeniem</option>
+                                                      <option value="PRZETARG_NIEOGRANICZONY" >Przetarg nieograniczony</option>
+                                                      <option value="PARTNERSTWO_INNOWACYJNE" >Partnerstwo innowacyjne</option>
+                                                      <option value="LICYTACJA_ELEKTRONICZNA" >Licytacja elektroniczna</option>
+                                                      <option value="PODSTAWOWY_BEZ_NEGOCJACJI" >Podstawowy bez negocjacji</option>
+                                                      <option value="PODSTAWOWY_NEGOCJACJE" >Podstawowy z negocjacjami</option>
+                                                      <option value="PODSTAWOWY_MOZLIWOSC_NEGOCJACJI" >Podstawowy z możliwością negocjacji</option>
+                                              </select>
+                 </div>
+                          <div class="filtr">
+                 <p>Wyszukaj po znaku sprawy lub nazwie:</p>
+                 <fieldset>
+                     <input type="text" name="szukaj" class="search" value=""/>
+                     <input type="submit" class="submit" value="" />
+                 </fieldset>
+             </div>
+                    </form>
+        <div class="contentPodstrona">
+            <table class="przetargi">
+                <thead>
+                <tr>
+                    <th colspan="2">Nazwa postępowania</th>
+                    <th>Znak sprawy</th>
+                    <th>Data założenia postępowania</th>
+                    <th>Termin składania</th>
+                                                                <th>Status</th>
+                                    </tr>
+                </thead>
+                <tbody>
+                                            <tr>
+                            <td class="lp first ">1.</td>
+                            <td class="przetarg first " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,247898,c211ab5422bb538ea49e10192e669104.html">Opracowanie dokumentacji projektowej dla zadania inwestycyjnego pn:  „Remont budynku Urzędu Miasta Skierniewice ul. Rynek 1”.</a></td>
+                            <td class="przetarg_znak first " style="width:130px;">RZP.271.44.2026</td>
+                            <td class="data first " style="width:200px;">
+                                2026-12-09 16:33                            </td>
+                            <td class="data first " style="width:200px;">2026-12-18 09:00</td>
+                                                                                        <td class="data first ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">2.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,247233,967cc25bf2317d3abb8936c1217b0dea.html">„Wykonanie remontów nawierzchni chodników, zjazdów i jezdni z kostki betonowej i kostki kamiennej oraz wymiany krawężników i obrzeży betonowych w ulicach miasta Skierniewice w 2027r.”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.43.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-02 16:08                            </td>
+                            <td class="data  " style="width:200px;">2026-12-17 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">3.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,247226,cec4dc4834acfc7f0a2932cf7424ece4.html">Utrzymanie dróg gruntowych i żwirowych w mieście Skierniewice w 2027r.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.42.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-02 14:46                            </td>
+                            <td class="data  " style="width:200px;">2026-12-17 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">4.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,246418,1d4e8b5cca684803d01970989d1b305f.html">Wykonanie zadania pn. „Konserwacja i odnawianie znaków pionowych oraz urządzeń bezpieczeństwa ruchu na ulicach miasta Skierniewice”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.38.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-25 09:36                            </td>
+                            <td class="data  " style="width:200px;">2026-12-03 10:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">5.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,246351,e60180bf6f3475b648ddfc94c4b3b59e.html">Wykonanie zadania pn. „Bieżące utrzymanie, konserwacja, naprawy oraz remonty ulicznej sygnalizacji świetlnej na terenie miasta Skierniewice”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.35.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-24 15:14                            </td>
+                            <td class="data  " style="width:200px;">2026-12-02 09:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">6.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,245452,26a6fb5891d14ae1f2e661b0be2b484d.html">Opracowanie dokumentacji projektowych dla zadania inwestycyjnych pn: Przebudowa/rozbudowa ul. Kaczorowskiego (odcinek od Al. Rataja) wraz z budową kanalizacji deszczowej</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.34.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-16 13:58                            </td>
+                            <td class="data  " style="width:200px;">2026-11-24 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">7.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,244151,d5e745afc0e4272f5ba172ca72127ee8.html">„Świadczenie na rzecz Urzędu Miasta Skierniewice usług pocztowych w obrocie krajowym i zagranicznym”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP. 271.39.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-30 11:42                            </td>
+                            <td class="data  " style="width:200px;">2026-11-17 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">8.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,244087,864045591e30d2236ff6829323c3aa67.html">Wykonanie robót budowlanych dla zadania inwestycyjnego pn.  „Remont budynku Placówki Opiekuńczo-Wychowawczej „DOM”  przy ul. Nowobielańskiej 100 w Skierniewicach”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.41.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-29 14:59                            </td>
+                            <td class="data  " style="width:200px;">2026-11-16 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">9.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,243430,a06f26fe1af7b2f732b81c0a3a6ef8f1.html">„Wykonanie i dostawa kalendarzy na rok 2027 z logo Miasta Skierniewice”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.40.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-22 11:00                            </td>
+                            <td class="data  " style="width:200px;">2026-10-30 08:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">10.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,242195,cb96a86ca3ed0246250ec90644756b57.html">Wykonanie robót budowlanych dla zadania inwestycyjnego pn. „Remont budynku Placówki Opiekuńczo-Wychowawczej „DOM” przy ul. Nowobielańskiej 100 w Skierniewicach”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.36.2026 </td>
+                            <td class="data  " style="width:200px;">
+                                2026-10-07 15:28                            </td>
+                            <td class="data  " style="width:200px;">2026-10-26 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">11.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,239491,c4d2e6d6757daf6066c457ef1bd7c9f9.html">„Odbieranie i zagospodarowanie odpadów komunalnych   z terenu Gminy Miasto Skierniewice pochodzących  z nieruchomości zamieszkałych oraz utworzenie  i prowadzenie Punktu Selektywnego Zbierania Odpadów Komunalnych”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.19.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-04 11:21                            </td>
+                            <td class="data  " style="width:200px;">2026-10-19 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">12.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,241197,8dc052dc25ffc579c035fab13c46d9e9.html">Wykonanie usługi wielobranżowego nadzoru inwestorskiego dla zadania inwestycyjnego pn. „Przebudowa ulicy Nowomiejskiej”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.33.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-24 15:05                            </td>
+                            <td class="data  " style="width:200px;">2026-10-02 11:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">13.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,240667,2368304faea1a5243e38c160d01a3607.html">Zakup sprzętu dla Miasta Skierniewice z dotacji w ramach Programu Ochrony Ludności i Obrony Cywilnej na 2026 rok</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.32.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-18 11:39                            </td>
+                            <td class="data  " style="width:200px;">2026-09-29 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">14.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,239908,6ec7033595c302c9a739ca90a6113a8c.html">„Budowa sygnalizacji świetlnej na przejściu dla pieszych w ul. Armii Krajowej przy skrzyżowaniu z ul. Starbacicha”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.26.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-09 11:59                            </td>
+                            <td class="data  " style="width:200px;">2026-09-25 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">15.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,240292,b0e618a2c6d4d63d70f2fbcb37c3da0b.html">Zakup samochodu osobowego typu VAN dla Urzędu Miasta Skierniewice</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.31.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-15 09:40                            </td>
+                            <td class="data  " style="width:200px;">2026-09-24 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">16.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,239952,60f6e4d74d324bd3b21ca42acb7fc862.html">Wykonanie usługi wielobranżowego nadzoru inwestorskiego dla zadania inwestycyjnego pn.  „Przebudowa ulicy Nowomiejskiej”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.29.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-09-09 17:40                            </td>
+                            <td class="data  " style="width:200px;">2026-09-17 11:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">17.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,238605,febec9f8707f911e1cc051e2ca78bdcc.html">Dostawa samochodu osobowego typu VAN dla Urzędu Miasta Skierniewice</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP. 271.7.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-21 12:31                            </td>
+                            <td class="data  " style="width:200px;">2026-09-02 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">18.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,238247,a4e0d143ba675fcba56ad6193da0d6e2.html">Zakup sprzętu dla Miasta Skierniewice z dotacji w ramach Programu Ochrony Ludności i Obrony Cywilnej na 2026 rok</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.30.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-17 12:45                            </td>
+                            <td class="data  " style="width:200px;">2026-08-25 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">19.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,238058,eb5eadb6ce5739b653b17ad7faf69030.html">USŁUGI BANKOWE - OBSŁUGA BANKOWA BUDŻETU MIASTA SKIERNIEWICE ORAZ 31 JEDNOSTEK PODLEGŁYCH</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.27.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-12 17:08                            </td>
+                            <td class="data  " style="width:200px;">2026-08-20 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">20.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,237691,420aba3d0ec64d3a11dc604026c5613e.html">Opracowanie dokumentacji projektowej dla zadań inwestycyjnych pn: Rozbudowa / przebudowa ulic Górnej i Gajowej, Budowa ścieżki pieszo - rowerowej w ul. Działkowej odc. od ul. Armii Krajowej do       ul. Nowobielańskiej, Rozbudowa ulicy Myśliwskiej, Rozbudowa ulic Szarych Szeregów i Konarskiego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.28.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-08-07 12:33                            </td>
+                            <td class="data  " style="width:200px;">2026-08-17 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">21.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,237082,995af3614157fb5fc561a86800739ef6.html">Wykonanie robót dla zadania inwestycyjnego pn.:  „Przebudowa skrzyżowania ulic Wyszyńskiego - Widok (wlot od ul. Łowickiej) wraz z przebudową sygnalizacji świetlnej”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.25.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-29 17:34                            </td>
+                            <td class="data  " style="width:200px;">2026-08-13 11:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">22.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,236923,f2decd592b4fc7d1cd131f5b20d27777.html">Opracowanie dokumentacji projektowych dla zadań inwestycyjnych pn:  a) Przebudowa ulic Czwartaków i Dywizjonu 303,  b) Rozbudowa ulicy Granicznej na odc. od ul. Rawskiej do ul. Strobowskiej,  c) Przebudowa / rozbudowa ulicy Kameralnej</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.18.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-28 09:59                            </td>
+                            <td class="data  " style="width:200px;">2026-08-05 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">23.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,236745,6d568ea50adb519f79c8beaf5bd2d364.html">Opracowanie dokumentacji projektowej dla zadania inwestycyjnego pn:  „Budowa zamkniętej strzelnicy sportowej” w Skierniewicach</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.24.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-24 12:32                            </td>
+                            <td class="data  " style="width:200px;">2026-08-03 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">24.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,235665,c0570c7cd01323b4678bcffcd7a02d57.html">„Budowa m.postojowych w ul. Tetmajera” „Budowa parkingu, m.postojowych przy ul. Kolbego” „Przebudowa skrzyżowania ul. Wyszyńskiego - Widok (wlot od ul. Łowickiej) wraz z przebudową syg. świetlnej”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.21.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-10 09:18                            </td>
+                            <td class="data  " style="width:200px;">2026-07-27 11:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">25.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,235975,1cfeee5a8ace020a8ff47218a1cacaf4.html">Opracowanie dokumentacji projektowej dla zadania inwestycyjnego pn:  „Budowa zamkniętej strzelnicy sportowej” w Skierniewicach</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.22.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-14 13:10                            </td>
+                            <td class="data  " style="width:200px;">2026-07-23 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">26.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,235712,9a67e624a95d93cd5e9a4d66bd0cd5c7.html">„Wykonanie i dostawa materiałów promocyjnych z logo Miasta Skierniewice”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.23.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-07-10 12:34                            </td>
+                            <td class="data  " style="width:200px;">2026-07-21 08:30</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">27.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,234298,922db9c575ae0afa4b1a0e67e0e2b9eb.html">Dostawa, instalacja i konfiguracja urządzeń i oprogramowania dla Urzędu Miasta Skierniewice</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.12.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-24 16:52                            </td>
+                            <td class="data  " style="width:200px;">2026-07-02 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">28.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,233050,cb0e04344d50a0ae1edcb82093615dab.html">Wykonanie robót budowlanych dla zadania inwestycyjnego pn. „Modernizacja pionu kuchennego w Zespole Sportowych Szkół Ogólnokształcących”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.17.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-06-09 14:59                            </td>
+                            <td class="data  " style="width:200px;">2026-06-24 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">29.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,230557,3969964a5385d3913916dc0feb22bacd.html">„Kompleksowe przygotowanie i przeprowadzenie programu artystycznego XLIX Skierniewickiego Święta Kwiatów, Owoców i Warzyw”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">RZP.271.15.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-05-18 11:21                            </td>
+                            <td class="data  " style="width:200px;">2026-06-22 09:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  last">30.</td>
+                            <td class="przetarg  last" style="width:370px;"><a href="https://skierniewice.logintrade.net/zapytania_email,232762,850f494f08d0ea51d92850c549da4c3a.html">Wykonanie robót budowlanych dla zadania inwestycyjnego pn: „Przebudowa ulicy Nowomiejskiej w Skierniewicach”.  </a></td>
+                            <td class="przetarg_znak  last" style="width:130px;">RZP.271.20.2026</td>
+                            <td class="data  last" style="width:200px;">
+                                2026-06-03 15:01                            </td>
+                            <td class="data  last" style="width:200px;">2026-06-18 11:30</td>
+                                                                                        <td class="data  last">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                    </tbody>
+            </table>
+        </div>
+        <div class="clear"></div>
+        <div class="pagination" style="text-align:center; padding-right:20px; padding-top: 10px;">
+              
+  	 		<a href="/rejestracja/ustawowe.html?page=1">&laquo;</a>
+ 		<a href="">&lsaquo;</a>
+ 	 	
+ 	 
+									<b id="pagination_current_page" class="active">1</b>
+												<a href="/rejestracja/ustawowe.html?page=2">2</a>
+												<a href="/rejestracja/ustawowe.html?page=3">3</a>
+												<a href="/rejestracja/ustawowe.html?page=4">4</a>
+												<a href="/rejestracja/ustawowe.html?page=5">5</a>
+												<a href="/rejestracja/ustawowe.html?page=6">6</a>
+												<a href="/rejestracja/ustawowe.html?page=7">7</a>
+												<a href="/rejestracja/ustawowe.html?page=8">8</a>
+												<a href="/rejestracja/ustawowe.html?page=9">9</a>
+												<a href="/rejestracja/ustawowe.html?page=10">10</a>
+							
+			<a href="/rejestracja/ustawowe.html?page=2">&rsaquo;</a>
+		<a href="/rejestracja/ustawowe.html?page=10">&raquo;</a>
+		         </div>
+                    <table style="border:0px solid; margin-top:20px;">
+                <thead>
+                <tr>
+                    <th style="text-align:left; border:0px solid; color:#000; padding-bottom:10px;" colspan="2">Legenda</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign active"></span></td>
+
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Aktualne</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign inactive"></span></td>
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Archiwalne</td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+</div>
+
+<div id="stopka2">
+    <div class="logintrade1">
+                    <p>
+                <a href="http://www.logintrade.pl" style="margin-left: 10%;">Powered by Logintrade</a>
+                <a href="/rejestracja/deklaracja_dostepnosci.html"
+                   style="text-decoration: underline; float: right; margin-right: 20px;">Deklaracja dostępności</a>
+            </p>
+            </div>
+</div>
+
+
+    
+    
+
+<div class="contentBottom"></div>
+</div>
+ 
+</div>
+
+<script>
+    
+    if($('.sub-menu-title').hasClass('active')) {
+        $('#top').css('height', '405px');
+        $('#top .banner').css('margin-top', '60px');
+    };
+    
+</script>
+
+    <script>
+        $('body').wcagLt();
+    </script>
+
+
+</body>
+</html>
+

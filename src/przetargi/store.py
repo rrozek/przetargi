@@ -9,8 +9,16 @@ import secrets
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from przetargi import profile
+
 USER_LOCK = 0x75736572  # pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete` (review 10 M4)
 PROFILE_VERSIONS = 20  # stored versions of one user's profile; older ones are dropped on save (review 10 H1)
+DOSSIER_VERSIONS = 5  # the same for the company dossier (ADR 0003)
+MAX_BIDS, MAX_BID_LINES = 200, 100  # tracked tenders of one user, lines of one tracked tender (soft, like MAX_RATED)
+
+
+class Capped(ValueError):
+    """A write past a per-user cap; the message is Polish, for the agent."""
 
 
 class Deleted(PermissionError):
@@ -23,8 +31,8 @@ def deleted(conn, user_id):
 
 
 def invite(conn, email):
-    """A one-time sign-up code bound to `email`, returned once; only its sha256 is stored (the auth hook hashes what the
-    person types and marks the row used)."""
+    """A one-time sign-up code sent to `email`, returned once; only its sha256 is stored. It opens one account under any
+    email: the auth hook hashes what the person types, marks the row used and writes the account's email into it."""
     code = secrets.token_urlsafe(16)
     with conn.transaction():  # stored normalised; the hook normalises the sign-up email the same way
         conn.execute("INSERT INTO app.invite(code_hash, email) VALUES (%s, %s)",
@@ -38,6 +46,13 @@ def revoke_invite(conn, code):
     with conn.transaction():
         return conn.execute("DELETE FROM app.invite WHERE code_hash = %s AND used_at IS NULL",
                             (hashlib.sha256(code.encode()).hexdigest(),)).rowcount == 1
+
+
+def revoke_invites_of(conn, email):
+    """Deletes the unused codes sent to `email` (a code is a bearer token since 2026-12-13, and the owner never sees
+    it): the number deleted. A used row holds the account's email and goes with the account."""
+    with conn.transaction():
+        return conn.execute("DELETE FROM app.invite WHERE email = %s AND used_at IS NULL", (email.strip().lower(),)).rowcount
 
 
 class UserStore:
@@ -65,15 +80,59 @@ class UserStore:
         """(version, doc) of the latest profile, or None for a new user."""
         return self._one("SELECT version, doc FROM app.profile WHERE user_id = %s ORDER BY version DESC LIMIT 1")
 
+    def _save_version(self, table, doc, keep):
+        """A new version of a versioned document (profile, dossier); the newest `keep` stay. Returns its number."""
+        t = sql.Identifier(table)
+        with self.conn.transaction():
+            version = self._write(sql.SQL("INSERT INTO app.{}(user_id, doc, at) VALUES (%s, %s, %s) RETURNING version")
+                                  .format(t), (Jsonb(doc),)).fetchone()[0]
+            self.conn.execute(sql.SQL("DELETE FROM app.{0} WHERE user_id = %s AND version NOT IN (SELECT version FROM "
+                                      "app.{0} WHERE user_id = %s ORDER BY version DESC LIMIT %s)").format(t),
+                              (self.user_id, self.user_id, keep))
+        return version
+
     def save_profile(self, doc):
         """A new version; the newest PROFILE_VERSIONS stay. Returns its number."""
+        return self._save_version("profile", doc, PROFILE_VERSIONS)
+
+    def dossier(self):
+        """(version, doc) of the latest company dossier, or None."""
+        return self._one("SELECT version, doc FROM app.dossier WHERE user_id = %s ORDER BY version DESC LIMIT 1")
+
+    def save_dossier(self, doc):
+        return self._save_version("dossier", doc, DOSSIER_VERSIONS)
+
+    def delete_dossier(self):
+        """Every version; returns how many."""
         with self.conn.transaction():
-            version = self._write("INSERT INTO app.profile(user_id, doc, at) VALUES (%s, %s, %s) RETURNING version",
-                                  (Jsonb(doc),)).fetchone()[0]
-            self.conn.execute("DELETE FROM app.profile WHERE user_id = %s AND version NOT IN (SELECT version FROM "
-                              "app.profile WHERE user_id = %s ORDER BY version DESC LIMIT %s)",
-                              (self.user_id, self.user_id, PROFILE_VERSIONS))
-        return version
+            return self.conn.execute("DELETE FROM app.dossier WHERE user_id = %s", (self.user_id,)).rowcount
+
+    def bid_lines(self, tender_id=None):
+        """[(tender_id, line, at)] of the tracked tenders (of one with `tender_id`), oldest first."""
+        return self.conn.execute("SELECT tender_id, line, at FROM app.bid WHERE user_id = %s "
+                                 "AND (%s::text IS NULL OR tender_id = %s) ORDER BY id",
+                                 (self.user_id, tender_id, tender_id)).fetchall()
+
+    def add_bid_line(self, tender_id, line):
+        """Appends `line` (valid against bids.LINE) to a tracked tender. Capped past MAX_BIDS tenders or
+        MAX_BID_LINES lines, counted in the write's transaction."""
+        with self.conn.transaction():
+            self._alive()
+            tenders, lines = self.conn.execute(
+                "SELECT count(DISTINCT tender_id), count(*) FILTER (WHERE tender_id = %s) FROM app.bid "
+                "WHERE user_id = %s", (tender_id, self.user_id)).fetchone()
+            if not lines and tenders >= MAX_BIDS:
+                raise Capped(f"Śledzisz już {tenders} przetargów, najwięcej {MAX_BIDS}; użyj forget_bid.")
+            if lines >= MAX_BID_LINES:
+                raise Capped(f"Ten przetarg ma już {lines} wpisów, najwięcej {MAX_BID_LINES}.")
+            self.conn.execute("INSERT INTO app.bid(user_id, tender_id, line, at) VALUES (%s, %s, %s, %s)",
+                              (self.user_id, tender_id, Jsonb(line), dt.datetime.now(dt.UTC)))
+
+    def forget_bid(self, tender_id):
+        """Every line of one tracked tender; returns how many."""
+        with self.conn.transaction():
+            return self.conn.execute("DELETE FROM app.bid WHERE user_id = %s AND tender_id = %s",
+                                     (self.user_id, tender_id)).rowcount
 
     def feedback(self):
         """Every stored feedback line (one per card: the card's latest), oldest first (the order
@@ -155,6 +214,18 @@ class UserStore:
                 "ORDER BY 1")]
             return sum(self.conn.execute(sql.SQL("DELETE FROM app.{} WHERE user_id = %s").format(sql.Identifier(t)),
                                          (self.user_id,)).rowcount for t in tables)
+
+
+def effective_profiles(conn):
+    """{user_id: (profile version, the profile folded with the user's feedback)} of every user with a profile: what
+    `reports` renders and what `docs.matches` selects for."""
+    out = {}
+    for u in users(conn):
+        s = UserStore(conn, u)
+        row = s.profile()
+        if row is not None:  # None: deleted since `users`
+            out[u] = (row[0], profile.fold_feedback(row[1], s.feedback()))
+    return out
 
 
 def users(conn):

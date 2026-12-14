@@ -1,0 +1,660 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head>
+	    <title>Podgląd zapytania</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="SKYPE_TOOLBAR" content="SKYPE_TOOLBAR_PARSER_COMPATIBLE" />
+    <meta name="Language" content="pl" />
+	
+	<!-- style -->	
+    <link rel="stylesheet" type="text/css" href="css/portal/style.css" />
+	<link type="text/css" rel="stylesheet" media="all" href="css/jqModal.css" />
+	<link rel="stylesheet" type="text/css" href="public/media/vendor/flash/css/flash.css" />
+	<link type="text/css" rel="stylesheet" media="all" href="js/jquery-ui-1.7.2.custom/css/redmond/jquery-ui-1.7.2.custom.css" />
+	<link rel="stylesheet" type="text/css" href="css/superfish.css" media="screen" />
+	
+	 
+	<!-- skrypty -->
+	    <script type="text/javascript" src="js/jquery-1.6.4.min.js"></script>
+
+	
+	<script type="text/javascript">
+		var SRM_CURRENT_LOCALE = "{$smarty.session.lang}";
+		var TEMPLATE_FONT_SIZE = "{$smarty.session.template_settings.font_size}"
+		var TEMPLATE_COLOR_SCHEME = "{$smarty.session.template_settings.color_scheme}"
+
+	// convert local timestamp to pl tz
+	Date.makeSRMTimestamp = function(timestamp) {
+		// js odwraca strefy..
+		var clientTimezoneMs = (new Date().getTimezoneOffset() * (60*1000)) * (-1);
+		var plTimezoneMs = 3600 * 1000;
+		var diff = plTimezoneMs - clientTimezoneMs;
+		fixedTimestamp = timestamp + diff;
+		return new Date(fixedTimestamp);
+	};
+
+		// globalna zmienna określająca precyzję przy składaniu ofert na zapytanie ofertowe
+	var globalZapytaniaPrecision = 2;
+	var globalJezykAplikacji = "{$smarty.session.lang}";
+	var maximumSizeAttachments = 157286400;
+	var acceptedFiles = "image/bmp,image/x-windows-bmp,application/msword,application/drafting,text/plain,image/gif,application/x-compressed,application/x-gzip,multipart/x-gzip,image/x-icon,image/jpeg,image/pjpeg,application/x-latex,application/pdf,image/pict,image/png,application/mspowerpoint,application/postscript,application/rtf,application/x-rtf,text/richtext,image/tiff,image/x-tiff,application/mswrite,application/excel,application/x-excel,application/vnd.ms-excel,application/x-msexcel,application/vnd.ms-excel,text/xml,application/x-zip-compressed,application/zip,application/vnd.ms-office,image/x-ms-bmp,video/x-msvideo,audio/x-ms-wma,application/vnd.oasis.opendocument.spreadsheet,application/acad,application/x-acad,application/autocad_dwg,image/x-dwg,application/dwg,application/x-dwg,application/x-autocad,image/vnd.dwg,drawing/dwg,application/vnd.corel-draw,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,CDF V2 Document, corrupt: Cannot read summary info,application/vnd.ms-office; charset=binary,application/vnd.ms-excel; charset=binary,application/octet-stream,application/CDFV2-corrupt,application/cdr,application/coreldraw,application/x-cdr,application/x-coreldraw,application/xml,image/cdr,image/x-cdr,zz-application/zz-winassoc-cdr,CDF V2 Document, corrupt: Can't expand summary_info,Composite Document File V2 Document, No summary info,video/x-ms-asf,application/vnd.ms-asf,video/mp4,application/vnd.oasis.opendocument.text,text/csv,text/x-comma-separated-values,text/rtf,application/x-7z-compressed,application/ogg,audio/x-wav,video/mpeg,application/x-tar,image/svg+xml,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.oasis.opendocument.presentation,audio/mpeg,audio/mp4";
+	</script>
+	
+    <script src="js/integr.js?version=9.1" type="text/javascript"></script>
+	<script type="text/javascript" src="public/webmanager/js/jquery-1.4.3.min.js"></script>
+	<script src="js/jquery.validate.js" type="text/javascript"></script>
+	<script src="js/jquery-ui/development-bundle/ui/ui.datepicker.js"></script>
+	<script src="js/multifile_compressed.js" type="text/javascript"></script>
+    <script src="javascript_i18n,dictionary,pl.html" type="text/javascript"></script>
+    <script src="js/pl/aukcja.js?version=9.1" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/portal/script.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/zapytanie_oferty.js"></script>
+	<script type="text/javascript" src="js/srm/srm.uploader.js?version=2"></script>
+	<script type="text/javascript" src="js/jqModal.js"></script>
+	<script type="text/javascript" src="js/advajax.js"></script>
+	<script type="text/javascript" src="js/mintAjax.js"></script>
+	<script type="text/javascript" src="js/srm/helper.js"></script>
+	<script type="text/javascript" src="js/superfish.js"></script>
+	<script src="js/achat.js" type="text/javascript"></script>
+
+	<!-- favicona -->
+    
+</head><body>
+<header class="header-main">
+    <div class="lt-container">
+        <div class="lt-container__inner">
+            <div class="logo-wcag-row">
+                <button class="mobile-switch">
+                    <span class="lines"></span>
+                </button>
+                <div class="logo">
+                    <img src="gfx/portal/logo.png" alt="Logintrade logo">
+                </div>
+                <div class="wcag-container">
+                    <div class="wcag-contrast">
+                        <span>Kontrast:</span>
+                        <span class="switches">
+                                <span class="wcag-contrast-default cursor-pointer">X</span>
+                                <span class="wcag-contrast-high cursor-pointer">X</span>
+                            </span>
+                    </div>
+                    <div class="wcag-font-size">
+                        <span>Czcionka: </span>
+                        <span class="switches">
+                                <span class="wcag-font-size-switch wcag-font-size-default cursor-pointer">A</span>
+                                <span class="wcag-font-size-switch wcag-font-size-medium cursor-pointer">A</span>
+                                <span class="wcag-font-size-switch wcag-font-size-large cursor-pointer">A</span>
+                            </span>
+                    </div>
+                </div>
+            </div>
+            <nav class="main-nav">
+    <ul class="main-menu">
+        <li class="menu-item  ">
+                            <a href="./rejestracja/oplatformie.html">O Platformie</a>
+                    </li>
+        <li class="menu-item ">
+            <a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl">Rejestracja</a>
+        </li>
+        <li class="menu-item ">
+                                                <a href="./rejestracja/przetargi.html">Postępowania</a>
+                                    </li>
+                    <li class="menu-item ">
+                <a href="./rejestracja/informacje_dla_wykonawcow.html">Informacje dla wykonawców</a>
+            </li>
+                        <li class="menu-item ">
+            <a href="./rejestracja/regulamin.html">Regulamin</a>
+        </li>
+                    <li class="menu-item ">
+                <a href="./rejestracja/instrukcje.html">Instrukcje</a>
+            </li>
+                <li class="menu-item class="kontakt"">
+            <a href="./rejestracja/kontakt.html">Kontakt</a>
+        </li>
+        <li class="menu-item menu-item-button">
+            <a href="../" class="logowanie">Zaloguj się</a>
+        </li>
+    </ul>
+</nav>        </div>
+    </div>
+</header>
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('#button-download-checked-all').click(function () {
+            sprawdzDostepDoZalacznikow(this, downloadAttachmentTypes);
+        });
+
+        /* Linki pobierające pojedyncze załączniki */
+        $('.attachments').find('a.btn-action, a.zal_nazwa').click(function (event) {
+            var adresZalacznika = this.href;
+
+            event.preventDefault();
+
+            sprawdzDostepDoZalacznikow(this, function () {
+                window.location.href = adresZalacznika;
+            });
+        });
+
+        /**
+         * Sprawdza w DocumentService, czy można pobrać załącznik zapytania.
+         * Akcja pobierania jest uruchamiana dopiero po pozytywnej zwrotce.
+         *
+         * @param element element, który wywołał pobieranie (link załącznika lub akcja pobierania zbiorczego)
+         * @param akcjaPobierania akcja pobierająca załącznik/załączniki
+         */
+        function sprawdzDostepDoZalacznikow(element, akcjaPobierania) {
+            var adresSprawdzenia = adresSprawdzeniaDostepu(element);
+
+            if (!adresSprawdzenia) {
+                akcjaPobierania();
+                return;
+            }
+
+            $.post(adresSprawdzenia, function (response) {
+                if (response.status === 'SUCCESS') {
+                    akcjaPobierania();
+                } else {
+                    ModalService.create('<p>' + response.message + '</p>', 'Uwaga');
+                }
+            }, 'json');
+        }
+
+        /**
+         * Buduje adres sprawdzenia dostępu do załącznika w DocumentService
+         * na podstawie adresu pobierania załącznika.
+         *
+         * @param element element, który wywołał pobieranie
+         * @returns adres sprawdzenia albo null, gdy sprawdzenie nie jest wymagane
+         */
+        function adresSprawdzeniaDostepu(element) {
+            var kontenerZalacznikow = $(element).closest('[data-sprawdz-dostep]');
+            var akcjaSprawdzenia = kontenerZalacznikow.attr('data-sprawdz-dostep');
+
+            if (!akcjaSprawdzenia) {
+                return null;
+            }
+
+            var adresZalacznika = $(element).is('a') && element.getAttribute('href') !== '#' ? $(element).attr('href') : kontenerZalacznikow.find('a.btn-action, a.zal_nazwa').first().attr('href');
+
+            if (!adresZalacznika) {
+                return null;
+            }
+
+            return adresZalacznika.replace(/DocumentService,getAttachment(Unlogged)?,/, 'DocumentService,' + akcjaSprawdzenia + ',');
+        }
+
+        /**
+         * Pobieranie załączników
+         */
+        function downloadAttachmentTypes() {
+            var hasObjects = false;
+            var checkedAttachments = {};
+            var quantity = 0;
+            var quantityLimit = 200;
+            var size = 0;
+            var sizeLimit = 1073741824; // bytes = 1 GB
+
+            $('.attachment', '#attachmentList').each(function (index, item) {
+                let element = $(item);
+                checkedAttachments[index] = {'id': element.data('id')};
+                hasObjects = true;
+                size = size + element.data('size');
+                quantity++
+            });
+
+            /* Wysyłanie wybranych załączników */
+            if (quantity > 0 && quantity <= quantityLimit && size <= sizeLimit) {
+                var postData = {
+                    'attachments': checkedAttachments,
+                };
+
+                $.post('/pobierz_zalaczniki_zapytania.html', postData, function (response) {
+                    if (response.status === 'success') {
+                        window.location.href = '/pobierz_zip_zapytanie.html?nazwa_zip=' + response.zip_filename;
+                    }
+                }, 'json');
+            }
+        }
+
+        /* Czy pokazywać załączniki odpowiedzi na pytania bez zalogowania */
+        let czyZalacznikiBezZalogowania = true;
+
+        $('.question-details-link', '#question-list').click(function (event)
+        {
+            let element = $(event.currentTarget);
+            let parent = element.parent();
+            let id = element.data('id');
+
+            $.ajax({
+                type: "GET",
+                url: 'pytanie,ajax,' + id + '.html',
+                dataType: 'json',
+                success: function (msg)
+                {
+                    if (msg.czyDozwoloneOdpowiedziCzesciowe)
+                    {
+                        let answersList = parent.find('.answers-list');
+
+                        parent.find('.answer').addClass('d-none');
+                        answersList.empty();
+
+                        if (msg.odpowiedzi)
+                        {
+                            jQuery.each(msg.odpowiedzi, function (index, answer)
+                            {
+                                let answerLabel = answer.czy_czesciowa == 1 ? 'Odpowiedź częściowa' : 'Odpowiedź';
+
+                                answersList.append(
+                                    '<div class="row mt-16px">' +
+                                        '<div class="col col-label-value">' +
+                                            '<h4 class="label mt-16 mt-0 mb-0">' + answerLabel + ':</h4>' +
+                                            '<div class="value">' + answer.tresc + '</div>' +
+                                        '</div>' +
+                                    '</div>'
+                                );
+
+                                if (czyZalacznikiBezZalogowania && answer.zalaczniki_odpowiedzi && answer.zalaczniki_odpowiedzi.length)
+                                {
+                                    let answerAttachmentsList = $('<div class="value"></div>');
+
+                                    jQuery.each(answer.zalaczniki_odpowiedzi, function (i, val)
+                                    {
+                                        answerAttachmentsList.append('<div><a href="' + val.url + '" download>' + val.name + '</a></div>');
+                                    });
+
+                                    answersList.append(
+                                        $('<div class="row mt-16px"></div>').append(
+                                            $('<div class="col col-label-value"></div>')
+                                                .append('<h4 class="label mt-16 mt-0 mb-0">Załączniki do odpowiedzi:</h4>')
+                                                .append(answerAttachmentsList)
+                                        )
+                                    );
+                                }
+                            });
+                        }
+                    }
+
+                    if (czyZalacznikiBezZalogowania && msg.zalacznikiOpowiedzi && !msg.czyDozwoloneOdpowiedziCzesciowe)
+                    {
+                        parent.find('.answer-attachments-list').empty();
+                        jQuery.each(msg.zalacznikiOpowiedzi, function (i, val) {
+                            parent.find('.answer-attachments-list').append('<div><a href="' + val.url + '" download>' + val.name + '</a></div>');
+                        });
+                    }
+
+                    let detailsElement = $('.question-details', parent);
+                    let title = detailsElement.data('modal-title');
+                    ModalService.create(detailsElement.html(), title);
+                },
+                error: function (msg) {
+                    alert('Wystąpił błąd');
+                }
+            });
+        });
+    });
+</script>
+
+    <main class="lt-container">
+        <div class="lt-container__inner">
+            <div class="main-content">
+                <div class="content-block content-block-header">
+
+                    <div class="row d-flex flex-column flex-row-lg justify-between-lg row-gap-20px column-gap-32px">
+                        <div class="col">
+                            <h2 class="mt-0 mb-8px">Opracowanie dokumentacji projektowej dla zadania inwestycyjnego pn:  „Remont budynku Urzędu Miasta Skierniewice ul. Rynek 1”.</h2>
+                            <p class="mt-0 mb-0">Postępowanie nr Z386/61695</p>
+
+                            <div class="contact-data mt-32px">
+                                <span style="font-weight: 700">Osoba kontaktowa:</span>
+                                <span class="d-block">Imię Nazwisko</span>
+                                <a class="d-block w-fit c-grey-20 t-no-underline" href="tel:000000000">000000000</a>
+                                <a class="d-block w-fit"
+                                   href="mailto:adres@example.invalid">adres@example.invalid</a>
+                            </div>
+                        </div>
+                        <div class="col t-right-lg d-flex flex-column justify-between">
+                            <address class="f-n">
+                                <h4>Miasto Skierniewice</h4>
+                                <span class="d-block">Rynek 1</span>
+                                <span class="d-block">96-100 Skierniewice</span>
+                                <span class="d-block">NIP: 8361835552</span>
+                            </address>
+                            <div class="date mt-32px">Data założenia postępowania:
+                                <strong>2026-12-09</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Terminy</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row d-flex flex-column flex-row-lg row-gap-20px column-gap-32px">
+
+                                                            <div class="col col-label-value w-100 w-50-lg">
+                                    <h4 class="label">Termin składania</h4>
+                                    <div class="value">2026-12-18 09:00</div>
+                                </div>
+                                                                    <div class="col col-label-value w-100 w-50-lg">
+                                        <h4 class="label">Termin otwarcia</h4>
+                                        <div class="value">2026-12-18 09:30</div>
+                                    </div>
+                                                            
+                            
+                        
+                        
+                        
+                        
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Szczegóły postępowania</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row d-flex flex-column flex-row-lg row-gap-20px column-gap-32px">
+                            <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Tryb postępowania</h4>
+                                <div class="value">
+                                    Podstawowy bez negocjacji                                                                    </div>
+                            </div>
+                            <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Znak sprawy</h4>
+                                <div class="value">RZP.271.44.2026</div>
+                            </div>
+                        </div>
+                        <div class="row d-flex flex-column flex-row-lg row-gap-20px column-gap-32px mt-32px">
+                                                              <div class="col col-label-value w-100 w-50-lg">
+                                     <h4 class="label">Rodzaj zamówienia</h4>
+                                     <div class="value">Usługi</div>
+                                 </div>
+                                                                                     <div class="col col-label-value w-100 w-50-lg">
+                                <h4 class="label">Progi postępowania</h4>
+                                <div class="value">Biuletynowe</div>
+                            </div>
+                                                    </div>
+                                            </div>
+                </div>
+
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Przedmiot postępowania</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row">
+                            <div class="col col-label-value">
+                                <h4 class="label">Opis przedmiotu</h4>
+                                <div class="value"><br /></div>
+                            </div>
+                        </div>
+                                            </div>
+                </div>
+
+                
+                                    
+                                    
+                                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Załączniki</h2>
+                    </div>
+                    <div id="attachmentList" class="content-block-content attachments">
+                                                <div class="attachment" data-id="1463553" data-size="160472">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Ogłoszenie o zamówieniu opublikowane w BZP.pdf</span>
+                            <span class="attachment-size">160.47 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,NTc0OWViZjNmYWNmMWZmZTAxMmRiOTRhNGViZmM1MzgyMmMwNDNhZiQ4NDc2YTFhNWMyNDViZjk5ZmFjOGRhYjNhZmExNzhhODFkNjI4Yjc4ZmQzNDNiYjkzNzA3ZTMyODNmYTE0ZjBmJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTUz.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463554" data-size="331264">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">SWZ.doc</span>
+                            <span class="attachment-size">331.26 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,N2UwZWVmZTc1NjMwNjI1MGEzNDhkMzhhZGQ5NjVmZTA3Yzk1ZmI5NyQ3OWM3MzhhZjhhOTU4Njg5ZjQ4ZjZhYmJjODM2YzA5Y2MzNDc5ZTBhNTE2YjI3MzRjMDNmYjBjY2QyZjhmOWY5JFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTU0.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463555" data-size="27996">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 1 do SWZ_oferta.docx</span>
+                            <span class="attachment-size">28.00 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,YmJjOWU3ZWJlNjRjMDA4OTg0YTdlZDVjYjQzMTljODI4ZmIzZGRlZCRjZTMzOGE3NjM2NTc5MmZlN2I4ZDFmYjQ0MTU0OTk2MGZhZDAyZDU1NmVjYWZlODY4Nzg5OTc3OTNkMmJlMjVhJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTU1.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463556" data-size="19666">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 2 do SWZ.docx</span>
+                            <span class="attachment-size">19.67 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,YWUxMTBlYjM0YTRiYTNmZDA2ODhiNDdkOTg1OWU2YWNmODM0N2MzOSQzNWQ0OTRlOTE4MTVlZmJmYzEzZmRmOGFiZTM4NzgxOWUzOGIxMDgyZjU5MzI4OWJkOTI2MzZhOTA1MmYyMDRiJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTU2.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463557" data-size="19998">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 3 do SWZ.docx</span>
+                            <span class="attachment-size">20.00 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,MWJlM2U5M2ZjZDNjOGRiNDgwNDYyN2JjNTQ5ZTZhMWU4MjI0N2EzNCQ5OTVjZmEyMThjMDdiYjNhMGEzMzM3ZmIyMjY1YzdkNjRiN2VhZTZkZTg1MGZjOTcwNDhiNGYxYzQ4ZDY0ZGIwJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTU3.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463558" data-size="77769">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 4 do SWZ_umowa.docx</span>
+                            <span class="attachment-size">77.77 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,OTQ5ZjdlZTYxM2IxN2RmMTVmMjUxNzNlZGFiMTcyNjEwM2I5NzRkMiRlNmEwMTQ0YmEwOGY5ZGRjNTY5NTlhZjEwZjE0NmJkMmFiYzM1YzYyNzg4ZjBmMDQwMGU3Y2IzZDMxZWNkNGZhJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTU4.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463559" data-size="353616">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 do SWZ_PFU Ratusz.pdf</span>
+                            <span class="attachment-size">353.62 KB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,MzQzODFmOGIyMDgzNzA2YWQzMjBkMDJkMTFkYzgwMWIwZjgwZmIwOSQ3NWE0ZDFjNDA5ZGM3Yzk5OTc3OTIwNzUyOGFiNTM3YzViMjE4OWFjYzIwNTc2NGFiMTRiNTA4ZTc1ZDY5NzI0JFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTU5.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463560" data-size="91463630">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 1 do PFU dok konserwatorska.pdf</span>
+                            <span class="attachment-size">91.46 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,YzU4MDg4MDYzOGY0YjVhMWJiOTllNDBkYjI1NTU5ZDdiYWVhZmYzZSQwNmMxYjRlZTkyMzI1YmMzNzA0Yzk3MDk1ODk2NDRiOTU0OGJhMmNkNDhmNGFiM2I5MTJiMWIzMDMwNjBhZWEzJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTYw.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463561" data-size="1804314">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 2 do PFU opinia mykologiczna.pdf</span>
+                            <span class="attachment-size">1.80 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,ZTY3ZWYyYmEyYzRmMmFlYzY3OTllYmE2OWEyYTZjZGNmZTlhY2EyMyRjZjY2ZGFmNTdiNTkyMzVjMTkwMjU5N2ZkZDc5YTdiYjZiYjhlM2QyYzJlZTJjNWE3MjYzMzlmYTI1YjZlNTgxJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTYx.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463562" data-size="40011619">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 3 do PFU dok projektowa 06.2009.zip</span>
+                            <span class="attachment-size">40.01 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,ZGU5MzYwMmYyM2FjZmY2MzMzZmIyNTJhMGM4NjYyN2Y3YTU5YzZmYSQ4MjZhMTA3MjUwODFjNWZmNjZiZjA0ZWM5NjI4Zjg1NjVkNzRiOTRjYWI1YmFmMzJlMDNkZGFmOWFiNWJkZjYwJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTYy.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463563" data-size="3741716">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 4 do PFU- dok zamienna 05.2015.zip</span>
+                            <span class="attachment-size">3.74 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,OTFjMzA0MjE0OWFlNTUwZTYxZDJlZmYyOGVkZDQ2M2Y1OGQ2YTVmNyQ0OWExYTAwZjc4ZmQzNmQxZTMxMDYwZDRjZTVlN2ViOTgzYjFhZTQ1YWZlZjBmMTU4ZDk4OTliMzhiYzNlN2M5JFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTYz.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463564" data-size="1723717">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 5 do PFU mapa ew.pdf</span>
+                            <span class="attachment-size">1.72 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,M2E2YjIyN2VlMDJhMWUzYjllMWQyMmY1M2Y0NGM3MDFkZjQwMzRjOCRlZWYwNWNkZTY3MTE0NWVlOGY2NGY3NjdiZjA0OTE0ZTM1ZDhlYWM1ZGE5OTA0MmFjMmFhMGQ5Zjc2OWU2MDQxJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTY0.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463565" data-size="6669126">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 6 do PFU dok fotograficzna.pdf</span>
+                            <span class="attachment-size">6.67 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,NzVkNDZjZjg1YWU0ZTllN2E3OTAxOGQxMWVjY2E3MjljODM5YzEzZCRhOTlkOTgwNjBkZmUyYjJjMGMxOWU0NWZmOWU0M2UyNTUwMjRhYjc3MDljOTQxYzZmNjNhYTY2YTQyYmVlYmQzJFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTY1.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="attachment" data-id="1463566" data-size="9370222">
+                            <span class="attachment-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark" viewBox="0 0 16 16">
+                                  <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/>
+                                </svg>
+                            </span>
+                            <span class="attachment-name">Załącznik nr 5 zał. 7 do PFU.pdf</span>
+                            <span class="attachment-size">9.37 MB</span>
+                            <span class="attachment-date">09.12.2026 - 16:33:28</span>
+                            <span class="attachment-actions">
+                                <a href="DocumentService,getAttachmentUnlogged,MzVjMzE1NGEzYzg4YjQ1OTYyYzRkNWFlYjMwYTY2NWJiMjk2Mzk3ZiRiYzZjMjExNjljODg5YjU2MzA0MzZhOWE0ODgyYWY1ZjViMDBiNjE2OThkZjc0N2FkZWUzMGViN2U4M2ViMDY5JFpBUFlUQU5JQV9PRkVSVE9XRSQxNDYzNTY2.html" class="btn-action">
+                                    <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </a>
+                            </span>
+                        </div>
+                                                <div class="actions d-flex justify-end mt-8px">
+                            <a href="#" id="button-download-checked-all" class="d-flex gap-4px nowrap">
+                                <svg class="icon-stroke" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16.625 16.625H2.375M14.25 8.708l-4.75 4.75m0 0-4.75-4.75m4.75 4.75V2.375" stroke="#0083C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                Pobierz wszystkie
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="content-block">
+                    <div class="content-block-title">
+                        <h2 class="title">Dodatkowe informacje</h2>
+                    </div>
+                    <div class="content-block-content">
+                        <div class="row">
+                            <div class="col col-label-value">
+                                <h4 class="label">Warunki korzystania z platformy</h4>
+                                <div class="value">
+                                    <ol>
+                                         <li>Wykorzystujemy platformę zakupową Logintrade jako narzędzie do kontaktów z wykonawcami.</li>
+                                        <li>Rejestracja w bazie wykonawców, przeglądanie ogłoszeń oraz składanie ofert handlowych jest bezpłatne.</li>
+                                        <li>Jeśli nie posiadasz konta na platformie zakupowej Logintrade, zarejestruj się w bazie wykonawców w celu otrzymania loginu i hasła do swojego konta. Jedno konto wykonawcy umożliwia otrzymywanie ogłoszeń od wielu Zamawiających.</li>
+                                        <li>Regulamin Platformy zakupowej jest dostępny w panelu rejestracyjnym.</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                    <a href="/rejestracja/deklaracja_dostepnosci.html" class="accessibility_declaration">
+        Deklaracja dostępności
+    </a>
+                                <div class="actions-block d-flex justify-center gap-32px mt-32px">
+                    <a href="./s,zapytania_oferta,247898,c211ab5422bb538ea49e10192e669104.html?typ=1&button=bez_logowania" class="btn btn-primary">Złóż ofertę</a>
+                    <a href="./s,zapytania_oferta,247898,c211ab5422bb538ea49e10192e669104.html?typ=2" id="pytanieBezLogowania" class="btn btn-text">Zadaj pytanie</a>
+                </div>
+                            </div>
+        </div>
+    </main>
+    </body>
+</html>

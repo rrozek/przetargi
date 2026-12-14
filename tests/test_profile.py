@@ -186,6 +186,16 @@ def test_example_profile_is_valid_and_complete():
     profile.validate(tomllib.loads(profile.EXAMPLE.read_text()))
 
 
+@pytest.mark.parametrize("check, number, ok", [
+    (profile.nip_ok, "5270010985", True), (profile.nip_ok, "5270010986", False),
+    (profile.nip_ok, "1234567080", False),  # remainder 10: no check digit is valid
+    (profile.regon_ok, "241567740", True), (profile.regon_ok, "241567741", False),
+    (profile.regon_ok, "123450080", True),  # remainder 10 counts as 0
+    (profile.regon_ok, "12345678512347", True), (profile.regon_ok, "12345678512348", False)])
+def test_nip_and_regon_checksums(check, number, ok):
+    assert check(number) is ok
+
+
 def test_validate_lists_every_problem_at_once():
     """A hand-written profile failed with a KeyError deep in cards, one missing key per run."""
     p = tomllib.loads(profile.EXAMPLE.read_text())
@@ -233,3 +243,38 @@ def test_non_table_exclude_is_reported_not_a_traceback():
     p = tomllib.loads(profile.EXAMPLE.read_text()) | {"exclude": "x"}
     with pytest.raises(ValueError, match=r"brak sekcji \[exclude\]"):
         profile.validate(p)
+
+
+def test_starter_profile_is_valid_and_carries_nothing_of_the_example_company():
+    """The short onboarding saves profile.starter() with three answers filled in: it must validate as it is, and no
+    default may put the example company's words, trades or references into someone else's cards."""
+    s = profile.starter()
+    profile.validate(s)
+    assert s["company"] == {"executor": "", "competences": "", "interests": "", "references": []}
+    assert all(not s["pools"][p][k] for p in profile.POOLS for k in ("cpv", "keywords"))
+    assert not any(s["rank"].values()) and s["pools"]["explore"]["share"] == 0
+    assert s["domyslne"] == list(profile.QUESTION_IDS)
+
+
+@pytest.mark.parametrize("bad", [["nieznane"], ["min_dni", "min_dni"], "min_dni", [1]])
+def test_domyslne_refuses_unknown_or_repeated_question_ids(prof, bad):
+    """An id the server does not know would never be asked or cleared; a repeated one survives its answer."""
+    with pytest.raises(ValueError, match="domyslne"):
+        profile.validate(prof | {"domyslne": bad})
+
+
+def test_question_due_after_ratings_in_order_references_after_a_good_one():
+    """Before any rating only the licence question (the starter's licence phrases can empty a whole trade's set); then
+    the most useful open one first; references only once
+    something was rated good; a card rated twice counts once; a question the profile no longer lists is never asked."""
+    s, ask = profile.starter(), lambda p, rows: (profile.next_question(p, rows) or {}).get("id")
+    drop = lambda *ids: s | {"domyslne": [x for x in s["domyslne"] if x not in ids]}
+    bad = [verdict("bzp:1", "bad"), verdict("bzp:1", "bad")]
+    assert ask(s, []) == "uprawnienia" and ask(drop("uprawnienia"), []) is None  # licences at once, the rest after ratings
+    assert ask(drop("uprawnienia"), bad) == "min_dni"
+    assert ask(drop("uprawnienia", "min_dni"), bad) is None  # one card rated, none good
+    two = [verdict("bzp:1", "bad"), verdict("bzp:2", "good")]
+    assert ask(drop("uprawnienia", "min_dni"), two) == "zainteresowania"
+    assert ask(drop("uprawnienia", "min_dni", "zainteresowania"), two) == "referencje"
+    assert ask(s | {"domyslne": []}, two) is None and ask(profile.starter() | {"domyslne": ["liczba_kart"]}, two) is None
+    assert ask({k: v for k, v in s.items() if k != "domyslne"}, two) is None  # a profile from before this change

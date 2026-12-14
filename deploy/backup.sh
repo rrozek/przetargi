@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of the user data (ADR 0001 § 9, I4): schemas `app` and `auth` only; the index (`bzp`) is rebuilt from
+# Nightly backup of the user data (ADR 0001 § 9, I4): schemas `app`, `auth` and `doc` (paid document extractions, ADR 0002) only; the index (`bzp`) is rebuilt from
 # the raw store. pg_dump runs in the db container (the server's own client version). age encrypts on the host to a
 # public key, so neither the host nor S3 holds anything that decrypts a backup; the identity stays with the owner
 # (deploy/README.md, Kopie zapasowe).
@@ -34,7 +34,7 @@ recipient=$(env_key PRZETARGI_BACKUP_RECIPIENT)
 : "${recipient:?set PRZETARGI_BACKUP_RECIPIENT (the age public key, age1…) in .env}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-# one snapshot of both schemas; pipefail stops a failed or partial dump before anything is uploaded
-docker compose exec -T db pg_dump -U przetargi -d przetargi -Fc -n app -n auth | age -r "$recipient" -o "$tmp/dump.age"
+# one snapshot of the three schemas; pipefail stops a failed or partial dump before anything is uploaded
+docker compose exec -T db pg_dump -U przetargi -d przetargi -Fc -n app -n auth -n doc | age -r "$recipient" -o "$tmp/dump.age"
 aws s3 cp --only-show-errors "$tmp/dump.age" "$obj"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) backup: $obj ($(wc -c < "$tmp/dump.age" | tr -d ' ') bytes)"

@@ -98,6 +98,41 @@ services:
       <<: *auth-client
       PRZETARGI_DSN: *owner-dsn
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}  # the invite e-mail's footer (`przetargi invite-mail`)
+      # docs-extract only (ADR 0002): the Claude API key never reaches app, ingest or convert
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}
+      PRZETARGI_EXTRACT_BUDGET_USD: ${PRZETARGI_EXTRACT_BUDGET_USD:-}
+    volumes:
+      - ./data/raw:/app/data/raw
+      - ./data/docs:/app/data/docs  # docs-fetch writes, docs-extract reads (convert has its own mount)
+
+  # `docker compose run --rm convert` (ADR 0002 § 2.5): documents → page text, only data/docs mounted; no network,
+  # no secrets, no database, a read-only root and a tmpfs bounded with the rest of its memory
+  convert:
+    build:
+      context: .
+      target: convert
+    image: ${COMPOSE_PROJECT_NAME}-convert
+    logging: *logging
+    pull_policy: never
+    profiles: ["job"]
+    user: "${PRZETARGI_UID:?set PRZETARGI_UID in .env}:${PRZETARGI_GID:?set PRZETARGI_GID in .env}"
+    command: ["przetargi", "docs-convert"]
+    restart: "no"
+    init: true  # reaps what a killed tool group leaves behind
+    network_mode: none
+    read_only: true
+    # tmpfs pages count against mem_limit: 400m holds convert.MAX_UNPACKED (250 MB) and LibreOffice's PDF, and leaves
+    # room for LibreOffice (~360 MB RSS) and the two Pythons; no swap, so the limit means what it says
+    tmpfs:
+      - /tmp:size=400m
+    mem_limit: 900m
+    memswap_limit: 900m
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./data/docs:/app/data/docs
 
   # Better Auth: accounts, sessions and the OAuth 2.1 server for MCP clients (ADR 0001 commit 9). Its tables live in
   # schema auth under role auth; it reads app.invite through one grant. Port 3000 is public (the proxy forwards it,
@@ -143,6 +178,8 @@ services:
       # them unset still runs `docker compose up -d db`
       PRZETARGI_CONTROLLER: ${PRZETARGI_CONTROLLER:-}
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}
+      # the brief serves the fields of the model docs-extract paid for (config.extract_model)
+      PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}
     volumes: []
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_APP_PORT:?set PRZETARGI_APP_PORT in .env}:8000"
