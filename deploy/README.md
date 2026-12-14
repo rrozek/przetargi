@@ -201,7 +201,7 @@ docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT model, statu
 
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 
-Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki), `auth` (konta,
+Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki, teczki firm, śledzone przetargi i pisma), `auth` (konta,
 sesje, zgody, klucz podpisu) i `doc` (stan pobrania dokumentów i opłacone wyciągi) w kontenerze `db`, szyfruje go na hoście `age` do klucza publicznego
 `PRZETARGI_BACKUP_RECIPIENT` i wysyła do `PRZETARGI_S3_BACKUP` jako nową wersję **jednego** obiektu
 `przetargi.dump.age` (kubełek z wersjonowaniem; starsze kopie to starsze wersje). Indeksu (`bzp`) nie
@@ -228,7 +228,8 @@ znikają z kopii najpóźniej po 31 dniach). Wersja bieżąca nigdy nie wygasa; 
 wygasa 30 dni później. Dlaczego nie klucze z datą i `Expiration`: gdyby kopie przestały powstawać (wygasłe
 poświadczenia, brak `age`, `db` nie działa o 03:15), 31. dnia reguła usunęłaby ostatnią dobrą kopię. Tu ostatnia kopia
 zostaje, a `backup.sh check` (codziennie w `daily.sh`) i alarm mówią, że nowych nie ma. Koszt: gdy kopie stoją, dane
-konta usuniętego po ostatniej kopii zostają w niej dłużej niż 31 dni; przywrócić się nie dadzą (nagrobki, niżej).
+konta usuniętego po ostatniej kopii zostają w niej dłużej niż 31 dni; przywrócić się nie dadzą (nagrobki, niżej). Tak
+samo teczka i śledzone przetargi, które użytkownik usunął sam; te przywrócić się dadzą (odtworzenie, niżej).
 
 Raz: wersjonowanie (`aws s3api get-bucket-versioning --bucket <bucket>` ma pokazać `Enabled`, inaczej
 `aws s3api put-bucket-versioning --bucket <bucket> --versioning-configuration Status=Enabled`) i reguła. Wersjonowanie
@@ -286,3 +287,6 @@ zaszyfrowany klucz podpisu) leży w katalogu `mktemp -d` (0700) do końca skrypt
 `docker compose --profile auth up -d` (pierwszy ingest ~40 min), potem `restore.sh`. Na czas odtwarzania zatrzymaj
 timery: `sudo systemctl stop przetargi-daily.timer przetargi-backup.timer` (i `start` po). Plik tożsamości przenieś
 na host tylko na czas odtwarzania.
+
+Nagrobki są tylko dla kont: teczka i śledzone przetargi z pismami, które użytkownik usunął po wykonaniu kopii
+(`delete_dossier`, `forget_bid`), wracają po odtworzeniu. `/privacy` to mówi.
