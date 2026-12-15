@@ -445,3 +445,16 @@ def test_requests_refused_for_list_platforms_and_past_the_daily_limit(conn, tend
     assert docs.request(conn, b2, NOW + dt.timedelta(days=1, minutes=1)) == "queued"
     b3 = cn(conn, EXPLORE, 3, **OPEN)
     assert docs.request(conn, b3, NOW) == "other"
+
+
+def test_brief_dates_the_extract_and_names_its_file_set(conn, tender, tmp_path):
+    # audit Q10: an extract of an older file set is served while the new one waits, and the agent must be able to say so
+    tid, _ = fetched(conn, tender, tmp_path)
+    docs.extract(conn, "m", root=tmp_path, ex=FakeEx())
+    d = docs.for_tender(conn, tid, "m")
+    assert d["fields_current"] and d["fields_at"] is not None
+    assert cards.documents_text(d).startswith(f"(wyciąg z {d['fields_at']:%Y-%m-%d}, z bieżącego zestawu plików)\n")
+    conn.execute("UPDATE doc.tender SET set_sha = 'newer' WHERE tender_id = %s", (tid,))
+    d = docs.for_tender(conn, tid, "m")
+    assert d["fields"] == FakeEx.FIELDS and not d["fields_current"]
+    assert "ze starszego zestawu plików; bieżący jeszcze nie odczytany" in cards.documents_text(d)

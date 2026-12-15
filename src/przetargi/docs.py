@@ -344,15 +344,16 @@ def extract(conn, model=None, budget=None, root=ROOT, bzp_numbers=None, ex=None,
 
 def for_tender(conn, tender_id, model=None):
     """What the brief shows of a tender's documents: status, page link, the listed names, the fields of the newest
-    `ok` extraction of the served model, and the status of that model's extraction of the current set (None: not yet
-    extracted); None when the tender was never looked at."""
+    `ok` extraction of the served model with when it was made and whether it read the current file set (audit Q10),
+    and the status of that model's extraction of the current set (None: not yet extracted); None when the tender was
+    never looked at."""
     row = conn.execute("SELECT status, reason, page_url, docs FROM doc.tender WHERE tender_id = %s",
                        (tender_id,)).fetchone()
     if row is None:
         return None
     model = model or config.extract_model()
     fields = conn.execute("""
-        SELECT e.fields FROM doc.extraction e JOIN doc.tender t USING (tender_id)
+        SELECT e.fields, e.at, e.set_sha = t.set_sha FROM doc.extraction e JOIN doc.tender t USING (tender_id)
         WHERE e.tender_id = %s AND e.model = %s AND e.status = 'ok' ORDER BY (e.set_sha = t.set_sha) DESC, e.at DESC
         LIMIT 1""", (tender_id, model)).fetchone()
     current = conn.execute("""
@@ -360,5 +361,6 @@ def for_tender(conn, tender_id, model=None):
         WHERE e.tender_id = %s AND e.model = %s""", (tender_id, model)).fetchone()
     return {"status": row[0], "reason": row[1], "page_url": row[2],
             "docs": [{"name": d["name"], "fetched": d["fetched"]} for d in row[3] or []],
-            "fields": fields[0] if fields else None, "extraction": current and current[0]}
+            "fields": fields[0] if fields else None, "extraction": current and current[0],
+            "fields_at": fields[1] if fields else None, "fields_current": bool(fields and fields[2])}
 

@@ -9,7 +9,6 @@ not on localhost, so it never writes to a hosted index."""
 
 import asyncio
 import datetime as dt
-import inspect
 import json
 import os
 import sys
@@ -30,13 +29,12 @@ MODEL = os.environ.get("COUNT_MODEL", "claude-sonnet-5-5")
 
 
 def tools_list():
-    """The tools as server.app() registers them (same names, signatures, descriptions)."""
+    """The tools as server.app() registers them (server.register)."""
     mcp = MCPServer(name="przetargi", instructions=server.INSTRUCTIONS)
     for fn in server.TOOLS:
         async def call(**kw):
             return ""
-        call.__signature__ = inspect.Signature(list(inspect.signature(fn).parameters.values())[1:], return_annotation=str)
-        mcp.add_tool(call, name=fn.__name__, description=inspect.getdoc(fn))
+        server.register(mcp, fn, call)
     return [t.model_dump(mode="json", exclude_none=True, by_alias=True) for t in asyncio.run(mcp.list_tools())]
 
 
@@ -70,7 +68,8 @@ def main(out):
             text = service.render(getattr(service, name)(c, **kw))
         except service.Refused as e:
             text = f"REFUSED {e}"
-        calls.append({"tool": name, "ms": round((time.perf_counter() - t0) * 1000), "chars": len(text)})
+        calls.append({"tool": name + (" z_zadaniem" if kw.get("z_zadaniem") else ""),
+                      "ms": round((time.perf_counter() - t0) * 1000), "chars": len(text)})
         return text
 
     try:
@@ -82,7 +81,9 @@ def main(out):
             run("tender_details", bzp_number=cid)
         if ids:
             first = st.card_sets(1)[0][1]["cards"][0]
-            run("submit_assessment", card_id=ids[0], answer=ANSWER)
+            run("tender_details", bzp_number=ids[0], z_zadaniem=True)
+            for cid in ids:
+                run("submit_assessment", card_id=cid, answer=ANSWER)
             run("niche_stats", cpv=first["main_cpv"][:4], buyer_id=first["buyer"]["id"])
             run("update_dossier", dossier=DOSSIER)
             run("bid_plan", bzp_number=first["bzp_number"])
@@ -93,7 +94,10 @@ def main(out):
         conn.execute("DELETE FROM app.deleted_user WHERE sub = %s", (user,))
     td = sorted(x["chars"] for x in calls if x["tool"] == "tender_details")
     res |= {"data_as_of": str(now), "cards": len(td), "tender_details_chars_sum": sum(td),
-            "tender_details_chars_median": td[len(td) // 2] if td else None, "calls": calls}
+            "tender_details_chars_median": td[len(td) // 2] if td else None,
+            "submit_assessment_chars_sum": sum(x["chars"] for x in calls if x["tool"] == "submit_assessment"),
+            "recommendations_chars": next((x["chars"] for x in calls if x["tool"] == "recommendations"), None),
+            "calls": calls}
     Path(out).write_text(json.dumps(res, ensure_ascii=False, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "calls"}, ensure_ascii=False, indent=1))
 

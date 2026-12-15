@@ -79,3 +79,16 @@ DO $$ BEGIN
     GRANT UPDATE (email) ON app.invite TO auth;
   END IF;
 END $$;
+-- one row per tool call (telemetry.py, audit Q7): metadata and arguments cut down, never a reply; deleted with the
+-- account (`user_id`) and after telemetry.RETENTION_DAYS (`przetargi reports`, daily). The blanket grant above runs
+-- before this table exists on its first apply: named
+CREATE TABLE IF NOT EXISTS app.tool_call(user_id text, id bigserial, at timestamptz NOT NULL, tool text NOT NULL,
+  client text NOT NULL, ms int NOT NULL, outcome text NOT NULL, reply_chars int, refusal text, args jsonb NOT NULL,
+  PRIMARY KEY(user_id, id));
+CREATE INDEX IF NOT EXISTS tool_call_at ON app.tool_call(at);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.tool_call TO serve;
+    GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
+  END IF;
+END $$;

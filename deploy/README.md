@@ -263,6 +263,12 @@ Sprawdzenie po pierwszej nocy: `systemctl status przetargi-backup.service`, `dep
 wersje: `aws s3api list-object-versions --bucket <bucket> --prefix backup/przetargi.dump.age --query
 'Versions[].[VersionId,LastModified]' --output text`. Ręcznie: `sudo systemctl start przetargi-backup.service`.
 
+### Wywołania narzędzi (`przetargi usage`)
+
+Każde wywołanie narzędzia (MCP i panel) zostawia wiersz w `app.tool_call` (narzędzie, agent, czas, długość odpowiedzi,
+wynik, odmowa, argumenty bez tekstów osoby); `reports` w zadaniu dziennym usuwa wiersze starsze niż 90 dni, konto
+usuwa swoje. Podsumowanie z ostatnich dni: `docker compose run --rm -T job przetargi usage --days 7`.
+
 ### Usuwanie kont (`deploy/delete-user.sh`)
 
 Konto usuwa się **tylko** przez `deploy/delete-user.sh <id użytkownika>` (`auth."user".id`, `sub` w tokenie), nigdy

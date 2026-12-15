@@ -110,6 +110,11 @@ $contact.</p>
     wniesienia wadium z uwagami. Każda wersja jest zapisywana (5 ostatnich).</li>
   <li><strong>Śledzone przetargi i pisma:</strong> statusy Twoich ofert z notatkami i treść pism od zamawiających,
     które przekażesz (wklejone albo streszczone), z datą wpływu i terminem.</li>
+  <li><strong>Dziennik wywołań narzędzi:</strong> przy każdym wywołaniu narzędzia przez Twojego agenta lub panel
+    zapisujemy, które to narzędzie, który agent, kiedy, jak długo trwało, jak długa była odpowiedź, czy się udało
+    (albo treść odmowy serwisu) i argumenty wywołania: zapytania wyszukiwania, numery przetargów, kody CPV, opcje.
+    Twoich tekstów (powodów ocen, notatek, pism) ani profilu, teczki i ocen agenta tu nie powtarzamy: zapisujemy tylko
+    ich długość. Treści odpowiedzi nie zapisujemy.</li>
   <li><strong>Adres IP:</strong> służy do ograniczania liczby prób logowania i rejestracji; licznik jest tylko w pamięci
     usługi kont. Adres trafia też do logów serwera: logi serwera proxy przechowujemy 14 dni, a logi usług serwisu są
     ograniczone rozmiarem (najwyżej 3 pliki po 10 MB na usługę) i nadpisywane przez nowsze wpisy.</li>
@@ -119,7 +124,8 @@ konto zakłada się kodem zaproszenia, a adresem e-mail się logujesz. Profil wy
 chcesz.</p>
 <p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, karty, raport,
 plan oferty i projekty pism przygotowywane przez Twojego agenta z teczki i pism): art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
-RODO, czyli prawnie uzasadniony interes administratora.</p>
+RODO, czyli prawnie uzasadniony interes administratora. Dziennik wywołań narzędzi służy do ulepszania serwisu
+(które narzędzia i zapytania działają źle, co jest wolne lub za długie): art. 6 ust. 1 lit. f RODO.</p>
 <p><strong>Komu dane trafiają.</strong> Serwer i zaszyfrowane kopie zapasowe są u dostawcy infrastruktury chmurowej
 (Amazon Web Services), który przetwarza je na zlecenie administratora, w regionie w Unii Europejskiej (Irlandia):
 dane nie są przekazywane poza Europejski Obszar Gospodarczy. Twoje dane przekazywane są Twojemu agentowi AI tylko
@@ -127,7 +133,8 @@ wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
 tego agenta na zasadach, które sam z nim ustaliłeś. Teczki, notatek i pism nie wysyłamy do modelu, który czyta dokumenty
 postępowań (Claude API), ani nikomu innemu; trafiają tylko do Twojego agenta, gdy o nie poprosi, i do zaszyfrowanych
 kopii zapasowych. Nie sprzedajemy danych i nie używamy ich do reklam.</p>
-<p><strong>Jak długo.</strong> Dane konta, profilu, ocen i wyników: do usunięcia konta. Po usunięciu znikają z bazy
+<p><strong>Jak długo.</strong> Dane konta, profilu, ocen i wyników: do usunięcia konta. Dziennik wywołań narzędzi: 90 dni,
+a najdłużej do usunięcia konta. Po usunięciu znikają z bazy
 od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
 losowy identyfikator usuniętego konta (bez adresu e-mail ani innych danych), dzięki któremu odtworzenie bazy z kopii
 zapasowej nie przywraca usuniętego konta. Teczkę firmy oraz śledzone przetargi i pisma możesz usunąć wcześniej sam

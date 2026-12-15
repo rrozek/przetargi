@@ -447,6 +447,20 @@ Cloudflare Workers Paid plan and are in open beta [docs]. Nothing is adopted as 
 
 Q1–Q6 together take the card day from ≈ 370k to ≈ 170k tokens of tool results with the same 81 calls [estimate].
 
+**Status 2026-12-15: Q1–Q10 built** (branch `feat/mcp-quick-wins`; the owner approved them and telemetry, keyed by
+`user_id`, 90 days, in `/privacy`). Re-measured with `tools/mcp_footprint.py` on the same index and profile [measured]:
+
+| Step | Before | After |
+|---|---|---|
+| `recommendations` (40 cards; now with the brief and schema once) | 32,749 chars | 32,533 chars |
+| `tender_details` × 40 (median) | 491,017 (12,263) | 301,817 (7,533) |
+| `submit_assessment` × 40 | ≈ 208,000 | 14,873 |
+| **Tool results of a card day** | **≈ 732,000 chars, ≈ 370k tokens** | **≈ 349,000 chars, ≈ 177k tokens** |
+| `tools/list` (tokens) | 3,449 | 4,134 (Polish descriptions, enums, titles) |
+
+The calls stay 81: the batch tools of § 14.1 (B) wait for decisions 2 and 3. Telemetry (`app.tool_call`, `przetargi
+usage`) now answers § 3.1's „frequency: unknown”.
+
 ## 14. Target architecture, proof of concept, benchmark, migration
 
 ### 14.1 Target [proposal (unapproved)]
@@ -522,8 +536,8 @@ mishandle long replies). No infrastructure change, no new dependency.
 2. **Card judgement shape:** keep "the agent reads every card in full" (batching only), or allow **triage from
    summaries** with full reads for a shortlist (fewer tokens, false-negative risk, needs the recall benchmark)?
 3. **Batch judging quality:** accept up to 10 tenders per reply if the benchmark shows no quality drop?
-4. **Telemetry:** store per-call metadata (no arguments, no content) for 30 days, keyed by `user_id` or an HMAC, and
-   state it in `/privacy`?
+4. ~~**Telemetry**~~ decided 2026-12-15: per-call metadata and arguments (the person's text and whole documents as
+   their size only), keyed by `user_id`, 90 days, in `/privacy`.
 5. **Clients:** open ChatGPT by allowing its CIMD host, and settle Claude Code (README says yes, `architecture.md` no,
    the panel "wkrótce")? ChatGPT custom MCP is officially
    Business/Enterprise/Edu, web only.

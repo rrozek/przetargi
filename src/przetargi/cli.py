@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revoke", "delete-user", "serve", "docs-fetch",
-            "docs-convert", "docs-extract"]
+            "docs-convert", "docs-extract", "usage"]
 
 
 def main(argv=None):
@@ -21,6 +21,7 @@ def main(argv=None):
                                          "default: the tenders on some profile's cards)")
     p.add_argument("--requested", action="store_true", help="docs-fetch: the tenders users asked for (fetch_documents)")
     p.add_argument("--force", action="store_true", help="docs-fetch: list and download again tenders done before")
+    p.add_argument("--days", type=int, default=7, help="usage: the last N days of tool calls (default 7)")
     p.add_argument("--model", help="docs-extract: the model (default PRZETARGI_EXTRACT_MODEL, else config.EXTRACT_MODEL)")
     args = p.parse_args(argv)
     if args.command in ("invite", "invite-mail", "delete-user") and not args.arg:
@@ -57,6 +58,10 @@ def main(argv=None):
         convert.run(convert.ROOT)
     elif args.command == "docs-extract":
         _docs_extract(args)
+    elif args.command == "usage":
+        from przetargi import db, telemetry
+
+        print(telemetry.usage(db.connect(), dt.datetime.now(dt.UTC), args.days))
     else:
         from przetargi import server
 
@@ -90,9 +95,11 @@ def _reports():
     users (ADR 0001 S5, risk 2)."""
     import time
 
-    from przetargi import db, report, store
+    from przetargi import db, report, store, telemetry
 
     t0, conn = time.monotonic(), db.connect()
+    print(f"reports: {telemetry.prune(conn, dt.datetime.now(dt.UTC))} tool calls older than "
+          f"{telemetry.RETENTION_DAYS} days deleted", flush=True)
     effective = store.effective_profiles(conn)
     saved = 0
     for u, md in report.render(conn, {u: p for u, (_, p) in effective.items()}).items():

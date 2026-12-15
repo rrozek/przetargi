@@ -298,6 +298,16 @@ LISTED = {"robots": "pliki dostępne tylko na platformie (robots.txt zabrania po
           "on_demand": "pliki pobierane tylko na prośbę osoby (fetch_documents)"}
 
 
+def _provenance(d):
+    """When and from which file set the shown extract was made (audit § 10.1): the agent can say how fresh it is."""
+    at = d.get("fields_at")
+    if at is None:
+        return ""
+    which = ("z bieżącego zestawu plików" if d.get("fields_current")
+             else "ze starszego zestawu plików; bieżący jeszcze nie odczytany")
+    return f"(wyciąg z {at:%Y-%m-%d}, {which})\n"
+
+
 def documents_text(d):
     """The tender's documents as the brief shows them (docs.for_tender's dict, or None): extracted points with their
     quote and source, else what the platform listed and why nothing was read."""
@@ -306,7 +316,7 @@ def documents_text(d):
     if d["fields"]:
         lines = [f"- {label}: {x['tekst']} („{x['cytat']}”, {x['plik']} s. {x['strona']})"
                  for k, label in DOC_FIELDS.items() for x in d["fields"].get(k, [])]
-        return "\n".join(lines) or "w dokumentach nie znaleziono żadnego z tych punktów"
+        return _provenance(d) + ("\n".join(lines) or "w dokumentach nie znaleziono żadnego z tych punktów")
     names = ", ".join(x["name"] for x in d["docs"][:30])
     why = {"listed": LISTED.get(d["reason"], LISTED["robots"]),
            "fetched": NO_FIELDS.get(d.get("extraction"), NO_FIELDS[None])}.get(
@@ -314,11 +324,24 @@ def documents_text(d):
     return f"{why}; strona postępowania: {d['page_url'] or 'brak'}" + (f"; pliki: {names}" if names else "")
 
 
+def task(profile):
+    """The agent's brief without the tender: the server's task and the person's own words. It depends on the profile
+    only, so one brief serves every card of a set (recommendations, audit Q3)."""
+    c, open_q = profile["company"], profile.get("domyslne", [])
+    return PROMPT.format(
+        # a starter profile leaves these empty until the person answers (profile.QUESTIONS): "not given yet" only while
+        # the question is open, so an answered "none" reads as none
+        executor=c["executor"] or "brak", competences=c["competences"] or "brak",
+        interests=c["interests"] or (NOT_YET if "zainteresowania" in open_q else "brak"),
+        references="\n".join(f"- {r}" for r in c["references"]) or (NOT_YET if "referencje" in open_q else "brak"),
+        feedback=fence("\n".join(f"- {r}" for r in profile["feedback"]["reasons"]) or "brak"))
+
+
 def prompt(n, profile, card, comp, documents=None):
     """The agent's brief as (task, tender): the task (server text and the person's own words) goes outside the
     `<dane_bzp>` block, the tender (buyer text, document extracts, BZP history) inside it. `documents` is
     docs.for_tender's answer (None: never looked at)."""
-    c, m, open_q = profile["company"], card["metrics"], profile.get("domyslne", [])
+    m = card["metrics"]
     hist = (f"{comp['src']}: mediana ofert {m['offers_expected'].value}, przedział ceny (p25–p75) {m['price_band'].value} "
             f"PLN ({m['price_band'].src})" if comp else "brak (mniej niż 5 porównywalnych)")
     parts = "; ".join(f"{x['part']}: {x['estimate'].value or 'brak'} PLN ({'powyżej limitu' if x['above_cap'] else 'w limicie'})"
@@ -329,14 +352,7 @@ def prompt(n, profile, card, comp, documents=None):
         criteria=_criteria_text(card["criteria"]),
         updates="\n".join(f"- {u['published_at'][:10]} ({u['bzp_number']}): {u['text']}" for u in reversed(card["updates"]))[:3000]
         or "brak", documents=documents_text(documents)[:12000])
-    task = PROMPT.format(
-        # a starter profile leaves these empty until the person answers (profile.QUESTIONS): "not given yet" only while
-        # the question is open, so an answered "none" reads as none
-        executor=c["executor"] or "brak", competences=c["competences"] or "brak",
-        interests=c["interests"] or (NOT_YET if "zainteresowania" in open_q else "brak"),
-        references="\n".join(f"- {r}" for r in c["references"]) or (NOT_YET if "referencje" in open_q else "brak"),
-        feedback=fence("\n".join(f"- {r}" for r in profile["feedback"]["reasons"]) or "brak"))
-    return task, TENDER.format(
+    return task(profile), TENDER.format(
         **{k: fence(v) for k, v in tender.items()},
         days_left=m["days_left"].value, estimate=f"{m['estimate'].value} PLN" if m["estimate"].value else "brak",
         duration=fmt(asdict(m["duration"])), parts=parts, conditions_status=n["conditions_status"], comparables=hist)

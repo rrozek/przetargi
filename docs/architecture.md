@@ -65,7 +65,8 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `store.py` | schema `app`, the per-user data: `UserStore(conn, user_id)` (profiles, dossier versions, bid lines with their caps, feedback, assessments, card sets, reports, `delete`), `invite`, `revoke_invite`, `users` | 220 |
 | `bids.py` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`), the bid brief (`BRIEF`), `question_day`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status), `nearest` | 160 |
 | `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats` (all outcomes, the buyer's row next to the niche), `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`), `fetch_documents` (queues one tender, ADR 0002 §11); ADR 0003: `get_dossier`, `update_dossier` (bytes, `DOSSIER`, checksums), `delete_dossier`, `track_bid`, `add_letter` (`LINE`, dates; the letter's Polish deadline stored as an ISO time with offset), `bid_plan`, `my_bids`, `forget_bid` | 530 |
-| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values and the person's dossier and letters inside `<dane_bzp>`), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 260 |
+| `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values and the person's dossier and letters inside `<dane_bzp>`, each call recorded by `telemetry`), `register` (`TOOL_META`: Polish title, description and hints per tool; `PARAM_SCHEMA`: enums and bounds as JSON Schema only; unstructured output), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 370 |
+| `telemetry.py` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only), `prune` (90 days, in `reports`), `usage` (the owner's weekly view, `przetargi usage`) | 110 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment, the extraction model and budget | 130 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics (cancellations by `cancel_kind`), `comparables(cpv, buyer, awarded)` (consumers: report, cards, `niche_stats`), `buyer_lots`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 520 |
@@ -74,7 +75,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `docs.py` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `for_tender` (fields and extraction status) | 350 |
 | `convert.py` | documents → page text in the network-less `convert` container: archives bounded (D7), LibreOffice, `pdftotext`, every tool under `timeout` | 520 |
 | `extract.py` | one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost | 220 |
-| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve|docs-fetch|docs-convert|docs-extract` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 130 |
+| `cli.py` | `przetargi fetch|ingest|reports|invite <email>|invite-mail <email>|invite-revoke|delete-user <id>|serve|docs-fetch|docs-convert|docs-extract|usage [--days N]` (`invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`) | 130 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 Where every variation lives: notice type → `bzp.py` parsers only (shared code reads `notice_type` column); what the person wants
@@ -128,12 +129,13 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   code, its email, `used_at`), `profile` (versions), `feedback` (lines as in § feedback), `assessment` (the agent's
   answer under `bzp_number`, `company_sha`, `basis_published_at`, with the `cards.SCHEMA_ID` it was checked against;
   an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `dossier` (versions,
-  ADR 0003), `bid` (a tracked tender's lines, keyed by `tender_id`, joined to `bzp` by value only), `deleted_user`
+  ADR 0003), `bid` (a tracked tender's lines, keyed by `tender_id`, joined to `bzp` by value only), `tool_call` (one
+  row per tool call, `telemetry.py`; written outside `store.py` but under the same user lock and tombstone), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's and the tombstone's starts with `user_id`, and only `store.py` reads or writes them. Role
   `auth`, when it exists, gets `SELECT`, `UPDATE (used_at, email)` (the hook writes the account's email) and `DELETE` (account deletion erases the email) on
   `app.invite` only. Role `serve` gets nothing on `app.invite`, only `SELECT` on `app.deleted_user`, and a 30 s
-  `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier` and `app.bid` by name, and `USAGE` on every sequence
+  `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and `app.tool_call` by name, and `USAGE` on every sequence
   of `app`, after their `CREATE TABLE` (the blanket grant runs before them on their first apply). The store keeps the newest 20 profile
   versions, the newest 5 dossier versions, at most 200 tracked tenders and 100 lines per tender (soft caps, counted in
   the write's transaction), and one feedback line per card (a new line
@@ -267,7 +269,11 @@ the reply says how many. `forget_bid` deletes a tender's lines, `delete_dossier`
 
 The package calls an LLM only in `extract.py`, to pull quoted fields with their source (file, page) out of tender
 documents (ADR 0002); a card's judgement stays the person's own agent's. The person's own agent reads a card's brief (`cards.prompt` → (task, tender): the task and the
-profile's words outside the `<dane_bzp>` block, the tender and its comparables inside it) and answers in `cards.SCHEMA`; the stored answer (`answer`,
+profile's words outside the `<dane_bzp>` block, the tender and its comparables inside it) and answers in `cards.SCHEMA`.
+The task (`cards.task`) depends on the profile only: `recommendations` serves it with the schema once per set while a
+card awaits judgement, `tender_details` serves the tender alone (`z_zadaniem=true` adds the task), and
+`submit_assessment` answers with the decision and rank (`pelna_karta=true`: the whole card). Served cards omit the
+metrics that only say „brak oceny agenta” (`ocena_agenta` says it once); the stored set keeps them; the stored answer (`answer`,
 `client` = the agent's id, `at`) enters `cards.build(conn, n, pool, profile, answer, now)`, which computes cost, margin,
 scope and sources from it before `cards.decide`; no answer → `do_oceny`, `judgement=awaiting_agent`. `cards.make(conn,
 profile, answers, now, run_id)` takes the answers keyed by `bzp_number`. The answer is checked against `cards.SCHEMA`

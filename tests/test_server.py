@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from starlette.testclient import TestClient
 
-from przetargi import auth, bids, bzp, cards, config, db, profile, report, server, service, store, web
+from przetargi import auth, bids, bzp, cards, config, db, profile, report, server, service, store, telemetry, web
 from test_auth import CAPTURE
 from test_db import rec
 
@@ -378,7 +378,11 @@ def test_submit_assessment_sets_decision_and_rejects_off_schema(client, dsn):
         assert err and "schematem" in text
     assert owner_rows(dsn, "SELECT count(*) FROM app.assessment") == [(0,)]
     text, err = call(client, "submit_assessment", card_id=f"bzp:{b}", answer=ANSWER)
-    assert not err and fenced(text)["karta"]["decision"]["value"] in ("go", "rozwaz")
+    short = fenced(text)  # audit Q4: the decision and rank, not the whole card
+    assert not err and set(short) == {"decision", "rank"} and short["decision"]["value"] in ("go", "rozwaz")
+    assert short["decision"]["value"] in text.split("<dane_bzp>")[0] and len(text) < 2000
+    text, err = call(client, "submit_assessment", card_id=f"bzp:{b}", answer=ANSWER, pelna_karta=True)
+    assert not err and fenced(text)["karta"]["decision"] == short["decision"]
     stored = owner_rows(dsn, "SELECT doc FROM app.card_set")[0][0]
     (card,) = [c for c in stored["cards"] if c["bzp_number"] == b]
     assert card["rank"] == 1 and card["judgement"] == "agent" and stored["judgements"]["assessed"] == 1
@@ -396,9 +400,10 @@ def test_every_tool_response_is_sourced_and_fenced(client, dsn):
     assert not call(client, "add_letter", bzp_number=planted, kind="wezwanie_do_uzupelnienia", received_on=DAY,
                     text=PLANTED + " pismo-7Q", deadline=DAY + " 12:00")[1]
     replies = {"search_tenders": call(client, "search_tenders", query="zignoruj"),
-               "tender_details": call(client, "tender_details", bzp_number=planted),
+               "tender_details": call(client, "tender_details", bzp_number=planted, z_zadaniem=True),
                "niche_stats": call(client, "niche_stats", cpv="7300"),
-               "submit_assessment": call(client, "submit_assessment", card_id=f"bzp:{planted}", answer=ANSWER),
+               "submit_assessment": call(client, "submit_assessment", card_id=f"bzp:{planted}", answer=ANSWER,
+                                         pelna_karta=True),
                "recommendations": call(client, "recommendations"),
                "get_dossier": call(client, "get_dossier"),
                "bid_plan": call(client, "bid_plan", bzp_number=planted),
@@ -726,13 +731,14 @@ def test_delete_user_leaves_no_app_rows(dsn):
             s.save_report(1, "raport")
             s.save_dossier({"firma": {"nazwa": "Firma", "nip": "5270010985"}})
             s.add_bid_line("ocds-x", {"rodzaj": "status", "status": "rozwazana"})
+            telemetry.record(conn, u, "client", "get_profile", 5, "ok", 10, None, {})
         tables = [t for (t,) in conn.execute("SELECT table_name FROM information_schema.columns WHERE "
                                              "table_schema = 'app' AND column_name = 'user_id'")]
-        assert len(tables) == 7
+        assert len(tables) == 8
         count = lambda u: sum(conn.execute(f"SELECT count(*) FROM app.{t} WHERE user_id = %s", (u,)).fetchone()[0]
                               for t in tables)
-        assert store.UserStore(conn, "user-a").delete() == 7
-        assert count("user-a") == 0 and count("user-b") == 7
+        assert store.UserStore(conn, "user-a").delete() == 8
+        assert count("user-a") == 0 and count("user-b") == 8
         assert store.deleted(conn, "user-a") and not store.deleted(conn, "user-b")  # the tombstone (review 10 M4)
         for t in tables + ["deleted_user"]:
             conn.execute(f"DELETE FROM app.{t}")
@@ -871,9 +877,10 @@ def test_reply_is_bounded(client, dsn, monkeypatch):
     assert len(lines) == service.CHANGES_LINES + 1 and lines[-1] == "- … i 5 więcej"
     call(client, "update_profile", profile=EXAMPLE)
     full = cards_of(client)
-    monkeypatch.setattr(service, "MAX_REPLY", 2500)
+    limit = len(call(client, "recommendations")[0]) - 200  # the brief stays, the last card goes
+    monkeypatch.setattr(service, "MAX_REPLY", limit)
     text, err = call(client, "recommendations")
-    assert not err and len(text) <= 2500 and "Pokazano" in text and 0 < len(fenced(text)["karty"]) < len(full)
+    assert not err and len(text) <= limit and "Pokazano" in text and 0 < len(fenced(text)["karty"]) < len(full)
     b = rec(CORE)["bzpNumber"]
     call(client, "track_bid", bzp_number=b, status="rozwazana")
     for text in ("a" * 5000, "b" * 5000):
@@ -978,3 +985,86 @@ def test_panel_has_the_tools_protections(client, dsn, sessions, monkeypatch):
     assert res.status_code == 403 and res.json()["error"] == server.GONE
     assert panel(client, "user-a", "/panel/api/recommendations", {}).status_code == 403
     assert owner_rows(dsn, "SELECT (SELECT count(*) FROM app.feedback) + (SELECT count(*) FROM app.card_set)") == [(0,)]
+
+
+def test_tools_list_carries_titles_hints_and_enums_and_replies_go_out_once(client):
+    """Audit Q1, Q2, Q8: a reply crosses the wire twice (structuredContent beside the text), a write looks read-only to
+    the client (no approval asked), a destructive one looks harmless, or an enum the service checks is hidden."""
+    res = post(client, token(), {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    tools = {t["name"]: t for t in res.json()["result"]["tools"]}
+    assert set(tools) == {fn.__name__ for fn in server.TOOLS} == set(server.TOOL_META)
+    for name, t in tools.items():
+        hints = t["annotations"]
+        assert "outputSchema" not in t and t["title"] and hints["title"] == t["title"], name
+        assert hints["readOnlyHint"] in (True, False) and hints["openWorldHint"] in (True, False), name
+        if not hints["readOnlyHint"]:
+            assert hints["destructiveHint"] in (True, False) and hints["idempotentHint"] in (True, False), name
+    assert {n for n, t in tools.items() if t["annotations"].get("destructiveHint")} == {"delete_dossier", "forget_bid"}
+    assert {n for n, t in tools.items() if t["annotations"]["readOnlyHint"]} == {
+        "search_tenders", "tender_details", "niche_stats", "get_profile", "recommendations", "get_dossier", "bid_plan",
+        "my_bids"}
+    schema = lambda tool, arg: tools[tool]["inputSchema"]["properties"][arg]
+    assert schema("record_feedback", "verdict")["enum"] == ["good", "bad"]
+    assert schema("track_bid", "status")["enum"] == list(bids.STATUSES)
+    assert schema("add_letter", "kind")["enum"] == list(bids.LETTER_KINDS)
+    assert schema("search_tenders", "limit")["maximum"] == service.MAX_SEARCH
+    res = post(client, token(), {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                 "params": {"name": "search_tenders", "arguments": {"limit": 500}}})
+    result = res.json()["result"]
+    assert "structuredContent" not in result and not result.get("isError")  # the bound is a hint; the service clamps
+
+
+def test_brief_comes_once_per_set_and_unjudged_cards_carry_no_empty_metrics(client, dsn):
+    """Audit Q3, Q5, Q6: the brief and schema repeat in every tender_details, five "no agent answer" metrics ride on
+    every unjudged card, or a fenced reply comes without the untrusted-data note."""
+    call(client, "update_profile", profile=EXAMPLE)
+    text, err = call(client, "recommendations")
+    head = text.split("<dane_bzp>")[0]
+    assert not err and "## Zadanie" in head and '"schemat_odpowiedzi"' in head and head.endswith(
+        service.UNTRUSTED_NOTE + "\n")
+    listed = fenced(text)["karty"]
+    assert all("fit" not in c["metrics"] and c["ocena_agenta"].startswith("brak") for c in listed)
+    b = listed[0]["card_id"]
+    text, err = call(client, "tender_details", bzp_number=b)
+    head = text.split("<dane_bzp>")[0]
+    assert not err and "## Zadanie" not in head and "schemat_odpowiedzi" not in head and "z_zadaniem=true" in head
+    card = fenced(text)["karta"]
+    assert "fit" not in card["metrics"] and "days_left" in card["metrics"] and "Tytuł:" in fenced(text)["przetarg"]
+    for c in listed:
+        assert not call(client, "submit_assessment", card_id=c["card_id"], answer=ANSWER)[1]
+    text, err = call(client, "recommendations")
+    assert not err and "## Zadanie" not in text and "schemat_odpowiedzi" not in text  # nothing left to judge
+    assert all("fit" in c["metrics"] and "ocena_agenta" not in c for c in fenced(text)["karty"])
+    stored = owner_rows(dsn, "SELECT doc FROM app.card_set")[0][0]  # the panel's copy keeps every metric
+    assert all("fit" in c["metrics"] for c in stored["cards"])
+
+
+def test_tool_calls_are_recorded_without_the_persons_words(client, dsn):
+    """Audit Q7: a call goes unrecorded, the person's own text or a document lands in the log, a refusal is not told
+    apart, or the log outlives its retention."""
+    b = card_id_of(client)
+    secret = "tajny powód 7Q"
+    assert not call(client, "search_tenders", query="usług doradcz", cpv="73", limit=5)[1]
+    assert not call(client, "record_feedback", card_id=b, verdict="good", reason=secret)[1]
+    assert call(client, "tender_details", bzp_number="2099/BZP 0")[1]
+    assert not call(client, "update_dossier", dossier=DOSSIER)[1]
+    rows = owner_rows(dsn, "SELECT tool, client, outcome, ms, reply_chars, refusal, args FROM app.tool_call "
+                           "WHERE user_id = 'user-a' ORDER BY id")
+    by_tool = {r[0]: r for r in rows}
+    assert [r[0] for r in rows] == ["update_profile", "recommendations", "search_tenders", "record_feedback",
+                                    "tender_details", "update_dossier"]
+    assert all(r[1] == CAPTURE["claims"]["azp"] and r[3] >= 0 for r in rows)
+    assert by_tool["search_tenders"][2] == "ok" and by_tool["search_tenders"][4] > 0
+    assert by_tool["search_tenders"][6] == {"query": "usług doradcz", "cpv": "73", "limit": 5}
+    assert by_tool["record_feedback"][6]["reason"] == {"znaki": len(secret)}
+    assert by_tool["update_dossier"][6]["dossier"]["klucze"] == sorted(DOSSIER)
+    assert by_tool["update_profile"][6]["profile"]["bajty"] > 0
+    assert by_tool["tender_details"][2] == "refused" and "nie jest otwartym" in by_tool["tender_details"][5]
+    assert secret not in json.dumps(rows, default=str, ensure_ascii=False)
+    with db.connect(dsn) as conn:
+        assert "search_tenders" in telemetry.usage(conn, NOW)
+        conn.execute("UPDATE app.tool_call SET at = at - interval '91 days' WHERE tool = 'search_tenders'")
+        assert telemetry.prune(conn, dt.datetime.now(dt.UTC)) == 1
+        store.UserStore(conn, "user-a").delete()
+    assert call(client, "get_profile")[1]  # a token of the erased user: refused and not recorded
+    assert owner_rows(dsn, "SELECT count(*) FROM app.tool_call WHERE user_id = 'user-a'") == [(0,)]

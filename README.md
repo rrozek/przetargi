@@ -62,7 +62,9 @@ page of the service.
    your profile and your niche report, with one-click ratings.
 
 The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`,
-`submit_assessment`, `record_feedback`.
+`submit_assessment`, `record_feedback`, `fetch_documents`, and for a bid `get_dossier`, `update_dossier`,
+`delete_dossier`, `track_bid`, `add_letter`, `bid_plan`, `my_bids`, `forget_bid`. The server records every tool call
+(tool, agent, time, outcome, arguments without your own text) for 90 days to improve the tools: see `/privacy`.
 
 **Moving from the old local version.** The single-person mode (`profile.toml`, a local feedback file, the CLI cards and
 report) is gone. Paste your old `profile.toml` to Claude once and ask it to save it with `update_profile`.
