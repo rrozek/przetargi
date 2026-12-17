@@ -1,0 +1,10 @@
+[Unit]
+Description=przetargi: queued mails every minute
+
+[Timer]
+# a turn still running when the next one is due is not started twice (systemd skips an active oneshot)
+OnCalendar=*:*:00
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

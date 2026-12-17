@@ -1,0 +1,12 @@
+[Unit]
+Description=przetargi: mails queued by the auth service (deploy/mail-outbox.sh)
+OnFailure=przetargi-alert@%n.service
+Requires=docker.service
+After=docker.service network-online.target przetargi-compose.service
+
+[Service]
+Type=oneshot
+User=przetargi
+WorkingDirectory=/opt/przetargi
+ExecStart=/opt/przetargi/deploy/mail-outbox.sh
+TimeoutStartSec=5min
