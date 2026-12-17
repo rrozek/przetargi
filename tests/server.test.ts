@@ -33,7 +33,8 @@ import { testDsn } from "./helpers/db.ts";
 const BASE = "https://przetargi.example.test";
 const NOW = Temporal.Now.instant(); // the server reads the clock: the fixtures are dated around it
 const at = (d: Temporal.Duration | Temporal.DurationLike) => NOW.add(d).round({ smallestUnit: "second" }).toString();
-const OPEN = { submittingOffersDate: at({ hours: 20 * 24 }), publicationDate: at({ hours: -24 }) };
+const OPEN = { submittingOffersDate: at({ hours: 20 * 24 + 12 }), // mid-day: days_left never flips during the run
+  publicationDate: at({ hours: -24 }) };
 const CORE = "contract_notice_it72_criteria_2026-BZP-00388815"; // main CPV 72*: pool core of the example profile
 const EXPLORE = "contract_notice_cpv73_2026-BZP-00517340"; // 73*: pool explore
 const WADIUM = "contract_notice_value_wadium_2026-BZP-00515030"; // wadium 2 500 zł
@@ -180,6 +181,9 @@ async function cardIdOf(user = "user-a"): Promise<string> {
   return "bzp:" + Object.keys(await cardsOf(user))[0];
 }
 
+/** `x` with the clock's minute in days_left's source (… − <now>) blanked: two reads a minute apart compare equal. */
+const unclocked = (x: unknown) => JSON.parse(JSON.stringify(x).replace(/ − \d{4}-\d\d-\d\dT\d\d:\d\dZ/g, " − now"));
+
 /** A raw JSON-RPC POST to /mcp. */
 function post(tok: string | null, body: unknown, headers: Record<string, string> = {}) {
   return fetch(url + "/mcp", {
@@ -319,7 +323,7 @@ test("the panel needs a session and shows, rates and generates only its own user
   assert.notEqual((a.profile!.doc.company as any).executor, "firma B");
   assert.ok(a.card_set!.cards.some((c) => c.ocena?.verdict === "bad"));
   assert.ok(b.card_set!.cards.every((c) => c.ocena === null));
-  assert.deepEqual(await cardsOf("user-b"), bCards);
+  assert.deepEqual(unclocked(await cardsOf("user-b")), unclocked(bCards));
 });
 
 test("the panel state names the account, its authorised clients and whether Claude is connected", async () => {
@@ -441,10 +445,10 @@ test("two users never see each other", async () => {
   assert.ok((await ok("forget_bid", "user-a", { bzp_number: "R0" })).startsWith("Nie śledzisz tego przetargu"));
   await ok("delete_dossier");
   assert.match(await refused("bid_plan", "user-a", { bzp_number: "R0" }), /nie jest otwarte/);
-  assert.deepEqual(await seen(), before);
+  assert.deepEqual(unclocked(await seen()), unclocked(before));
   const again = await cardsOf("user-b");
   assert.equal(again[target].judgement, "awaiting_agent");
-  assert.deepEqual(again, bCards);
+  assert.deepEqual(unclocked(again), unclocked(bCards));
 });
 
 test("submit_assessment sets the decision and rejects an answer off the schema", async () => {
