@@ -5,3 +5,4 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const SQL = fileURLToPath(new URL("./przetargi/", import.meta.url));
 export const WEB = fileURLToPath(new URL("./przetargi/web/", import.meta.url));
 export const PROFILE_EXAMPLE = fileURLToPath(new URL("../profile.example.toml", import.meta.url));
+export const PANEL_DIST = fileURLToPath(new URL("../panel/dist/", import.meta.url)); // the built panel app (Vite)

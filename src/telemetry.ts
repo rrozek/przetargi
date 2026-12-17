@@ -82,6 +82,18 @@ export async function record(c: db.Conn, call: Call): Promise<void> {
   }
 }
 
+/** The latest recorded call of `user` per client (the agent's `azp`, or „panel”), newest first: the panel's
+ * „Połączony Claude” status (ADR 0004 § 3.3, 3.4). */
+export async function lastCalls(c: db.Queryable, user: string): Promise<{ client: string; tool: string; at: string }[]> {
+  const rows = await db.rows<{ client: string; tool: string; at: string }>(
+    c,
+    `SELECT * FROM (SELECT DISTINCT ON (client) client, tool, at FROM app.tool_call WHERE user_id = $1
+       ORDER BY client, at DESC, id DESC) x ORDER BY at DESC`,
+    [user],
+  );
+  return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
+}
+
 /** Deletes the rows older than RETENTION_DAYS at `now`; returns how many. */
 export async function prune(c: db.Queryable, now: string): Promise<number> {
   const r = await c.query(`DELETE FROM app.tool_call WHERE at < $1::timestamptz - interval '${RETENTION_DAYS} days'`, [now]);
