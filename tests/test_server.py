@@ -732,13 +732,14 @@ def test_delete_user_leaves_no_app_rows(dsn):
             s.save_dossier({"firma": {"nazwa": "Firma", "nip": "5270010985"}})
             s.add_bid_line("ocds-x", {"rodzaj": "status", "status": "rozwazana"})
             telemetry.record(conn, u, "client", "get_profile", 5, "ok", 10, None, {})
+            s.set_recording(True)
         tables = [t for (t,) in conn.execute("SELECT table_name FROM information_schema.columns WHERE "
                                              "table_schema = 'app' AND column_name = 'user_id'")]
-        assert len(tables) == 8
+        assert len(tables) == 9
         count = lambda u: sum(conn.execute(f"SELECT count(*) FROM app.{t} WHERE user_id = %s", (u,)).fetchone()[0]
                               for t in tables)
-        assert store.UserStore(conn, "user-a").delete() == 8
-        assert count("user-a") == 0 and count("user-b") == 8
+        assert store.UserStore(conn, "user-a").delete() == 9
+        assert count("user-a") == 0 and count("user-b") == 9
         assert store.deleted(conn, "user-a") and not store.deleted(conn, "user-b")  # the tombstone (review 10 M4)
         for t in tables + ["deleted_user"]:
             conn.execute(f"DELETE FROM app.{t}")
@@ -999,7 +1000,10 @@ def test_tools_list_carries_titles_hints_and_enums_and_replies_go_out_once(clien
         assert hints["readOnlyHint"] in (True, False) and hints["openWorldHint"] in (True, False), name
         if not hints["readOnlyHint"]:
             assert hints["destructiveHint"] in (True, False) and hints["idempotentHint"] in (True, False), name
-    assert {n for n, t in tools.items() if t["annotations"].get("destructiveHint")} == {"delete_dossier", "forget_bid"}
+    assert {n for n, t in tools.items() if t["annotations"].get("destructiveHint")} == {
+        "delete_dossier", "forget_bid", "set_recording"}
+    assert all("kontekst" in t["inputSchema"]["properties"] and "kontekst" not in t["inputSchema"].get("required", [])
+               for t in tools.values())
     assert {n for n, t in tools.items() if t["annotations"]["readOnlyHint"]} == {
         "search_tenders", "tender_details", "niche_stats", "get_profile", "recommendations", "get_dossier", "bid_plan",
         "my_bids"}
@@ -1037,6 +1041,45 @@ def test_brief_comes_once_per_set_and_unjudged_cards_carry_no_empty_metrics(clie
     assert all("fit" in c["metrics"] and "ocena_agenta" not in c for c in fenced(text)["karty"])
     stored = owner_rows(dsn, "SELECT doc FROM app.card_set")[0][0]  # the panel's copy keeps every metric
     assert all("fit" in c["metrics"] for c in stored["cards"])
+
+
+def test_full_recording_needs_consent_and_withdrawing_it_erases_the_content(client, dsn):
+    """Owner decision 2026-12-17: content is stored without the person's yes (not asked, or refused), one user's yes
+    records another, the recording misses an argument, reply, refusal or `kontekst`, or a withdrawal leaves content."""
+    content = lambda u="user-a": owner_rows(dsn, "SELECT tool, full_args, reply, context FROM app.tool_call WHERE "
+                                            "user_id = %s ORDER BY id", u)
+    blank = lambda rows: rows and all(r[1:] == (None, None, None) for r in rows)
+    assert "nie zdecydowała" in call(client, "get_profile", kontekst="przed zgodą")[0]  # with no profile
+    b = card_id_of(client)
+    assert "nie zdecydowała" in call(client, "get_profile")[0]  # and with one
+    assert call(client, "session_note", text="uwaga bez zgody")[1]
+    assert not call(client, "set_recording", zgoda=False)[1] and "wyłączony" in call(client, "get_profile")[0]
+    assert not call(client, "search_tenders", query="usług", kontekst="po odmowie")[1]
+    assert blank(content())
+
+    assert not call(client, "set_recording", zgoda=True)[1] and "włączony" in call(client, "get_profile")[0]
+    before = len(content())
+    assert not call(client, "record_feedback", card_id=b, verdict="good", reason="powód łódź",
+                    kontekst="osoba: „biorę”\x00")[1]  # a NUL, which Postgres text refuses, must not lose the row
+    assert call(client, "tender_details", bzp_number="2099/BZP 0", kontekst="k" * 5000)[1]
+    assert not call(client, "session_note", text="czegoś zabrakło")[1]
+    call(client, "search_tenders", "user-b", query="usług", kontekst="inna osoba")
+    rated, refused, note = content()[before:]
+    assert json.loads(rated[1])["reason"] == "powód łódź" and rated[2].startswith("Zapisano ocenę")
+    assert rated[3] == "osoba: „biorę”"
+    assert refused[2] is None and refused[3] == "k" * telemetry.MAX_CONTEXT and "2099/BZP 0" in refused[1]
+    assert json.loads(note[1]) == {"text": "czegoś zabrakło"} and note[2].startswith("Dziękujemy")
+    assert blank(content("user-b"))
+    with db.connect(dsn) as conn:
+        now = dt.datetime.now(dt.UTC)
+        lines = [json.loads(x) for x in telemetry.transcript(conn, now)]
+        assert [x["tool"] for x in lines][-3:] == ["record_feedback", "tender_details", "session_note"]
+        assert {x["user"] for x in lines} == {"user-a"} and "nie jest otwartym" in lines[-2]["refusal"]
+        assert not list(telemetry.transcript(conn, now, user="user-b"))
+
+    assert "usunięto" in call(client, "set_recording", zgoda=False)[0]
+    call(client, "search_tenders", query="usług", kontekst="po wycofaniu")
+    assert blank(content())  # the calls stay as metadata, their content is gone
 
 
 def test_tool_calls_are_recorded_without_the_persons_words(client, dsn):

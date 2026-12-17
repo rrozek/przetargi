@@ -66,7 +66,7 @@ Quota = share × max_cards; an underfull pool hands its slots to the other.
 | `bids.py` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`), the bid brief (`BRIEF`), `question_day`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status), `nearest` | 160 |
 | `service.py` | the per-user operations behind the MCP tools: `search_tenders`, `tender_details`, `niche_stats` (all outcomes, the buyer's row next to the niche), `get_profile`, `update_profile` (validate), `recommendations` (one served `card_set` per UTC day), `submit_assessment` (`jsonschema`, served-set membership, validity key), `record_feedback` (`check_feedback`, server-set `at`/`run_id`), `fetch_documents` (queues one tender, ADR 0002 §11); ADR 0003: `get_dossier`, `update_dossier` (bytes, `DOSSIER`, checksums), `delete_dossier`, `track_bid`, `add_letter` (`LINE`, dates; the letter's Polish deadline stored as an ISO time with offset), `bid_plan`, `my_bids`, `forget_bid` | 530 |
 | `server.py` | the MCP server: streamable HTTP at `/mcp`, `tool()` (caller only from the verified token, a bounded worker thread on a pooled connection, BZP values and the person's dossier and letters inside `<dane_bzp>`, each call recorded by `telemetry`), `register` (`TOOL_META`: Polish title, description and hints per tool; `PARAM_SCHEMA`: enums and bounds as JSON Schema only; unstructured output), Origin check, protected-resource metadata, `/privacy` (rendered once at start) | 370 |
-| `telemetry.py` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only), `prune` (90 days, in `reports`), `usage` (the owner's weekly view, `przetargi usage`) | 110 |
+| `telemetry.py` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only; with the person's consent in `app.recording` also the full arguments, the reply and the agent's `kontekst`), `transcript` (the recorded calls as JSON lines, `przetargi transcript`), `prune` (90 days, in `reports`), `usage` (the owner's weekly view, `przetargi usage`) | 140 |
 | `auth.py`, `config.py` | the access-token verifier against Better Auth's JWKS, session and account deletion; settings from the environment, the extraction model and budget | 130 |
 | `db.py` | `connect`, `pool`, `apply_schema` (`schema.sql`, then `app.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(raw_root, rebuild_all)` (rebuild into `bzp_next`, then swap) | 200 |
 | `report.py` | niche statistics (cancellations by `cancel_kind`), `comparables(cpv, buyer, awarded)` (consumers: report, cards, `niche_stats`), `buyer_lots`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles; Postgres attaches each result lot's CN criteria and join check, a pool row keeps only the columns the report reads) | 520 |
@@ -130,12 +130,14 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   answer under `bzp_number`, `company_sha`, `basis_published_at`, with the `cards.SCHEMA_ID` it was checked against;
   an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `dossier` (versions,
   ADR 0003), `bid` (a tracked tender's lines, keyed by `tender_id`, joined to `bzp` by value only), `tool_call` (one
-  row per tool call, `telemetry.py`; written outside `store.py` but under the same user lock and tombstone), `deleted_user`
+  row per tool call, `telemetry.py`; written outside `store.py` but under the same user lock and tombstone), `recording` (the person's yes or no to
+  recording calls in full, no row: not asked; `set_recording` takes the user lock exclusively and a no clears the
+  content already in `tool_call`), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's and the tombstone's starts with `user_id`, and only `store.py` reads or writes them. Role
   `auth`, when it exists, gets `SELECT`, `UPDATE (used_at, email)` (the hook writes the account's email) and `DELETE` (account deletion erases the email) on
   `app.invite` only. Role `serve` gets nothing on `app.invite`, only `SELECT` on `app.deleted_user`, and a 30 s
-  `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and `app.tool_call` by name, and `USAGE` on every sequence
+  `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and `app.tool_call` (there also `UPDATE`) and `SELECT, INSERT, UPDATE` on `app.recording` by name, and `USAGE` on every sequence
   of `app`, after their `CREATE TABLE` (the blanket grant runs before them on their first apply). The store keeps the newest 20 profile
   versions, the newest 5 dossier versions, at most 200 tracked tenders and 100 lines per tender (soft caps, counted in
   the write's transaction), and one feedback line per card (a new line

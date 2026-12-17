@@ -4,13 +4,13 @@ import sys
 from pathlib import Path
 
 COMMANDS = ["fetch", "ingest", "reports", "invite", "invite-mail", "invite-revoke", "delete-user", "serve", "docs-fetch",
-            "docs-convert", "docs-extract", "usage"]
+            "docs-convert", "docs-extract", "usage", "transcript"]
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="przetargi")
     p.add_argument("command", choices=COMMANDS)
-    p.add_argument("arg", nargs="?", help="invite, invite-mail: the person's email; invite-revoke: the email its unused codes were sent to (else the code on stdin); delete-user: the user id (the token's sub)")
+    p.add_argument("arg", nargs="?", help="invite, invite-mail: the person's email; invite-revoke: the email its unused codes were sent to (else the code on stdin); delete-user: the user id (the token's sub); transcript: only this user id")
     p.add_argument("--since", type=dt.date.fromisoformat, help="fetch: oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)")
     p.add_argument("--root", type=Path, help="fetch, ingest: raw store root (default data/raw/bzp)")
     p.add_argument("--rebuild", action="store_true", help="ingest: re-read every page into a new schema, then swap it in")
@@ -21,7 +21,7 @@ def main(argv=None):
                                          "default: the tenders on some profile's cards)")
     p.add_argument("--requested", action="store_true", help="docs-fetch: the tenders users asked for (fetch_documents)")
     p.add_argument("--force", action="store_true", help="docs-fetch: list and download again tenders done before")
-    p.add_argument("--days", type=int, default=7, help="usage: the last N days of tool calls (default 7)")
+    p.add_argument("--days", type=int, default=7, help="usage, transcript: the last N days of tool calls (default 7)")
     p.add_argument("--model", help="docs-extract: the model (default PRZETARGI_EXTRACT_MODEL, else config.EXTRACT_MODEL)")
     args = p.parse_args(argv)
     if args.command in ("invite", "invite-mail", "delete-user") and not args.arg:
@@ -62,6 +62,11 @@ def main(argv=None):
         from przetargi import db, telemetry
 
         print(telemetry.usage(db.connect(), dt.datetime.now(dt.UTC), args.days))
+    elif args.command == "transcript":
+        from przetargi import db, telemetry
+
+        for line in telemetry.transcript(db.connect(), dt.datetime.now(dt.UTC), args.days, args.arg):
+            print(line)
     else:
         from przetargi import server
 

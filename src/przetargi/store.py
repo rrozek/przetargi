@@ -201,6 +201,22 @@ class UserStore:
                     "ON CONFLICT (user_id) DO UPDATE SET profile_version = EXCLUDED.profile_version, md = EXCLUDED.md, "
                     "at = EXCLUDED.at", (profile_version, md))
 
+    def recording(self):
+        """The person's answer about recording their calls in full: True, False, or None (not asked yet)."""
+        row = self._one("SELECT enabled FROM app.recording WHERE user_id = %s")
+        return row and row[0]
+
+    def set_recording(self, enabled):
+        """Stores the answer; False also clears what was recorded. Under the exclusive user lock: a call being recorded
+        (telemetry.record holds the shared one) commits first and is cleared, a later one sees the answer."""
+        with self.conn.transaction():
+            self.conn.execute("SELECT pg_advisory_xact_lock(%s, hashtext(%s))", (USER_LOCK, self.user_id))
+            self._write("INSERT INTO app.recording(user_id, enabled, at) VALUES (%s, %s, %s) "
+                        "ON CONFLICT (user_id) DO UPDATE SET enabled = EXCLUDED.enabled, at = EXCLUDED.at", (enabled,))
+            if not enabled:
+                self.conn.execute("UPDATE app.tool_call SET full_args = NULL, reply = NULL, context = NULL "
+                                  "WHERE user_id = %s", (self.user_id,))
+
     def delete(self):
         """Every row of this user in every table of schema `app` that has a `user_id` (a new table is covered without
         a change here), in one transaction that also writes the tombstone (app.deleted_user): a token issued before

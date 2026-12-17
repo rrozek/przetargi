@@ -537,7 +537,8 @@ mishandle long replies). No infrastructure change, no new dependency.
    summaries** with full reads for a shortlist (fewer tokens, false-negative risk, needs the recall benchmark)?
 3. **Batch judging quality:** accept up to 10 tenders per reply if the benchmark shows no quality drop?
 4. ~~**Telemetry**~~ decided 2026-12-15: per-call metadata and arguments (the person's text and whole documents as
-   their size only), keyed by `user_id`, 90 days, in `/privacy`.
+   their size only), keyed by `user_id`, 90 days, in `/privacy`. Extended 2026-12-17: full arguments, replies and the
+   agent's `kontekst` and `session_note`, only for an account that consented (`set_recording`).
 5. **Clients:** open ChatGPT by allowing its CIMD host, and settle Claude Code (README says yes, `architecture.md` no,
    the panel "wkrótce")? ChatGPT custom MCP is officially
    Business/Enterprise/Edu, web only.

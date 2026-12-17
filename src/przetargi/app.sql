@@ -92,3 +92,14 @@ DO $$ BEGIN
     GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
   END IF;
 END $$;
+-- owner decision 2026-12-17: with the person's consent (one row per account that answered; no row: not asked yet) a
+-- call also keeps its full arguments (JSON text), reply and the agent's `kontekst`; withdrawing it clears them
+CREATE TABLE IF NOT EXISTS app.recording(user_id text PRIMARY KEY, enabled boolean NOT NULL, at timestamptz NOT NULL);
+ALTER TABLE app.tool_call ADD COLUMN IF NOT EXISTS full_args text, ADD COLUMN IF NOT EXISTS reply text,
+  ADD COLUMN IF NOT EXISTS context text;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, UPDATE ON app.recording TO serve;
+    GRANT UPDATE ON app.tool_call TO serve;
+  END IF;
+END $$;
