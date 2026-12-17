@@ -8,7 +8,7 @@ import { config } from "./config.mjs";
 // the reset link's lifetime, in seconds: Better Auth's token and the mail's wording use the same value
 export const RESET_TOKEN_SECONDS = 3600;
 
-/** The password-reset mail: Polish, plain text and HTML (the invite mail's look, src/przetargi/web/invite-mail.*). */
+/** The password-reset mail: Polish, plain text and HTML (the invite mail's look, src/web/invite-mail.*). */
 export function resetMail(token) {
   const link = `${config.BASE_URL}/reset-password?token=${encodeURIComponent(token)}`;
   const subject = "Ustaw nowe hasło w przetargach";

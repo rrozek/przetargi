@@ -1,8 +1,9 @@
 # Brand fonts
 
-Served by the app at `/fonts/<file>` (`server.py`, `font_file`) with a year-long immutable cache, so the pages load no
-outside resource (their CSP has `font-src 'self'`). The auth service's pages (`auth/src/pages.mjs`) are on the same
-origin behind the proxy and use the same URLs. A changed font gets a new file name; never replace a file in place.
+Served by the app at `/fonts/<file>` (`src/server.ts`, the `/fonts/:name` route, from `FONTS` in `src/web.ts`) with a
+year-long immutable cache, so the pages load no outside resource (their CSP has `font-src 'self'`). The auth service's
+pages (`auth/src/pages.mjs`) are on the same origin behind the proxy and use the same URLs. A changed font gets a new
+file name; never replace a file in place.
 
 Only the Latin and Latin Extended ranges (Polish diacritics), and only the weights the pages use. All three families
 are under the SIL Open Font License 1.1: `OFL-Fraunces.txt`, `OFL-IBMPlex.txt` (Reserved Font Name "Plex", so its

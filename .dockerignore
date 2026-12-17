@@ -7,9 +7,6 @@
 !panel/
 !tests/
 !tsconfig.json
-# the Python sources (removed with the port's last step) and every local build or install
-src/przetargi/**/*.py
-**/__pycache__
+# every local build or install
 **/node_modules
 panel/dist
-tests/**/*.py

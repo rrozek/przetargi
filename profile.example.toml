@@ -1,6 +1,6 @@
 # Example profile: a one-person IT company that also wants to try 3D printing, automation and carpentry jobs.
 # The MCP server shows it to the user's agent as the template of `update_profile` (the same keys, as JSON); the
-# onboarding interview (src/przetargi/web/onboarding.md) fills in the user's own values.
+# onboarding interview (src/web/onboarding.md) fills in the user's own values.
 # The tests read this file, so keep it valid when you change it.
 # A profile from the short onboarding also has a top-level `domyslne` list: the questions still to ask
 # (profile.QUESTIONS). Keep it when you save the profile; drop an id once its question is answered or declined.

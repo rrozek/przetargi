@@ -13,7 +13,7 @@ if (missing.length || weak.length) {
 }
 
 const env = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
-// the same strip as src/przetargi/config.py, so `…/mcp/` in .env cannot make the token audience differ (review L4)
+// the same strip as src/config.ts, so `…/mcp/` in .env cannot make the token audience differ (review L4)
 for (const k of ["BASE_URL", "MCP_RESOURCE_URL"]) env[k] = env[k].replace(/\/+$/, "");
 
 // Google sign-in (ADR 0004 § 3.2) is on only when both keys are set; this is the one place that decides it, and the
