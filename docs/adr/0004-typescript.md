@@ -3,7 +3,8 @@
 Status: accepted by the orchestrator under the owner's brief of 2026-12-17 (`private/ts-rewrite/BRIEF.md`: "the
 requirements above count as owner-approved, so you approve the ADR yourself and start building"). Every choice the
 brief does not cover is marked **proposal (unapproved)** with its reason and the alternative; the owner reviews them in
-the morning report.
+the morning report. Built on `feat/ts-rewrite` (838b37e..): every module ported, the Python removed, the docs describe
+the TypeScript code; what the building changed is in § As built.
 
 ## Context
 
@@ -49,7 +50,8 @@ Alternative: keep the static page with a system font stack. Reason: the owner's 
 
 One package at the repo root (`package.json`, `src/*.ts`, `src/platforms/*.ts`, `tests/*.test.ts`); `auth/` stays its
 own package and image (**proposal (unapproved)**: its Better Auth lockfile stays apart from the app's). SQL and the
-web templates keep their place until the Python is removed, then move with one change of `src/paths.ts`.
+web templates keep their place until the Python is removed, then move with one change of `src/paths.ts` (done:
+`src/sql/`, `src/web/`).
 
 ### 3. Requirements → design
 
@@ -61,7 +63,8 @@ web templates keep their place until the Python is removed, then move with one c
    timer (up to 1 min delay, the link in the DB until sent). Alternative: SES SMTP credentials in `auth` (instant, a
    new long-lived secret).
 2. **Google sign-in** — `socialProviders.google` only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set;
-   `disableImplicitSignUp` (Google signs in an existing account; account linking trusts Google). Sign-up through
+   `disableImplicitSignUp` (Google signs in an existing account; account linking trusts Google: changed in building,
+   no implicit linking, § As built). Sign-up through
    Google: `/sign-up` checks the invite code, puts it in an HttpOnly cookie (10 min), `requireInvite` reads the body's
    code or that cookie.
 3. **Which account** — the panel's header shows the signed-in email; "Połączony Claude" lists the OAuth clients this
@@ -131,6 +134,42 @@ I1–I14 of architecture.md hold, with I14 amended by 7. New:
 1. skeleton, lint, ADR → 2. auth accounts (1–4 auth side) ∥ bzp/fetch/ingest → 3. profile/store/telemetry/report ∥
 platforms → 4. cards/bids/eligibility (6–8, 11–14) ∥ docs/convert/extract → 5. service/server/MCP Apps (5, 9, 15)
 ∥ panel (3, 4, 10) → 6. CLI, Dockerfile, compose, deploy scripts → 7. Python removed, docs.
+
+## As built (2026-12-18)
+
+What the implementers changed or settled while building (commits `838b37e..`); `docs/architecture.md` describes the
+result.
+
+- **Google sign-in (§ 3.2):** no implicit account linking (`account.accountLinking`: `trustedProviders: []`,
+  `requireLocalEmailVerified: true`, commit 9e068fb). Local e-mails are never verified, so linking by e-mail would
+  hand a password account to whoever owns the address. Google signs in an account already linked to it; a signed-in
+  person links Google from the panel (`POST /api/auth/link-social`); the internal user answer carries
+  `google: {enabled, linked}` for the panel.
+- **Recording (§ 3.5):** no `app.recording` row (the person never answered) counts as off; the agent is never told to
+  ask for consent. The sign-up checkbox writes the yes; `set_recording` stays for the person's later change.
+- **Stored formats (§ 4):** the card answer's `SCHEMA_ID` changed once, as planned (`warunek_doswiadczenia` replaces
+  `references_fit`): stored assessments count as none and their cards return to `do_oceny` once. The extraction
+  `SCHEMA_ID` (`extract.ts`) is kept as the Python constant, with the JSON Schema pinned beside it in
+  `tests/extract.test.ts`, so no stored extraction is paid again. The company hash changes once (sorted-key JSON,
+  `fast-json-stable-stringify`). A document set's `set_sha` is now the sha256 of `JSON.stringify` of the sorted
+  (name, sha256) pairs, which differs from Python's `json.dumps` spelling: the same files fetched again get a new
+  `set_sha` (a new set directory, and an extraction paid once more). Tenders already fetched are not fetched again
+  unless forced (`docs-fetch --force`) or requested after a failure, so this touches only new fetches.
+- **Fetch lock:** Node has no flock(2); `fetch.ts` takes the lock through flock(1) on an inherited descriptor, the
+  same lock `deploy/sync_raw.sh` takes. flock(1) is util-linux on Linux (in the app image) and `brew install flock` on
+  macOS (`setup.sh`).
+- **Host without Python:** `sync_raw.sh` uses flock(1), `backup.sh check` computes the age with `date` and `awk`,
+  `mail-outbox.sh` builds the SES content with `jq`; the host needs `flock`, `jq`, `age` and the AWS CLI.
+- **Python-compatible numbers:** `stats.ts` reproduces Python's round half to even, `Counter.most_common` ties,
+  `statistics.median` and inclusive quantiles, so the report and `usage` print the same numbers; stored phrases keep
+  Python `re` syntax and are compiled to `u`-flag JS regexes (`profile.pyRegex`).
+- **Layout:** SQL in `src/sql/` (`schema.sql` byte-identical, so its fingerprint and the index stay), pages,
+  templates and interviews in `src/web/`. The hand-written `panel.html`/`panel.js` were deleted with the Python; the
+  panel is the Vite app (`panel/`). `tools/mcp_footprint.py` (the MCP footprint measurement of `docs/mcp-audit.md`)
+  was not ported: a port that runs a card day needs more than a hundred lines, and nothing else uses it.
+- **Tests:** `npm run check` (typecheck, lint, `npm test`); the auth service's tests run in `npm test` and skip
+  without a running service (`npm run test:auth` on the test stack), the converters' in the `convert-test` image
+  (`npm run test:convert`), the S3 sync's with `npm run test:s3`.
 
 ## Rejected
 
