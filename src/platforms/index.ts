@@ -33,8 +33,8 @@ export function normalise(platformUrl: string | null | undefined): string | null
   return _.maxBy(found, (u) => new URL(u).pathname.length) ?? null; // the first of the longest
 }
 
-/** The adapter whose DOMAINS hold `url`'s host, else null. */
-export function adapterFor(url: string | null | undefined): Adapter | null {
+/** The adapter of `adapters` (a test's stub list, else ADAPTERS) whose DOMAINS hold `url`'s host, else null. */
+export function adapterFor(url: string | null | undefined, adapters: readonly Adapter[] = ADAPTERS): Adapter | null {
   const host = URL.parse(url ?? "")?.hostname ?? "";
-  return ADAPTERS.find((a) => hostIn(host, a.DOMAINS)) ?? null;
+  return adapters.find((a) => hostIn(host, a.DOMAINS)) ?? null;
 }
