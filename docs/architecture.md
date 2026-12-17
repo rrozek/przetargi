@@ -234,6 +234,10 @@ every commit.
   is a parameter); no hand-written HTML escaping (lodash `escape`); schema `app` SQL only in `store.ts` and
   `telemetry.ts`; no `any`; no `console.log` outside `cli.ts`/`server.ts`. A new rule goes into `eslint.config.js`
   with its fix in the message and a planted violation in `tests/lint.test.ts`; a rule is never disabled inline.
+- The panel app has its own rules (oxlint, `panel/.oxlintrc.json`, run by `npm run lint` in `panel/`): `fetch` only
+  in `panel/src/lib/api.ts`, no `dangerouslySetInnerHTML` or raw HTML in markdown, no Node modules, the API contract
+  (`src/panel-api.ts`) imported as types only, no `javascript:` URLs or bare `target=_blank`, no `any`; planted
+  violations in `tests/panel-lint.test.ts`.
 
 ## Card set (schema 2; `app.card_set`, served by `recommendations` and the panel)
 
