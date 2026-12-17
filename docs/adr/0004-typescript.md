@@ -1,0 +1,153 @@
+# ADR 0004: przetargi in TypeScript, with the first live test's fixes
+
+Status: accepted by the orchestrator under the owner's brief of 2026-12-17 (`private/ts-rewrite/BRIEF.md`: "the
+requirements above count as owner-approved, so you approve the ADR yourself and start building"). Every choice the
+brief does not cover is marked **proposal (unapproved)** with its reason and the alternative; the owner reviews them in
+the morning report.
+
+## Context
+
+Owner, 2026-12-17, after the first live test (memory `ts-rewrite-and-first-test-feedback`): "rewrite the whole backend
+in TS before any further development; do not fix the account flow in the Python version". The same test found that
+accounts are unpredictable, connecting the MCP is chaotic, the panel's brand fonts are hard to read, the agent's
+welcome announced data storage and recording, one rating mixed "interests me" with "I can bid", cards were too thin to
+judge, the agent judged 6 of 15 cards picked by title, the first `recommendations` took 23 s, `bid_plan` failed on
+every tender with extracted documents, and the profile showed "wersja 5" on a first profile.
+
+Scope (brief § Goal): everything under `src/przetargi` and its tests, ported; `auth/` extended, not rewritten; the
+requirements 1–15 of the brief built in. Out of scope (brief, backlog below): subcontracting offers to bidders after
+bid opening; sending a new invite.
+
+## Decision
+
+Owner, 2026-12-17 (during the night, verbatim): "zebysmy na sile nie wymyslali jakis swoich rozwiazan, oraz zebysmy
+pilnowali ogolnych zasad architektonicznych na poziomie statycznej analizy kodu przez zasady eslint (albo oxlint for
+performance reasons) … nie boimy sie zewnetrznych bibliotek … jezeli czegos nie ma zaincludowanego w projekcie
+(better auth, shadcn, lodash, itp) to po prostu dodajemy to do projektu i tego uzywamy zamiast pisac swoje
+implementacje i wrappery." This overrides the designs' "minimum dependencies" stance.
+
+### 1. Stack
+
+| Concern | Choice | Why (source) |
+|---|---|---|
+| Runtime | Node 26.15.0, `.ts` run directly (type stripping), no build step for the server | brief (Node as `auth/`); designers A and C |
+| Types | `typescript` 6.0.3, `tsc --noEmit`, `erasableSyntaxOnly` | 7.x has no JS API, which typescript-eslint needs |
+| Lint | ESLint 10 + typescript-eslint, `eslint.config.js` (§ Lint) | owner 2026-12-17; oxlint has no `no-restricted-syntax`, so it cannot hold R2/R6 |
+| Tests | `node:test`, one database per test file (`tests/helpers/db.ts`), rollback per test | the conftest.py pattern |
+| HTTP | express 5 + helmet (CSP) | owner (libraries over own code); MCP SDK's auth helpers are express middleware |
+| MCP | `@modelcontextprotocol/sdk` 1.32.3 (`McpServer.registerTool` with zod, `requireBearerAuth`, protected-resource metadata router), stateless streamable HTTP; `@modelcontextprotocol/ext-apps` for the card UI | owner; A |
+| Validation | zod 4 for every schema (profile, dossier, feedback, bid line, the agent's answer); `z.toJSONSchema` gives the agent its schema | one schema library; replaces `jsonschema` |
+| DB | `pg`, raw SQL, the existing `.sql` files; forward-only statements appended to `app.sql` | brief; A and C |
+| Times | `Temporal` (built into Node 26) for Europe/Warsaw; DB times stay strings (µs) | C's trap: a JS Date drops µs |
+| Other | jose (JWKS), smol-toml, htmlparser2 + entities, lodash, p-limit (worker bounds), commander (CLI), `@anthropic-ai/sdk` | owner |
+| Panel | React + shadcn/ui + Tailwind, built by Vite into static files the app serves (`panel/`) | owner names shadcn; req 9, 10 |
+
+**proposal (unapproved):** the panel as a Vite/React/shadcn app instead of the hand-written `panel.html`/`panel.js`.
+Alternative: keep the static page with a system font stack. Reason: the owner's library rule and requirement 10.
+
+### 2. Layout
+
+One package at the repo root (`package.json`, `src/*.ts`, `src/platforms/*.ts`, `tests/*.test.ts`); `auth/` stays its
+own package and image (**proposal (unapproved)**: its Better Auth lockfile stays apart from the app's). SQL and the
+web templates keep their place until the Python is removed, then move with one change of `src/paths.ts`.
+
+### 3. Requirements → design
+
+1. **Password reset** — Better Auth `emailAndPassword.sendResetPassword` writes the mail into `app.mail_outbox`
+   (role `auth`: INSERT only). The host drains it with the invite mailer's path: `deploy/mail-outbox.sh` (timer every
+   minute) runs `przetargi mail-outbox` in the job container (prints and deletes due rows) and `aws sesv2 send-email`
+   on the host, because containers do not reach IMDS (architecture.md § Invites). Token 1 h; the answer is the same
+   whether the address exists. Pages `/forgot-password`, `/reset-password`. **proposal (unapproved):** outbox + host
+   timer (up to 1 min delay, the link in the DB until sent). Alternative: SES SMTP credentials in `auth` (instant, a
+   new long-lived secret).
+2. **Google sign-in** — `socialProviders.google` only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set;
+   `disableImplicitSignUp` (Google signs in an existing account; account linking trusts Google). Sign-up through
+   Google: `/sign-up` checks the invite code, puts it in an HttpOnly cookie (10 min), `requireInvite` reads the body's
+   code or that cookie.
+3. **Which account** — the panel's header shows the signed-in email; "Połączony Claude" lists the OAuth clients this
+   account authorised (auth internal endpoint `/internal/users/<id>/clients`) with the last tool call per client
+   (`app.tool_call`); `get_profile` opens with `Konto: <email>` (auth internal `/internal/users/<id>`).
+4. **Connect flow** — one panel step list: copy the MCP URL, open Claude's connector settings, sign in and consent,
+   then a live status that turns green on this account's first tool call.
+5. **Welcome** — `onboarding.md` and the server instructions drop every storage and recording announcement;
+   consent to full recording is a checkbox at sign-up, unchecked (brief default); with consent on the agent is
+   never told to announce it.
+6. **Two ratings** — the feedback line keeps `verdict` (good|bad = "interesuje mnie"; the only key `foldFeedback`
+   learns from, so I10, rules, boosts and `next_question` stay) and gains optional `can_bid: tak|nie|nie_wiem`
+   ("mogę startować"). A line needs one of them; a new line for a card keeps the other key of the card's previous
+   line. Stored lines need no rewrite.
+7. **Eligibility** — dossier references gain optional `rodzaj` (zamowienie|podwykonawstwo|wlasny_produkt|pro_bono),
+   `protokol_odbioru`, `umowa` (bool). `eligibility.ts` is the one implementation: a reference counts only as
+   zamowienie/podwykonawstwo, with a protocol or a contract, a value, and within 3 years (deliveries, services) or 5
+   (works). The agent's answer gains `warunek_doswiadczenia {jest: tak|nie|niejasne, cytat, min_wartosc_pln|null,
+   liczba|null, referencje: [idx]}` (what the condition says and which references match its subject); the server
+   decides `spelniasz | brakuje: <what> | niejasne | brak_warunku`. Before an answer: `conditions_status = none` →
+   brak_warunku, `pointer_only` → niejasne (I11). Order: brak_warunku, spelniasz, niejasne/awaiting, brakuje; inside a
+   tier today's order. The recommendations task carries the dossier's references (numbered, inside `<dane_bzp>`).
+   **proposal (unapproved):** the 3/5-year windows (rozporządzenie w sprawie podmiotowych środków dowodowych § 9) and
+   amending I14 so the task may carry the references; alternative: the agent calls `get_dossier` itself.
+8. **Richer cards** — the served card carries the description (≤ 800 chars), the conditions, wadium, the extracted
+   document fields and the eligibility line; the task lists every awaiting `card_id` and asks for one
+   `submit_assessment` each.
+9. **Clickable cards** — `recommendations` carries `_meta.ui.resourceUri = ui://przetargi/karty` (ext-apps
+   `registerAppTool`/`registerAppResource`); its buttons ("interesuje mnie" / "nie", "mogę startować", comment) call
+   `record_feedback` through the host. The text content stays the full fallback.
+10. **Fonts** — panel and auth pages use the system UI stack (shadcn defaults); Fraunces/Plex stay on the landing.
+11. **Profile version per user** — a migration renumbers `app.profile` (and `app.dossier`, **proposal**) per user
+    and remaps `app.report.profile_version`; new versions are `max + 1` under the user's advisory lock.
+12. **Wadium law** — art. 97 and 98 Pzp quoted verbatim in `bids.PZP` and served by `bid_plan` when wadium applies.
+13. **bid_plan crash** — the reply payload type is JSON-only (no `Date`); `docs.forTender` gives `fields_at` as ISO.
+14. **Slow first recommendations** — comparables for all cards of a set in one query per distinct CPV key, criteria
+    and updates in one `= ANY` query each, `isOpen` for the whole set at once; a test pins the statement count
+    independent of the number of cards; timed on the dev index before and after.
+15. **niche_stats** — one constant feeds the input check and the description.
+
+### 4. Stored formats
+
+`cards.SCHEMA` changes (6–8), so `SCHEMA_ID` changes once: every stored assessment counts as none and cards return
+to `do_oceny` once (architecture.md: "an answer to another schema counts as none"). The company hash is recomputed
+with a stable JSON (sorted keys) and changes once for the same reason. Feedback lines, dossiers and bids stay
+readable as stored.
+
+### 5. Lint (owner, 2026-12-17)
+
+`eslint.config.js`, each rule with the fix in its message, each with a planted violation in `tests/lint.test.ts`:
+R2 (URL literals), R6 (CPV literals), `pg` only in `db.ts`, the Claude SDK only in `extract.ts`, `child_process` only
+in `fetch.ts`/`convert.ts` (R3), no `node:http` (express), no global `fetch` outside `platforms/http.ts` and `auth.ts`
+(R7), no clock read outside `cli.ts`/`server.ts` (`now` is a parameter), no hand-written HTML escaping, schema `app`
+SQL only in `store.ts`/`telemetry.ts`, no `any`. R3 and R7 stay runtime tests (argv, hops).
+
+## Invariants
+
+I1–I14 of architecture.md hold, with I14 amended by 7. New:
+- I15 a feedback line without `verdict` never changes a rule, a boost or the shown set — `profile.foldFeedback`.
+- I16 eligibility is decided only in `eligibility.ts`; an own product or pro bono reference never makes
+  `spelniasz` — `tests/eligibility.test.ts`.
+- I17 a user's profile versions are 1..n without gaps from their first save — `store.saveProfile` under the user
+  lock; `tests/store.test.ts`.
+
+## Commit plan (waves of at most two agents)
+
+1. skeleton, lint, ADR → 2. auth accounts (1–4 auth side) ∥ bzp/fetch/ingest → 3. profile/store/telemetry/report ∥
+platforms → 4. cards/bids/eligibility (6–8, 11–14) ∥ docs/convert/extract → 5. service/server/MCP Apps (5, 9, 15)
+∥ panel (3, 4, 10) → 6. CLI, Dockerfile, compose, deploy scripts → 7. Python removed, docs.
+
+## Rejected
+
+- Line-by-line port with hand-written helpers (HTML escaping, routing, schema checks): owner's library rule.
+- Hono instead of express: the MCP SDK's auth middleware is express.
+- ajv beside zod: two schema libraries.
+- Python-compatible JSON hashes (`pyDumps`): the schema changes anyway (§ 4).
+- `re2` for stored phrase regexes: the profile check already refuses catastrophic patterns.
+- A `bid` verdict value: it would break I10 and `next_question` (designer C).
+
+## Backlog (out of scope, brief)
+
+Subcontracting offers to bidders after bid opening; sending a new invite; invites through the mail outbox.
+
+## Open risks
+
+- Google sign-up with the invite cookie depends on Better Auth 1.7.30 passing the callback's headers to the hook.
+- claude.ai's support for MCP Apps is unverified until a live test; the text fallback carries everything.
+- The wadium law text must come from ISAP verbatim.
+- The 23 s cause is inferred until measured on the dev index.
