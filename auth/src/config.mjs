@@ -16,8 +16,19 @@ const env = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 // the same strip as src/przetargi/config.py, so `…/mcp/` in .env cannot make the token audience differ (review L4)
 for (const k of ["BASE_URL", "MCP_RESOURCE_URL"]) env[k] = env[k].replace(/\/+$/, "");
 
+// Google sign-in (ADR 0004 § 3.2) is on only when both keys are set; this is the one place that decides it, and the
+// pages show the Google button from the same value. One key without the other is a mistake, not "off"
+const google = [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET];
+if (google.filter(Boolean).length === 1) {
+  console.error("auth: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither (Google sign-in off)");
+  process.exit(2);
+}
+
 export const config = {
   ...env,
+  GOOGLE: google[0] ? { clientId: google[0], clientSecret: google[1] } : null,
+  // cookies the service sets itself (the invite carried through Google sign-up) are Secure behind https
+  SECURE_COOKIES: env.BASE_URL.startsWith("https://"),
   // client_id hosts whose metadata document is fetched (CIMD); comma-separated, e.g. claude.ai (review M2)
   ALLOWED_CLIENT_HOSTS: env.ALLOWED_CLIENT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
 };

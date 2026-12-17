@@ -5,7 +5,8 @@ import { getMigrations } from "better-auth/db/migration";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { config } from "./config.mjs";
 import { auth, pool } from "./auth.mjs";
-import { page } from "./pages.mjs";
+import { GOOGLE_ERRORS, page } from "./pages.mjs";
+import { INVITE_COOKIE, RECORDING_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, inviteIsUnused } from "./invite.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
 const oidcMetadata = oauthProviderOpenIdConfigMetadata(auth);
@@ -16,60 +17,138 @@ const WELL_KNOWN = {
   "/.well-known/openid-configuration/api/auth": oidcMetadata,
   "/api/auth/.well-known/openid-configuration": oidcMetadata,
 };
-// form field -> Better Auth endpoint; the pages post here and the browser gets a 303, so no script runs in them
+// form field -> Better Auth endpoint; the pages post here and the browser gets a 303 (or the page again), so no script
+// runs in them. A form whose `via` is google starts Google's flow instead (ADR 0004 § 3.2): Better Auth answers with
+// Google's URL, and its errors come back to the page as `?error=<code>` (GOOGLE_ERRORS)
+const social = (path, f, extra = {}) => ["/api/auth/sign-in/social", {
+  provider: "google",
+  callbackURL: "/panel",
+  errorCallbackURL: f.oauth_query ? `${path}?${f.oauth_query}` : path,
+  ...extra,
+}];
 const FORMS = {
-  "/sign-in": ["/api/auth/sign-in/email", (f) => ({ email: f.email, password: f.password })],
-  "/sign-up": ["/api/auth/sign-up/email", (f) => ({ email: f.email, password: f.password, name: f.email, inviteCode: f.invite })],
-  "/consent": ["/api/auth/oauth2/consent", (f) => ({ accept: f.accept === "tak" })],
+  "/sign-in": (f) => f.via === "google" ? social("/sign-in", f)
+    : ["/api/auth/sign-in/email", { email: f.email, password: f.password }],
+  "/sign-up": (f) => f.via === "google" ? social("/sign-up", f, { requestSignUp: true })
+    : ["/api/auth/sign-up/email",
+      { email: f.email, password: f.password, name: f.email, inviteCode: f.invite, recording: f.recording === "tak" }],
+  "/consent": (f) => ["/api/auth/oauth2/consent", { accept: f.accept === "tak" }],
+  // the answer is the same whether the address has an account (Better Auth's, and this page's)
+  "/forgot-password": (f) => ["/api/auth/request-password-reset", { email: f.email }],
+  "/reset-password": (f) => ["/api/auth/reset-password", { newPassword: f.password, token: f.token }],
+};
+// pages whose success is a message on the page, not a redirect
+const DONE = {
+  "/forgot-password": "Jeśli konto z tym adresem istnieje, wysłaliśmy na nie link do ustawienia nowego hasła. Link działa" +
+    " godzinę. Nie widzisz wiadomości? Sprawdź spam albo poproś o link jeszcze raz za kilka minut.",
+  "/reset-password": `Hasło zmienione. <a href="/sign-in">Zaloguj się</a> nowym hasłem.`,
 };
 // x-real-ip: the proxy's client address, the rate limiter's key (auth.mjs)
 const FORWARDED = ["cookie", "origin", "referer", "user-agent", "x-real-ip"];
 
+/** The invite and the recording answer carried through Google's round trip (invite.mjs reads them in the hook). */
+function signupCookies(f) {
+  const attrs = `Path=${SIGNUP_COOKIE_PATH}; Max-Age=${SIGNUP_COOKIE_SECONDS}; HttpOnly; SameSite=Lax` +
+    (config.SECURE_COOKIES ? "; Secure" : "");
+  return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`,
+    `${RECORDING_COOKIE}=${f.recording === "tak" ? "tak" : "nie"}; ${attrs}`];
+}
+
 async function submit(request, path) {
   const form = Object.fromEntries(await request.formData());
-  const [endpoint, body] = FORMS[path];
+  const q = form.oauth_query || "";
+  const again = (error, status = 400) => page(path, { q, error, status, token: form.token });
+  if (form.via === "google" && !config.GOOGLE) return again("logowanie przez Google jest wyłączone");
+  const [endpoint, body] = FORMS[path](form);
   const headers = new Headers({ "content-type": "application/json", accept: "application/json" });
   for (const h of FORWARDED) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
   const res = await auth.handler(new Request(new URL(endpoint, config.BASE_URL), {
     method: "POST",
     headers,
-    body: JSON.stringify({ ...body(form), oauth_query: form.oauth_query || undefined }),
+    body: JSON.stringify({ ...body, oauth_query: q || undefined }),
   }));
   const out = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const why = out.message || out.error_description || out.error || String(res.status);
-    return page(path, form.oauth_query, why, res.status === 429 ? 429 : 400);
+    const why = path === "/reset-password" && out.code === "INVALID_TOKEN"
+      ? "link wygasł albo został już użyty; poproś o nowy"
+      : out.message || out.error_description || out.error || String(res.status);
+    return again(why, res.status === 429 ? 429 : 400);
   }
-  // Better Auth names the next step of an OAuth flow (authorize, consent, the client's redirect); a person who signed
-  // in or up on their own (no oauth_query) goes to the panel
+  if (DONE[path]) return page(path, { notice: DONE[path] });
   const next = new Headers({ location: out.url || "/panel" });
+  // sign-up through Google: the code is checked here, after Better Auth's rate limit has counted the attempt, and
+  // used only by the hook when the account is created on Google's callback
+  if (path === "/sign-up" && form.via === "google") {
+    if (!(await inviteIsUnused(pool, form.invite))) return again("kod zaproszenia jest nieważny albo został już użyty");
+    for (const c of signupCookies(form)) next.append("set-cookie", c);
+  }
+  // Better Auth names the next step of an OAuth flow (authorize, consent, the client's redirect, Google); a person who
+  // signed in or up on their own (no oauth_query) goes to the panel
   for (const c of res.headers.getSetCookie()) next.append("set-cookie", c);
   return new Response(null, { status: 303, headers: next });
+}
+
+/** A page opened by a link: the reset token, or Google's error appended to the signed query by Better Auth. */
+function show(path, search) {
+  const params = new URLSearchParams(search);
+  if (path === "/reset-password") {
+    const token = params.get("token") ?? "";
+    return token ? page(path, { token }) : page(path, { error: "w linku brakuje tokenu; poproś o nowy", status: 400 });
+  }
+  const code = params.get("error");
+  if (!code) return page(path, { q: search.slice(1) });
+  // Better Auth appends error (and error_description) to the errorCallbackURL; the rest is the signed query as it was
+  const q = search.slice(1).split("&").filter((p) => !/^error(_description)?=/.test(p)).join("&");
+  return page(path, { q, error: GOOGLE_ERRORS[code] ?? `logowanie przez Google (${code})`, status: 400 });
 }
 
 async function handle(request) {
   const { pathname, search } = new URL(request.url);
   if (WELL_KNOWN[pathname]) return WELL_KNOWN[pathname](request);
   if (pathname.startsWith("/api/auth/")) return auth.handler(request);
-  if (FORMS[pathname] && request.method === "GET") return page(pathname, search.slice(1));
+  if (FORMS[pathname] && request.method === "GET") return show(pathname, search);
   if (FORMS[pathname] && request.method === "POST") return submit(request, pathname);
   return new Response("Not found", { status: 404 });
 }
 
-// The internal listener: everything above plus account deletion for `przetargi delete-user` (src/przetargi/auth.py).
-// Only the compose network reaches it (compose.yaml publishes no host port for it), and every request must carry the
-// shared AUTH_INTERNAL_TOKEN (review H1): a neighbouring container or a DNS-rebound page without it gets 401.
-const USER = /^\/internal\/users\/([^/]+)$/;
+// The internal listener: everything above plus, for the app (src/auth.ts), account deletion (`przetargi delete-user`),
+// the account's e-mail (`get_profile`'s "Konto: <email>", the panel's header) and the OAuth clients it authorised (the
+// panel's "Połączony Claude"; ADR 0004 § 3.3). Only the compose network reaches it (compose.yaml publishes no host port
+// for it), and every request must carry the shared AUTH_INTERNAL_TOKEN (review H1): a neighbouring container or a
+// DNS-rebound page without it gets 401.
+const USER = /^\/internal\/users\/([^/]+)(\/clients)?$/;
 const digest = (s) => createHash("sha256").update(s).digest();
 const TOKEN = digest(`Bearer ${config.AUTH_INTERNAL_TOKEN}`);
+const json = (body) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+
+// the clients this user consented to or holds tokens of (CIMD clients: client_id is the metadata document's URL), with
+// the newest consent and the newest token issued (a refresh token is issued on every refresh; access tokens are JWTs
+// and are stored only when not); only this user's rows
+const CLIENTS = `
+WITH mine AS (
+  SELECT "clientId", "updatedAt" AS consent, NULL::timestamptz AS token FROM "oauthConsent" WHERE "userId" = $1
+  UNION ALL SELECT "clientId", NULL, "createdAt" FROM "oauthRefreshToken" WHERE "userId" = $1
+  UNION ALL SELECT "clientId", NULL, "createdAt" FROM "oauthAccessToken" WHERE "userId" = $1)
+SELECT c."clientId" AS client_id, c.name, max(m.consent) AS consented_at, max(m.token) AS last_token_at
+  FROM mine m JOIN "oauthClient" c USING ("clientId")
+ GROUP BY c."clientId", c.name
+ ORDER BY max(m.token) DESC NULLS LAST, c."clientId"`;
 
 async function handleInternal(request) {
   if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), TOKEN)) return new Response(null, { status: 401 });
-  const id = new URL(request.url).pathname.match(USER)?.[1];
+  const [, id, clients] = new URL(request.url).pathname.match(USER) ?? [];
   if (!id) return handle(request);
-  if (request.method !== "DELETE") return new Response(null, { status: 405 });
   const { internalAdapter } = await auth.$context;
   const userId = decodeURIComponent(id);
+  if (request.method === "GET") {
+    const user = await internalAdapter.findUserById(userId);
+    if (!user) return new Response(null, { status: 404 });
+    if (!clients) return json({ id: user.id, email: user.email, name: user.name });
+    const { rows } = await pool.query(CLIENTS, [userId]);
+    return json(rows.map((r) => ({ ...r, consented_at: r.consented_at?.toISOString() ?? null,
+      last_token_at: r.last_token_at?.toISOString() ?? null })));
+  }
+  if (request.method !== "DELETE" || clients) return new Response(null, { status: 405 });
   const user = await internalAdapter.findUserById(userId);
   if (!user) return new Response(null, { status: 404 });
   // the invite row holds the email (RODO erasure). It goes first: if the account deletion then fails, a retry still

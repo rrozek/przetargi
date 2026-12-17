@@ -152,6 +152,9 @@ services:
       AUTH_DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@db:5432/przetargi
       AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
       ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}
+      # Google sign-in (ADR 0004 § 3.2): on only when both are set (auth/src/config.mjs)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     # host address from .env (127.0.0.1 unless the host's proxy is a container: deploy/README.md, Proxy)
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"

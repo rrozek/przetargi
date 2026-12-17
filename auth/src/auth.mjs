@@ -5,7 +5,8 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import pg from "pg";
 import { config } from "./config.mjs";
-import { requireInvite } from "./invite.mjs";
+import { recordConsent, requireInvite } from "./invite.mjs";
+import { RESET_TOKEN_SECONDS, sendResetPassword } from "./mail.mjs";
 
 // Role `auth` has search_path = auth (deploy/init.sql), so Better Auth's tables and migrations stay in schema auth.
 export const pool = new pg.Pool({ connectionString: config.AUTH_DATABASE_URL, max: 10 });
@@ -16,7 +17,20 @@ export const auth = betterAuth({
   database: pool,
   // the JWT plugin's own /token would hand session JWTs (no typ: at+jwt) to anyone with a cookie
   disabledPaths: ["/token"],
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // ADR 0004 § 3.1: the reset mail goes into app.mail_outbox (mail.mjs); a reset signs every browser out
+    sendResetPassword: sendResetPassword(pool),
+    resetPasswordTokenExpiresIn: RESET_TOKEN_SECONDS,
+    revokeSessionsOnPasswordReset: true,
+  },
+  // ADR 0004 § 3.2: Google only when config.mjs says so. It signs in an existing account (the same e-mail links it:
+  // Google is trusted, and local accounts are never e-mail-verified here, so a verified local e-mail is not required);
+  // a new account through Google only from /sign-up, with requestSignUp and the invite cookie (invite.mjs)
+  socialProviders: config.GOOGLE
+    ? { google: { ...config.GOOGLE, disableImplicitSignUp: true, prompt: "select_account" } }
+    : {},
+  account: { accountLinking: { enabled: true, trustedProviders: ["google"], requireLocalEmailVerified: false } },
   // explicit, not left to NODE_ENV (review H2): the built-in rule allows 3 sign-in or sign-up attempts per 10 s per
   // client. get-session is exempt: the panel's calls arrive through the internal listener without a client address
   // and would share one bucket; it costs one indexed lookup and needs a signed cookie
@@ -24,7 +38,7 @@ export const auth = betterAuth({
   // the client address is the proxy's X-Real-IP, which the proxy overwrites (deploy/README.md); without the header
   // every request shares one bucket per path, so the public port is never reached except through that proxy
   advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip"] } },
-  databaseHooks: { user: { create: { before: requireInvite(pool) } } },
+  databaseHooks: { user: { create: { before: requireInvite(pool), after: recordConsent(pool) } } },
   plugins: [
     // Ed25519 is the plugin's default key pair; JWKS at /api/auth/jwks
     jwt({ disableSettingJwtHeader: true }),
