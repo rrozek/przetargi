@@ -17,8 +17,9 @@ const URL_CPV = [
   },
   {
     // R6
-    selector: "Literal[value=/^\\d{2,8}(-\\d)?$/]",
-    message: "R6: no CPV-like literal in code; CPV codes live in each user's profile",
+    // a Postgres SQLSTATE (five characters) is named SQLSTATE_<CONDITION>, the one digit string that is no CPV
+    selector: "Literal[value=/^\\d{2,8}(-\\d)?$/]:not(VariableDeclarator[id.name=/^SQLSTATE_[A-Z_]+$/] > Literal[value=/^[0-9A-Z]{5}$/])",
+    message: "R6: no CPV-like literal in code; CPV codes live in each user's profile (a Postgres error code: const SQLSTATE_<NAME>)",
   },
 ];
 const CLOCK = [
