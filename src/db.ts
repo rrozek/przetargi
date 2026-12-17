@@ -1,4 +1,3 @@
-/// <reference lib="esnext.temporal" />
 // Postgres access: connections set up one way (search_path bzp, UTC, numbers and times as the code reads them), the
 // one writer lock of schema `bzp`, the schema apply, and the `result_lot` refresh (docs/architecture.md, ADR 0001).
 import { createHash } from "node:crypto";

@@ -1,4 +1,3 @@
-/// <reference lib="esnext.temporal" />
 // BZP raw fetch: newest day first, verbatim pages gzipped, resumable via per-day .done.
 // Layout: <root>/<NoticeType>/<YYYY-MM-DD>/page-NNN.json.gz, .done = row count, written only for a past UTC day.
 import cp from "node:child_process";

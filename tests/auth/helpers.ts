@@ -119,6 +119,6 @@ export function internal(path: string, init: RequestInit = {}, token: string | f
 /** The session's user id through the internal listener (as the app's auth.ts asks), or null when signed out. */
 export async function sessionUser(cookie: string): Promise<string | null> {
   const res = await internal("/api/auth/get-session", { headers: { cookie } });
-  const body = await res.json();
+  const body = (await res.json()) as { user?: { id?: string } } | null;
   return body?.user?.id ?? null;
 }

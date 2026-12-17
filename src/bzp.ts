@@ -1,4 +1,3 @@
-/// <reference lib="esnext.temporal" />
 // All BZP knowledge: record → metadata, htmlBody linearizer, verbatim label table, notice parsers, PL money.
 // Regexes whose Python original relied on Unicode `\b`/`\w` use `(?![\p{L}\p{N}_])` lookarounds (JS `\b` is ASCII).
 import _ from "lodash";
