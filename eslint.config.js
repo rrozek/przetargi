@@ -30,6 +30,10 @@ const CLOCK = [
     selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
     message: "take `now` as a parameter (tests pin it); only src/cli.ts and src/server.ts read the clock",
   },
+  {
+    selector: "MemberExpression[object.name='Temporal'][property.name='Now']",
+    message: "take `now` as a parameter (tests pin it); only src/cli.ts and src/server.ts read the clock",
+  },
 ];
 const ESCAPE = [
   {

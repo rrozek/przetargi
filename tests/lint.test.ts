@@ -11,6 +11,7 @@ const PLANTED: [string, string, RegExp][] = [
   ["src/x.ts", `export const c = "7220";`, /R6/],
   ["src/x.ts", `export const t = new Date();`, /take `now`/],
   ["src/x.ts", `export const t = Date.now();`, /take `now`/],
+  ["src/x.ts", `export const t = Temporal.Now.instant();`, /take `now`/],
   ["src/x.ts", `export const e = (s: string) => s.replace(/[&<>]/g, "");`, /lodash `escape`/],
   ["src/x.ts", `export const q = "SELECT * FROM app.profile";`, /schema app/],
   ["src/x.ts", `import pg from "pg"; export const p = pg;`, /only in src\/db.ts/],
