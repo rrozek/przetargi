@@ -47,10 +47,11 @@ ls -ln data/raw                                 # właściciel: uid/gid z .env
 ```sh
 sudo cp deploy/przetargi-compose.service deploy/przetargi-daily.service deploy/przetargi-daily.timer \
   deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service \
-  deploy/przetargi-docs-requests.service deploy/przetargi-docs-requests.timer /etc/systemd/system/
+  deploy/przetargi-docs-requests.service deploy/przetargi-docs-requests.timer \
+  deploy/przetargi-mail.service deploy/przetargi-mail.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer \
-  przetargi-docs-requests.timer
+  przetargi-docs-requests.timer przetargi-mail.timer
 ```
 
 - `przetargi-compose.service`: przy starcie hosta `docker compose --profile auth up -d` (cały stos); błąd, gdy
@@ -66,6 +67,8 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie). Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
+- `przetargi-mail.timer` (co minutę) uruchamia `deploy/mail-outbox.sh`: e-maile z `app.mail_outbox` (reset hasła,
+  sekcja „Reset hasła”).
 - Ponowne uruchomienie stosu: `docker compose --profile auth stop && docker compose --profile auth up -d`. `docker compose restart` nie czeka,
   aż `db` będzie gotowa (pomija `depends_on`), więc `ingest` może wystartować przed bazą.
 - Logi: `journalctl -u przetargi-compose.service -u przetargi-daily.service -u przetargi-backup.service`,
@@ -112,7 +115,7 @@ hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`); aplikacja przyjmuje też nagłówe
 Stos nie ma własnego proxy ani TLS: host ma już nginx z certbotem dla innych stron. Blok serwera dla przetargów to
 `deploy/nginx-site.conf.example` (`<host>`, `<upstream>` i porty z `.env` wpisane na stałe, nie ze zmiennej):
 `/mcp` i `/.well-known/oauth-protected-resource*` idą do `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`,
-`/.well-known/openid-configuration*`, `/sign-in`, `/sign-up` i `/consent` do `auth` (treść żądania do 16 KB); wszystko
+`/.well-known/openid-configuration*`, `/sign-in`, `/sign-up`, `/consent`, `/forgot-password` i `/reset-password` do `auth` (treść żądania do 16 KB); wszystko
 inne (`/`, `/privacy`, `/panel`) do `app`. Wewnętrznego wejścia `auth` (port 3001 kontenera) plik nie zna i znać nie
 może.
 
@@ -150,19 +153,49 @@ tam osiągnęłoby wewnętrzne wejście `auth` (ADR 0001, ryzyko 23).
 Po zmianie: `nginx -t` i przeładowanie proxy. Sprawdzenie z zewnątrz: `https://<host>/.well-known/oauth-authorization-server`
 (JSON usługi kont) i `https://<host>/.well-known/oauth-protected-resource/mcp` (JSON aplikacji).
 
-Testy usługi (`-m auth`) na osobnym projekcie compose, żeby nie dotykać wolumenu `przetargi_pgdata`;
-`compose.test.yaml` wystawia wewnętrzne wejście na `PRZETARGI_AUTH_INTERNAL_PORT`, tylko na potrzeby testów:
+Testy usługi (`tests/auth/`, `node --test`) na osobnym projekcie compose, żeby nie dotykać wolumenu
+`przetargi_pgdata`; `compose.test.yaml` wystawia wewnętrzne wejście na `PRZETARGI_AUTH_INTERNAL_PORT`, tylko na
+potrzeby testów. Drugi kontener `auth` z zaślepkami kluczy Google sprawdza logowanie przez Google do przekierowania na
+Google (sam Google nie jest wołany). Bez działającej usługi pod `PRZETARGI_TEST_AUTH_URL` testy są pomijane (`npm
+test` ich nie wymaga); przed pushem zmieniającym `auth/`, role w `deploy/init.sql`, uprawnienia w `app.sql` albo
+konfigurację proxy uruchom je na stosie:
 
 ```sh
 export COMPOSE_PROJECT_NAME=przetargi-authtest PRZETARGI_DB_PORT=55433 PRZETARGI_AUTH_PORT=53001 \
   PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp
 docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d --build --wait auth   # z nim db i dbinit
-PRZETARGI_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/przetargi uv run python \
-  -c 'from przetargi import db; db.apply_schema(db.connect())'      # app.invite bez pełnego ingestu
+docker compose -f compose.yaml -f compose.test.yaml --profile auth run -d --name przetargi-authtest-google \
+  -p 127.0.0.1:53004:3000 -e GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com \
+  -e GOOGLE_CLIENT_SECRET=placeholder-secret auth
 PRZETARGI_TEST_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/postgres PRZETARGI_TEST_AUTH_URL=$BASE_URL \
-  AUTH_INTERNAL_URL=http://127.0.0.1:53002 uv run pytest -m auth      # reszta ustawień z .env
+  AUTH_INTERNAL_URL=http://127.0.0.1:53002 PRZETARGI_TEST_AUTH_GOOGLE_URL=http://127.0.0.1:53004 \
+  node --env-file-if-exists=.env --test --test-concurrency=2 tests/auth/   # reszta ustawień z .env; schemat stosują same
+docker rm -f przetargi-authtest-google
 docker compose -f compose.yaml -f compose.test.yaml --profile auth down -v
 ```
+
+Wynik musi mieć `ℹ skipped 0`: pominięty test znaczy, że usługa albo kontener Google nie odpowiadały.
+
+### Logowanie przez Google (opcjonalne)
+
+Bez kluczy przycisku „Zaloguj przez Google” nie ma, a `/api/auth/sign-in/social` odmawia. Google loguje do
+istniejącego konta (ten sam adres e-mail łączy je z Google); nowe konto przez Google powstaje tylko ze strony
+rejestracji, z kodem zaproszenia. Klucze (raz):
+
+1. Google Cloud Console (`console.cloud.google.com`), projekt (nowy albo istniejący) → „APIs & Services”.
+2. „OAuth consent screen” (Google Auth Platform → Branding): typ użytkownika **External**, nazwa aplikacji
+   `przetargi`, e-mail wsparcia, domena `<host>` w „Authorized domains”, linki do strony głównej i
+   `https://<host>/privacy`. Zakresy (Data Access): tylko `openid`, `email`, `profile` (nie wymagają weryfikacji
+   Google). Audience: **In production** (w trybie „Testing” zalogują się tylko dopisani testerzy, a zgoda wygasa po
+   7 dniach).
+3. „Credentials” (Clients) → „Create credentials” → „OAuth client ID”, typ **Web application**, nazwa np.
+   `przetargi`. „Authorized JavaScript origins”: `<BASE_URL>` (np. `https://<host>`). „Authorized redirect URIs”:
+   dokładnie `<BASE_URL>/api/auth/callback/google`.
+4. Client ID i Client secret do `.env` na hoście: `GOOGLE_CLIENT_ID=…` i `GOOGLE_CLIENT_SECRET=…` (oba albo żaden:
+   jeden bez drugiego zatrzymuje usługę `auth`). Potem `docker compose --profile auth up -d auth`.
+5. Sprawdzenie: `https://<host>/sign-in` pokazuje „Zaloguj przez Google”; kliknięcie prowadzi na ekran zgody Google
+   z nazwą `przetargi`, a po nim, dla adresu bez konta, z powrotem na `/sign-in` z komunikatem „nie ma konta z tym
+   adresem Google”.
 
 ## Zaproszenia (`deploy/invite.sh`)
 
@@ -188,6 +221,16 @@ adresu. Wykorzystany kod zostaje w `app.invite` z adresem konta; konto usuwa `de
 aktualizacji z wersji sprzed tej decyzji najpierw schemat (`app.sql` z uprawnieniem `auth` do `UPDATE (email)`:
 stosuje go `ingest` albo jednolinijkowiec z sekcji testów powyżej), potem nowy obraz `auth`: w odwrotnej kolejności
 każda rejestracja kończy się błędem, a kod zostaje ważny.
+
+## Reset hasła (`deploy/mail-outbox.sh`, `przetargi-mail.timer`)
+
+„Nie pamiętasz hasła?” na `/sign-in` prowadzi do `/forgot-password`. Usługa `auth` dopisuje e-mail z linkiem
+(`<BASE_URL>/reset-password?token=…`, ważny godzinę, jednorazowy) do `app.mail_outbox`; odpowiedź strony jest ta sama,
+czy konto istnieje, czy nie. Co minutę `deploy/mail-outbox.sh` bierze zaległe e-maile (`przetargi mail-outbox` w
+kontenerze `job`: wypisuje je i usuwa; umowę opisuje nagłówek skryptu) i wysyła każdy na hoście przez SES, jak
+`invite.sh` (`PRZETARGI_MAIL_FROM`, `PRZETARGI_MAIL_REPLY_TO`, `AWS_REGION`). E-mail starszy niż godzina jest usuwany
+bez wysyłki. Odmowa SES kończy usługę błędem (alarm); ten e-mail przepada, osoba prosi o nowy link. Ustawienie
+nowego hasła wylogowuje wszystkie sesje konta.
 
 ## Dokumenty postępowań (ADR 0002)
 

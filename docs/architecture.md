@@ -302,7 +302,7 @@ network, no secrets, only `data/docs`). At boot
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
   to `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`, `/.well-known/openid-configuration*`, `/sign-in`,
-  `/sign-up`, `/consent` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/panel`) to `app`. `/mcp`
+  `/sign-up`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/panel`) to `app`. `/mcp`
   has `limit_req` per bearer token and per address, bodies ≤ 256 KB; the app itself refuses a user's third call in
   flight and a call that waits more than 60 s for one of its 4 workers. It
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
@@ -315,6 +315,23 @@ network, no secrets, only `data/docs`). At boot
   [version]` decrypts first, then replaces the three schemas in one `pg_restore -n app -n auth -n doc --clean --single-transaction`
   with the stack stopped, then replays the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
   encrypts the signing key in `auth.jwks`).
+- **Accounts (`auth/`, ADR 0004 § 3.1–3.5)**: server-rendered pages, system font stack. Password reset: Better Auth's
+  `sendResetPassword` appends the rendered mail (Polish, text and HTML, `auth/src/mail.mjs`; link
+  `<BASE_URL>/reset-password?token=…`, 1 h, one use; a reset ends every session) to `app.mail_outbox` (role `auth`:
+  INSERT only; `serve`: nothing); `/forgot-password` answers the same whether the address exists.
+  `przetargi-mail.timer` runs `deploy/mail-outbox.sh` every minute: `przetargi mail-outbox` in the job container prints
+  (JSON lines `{to, subject, text, html}`) and deletes due rows, drops rows older than 1 h, and the host sends each
+  with `aws sesv2 send-email` as `invite.sh` does. Google sign-in only when `GOOGLE_CLIENT_ID` and
+  `GOOGLE_CLIENT_SECRET` are both set (`auth/src/config.mjs`, the one check; the pages' button reads the same value):
+  `disableImplicitSignUp`, linking by e-mail trusts Google (local e-mails are never verified, so
+  `requireLocalEmailVerified: false`). A new account through Google only from `/sign-up`: it checks the invite without
+  using it and keeps it (and the recording answer) in HttpOnly, SameSite=Lax cookies on `/api/auth/callback/` for
+  10 min; the user-create hooks read the body's code or that cookie (`invite.mjs`). The sign-up checkbox „Zgadzam się
+  na zapis pełnego przebiegu rozmów”, unchecked by default, writes the yes into `app.recording` (create.after hook;
+  unchecked writes nothing). The internal listener (token as for DELETE) also answers `GET /internal/users/<id>` →
+  `{id, email, name}` and `GET /internal/users/<id>/clients` → `[{client_id, name, consented_at, last_token_at}]`, the
+  OAuth clients this user consented to or holds tokens of, only theirs. Tests: `tests/auth/` on the compose stack
+  (deploy/README.md, the test block).
 - **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`
   first, then `przetargi delete-user`; `restore.sh` deletes every tombstoned account again, so a restore never
   resurrects one (ADR 0001 risk 37).

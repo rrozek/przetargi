@@ -46,7 +46,7 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_http_version 1.1;
 
-    # --- auth service, public side: sign-in, sign-up with an invite code, consent, OAuth for MCP clients ---
+    # --- auth service, public side: sign-in (also Google), sign-up with an invite code, consent, password reset, OAuth ---
     location /api/auth/ {
         proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
         client_max_body_size 16k;                     # the service refuses larger bodies anyway (413)
@@ -68,6 +68,14 @@ server {
         client_max_body_size 16k;
     }
     location = /consent {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /forgot-password {                     # password reset (ADR 0004 § 3.1)
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /reset-password {
         proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
         client_max_body_size 16k;
     }
