@@ -1,0 +1,56 @@
+// How values read in the panel: times in Europe/Warsaw, numbers and amounts in Polish, the data's codes in words.
+import type { PanelCard } from "./api.ts";
+
+const WARSAW = "Europe/Warsaw";
+const dateTime = new Intl.DateTimeFormat("pl-PL", { timeZone: WARSAW, dateStyle: "medium", timeStyle: "short" });
+const number = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
+const pln = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 0 });
+
+/** A UTC instant (ISO) as Polish wall-clock time; an unreadable value as it is. */
+export function when(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? iso : dateTime.format(t);
+}
+
+type Num = PanelCard["metrics"][string];
+
+const UNIT: Record<string, string> = { "%": "%", h: " h", days: " dni", pts: " pkt", count: "", "0-10": "/10" };
+
+/** One metric with its unit („—” when missing). */
+export function num(n: Num | null | undefined): string {
+  if (!n || n.value === null) return "—";
+  const one = (v: number) => (n.unit === "PLN" ? pln.format(v) : number.format(v) + (UNIT[n.unit] ?? (n.unit ? " " + n.unit : "")));
+  if (typeof n.value === "number") return one(n.value);
+  if (Array.isArray(n.value)) return `${one(n.value[0])} – ${one(n.value[1])}`;
+  return n.value;
+}
+
+/** „3 dni”, „1 dzień”, „22 dni”: Polish plural of a day count. */
+export function days(n: number): string {
+  return n === 1 ? "1 dzień" : `${number.format(n)} dni`;
+}
+
+export const DECISION: Record<string, string> = { go: "Idź", rozwaz: "Rozważ", do_oceny: "Do oceny", no_go: "Nie idź" };
+export const ELIGIBILITY: Record<string, string> = {
+  brak_warunku: "Bez warunku doświadczenia",
+  spelniasz: "Spełniasz warunki",
+  niejasne: "Warunki niejasne",
+  brakuje: "Brakuje referencji",
+};
+export const ORDER_TYPE: Record<string, string> = { Services: "usługi", Delivery: "dostawy", Works: "roboty budowlane" };
+export const POOL: Record<string, string> = { core: "główna branża", explore: "nowe obszary" };
+export const CONDITIONS: Record<string, string> = {
+  stated: "podane w ogłoszeniu",
+  pointer_only: "tylko odesłanie do SWZ, niezweryfikowane",
+  none: "brak",
+};
+export const VERDICT: Record<string, string> = { good: "Interesuje mnie", bad: "Nie interesuje" };
+export const CAN_BID: Record<string, string> = { tak: "Mogę startować", nie: "Nie mogę", nie_wiem: "Nie wiem" };
+
+export const say = (map: Record<string, string>, v: string | null | undefined) => (v ? (map[v] ?? v) : "—");
+
+/** The platform link only when it is http(s): BZP text is untrusted. */
+export function safeUrl(url: string | null): string | null {
+  return url && /^https?:\/\//i.test(url) ? url : null;
+}
