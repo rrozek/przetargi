@@ -1,0 +1,31 @@
+{
+  "name": "przetargi",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.15.0"
+  },
+  "bin": {
+    "przetargi": "src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=4 'tests/**/*.test.ts'",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "ajv": "8.20.0",
+    "htmlparser2": "12.0.0",
+    "jose": "6.3.1",
+    "pg": "8.23.1",
+    "smol-toml": "1.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "acorn": "8.19.2",
+    "typescript": "7.1.2"
+  }
+}
