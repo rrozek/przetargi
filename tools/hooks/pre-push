@@ -7,6 +7,11 @@ top="$(git rev-parse --show-toplevel)"
 # The denylist lives in the main worktree; a linked worktree (git worktree add) has no private/ of its own.
 deny="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/private/denylist.txt"
 [[ -f "$deny" ]] || exit 0
+# Node 26 runs the scan (.ts, built-ins only): `node` on PATH, else nvm's 26 (git GUIs start hooks without nvm).
+node26() { "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 26 ? 0 : 1)' 2>/dev/null; }
+node="${PRZETARGI_NODE:-node}"
+node26 "$node" || node="$(bash -c '. "$HOME/.nvm/nvm.sh" && nvm which 26' 2>/dev/null)" || true
+node26 "$node" || { echo "pre-push: Node 26 missing (the privacy scan needs it); ./setup.sh installs it" >&2; exit 1; }
 gl="${GITLEAKS:-gitleaks}"
 command -v "$gl" >/dev/null || { echo "pre-push: gitleaks missing; ./setup.sh installs it" >&2; exit 1; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
@@ -18,11 +23,11 @@ while read -r _ lsha _ rsha; do
   for c in $(git rev-list "${range[@]}"); do
     rm -rf "$tmp/tree"; mkdir "$tmp/tree"
     git archive "$c" | tar -x -C "$tmp/tree"
-    python3 -I "$top/tools/privacy_scan.py" "$deny" "$tmp/tree" </dev/null || { echo "pre-push: push refused, commit $c (see above)" >&2; exit 1; }
+    "$node" "$top/tools/privacy-scan.ts" "$deny" "$tmp/tree" </dev/null || { echo "pre-push: push refused, commit $c (see above)" >&2; exit 1; }
   done
   rm -rf "$tmp/log"; mkdir "$tmp/log"
   git log --format='%an <%ae>%n%cn <%ce>%n%B' "${range[@]}" > "$tmp/log/messages"
-  python3 -I "$top/tools/privacy_scan.py" "$deny" "$tmp/log" </dev/null || { echo "pre-push: push refused, a commit message or identity (see above)" >&2; exit 1; }
+  "$node" "$top/tools/privacy-scan.ts" "$deny" "$tmp/log" </dev/null || { echo "pre-push: push refused, a commit message or identity (see above)" >&2; exit 1; }
   "$gl" git --log-opts="${range[*]}" --redact --no-banner "$top" </dev/null || { echo "pre-push: push refused, secret found (gitleaks)" >&2; exit 1; }
 done
 exit 0
