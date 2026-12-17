@@ -29,15 +29,18 @@ export const serverDsn = () => setting("PRZETARGI_TEST_DSN", "cp .env.example .e
 const made: string[] = [];
 let admin: pg.Client | undefined;
 
+// registered at import, so it runs when the file's tests end: `after` called inside a test would run after that test
+after(async () => {
+  if (!admin) return;
+  for (const name of made) await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+  await admin.end();
+});
+
 /** A fresh database on the test server, dropped when this file's tests end; returns its DSN. */
 export async function createDatabase(suffix = ""): Promise<string> {
   if (!admin) {
     admin = new pg.Client({ connectionString: serverDsn() });
     await admin.connect();
-    after(async () => {
-      for (const name of made) await admin!.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-      await admin!.end();
-    });
   }
   const name = `przetargi_test_${process.pid}${suffix}`;
   await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
