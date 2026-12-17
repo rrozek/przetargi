@@ -43,12 +43,12 @@ const ESCAPE = [
 ];
 const APP_SCHEMA = [
   {
-    selector: "Literal[value=/\\bapp\\.(profile|feedback|assessment|card_set|report|dossier|bid|recording|deleted_user|invite)\\b/]",
-    message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone)",
+    selector: "Literal[value=/\\bapp\\.(profile|feedback|assessment|card_set|report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox)\\b/]",
+    message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
   {
-    selector: "TemplateElement[value.raw=/\\bapp\\.(profile|feedback|assessment|card_set|report|dossier|bid|recording|deleted_user|invite)\\b/]",
-    message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone)",
+    selector: "TemplateElement[value.raw=/\\bapp\\.(profile|feedback|assessment|card_set|report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox)\\b/]",
+    message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
 ];
 

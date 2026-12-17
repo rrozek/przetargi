@@ -14,6 +14,8 @@ const PLANTED: [string, string, RegExp][] = [
   ["src/x.ts", `export const t = Temporal.Now.instant();`, /take `now`/],
   ["src/x.ts", `export const e = (s: string) => s.replace(/[&<>]/g, "");`, /lodash `escape`/],
   ["src/x.ts", `export const q = "SELECT * FROM app.profile";`, /schema app/],
+  ["src/x.ts", "export const q = `DELETE FROM app.mail_outbox WHERE id = ${1}`;", /schema app/],
+  ["src/x.ts", `export const q = "SELECT count(*) FROM app.tool_call";`, /schema app/],
   ["src/x.ts", `import pg from "pg"; export const p = pg;`, /only in src\/db.ts/],
   ["src/x.ts", `import { createServer } from "node:http"; export const s = createServer;`, /express/],
   ["src/x.ts", `export const f = fetch;`, /http.ts/],

@@ -120,3 +120,31 @@ DO $$ BEGIN
     REVOKE ALL ON app.mail_outbox FROM serve;
   END IF;
 END $$;
+-- ADR 0004 § 3.11 (I17): profile and dossier versions count per user, 1..n, the next one max + 1 under the user's
+-- advisory lock (store.ts saveVersion). Runs once, while a version column still has its global-sequence default: each
+-- user's rows are renumbered by row_number over their old versions (through negatives, so the primary key never sees
+-- two equal numbers), the report's profile_version follows its profile (0 when that version was already dropped), then
+-- the default and its sequence go.
+DO $$ BEGIN
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'profile'
+      AND column_name = 'version') IS NOT NULL THEN
+    UPDATE app.report r SET profile_version = coalesce((SELECT m.n FROM (SELECT user_id, version,
+        row_number() OVER (PARTITION BY user_id ORDER BY version) AS n FROM app.profile) m
+      WHERE m.user_id = r.user_id AND m.version = r.profile_version), 0);
+    UPDATE app.profile p SET version = -m.n FROM (SELECT user_id, version,
+        row_number() OVER (PARTITION BY user_id ORDER BY version) AS n FROM app.profile) m
+      WHERE m.user_id = p.user_id AND m.version = p.version;
+    UPDATE app.profile SET version = -version;
+    ALTER TABLE app.profile ALTER COLUMN version DROP DEFAULT;
+    DROP SEQUENCE IF EXISTS app.profile_version_seq;
+  END IF;
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'dossier'
+      AND column_name = 'version') IS NOT NULL THEN
+    UPDATE app.dossier d SET version = -m.n FROM (SELECT user_id, version,
+        row_number() OVER (PARTITION BY user_id ORDER BY version) AS n FROM app.dossier) m
+      WHERE m.user_id = d.user_id AND m.version = d.version;
+    UPDATE app.dossier SET version = -version;
+    ALTER TABLE app.dossier ALTER COLUMN version DROP DEFAULT;
+    DROP SEQUENCE IF EXISTS app.dossier_version_seq;
+  END IF;
+END $$;
