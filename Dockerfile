@@ -5,7 +5,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl util-linux
 
 # the panel (React + shadcn, ADR 0004 § 1): built here, only its static files reach the app image
 FROM base AS panel
-WORKDIR /panel
+WORKDIR /app
+# the panel type-checks against the API contract src/panel-api.ts (import type) and what that imports (zod, lodash,
+# smol-toml, node's types): the root's dependencies and src sit beside it, as in the checkout; only types reach the build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY src ./src
+WORKDIR /app/panel
 COPY panel/package.json panel/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY panel ./
@@ -19,7 +25,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY profile.example.toml ./
 # where src/server.ts serves /panel from
-COPY --from=panel /panel/dist ./panel/dist
+COPY --from=panel /app/panel/dist ./panel/dist
 # `przetargi <command>` (compose services, deploy/*.sh): node runs the .ts directly, no build step (ADR 0004 § 1)
 RUN chmod +x src/cli.ts && ln -s /app/src/cli.ts /usr/local/bin/przetargi
 CMD ["przetargi", "--help"]
