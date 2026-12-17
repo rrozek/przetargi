@@ -103,3 +103,20 @@ DO $$ BEGIN
     GRANT UPDATE ON app.tool_call TO serve;
   END IF;
 END $$;
+-- ADR 0004 § 3.1: password-reset mails (auth's sendResetPassword renders one row; `przetargi mail-outbox` prints and
+-- deletes due rows, deploy/mail-outbox.sh sends them on the host). A row holds the address and the rendered mail, no
+-- other user data. Role `auth` only appends; `serve` gets nothing (the blanket grant above reaches this table from its
+-- second apply, so it is revoked after it on every apply)
+CREATE TABLE IF NOT EXISTS app.mail_outbox(id bigserial PRIMARY KEY, address text NOT NULL, subject text NOT NULL,
+  text text NOT NULL, html text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT INSERT ON app.mail_outbox TO auth;
+    GRANT USAGE ON SEQUENCE app.mail_outbox_id_seq TO auth;
+    -- ADR 0004 § 3.5: the sign-up checkbox's yes to full recording (the user-create hook); no row = not asked
+    GRANT INSERT ON app.recording TO auth;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.mail_outbox FROM serve;
+  END IF;
+END $$;
