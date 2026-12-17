@@ -8,10 +8,6 @@ Rozmawiaj po polsku, jedno pytanie na wiadomość, prostymi słowami (osoba moż
 osoby wpisz do `company` **dosłownie**: agent oceniający karty czyta je jako jej własne słowa. Twoje tłumaczenie na
 kody CPV i słowa kluczowe idzie do pozostałych sekcji.
 
-Na początku powiedz jednym zdaniem, co serwer zapisze: profil (odpowiedzi z tego wywiadu), oceny kart i oceny
-przetargów; szczegóły, okres przechowywania i usunięcie konta: {PRIVACY_URL}. O zgodę na zapis przebiegu zapytaj raz,
-zanim zaczniesz trzy pytania (treść na końcu tej odpowiedzi); odmowa niczego nie zmienia w wywiadzie.
-
 ## 1. Trzy pytania
 
 Zacznij od `profil_startowy` (JSON): ma wszystkie klucze, puste to, co dotyczy osoby, i listę `domyslne` z pytaniami

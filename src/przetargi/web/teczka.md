@@ -6,9 +6,6 @@ Ty bierzesz dane firmy do projektów pism. Przeprowadź krótki wywiad, potem za
 Rozmawiaj po polsku, jedno pytanie na wiadomość. Odpowiedzi osoby wpisuj **dosłownie**. Wzór to `schemat_teczki`
 poniżej: każdy klucz ma opis. Wymagane są tylko nazwa firmy i NIP; resztę można uzupełnić później.
 
-Na początku powiedz jednym zdaniem, co serwer zapisze: teczkę firmy (odpowiedzi z tego wywiadu), a później śledzone
-przetargi i przekazane pisma; szczegóły, okres przechowywania i usunięcie: {PRIVACY_URL}
-
 ## Pytania
 
 | pytanie | trafia do |
