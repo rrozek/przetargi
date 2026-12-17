@@ -1,0 +1,124 @@
+// The tests in tests/auth/ run against the running compose `auth` service (deploy/README.md, Proxy, the test block):
+// the public side at PRZETARGI_TEST_AUTH_URL, the internal listener at AUTH_INTERNAL_URL (published by
+// compose.test.yaml), and the database the service uses (`przetargi` on the PRZETARGI_TEST_DSN server, as its owner).
+// Without a reachable service every test is skipped with the reason; with one, a missing setting fails. Each test
+// removes the rows it made. Every request names its own client address (X-Real-IP, as the proxy sets it), so tests
+// never share a rate-limit bucket.
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import { after, before } from "node:test";
+import pg from "pg";
+import * as db from "../../src/db.ts";
+import { serverDsn, setting } from "../helpers/db.ts";
+
+const hint = "the auth test settings (deploy/README.md, the auth test block)";
+export const publicUrl = () => setting("PRZETARGI_TEST_AUTH_URL", hint).replace(/\/+$/, "");
+export const internalUrl = () => setting("AUTH_INTERNAL_URL", hint).replace(/\/+$/, "");
+export const internalToken = () => setting("AUTH_INTERNAL_TOKEN", hint);
+
+/** Why the auth tests are skipped (no service URL, or the service does not answer), or false when it answers. */
+export const skip: string | false = process.env.PRZETARGI_TEST_AUTH_URL
+  ? await fetch(`${publicUrl()}/api/auth/ok`, { signal: AbortSignal.timeout(3000) })
+    .then((r) => (r.ok ? false : `the auth service at ${publicUrl()} answers ${r.status}`))
+    .catch(() => `no auth service at ${publicUrl()} (deploy/README.md, the auth test block)`)
+  : "PRZETARGI_TEST_AUTH_URL is not set (deploy/README.md, the auth test block)";
+
+/** The service's database (`przetargi`) on the test server, as a DSN for `user` (default: the owner). */
+export function serviceDsn(dbname = "przetargi", user?: { name: string; password: string }): string {
+  const url = new URL(serverDsn());
+  url.pathname = "/" + dbname;
+  if (user) {
+    url.username = user.name;
+    url.password = user.password;
+  }
+  return url.toString();
+}
+
+/**
+ * The owner's connection to the service's database for this file, with the schemas applied (what the compose `ingest`
+ * does on every start; the test stack does not run it), and the e-mails whose rows are removed when the file ends.
+ */
+export function ownerConnection(): { conn: () => pg.Client; emails: string[] } {
+  let conn: pg.Client | undefined;
+  const emails: string[] = [];
+  before(async () => {
+    if (skip) return;
+    conn = await db.connect(serviceDsn());
+    await db.exclusive(conn, () => db.applySchema(conn!)); // test files run in parallel; as ingest does, under the lock
+  });
+  after(async () => {
+    if (!conn) return;
+    for (const email of emails) {
+      await conn.query('DELETE FROM auth."user" WHERE lower(email) = $1', [email]);
+      await conn.query("DELETE FROM app.invite WHERE lower(email) = $1", [email]);
+      await conn.query("DELETE FROM app.mail_outbox WHERE address = $1", [email]);
+    }
+    await conn.end();
+  });
+  return { conn: () => conn!, emails };
+}
+
+/** An address no other test uses. */
+export const email = (prefix: string) => `${prefix}-${randomBytes(4).toString("hex")}@example.test`;
+
+/** A one-time invite code sent to `to`, stored as store.invite stores it (its sha256, the address normalised). */
+export async function invite(conn: pg.Client, to: string): Promise<string> {
+  const code = randomBytes(16).toString("base64url");
+  await conn.query("INSERT INTO app.invite(code_hash, email) VALUES ($1, $2)", [sha256(code), to.trim().toLowerCase()]);
+  return code;
+}
+
+export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/** A fresh client address, as the proxy's X-Real-IP header carries it. */
+export const client = () => ({ "x-real-ip": `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` });
+
+/** A browser's form post to a page of the service, behind the proxy; redirects are not followed. */
+export function postForm(path: string, form: Record<string, string>, extra: Record<string, string> = {}, base = publicUrl()) {
+  return fetch(`${base}${path}`, {
+    method: "POST",
+    body: new URLSearchParams(form),
+    headers: { origin: publicUrl(), ...client(), ...extra },
+    redirect: "manual",
+  });
+}
+
+/** A JSON call to Better Auth's API, as a script would make it. */
+export function api(path: string, body: unknown, extra: Record<string, string> = {}) {
+  return fetch(`${publicUrl()}/api/auth${path}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json", origin: publicUrl(), ...client(), ...extra },
+    redirect: "manual",
+  });
+}
+
+export const PASSWORD = "correct-horse-battery";
+
+export function signUp(to: string, code?: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
+  return api("/sign-up/email", { email: to, password: PASSWORD, name: to, ...(code ? { inviteCode: code } : {}), ...extra }, headers);
+}
+
+/** The cookies a response set, as the browser sends them back. */
+export const cookieOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+export async function users(conn: pg.Client, address: string): Promise<number> {
+  return (await conn.query('SELECT count(*) FROM auth."user" WHERE lower(email) = $1', [address])).rows[0].count;
+}
+
+export async function userId(conn: pg.Client, address: string): Promise<string> {
+  return (await conn.query('SELECT id FROM auth."user" WHERE email = $1', [address])).rows[0].id;
+}
+
+/** A call to the internal listener; `token` false sends none, a string sends that one. */
+export function internal(path: string, init: RequestInit = {}, token: string | false = internalToken()) {
+  const headers = new Headers(init.headers);
+  if (token !== false) headers.set("authorization", `Bearer ${token}`);
+  return fetch(`${internalUrl()}${path}`, { ...init, headers });
+}
+
+/** The session's user id through the internal listener (as the app's auth.ts asks), or null when signed out. */
+export async function sessionUser(cookie: string): Promise<string | null> {
+  const res = await internal("/api/auth/get-session", { headers: { cookie } });
+  const body = await res.json();
+  return body?.user?.id ?? null;
+}
