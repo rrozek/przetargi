@@ -51,8 +51,9 @@ export const requireInvite = (pool) => async (user, ctx) => {
 };
 
 // databaseHooks.user.create.after (ADR 0004 § 3.5): the sign-up checkbox "Zgadzam się na zapis pełnego przebiegu
-// rozmów", unchecked by default. Checked: the yes goes into app.recording as store.set_recording writes it. Unchecked:
-// nothing (no row = not asked; the agent may ask later). A failed write loses only the answer, never the account.
+// rozmów", unchecked by default. Checked: the yes goes into app.recording as store.ts setRecording writes it. Unchecked:
+// nothing (no row = not asked, which counts as no; the person may turn it on later, set_recording). A failed write
+// loses only the answer, never the account.
 export const recordConsent = (pool) => async (user, ctx) => {
   const yes = ctx?.body?.recording === true || cookiesOf(ctx).get(RECORDING_COOKIE) === "tak";
   if (!yes) return;

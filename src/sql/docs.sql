@@ -1,6 +1,6 @@
 -- Schema doc (ADR 0002): the documents of matched tenders, shared by every user. Forward-only and idempotent like
 -- app.sql (applied after it, not in the fingerprint); never references a bzp object (tender_id joins by value).
--- Backed up with app and auth: a paid extraction survives a restore (D10). docs.py is the only writer.
+-- Backed up with app and auth: a paid extraction survives a restore (D10). docs.ts is the only writer.
 CREATE SCHEMA IF NOT EXISTS doc;
 -- one row per tender: the latest fetch attempt; set_sha/docs/page_url are written only by a success (D3)
 CREATE TABLE IF NOT EXISTS doc.tender(

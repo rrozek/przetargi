@@ -1,5 +1,6 @@
-# Only for the `-m auth` tests (deploy/README.md): publishes the auth service's internal listener on the host's
-# loopback, so the tests reach it as the app does. Never used in production: there only the compose network reaches it.
+# Only for the auth tests (`npm run test:auth`, deploy/README.md): publishes the auth service's internal listener on
+# the host's loopback, so the tests reach it as the app does. Never used in production: there only the compose
+# network reaches it.
 #   docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d auth
 services:
   auth:

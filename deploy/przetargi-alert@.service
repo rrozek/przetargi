@@ -1,6 +1,6 @@
 [Unit]
 Description=przetargi: alert, %i failed
-# OnFailure= of przetargi-compose, -daily and -backup: a failure nobody sees would let backups stop unnoticed. Writes
+# OnFailure= of every przetargi unit: a failure nobody sees would let backups or mails stop unnoticed. Writes
 # at priority crit (journalctl -p crit) and to every logged-in terminal. To be told off the host, add a mail or push
 # command: systemctl edit przetargi-alert@.service, a second ExecStart= (deploy/README.md, Alarmy)
 

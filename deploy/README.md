@@ -154,7 +154,7 @@ tam osiągnęłoby wewnętrzne wejście `auth` (ADR 0001, ryzyko 23).
 Po zmianie: `nginx -t` i przeładowanie proxy. Sprawdzenie z zewnątrz: `https://<host>/.well-known/oauth-authorization-server`
 (JSON usługi kont) i `https://<host>/.well-known/oauth-protected-resource/mcp` (JSON aplikacji).
 
-Testy usługi (`tests/auth/`, `node --test`) na osobnym projekcie compose, żeby nie dotykać wolumenu
+Testy usługi (`tests/auth/`, `npm run test:auth`) na osobnym projekcie compose, żeby nie dotykać wolumenu
 `przetargi_pgdata`; `compose.test.yaml` wystawia wewnętrzne wejście na `PRZETARGI_AUTH_INTERNAL_PORT`, tylko na
 potrzeby testów. Drugi kontener `auth` z zaślepkami kluczy Google sprawdza logowanie przez Google do przekierowania na
 Google (sam Google nie jest wołany). Bez działającej usługi pod `PRZETARGI_TEST_AUTH_URL` testy są pomijane (`npm
@@ -170,7 +170,7 @@ docker compose -f compose.yaml -f compose.test.yaml --profile auth run -d --name
   -e GOOGLE_CLIENT_SECRET=placeholder-secret auth
 PRZETARGI_TEST_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/postgres PRZETARGI_TEST_AUTH_URL=$BASE_URL \
   AUTH_INTERNAL_URL=http://127.0.0.1:53002 PRZETARGI_TEST_AUTH_GOOGLE_URL=http://127.0.0.1:53004 \
-  node --env-file-if-exists=.env --test --test-concurrency=2 tests/auth/   # reszta ustawień z .env; schemat stosują same
+  npm run test:auth   # reszta ustawień z .env; schemat stosują same testy
 docker rm -f przetargi-authtest-google
 docker compose -f compose.yaml -f compose.test.yaml --profile auth down -v
 ```
@@ -180,8 +180,9 @@ Wynik musi mieć `ℹ skipped 0`: pominięty test znaczy, że usługa albo konte
 ### Logowanie przez Google (opcjonalne)
 
 Bez kluczy przycisku „Zaloguj przez Google” nie ma, a `/api/auth/sign-in/social` odmawia. Google loguje do
-istniejącego konta (ten sam adres e-mail łączy je z Google); nowe konto przez Google powstaje tylko ze strony
-rejestracji, z kodem zaproszenia. Klucze (raz):
+konta już z nim połączonego: sam adres e-mail go nie łączy (adresy kont z hasłem nie są weryfikowane, więc takie
+łączenie oddałoby konto właścicielowi adresu); zalogowana osoba łączy konto z Google w panelu. Nowe konto przez
+Google powstaje tylko ze strony rejestracji, z kodem zaproszenia. Klucze (raz):
 
 1. Google Cloud Console (`console.cloud.google.com`), projekt (nowy albo istniejący) → „APIs & Services”.
 2. „OAuth consent screen” (Google Auth Platform → Branding): typ użytkownika **External**, nazwa aplikacji
@@ -206,7 +207,7 @@ deploy/invite.sh osoba@firma.pl             # wydaje kod i wysyła zaproszenie: 
 ```
 
 Skrypt wydaje jednorazowy kod (`przetargi invite` w kontenerze `job`; konto można nim założyć na dowolny adres, decyzja 2026-12-13), składa z nim e-mail
-(`przetargi invite-mail`: tekst i HTML z `src/przetargi/web/invite-mail.txt` i `.html`, adresy z `BASE_URL` i
+(`przetargi invite-mail`: tekst i HTML z `src/web/invite-mail.txt` i `.html`, adresy z `BASE_URL` i
 `MCP_RESOURCE_URL`, stopka z `PRZETARGI_CONTACT`) i wysyła go na hoście przez Amazon SES (`aws sesv2 send-email`,
 rola instancji; kontenery nie sięgają IMDS). Nadawca: `PRZETARGI_MAIL_FROM` (`przetargi <adres@domena>`, domena
 zweryfikowana w SES), opcjonalnie `PRZETARGI_MAIL_REPLY_TO` i `AWS_REGION`. Kod nie trafia na terminal ani do

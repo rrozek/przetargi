@@ -1,4 +1,4 @@
-// tests/test_convert.py, ported (the part that needs no converter): the archive bounds and the kind sniffing are pure,
+// convert.ts without a converter: the archive bounds and the kind sniffing are pure,
 // `run` over inputs that need no external tool runs anywhere. The conversions through LibreOffice, pdftotext and 7z
 // are tests/convert/ (`npm run test:convert`, in the convert image). Each test name says the regression it catches.
 import assert from "node:assert/strict";

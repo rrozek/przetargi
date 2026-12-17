@@ -1,4 +1,4 @@
-// tests/test_auth_service.py, ported: the auth service's invite gate, internal listener, rate limit, OAuth client
+// The auth service's invite gate, internal listener, rate limit, OAuth client
 // lockdown, CIMD allowlist and the database roles (helpers.ts says how the tests reach the service).
 import assert from "node:assert/strict";
 import { test } from "node:test";

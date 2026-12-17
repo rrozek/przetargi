@@ -51,7 +51,7 @@ test("padded estimate and wadium money with spaces", () => {
   assert.equal(notice.wadium_pln, 2500.0);
 });
 
-test("parse_pln formats, and a foreign currency is null", () => {
+test("parsePln formats, and a foreign currency is null", () => {
   assert.equal(bzp.parsePln("449519,49 PLN"), 449519.49);
   assert.equal(bzp.parsePln("999999 PLN"), 999999.0);
   assert.equal(bzp.parsePln("pkt 3 2\u00a0500,00 zł"), 2500.0); // NBSP thousands, a preceding number not glued on
@@ -314,7 +314,7 @@ const NAMED: [string, string | null, string | null, [boolean | null, string]][] 
   ["nie dotyczy", "5270010985", "142503828", [null, "identyfikator nie jest NIP ani REGON"]],
 ];
 for (const [winner, nip, regon, named] of NAMED) {
-  test(`names_company on captured winner id ${JSON.stringify([winner, nip, regon])} (I12)`, () => {
+  test(`namesCompany on captured winner id ${JSON.stringify([winner, nip, regon])} (I12)`, () => {
     assert.deepEqual(bzp.namesCompany(winner, nip, regon), named);
   });
 }

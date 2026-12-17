@@ -1,4 +1,4 @@
-// tests/test_convert.py's `-m convert` part, ported: the conversions through LibreOffice, pdftotext and 7z, run only
+// convert.ts through the real tools: the conversions through LibreOffice, pdftotext and 7z, run only
 // in the convert image (`npm run test:convert`; `npm test` leaves this folder out). One document set holds every case.
 import assert from "node:assert/strict";
 import fs from "node:fs";

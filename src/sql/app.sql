@@ -1,5 +1,5 @@
--- Schema app: per-user data, the source of truth (backed up, never rebuilt). Read and written only by store.py; every
--- key but the invite's starts with user_id (= the auth token's `sub`). Applied by db.apply_schema after schema.sql,
+-- Schema app: per-user data, the source of truth (backed up, never rebuilt). Read and written only by store.ts; every
+-- key but the invite's starts with user_id (= the auth token's `sub`). Applied by db.applySchema after schema.sql,
 -- under the same lock, with qualified names (search_path is bzp or bzp_next). Not part of the index fingerprint, so a
 -- change here never rebuilds `bzp`, and nothing here is ever dropped and recreated. Changes are forward-only and
 -- idempotent: append a statement (`ALTER TABLE app.x ADD COLUMN IF NOT EXISTS …`), never edit an applied one.
@@ -79,7 +79,7 @@ DO $$ BEGIN
     GRANT UPDATE (email) ON app.invite TO auth;
   END IF;
 END $$;
--- one row per tool call (telemetry.py, audit Q7): metadata and arguments cut down, never a reply; deleted with the
+-- one row per tool call (telemetry.ts, audit Q7): metadata and arguments cut down, never a reply; deleted with the
 -- account (`user_id`) and after telemetry.RETENTION_DAYS (`przetargi reports`, daily). The blanket grant above runs
 -- before this table exists on its first apply: named
 CREATE TABLE IF NOT EXISTS app.tool_call(user_id text, id bigserial, at timestamptz NOT NULL, tool text NOT NULL,

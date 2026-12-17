@@ -286,7 +286,7 @@ test("cards show the person's latest verdict and can_bid (ADR 0004 § 3.6)", asy
   });
 });
 
-test("changes_md names the new rule and the card it removed", async () => {
+test("changesMd names the new rule and the card it removed", async () => {
   await withConn(async (c) => {
     const b = await cn(c, EXPLORE, null, OPEN);
     await cn(c, CORE, null, OPEN);

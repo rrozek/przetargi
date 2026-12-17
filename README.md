@@ -29,17 +29,20 @@ answers most of these questions, but nobody reads it by hand. This tool does, an
 
 - **Decision cards**: up to 40 open tenders matching your profile. Each card: decision `go`, `rozwaz` (consider) or
   `do_oceny` (to judge), fit and interest 0–10, scope, hour estimate, expected number of offers, price band from similar
-  past tenders, criteria and how to score on the non-price ones, risks, and every reason. Every number names its
-  source; estimates are labelled.
+  past tenders, criteria and how to score on the non-price ones, risks, and every reason. Each card also says whether
+  your references (from your company dossier) meet its experience condition: `spelniasz`, `brakuje: …`, `niejasne`
+  or `brak_warunku`; cards without such a condition, then those you meet, come first. Every number names its source;
+  estimates are labelled.
 - **Your agent's judgement**: the service calls an LLM only to pull quoted fields out of tender documents (see
   Limits); judging a card is your agent's. Your own Claude reads each card's brief and returns fit,
-  interest, hours and risks in a fixed schema; the card labels those values with the agent's name and date. Money
-  never comes from the agent.
+  interest, hours, risks and what the experience condition asks in a fixed schema; the card labels those values with
+  the agent's name and date. Money never comes from the agent.
 - **Niche report** (in the panel): CPV × buyer and CPV × region, number of offers, how often the
   cheapest offer wins, winning price vs. estimate, criteria weights. Opens with conclusions computed from the data.
-- **Learning from ratings**: you rate cards („trafne” / „nietrafne”, with optional chips: exclude or boost this CPV,
-  buyer or keyword). The next set hides what you rejected, ranks up what you boosted, and passes your reasons to the
-  agent that judges the cards.
+- **Learning from ratings**: you rate cards in Claude (buttons on the card list where Claude shows it), in the panel or
+  by telling Claude: „interesuje mnie” / „nie interesuje”, with optional chips (exclude or boost this CPV, buyer or
+  keyword), and separately „mogę startować” (whether you can bid). The next set hides what you rejected, ranks up what
+  you boosted, and passes your reasons to the agent that judges the cards; „mogę startować” is only shown back.
 
 The service only reads the public BZP API. It never logs in anywhere or sends anything on your behalf: you prepare and
 submit every offer yourself. What it stores about you, for how long, and how to delete your account: the `/privacy`
@@ -53,20 +56,24 @@ page of the service.
    - Claude Code: `claude mcp add --transport http przetargi https://<service>/mcp`, then `/mcp`, pick `przetargi` and
      Authenticate.
 3. **Create your account.** On the first connection Claude opens the sign-in page: choose „Załóż je z kodem
-   zaproszenia”, enter the code, your email and a password, then allow Claude access to your account.
+   zaproszenia”, enter the code, your email and a password (or the code alone and „Załóż konto przez Google”, where
+   the service offers Google), then allow Claude access to your account. Forgot the password: „Nie pamiętasz hasła?”
+   on the sign-in page sends a reset link.
 4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It asks three questions (what you do and
    do best, what you never want, the largest contract), checks the keywords against real tender titles, saves your
    profile and shows the first cards at once. The rest (licences, references, capacity, new areas) it asks one question
    at a time, as you rate cards.
 5. **Review and rate cards.** Ask Claude for tender recommendations, or open the panel (`/panel`): the latest card set,
-   your profile and your niche report, with one-click ratings.
+   your profile and your niche report, with one-click ratings. The panel also shows which account you are signed in
+   with, which Claude it is connected to and whether that Claude has called the service yet.
 
 The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`,
-`submit_assessment`, `record_feedback`, `fetch_documents`, and for a bid `get_dossier`, `update_dossier`,
-`delete_dossier`, `track_bid`, `add_letter`, `bid_plan`, `my_bids`, `forget_bid`. The server records every tool call
-(tool, agent, time, outcome, arguments without your own text) for 90 days to improve the tools. Only with your consent
-(`set_recording`, off until you say yes, withdrawn any time) it also keeps the full arguments and replies and your
-agent's notes about the session (`session_note`): see `/privacy`.
+`submit_assessment`, `record_feedback`, `fetch_documents`, `set_recording`, `session_note`, and for a bid
+`get_dossier`, `update_dossier`, `delete_dossier`, `track_bid`, `add_letter`, `bid_plan`, `my_bids`, `forget_bid`. The
+server records every tool call (tool, agent, time, outcome, arguments without your own text) for 90 days to improve
+the tools. Only with your consent (a checkbox at sign-up, unchecked by default; later `set_recording`, withdrawn any
+time) it also keeps the full arguments and replies and your agent's notes about the session (`session_note`): see
+`/privacy`.
 
 **Moving from the old local version.** The single-person mode (`profile.toml`, a local feedback file, the CLI cards and
 report) is gone. Paste your old `profile.toml` to Claude once and ask it to save it with `update_profile`.
@@ -100,7 +107,7 @@ host. Setup, units, backups, restore and account deletion: `deploy/README.md`. I
 with `docker compose run --rm job przetargi invite <email>`, which prints the code once.
 
 Developing on this repo: `./setup.sh` installs the prerequisites and runs the tests; `CLAUDE.md` has the dev stack,
-test markers and privacy hooks.
+test commands, lint rules and privacy hooks.
 
 ## Limits
 
@@ -116,11 +123,12 @@ test markers and privacy hooks.
 
 ## Layout
 
-`src/przetargi/`: `fetch` (BZP API), `bzp` (parsing), `db` (Postgres; `schema.sql`, `app.sql`), `profile`, `report`,
-`cards`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web), `auth`, `config`, `cli`.
-`src/przetargi/web/`: the landing page, the panel, `/privacy` and the onboarding interview. `auth/`: the account
-service. `deploy/`: the compose deploy. `tools/`: privacy scan and git hooks. `referencje/`: how to get references that
-public buyers accept.
+`src/` (TypeScript, run directly by Node 26): `fetch` (BZP API), `bzp` (parsing), `db` (Postgres), `profile`,
+`eligibility`, `report`, `cards`, `bids`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web),
+`platforms/`, `docs`, `convert` and `extract` (tender documents), `auth`, `config`, `cli`. `src/sql/`: the schemas.
+`src/web/`: the landing page, `/privacy`, the card list shown in Claude, the invite e-mail and the interviews.
+`panel/`: the web panel (React, shadcn/ui). `auth/`: the account service. `deploy/`: the compose deploy. `tools/`:
+privacy scan, git hooks and the platform recorder. `referencje/`: how to get references that public buyers accept.
 
 ## License
 

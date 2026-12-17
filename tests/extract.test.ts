@@ -1,4 +1,4 @@
-// tests/test_extract.py and test_config.py's price check, ported: the SDK on a stubbed fetch serving a captured real
+// extract.ts and the extraction price settings: the SDK on a stubbed fetch serving a captured real
 // answer (fixtures/anthropic: message.json is the response body of one real Haiku call on pages.json). No test touches
 // the network. Each test name says the regression it catches.
 import assert from "node:assert/strict";

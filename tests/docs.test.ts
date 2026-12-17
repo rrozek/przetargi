@@ -1,4 +1,4 @@
-// tests/test_docs.py, ported: docs.ts (ADR 0002) on the compose Postgres: selection (D1), fetch outcomes (D2, D3,
+// docs.ts (ADR 0002) on the compose Postgres: selection (D1), fetch outcomes (D2, D3,
 // D11), paying once (D10) and the budget, with a stub adapter, a fake Http and a fake extract module. Each test name
 // says the regression it catches.
 import assert from "node:assert/strict";

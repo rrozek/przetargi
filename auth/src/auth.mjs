@@ -24,9 +24,9 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: RESET_TOKEN_SECONDS,
     revokeSessionsOnPasswordReset: true,
   },
-  // ADR 0004 § 3.2: Google only when config.mjs says so. It signs in an existing account (the same e-mail links it:
-  // Google is trusted, and local accounts are never e-mail-verified here, so a verified local e-mail is not required);
-  // a new account through Google only from /sign-up, with requestSignUp and the invite cookie (invite.mjs)
+  // ADR 0004 § 3.2: Google only when config.mjs says so. It signs in an account already linked to Google (no
+  // implicit linking, below); a new account through Google only from /sign-up, with requestSignUp and the invite
+  // cookie (invite.mjs)
   socialProviders: config.GOOGLE
     ? { google: { ...config.GOOGLE, disableImplicitSignUp: true, prompt: "select_account" } }
     : {},
