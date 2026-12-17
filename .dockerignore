@@ -1,8 +1,15 @@
 # the build context is code only: never the raw store, the index, secrets or the owner's profile
 *
-!pyproject.toml
-!uv.lock
-!.python-version
+!package.json
+!package-lock.json
 !src/
 !profile.example.toml
+!panel/
+!tests/
+!tsconfig.json
+# the Python sources (removed with the port's last step) and every local build or install
+src/przetargi/**/*.py
 **/__pycache__
+**/node_modules
+panel/dist
+tests/**/*.py

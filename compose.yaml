@@ -28,14 +28,14 @@ x-app: &app
 # owner's, since they apply the schema and write the index
 x-serve-dsn: &serve-dsn postgresql://serve:${SERVE_DB_PASSWORD:?set SERVE_DB_PASSWORD in .env}@db:5432/przetargi
 
-# read by `serve` and `delete-user` (config.py): the auth service's internal listener on the compose network and its
+# read by `serve` and `delete-user` (src/config.ts): the auth service's internal listener on the compose network and its
 # shared secret; only `app` and `job` get them, not `ingest`
 x-auth-client: &auth-client
   BASE_URL: ${BASE_URL:?set BASE_URL in .env}
   MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:?set MCP_RESOURCE_URL in .env}
   AUTH_INTERNAL_URL: http://auth:3001
   AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
-  ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}  # the app's Origin check (server.py)
+  ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}  # the app's Origin check (src/server.ts)
 
 services:
   db:
@@ -123,7 +123,7 @@ services:
     network_mode: none
     read_only: true
     # tmpfs pages count against mem_limit: 400m holds convert.MAX_UNPACKED (250 MB) and LibreOffice's PDF, and leaves
-    # room for LibreOffice (~360 MB RSS) and the two Pythons; no swap, so the limit means what it says
+    # room for LibreOffice (~360 MB RSS) and the two node processes (run, worker); no swap, so the limit means what it says
     tmpfs:
       - /tmp:size=400m
     mem_limit: 900m
@@ -177,11 +177,11 @@ services:
     environment:
       <<: *auth-client
       PRZETARGI_DSN: *serve-dsn
-      # /privacy (web.privacy_page): `serve` stops at start while either is empty. Not `:?` here, so a dev stack with
+      # /privacy (web.privacyPage): `serve` stops at start while either is empty. Not `:?` here, so a dev stack with
       # them unset still runs `docker compose up -d db`
       PRZETARGI_CONTROLLER: ${PRZETARGI_CONTROLLER:-}
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}
-      # the brief serves the fields of the model docs-extract paid for (config.extract_model)
+      # the brief serves the fields of the model docs-extract paid for (config.extractModel)
       PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}
     volumes: []
     ports:
