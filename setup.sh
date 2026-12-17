@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Dev prerequisites of this repo: uv (Python toolchain), the Python dependencies, the git hooks (and gitleaks for the
-# owner), .env and the compose database; runs the tests. Safe to run again: it only installs what is missing.
+# Dev prerequisites of this repo: Node (through nvm), flock, the npm dependencies, the git hooks (and gitleaks for the
+# owner), .env and the compose database; runs the checks. Safe to run again: it only installs what is missing.
 # macOS and Linux; needs Docker with `docker compose`.
 # Usage: ./setup.sh [-y]    (-y: install missing tools without asking)
 set -euo pipefail
@@ -14,22 +14,54 @@ ask() {  # ask "question" → 0 when the answer is yes (or -y)
   [[ -z "$a" || "$a" =~ ^[TtYy] ]]
 }
 
-for tool in git curl python3 docker; do
+for tool in git curl docker; do
   command -v "$tool" >/dev/null || { echo "Brak '$tool'. Zainstaluj go (macOS: xcode-select --install; Linux: menedżer pakietów) i uruchom ponownie." >&2; exit 1; }
 done
 
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"   # where the uv installer puts its binary
+NODE_VERSION="$(cat .nvmrc)"   # = package.json engines, the Dockerfiles' image tag
+NVM_VERSION=0.40.3
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+nvm_run() {  # nvm is a shell function and does not run under `set -eu`
+  set +eu
+  . "$NVM_DIR/nvm.sh" >/dev/null && "$@"
+  local rc=$?
+  set -eu
+  return $rc
+}
+node_ok() { command -v node >/dev/null && [[ "$(node --version)" == "v$NODE_VERSION" ]]; }
 
-if ! command -v uv >/dev/null; then
-  say "Brak uv (https://docs.astral.sh/uv/)."
-  ask "Zainstalować uv oficjalnym instalatorem?" || { echo "Bez uv nie da się uruchomić testów ani narzędzia." >&2; exit 1; }
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  command -v uv >/dev/null || { echo "uv zainstalowany, ale nie ma go w PATH. Otwórz nowy terminal i uruchom ./setup.sh ponownie." >&2; exit 1; }
+if ! node_ok && [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  nvm_run nvm use "$NODE_VERSION" >/dev/null 2>&1 || true
 fi
-say "uv: $(uv --version)"
+if ! node_ok; then
+  say "Brak Node $NODE_VERSION (backend, testy i hooki prywatności)."
+  if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+    ask "Zainstalować nvm $NVM_VERSION (https://github.com/nvm-sh/nvm) oficjalnym instalatorem, a nim Node $NODE_VERSION?" ||
+      { echo "Bez Node $NODE_VERSION nie da się uruchomić testów ani narzędzia (albo zainstaluj go sam: https://nodejs.org)." >&2; exit 1; }
+    curl -fsSo- "https://raw.githubusercontent.com/nvm-sh/nvm/v$NVM_VERSION/install.sh" | PROFILE=/dev/null bash
+  else
+    ask "Zainstalować Node $NODE_VERSION przez nvm?" || { echo "Bez Node $NODE_VERSION nie da się uruchomić testów ani narzędzia." >&2; exit 1; }
+  fi
+  nvm_run nvm install "$NODE_VERSION" >/dev/null
+  nvm_run nvm use "$NODE_VERSION" >/dev/null
+  node_ok || { echo "Node $NODE_VERSION zainstalowany, ale nie ma go w PATH. Otwórz nowy terminal, wpisz 'nvm use' i uruchom ./setup.sh ponownie." >&2; exit 1; }
+fi
+say "node: $(node --version), npm: $(npm --version)"
 
-say "Zależności Pythona (uv sync; uv sam pobierze Pythona z .python-version, jeśli trzeba)"
-uv sync
+# flock(1): the fetch lock (src/fetch.ts) and deploy/sync_raw.sh; util-linux on Linux, a brew package on macOS
+if ! command -v flock >/dev/null; then
+  say "Brak flock (blokada pobierania BZP)."
+  if [[ "$(uname -s)" == Darwin ]] && command -v brew >/dev/null && ask "Zainstalować flock przez brew?"; then
+    brew install flock
+  else
+    echo "Zainstaluj flock (macOS: brew install flock; Linux: util-linux) i uruchom ./setup.sh ponownie." >&2; exit 1
+  fi
+fi
+
+say "Zależności (npm ci: aplikacja, usługa kont auth/, panel/)"
+for dir in . auth panel; do
+  (cd "$dir" && npm ci --no-audit --no-fund --loglevel=error)
+done
 
 if git rev-parse --git-dir >/dev/null 2>&1; then
   git config core.hooksPath tools/hooks   # pre-commit/pre-push privacy and secret scan; inert without private/denylist.txt
@@ -61,24 +93,31 @@ fi
 
 say "Baza danych (Postgres w Dockerze, ustawienia w .env)"
 # every placeholder key gets its own random value; a DSN carrying a password's placeholder gets that password
-[[ -f .env ]] || python3 - .env.example > .env <<'PY'
-import re, secrets, sys
-lines, own = open(sys.argv[1]).read().splitlines(), {}
-for i, line in enumerate(lines):
-    m = re.fullmatch(r"(\w+)=(change-me[-\w]*)", line)
-    if m:
-        own.setdefault(m[2], []).append(secrets.token_hex(32))
-        lines[i] = f"{m[1]}={own[m[2]][-1]}"
-for i, line in enumerate(lines):
-    if line.startswith("#"):
-        continue
-    lines[i] = re.sub(r"change-me[-\w]*", lambda m: own[m[0]][0] if len(own.get(m[0], ())) == 1 else
-                      sys.exit(f"setup.sh: no single value for {m[0]} in {line!r}"), line)
-print("\n".join(lines))
-PY
+[[ -f .env ]] || node --input-type=module - .env.example > .env <<'JS'
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+const lines = readFileSync(process.argv[2], "utf8").split("\n");
+if (lines.at(-1) === "") lines.pop();
+const own = new Map();
+lines.forEach((line, i) => {
+  const m = /^(\w+)=(change-me[-\w]*)$/u.exec(line);
+  if (!m) return;
+  const value = randomBytes(32).toString("hex");
+  own.set(m[2], [...(own.get(m[2]) ?? []), value]);
+  lines[i] = `${m[1]}=${value}`;
+});
+const out = lines.map((line) => line.startsWith("#") ? line : line.replace(/change-me[-\w]*/gu, (p) => {
+  if (own.get(p)?.length !== 1) {
+    console.error(`setup.sh: no single value for ${p} in ${JSON.stringify(line)}`);
+    process.exit(1);
+  }
+  return own.get(p)[0];
+}));
+console.log(out.join("\n"));
+JS
 docker compose up -d --wait db
 
-say "Testy"
-uv run --env-file .env pytest -q
+say "Testy (typy, lint, testy na bazie z compose)"
+npm run check
 
 say "Gotowe. Instrukcje dla agentów: CLAUDE.md; wdrożenie: deploy/README.md."
