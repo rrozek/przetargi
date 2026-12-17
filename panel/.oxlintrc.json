@@ -1,8 +1,36 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "jsx-a11y"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/exhaustive-deps": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "react/no-danger": "error",
+    "react/jsx-no-script-url": "error",
+    "react/jsx-no-target-blank": "error",
+    "typescript/no-explicit-any": "error",
+    "no-restricted-globals": ["error",
+      { "name": "fetch", "message": "Call the server through src/lib/api.ts (one module: statuses, messages, the sign-in redirect)." },
+      { "name": "XMLHttpRequest", "message": "Call the server through src/lib/api.ts." }
+    ],
+    "no-restricted-imports": ["error", {
+      "paths": [
+        { "name": "rehype-raw", "message": "Markdown is rendered without raw HTML: BZP text in the report must stay text." }
+      ],
+      "patterns": [
+        { "group": ["node:*"], "message": "The panel runs in the browser: no Node modules." },
+        { "group": ["**/src/panel-api*"], "allowTypeImports": true, "message": "Import the panel API contract as types only (import type), through src/lib/api.ts: its zod schemas stay on the server." }
+      ]
+    }]
+  },
+  "overrides": [
+    {
+      "files": ["src/lib/api.ts"],
+      "rules": { "no-restricted-globals": "off" }
+    },
+    {
+      "files": ["vite.config.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
 }
