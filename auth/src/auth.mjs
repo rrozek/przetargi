@@ -30,7 +30,10 @@ export const auth = betterAuth({
   socialProviders: config.GOOGLE
     ? { google: { ...config.GOOGLE, disableImplicitSignUp: true, prompt: "select_account" } }
     : {},
-  account: { accountLinking: { enabled: true, trustedProviders: ["google"], requireLocalEmailVerified: false } },
+  // no implicit linking: local addresses are never verified, so a Google sign-in on an address someone registered with
+  // a password would hand that account to the address's owner and the password to its registrant. A signed-in person
+  // links Google from the panel (POST /api/auth/link-social), which needs their session (ADR 0004 § 3.2)
+  account: { accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true } },
   // explicit, not left to NODE_ENV (review H2): the built-in rule allows 3 sign-in or sign-up attempts per 10 s per
   // client. get-session is exempt: the panel's calls arrive through the internal listener without a client address
   // and would share one bucket; it costs one indexed lookup and needs a signed cookie
