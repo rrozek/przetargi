@@ -186,9 +186,9 @@ test("the default root is repo-anchored, not cwd", () => {
   assert.equal(fetch.ROOT, path.join(ROOT, "data", "raw", "bzp"));
 });
 
-/** Holds `file` the way deploy/sync_raw.sh does (fcntl.flock on fd 9) until the returned release is called. */
+/** Holds `file` the way deploy/sync_raw.sh does (`flock -x -n 9` on fd 9) until the returned release is called. */
 async function syncRawHolds(file: string): Promise<() => void> {
-  const script = `exec 9>"$1"; python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' && echo held && exec sleep 60`; // exec: the killed pid is the one holding fd 9
+  const script = `exec 9>"$1"; flock -x -n 9 && echo held && exec sleep 60`; // exec: the killed pid is the one holding fd 9
   const child = cp.spawn("bash", ["-c", script, "_", file], { stdio: ["ignore", "pipe", "inherit"] });
   const [line] = await new Promise<string[]>((resolve) => child.stdout.once("data", (b) => resolve([String(b)])));
   assert.equal(line.trim(), "held");
@@ -197,7 +197,7 @@ async function syncRawHolds(file: string): Promise<() => void> {
 
 /** Exit code of deploy/sync_raw.sh's lock step on `file` (0 = it got the lock). */
 const syncRawTries = (file: string) =>
-  cp.spawnSync("bash", ["-c", `exec 9>"$1"; python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)'`, "_", file], {
+  cp.spawnSync("bash", ["-c", `exec 9>"$1"; flock -x -n 9`, "_", file], {
     stdio: "ignore",
   }).status;
 

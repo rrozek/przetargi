@@ -3,6 +3,10 @@
 Status: **research and proposal, not a decision.** Nothing here changes code; every change below is a
 `proposal (unapproved)` until the owner decides (§ 15). Written 2026-12-15 against `main` at `2f7b886`.
 
+A record of the Python version: the files it names (`server.py`, `service.py`, `tools/mcp_footprint.py`) were
+removed with the TypeScript rewrite (ADR 0004) and are in git history before it. The measuring script was not ported;
+a re-measurement needs a TypeScript one built on `createServer` (`src/server.ts`) and `service.ts`.
+
 Labels, as in ADR 0001: **[measured]** = run on the dev index; **[code]** = read in source at the cited path or SHA;
 **[docs]** = vendor documentation or the MCP specification; **[vendor claim]** = a number a vendor publishes without a
 reproducible method; **[estimate]** = arithmetic from measurements; **[inference]** = this audit's conclusion.
