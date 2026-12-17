@@ -10,7 +10,7 @@
 import _ from "lodash";
 import * as db from "./db.ts";
 import { counts, mostCommon, quantiles, roundHalfEven } from "./stats.ts";
-import { atomic, USER_LOCK } from "./store.ts";
+import { USER_LOCK } from "./store.ts";
 
 export const RETENTION_DAYS = 90;
 export const MAX_VALUE = 200; // characters kept of one string argument
@@ -64,7 +64,7 @@ export interface Call {
 export async function record(c: db.Conn, call: Call): Promise<void> {
   try {
     const full = [text(JSON.stringify(call.fullArgs ?? {}), MAX_FULL), text(call.reply, MAX_FULL), text(call.context, MAX_CONTEXT)];
-    await atomic(c, async () => {
+    await db.tx(c, async () => {
       await c.query("SELECT pg_advisory_xact_lock_shared($1, hashtext($2))", [USER_LOCK, call.user]);
       await c.query(
         `INSERT INTO app.tool_call(user_id, at, tool, client, ms, outcome, reply_chars, refusal, args, full_args, reply,

@@ -28,7 +28,7 @@ const APP_FILE = SQL + "app.sql"; // schema `app`: never rebuilt, so not in the 
 const DOCS_FILE = SQL + "docs.sql"; // schema `doc` (ADR 0002): never rebuilt either
 
 export type Conn = pg.Client | pg.PoolClient;
-export type Queryable = Pick<pg.Client, "query">;
+export type Queryable = Pick<pg.Client, "query" | "getTransactionStatus">;
 
 const OPTIONS = "-c search_path=bzp -c timezone=UTC";
 
@@ -55,18 +55,22 @@ export function pool(size: number, given?: string): pg.Pool {
   return new pg.Pool({ connectionString: dsn(given), options: OPTIONS, max: size });
 }
 
-/** Runs `fn` in a transaction: committed when it returns, rolled back when it throws. */
+/** Runs `fn` in a transaction: committed when it returns, rolled back when it throws. Inside an open transaction it
+ * is a savepoint (as psycopg's nested `conn.transaction()`), so a caller's transaction is never committed early. */
 export async function tx<T>(c: Queryable, fn: () => Promise<T>): Promise<T> {
-  await c.query("BEGIN");
+  const nested = c.getTransactionStatus() !== "I";
+  const sp = `sp_${++savepoints}`;
+  await c.query(nested ? `SAVEPOINT ${sp}` : "BEGIN");
   try {
     const out = await fn();
-    await c.query("COMMIT");
+    await c.query(nested ? `RELEASE SAVEPOINT ${sp}` : "COMMIT");
     return out;
   } catch (e) {
-    await c.query("ROLLBACK").catch(() => {});
+    await c.query(nested ? `ROLLBACK TO SAVEPOINT ${sp}` : "ROLLBACK").catch(() => {});
     throw e;
   }
 }
+let savepoints = 0;
 
 /** Rows of one statement. */
 export async function rows<T = any>(c: Queryable, sql: string, params: unknown[] = []): Promise<T[]> {

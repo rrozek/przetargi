@@ -4,7 +4,6 @@ import _ from "lodash";
 import * as db from "./db.ts";
 import { type Folded, matches, POOLS, type Pool, pyRegex, screen } from "./profile.ts";
 import { counts, fixed, median, mostCommon, roundHalfEven } from "./stats.ts";
-import { atomic } from "./store.ts";
 
 export const MIN_N = 5; // below this a statistic is „za mało danych” (architecture.md decision 4)
 export const MIN_NICHE = 3; // a niche is listed from this many result lots
@@ -114,7 +113,7 @@ export function cancelKind(r: Pick<StatRow, "outcome" | "offers" | "cancel_reaso
 
 /** `fn` on every row of `sql`, read through a cursor: one pass without holding all rows (risk 2). */
 async function eachRow<T>(c: db.Conn, name: string, sql: string, fn: (r: T) => void): Promise<void> {
-  await atomic(c, async () => {
+  await db.tx(c, async () => {
     await c.query(`DECLARE ${name} NO SCROLL CURSOR FOR ${sql}`);
     try {
       for (let rows = await db.rows<T>(c, `FETCH ${FETCH} FROM ${name}`); rows.length; rows = await db.rows<T>(c, `FETCH ${FETCH} FROM ${name}`))

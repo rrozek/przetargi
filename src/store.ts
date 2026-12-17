@@ -20,9 +20,6 @@ export class Deleted extends Error {}
 
 /** Runs `fn` inside the caller's open transaction, else in its own (`db.tx`): a store write called from a caller's
  * transaction (a re-judgement under `cardSetLocked`, a test's rolled-back connection) joins it. */
-export async function atomic<T>(c: db.Conn, fn: () => Promise<T>): Promise<T> {
-  return c.getTransactionStatus() === "T" ? fn() : db.tx(c, fn);
-}
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -111,7 +108,7 @@ export class UserStore {
   }
 
   private write(sql: string, args: unknown[] = []) {
-    return atomic(this.conn, async () => {
+    return db.tx(this.conn, async () => {
       await this.alive();
       return this.conn.query(sql, [this.userId, ...args]);
     });
@@ -126,7 +123,7 @@ export class UserStore {
   /** A new version of a versioned document: max + 1 of this user's, under the user's exclusive lock (I17: 1..n
    * without gaps); the newest `keep` stay. Returns its number. */
   private saveVersion(table: "profile" | "dossier", doc: unknown, keep: number): Promise<number> {
-    return atomic(this.conn, async () => {
+    return db.tx(this.conn, async () => {
       await this.alive(true);
       const r = await db.one<{ version: number }>(
         this.conn,
@@ -179,7 +176,7 @@ export class UserStore {
   /** Appends `line` (valid against the bid line schema) to a tracked tender. Capped past MAX_BIDS tenders or
    * MAX_BID_LINES lines, counted in the write's transaction. */
   addBidLine(tenderId: string, line: unknown): Promise<void> {
-    return atomic(this.conn, async () => {
+    return db.tx(this.conn, async () => {
       await this.alive();
       const { tenders, lines } = (await db.one<{ tenders: number; lines: number }>(
         this.conn,
@@ -214,7 +211,7 @@ export class UserStore {
   /** Stores `line` in place of the card's earlier line (`profile.mergeFeedback`: it keeps the other rating of that
    * line); the stored lines stay one per rated card. Returns the stored line. */
   addFeedback(line: Feedback): Promise<Feedback> {
-    return atomic(this.conn, async () => {
+    return db.tx(this.conn, async () => {
       await this.alive(true); // read, merge and replace: no second writer of this user in between
       const prev = await db.one<{ line: Feedback }>(
         this.conn,
@@ -308,7 +305,7 @@ export class UserStore {
   /** Stores the answer; false also clears what was recorded. Under the exclusive user lock: a call being recorded
    * (telemetry.record holds the shared one) commits first and is cleared, a later one sees the answer. */
   setRecording(enabled: boolean): Promise<void> {
-    return atomic(this.conn, async () => {
+    return db.tx(this.conn, async () => {
       await this.alive(true);
       await this.conn.query(
         "INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now()) " +
@@ -326,7 +323,7 @@ export class UserStore {
    * change here), in one transaction that also writes the tombstone (app.deleted_user): a token issued before the
    * delete then stores nothing (review 10 M4). Owner role only. Returns the number of rows deleted. */
   delete(): Promise<number> {
-    return atomic(this.conn, async () => {
+    return db.tx(this.conn, async () => {
       await this.conn.query("SELECT pg_advisory_xact_lock($1, hashtext($2))", [USER_LOCK, this.userId]);
       await this.conn.query("INSERT INTO app.deleted_user(sub, at) VALUES ($1, now()) ON CONFLICT DO NOTHING", [this.userId]);
       const tables = await db.rows<{ table_name: string }>(
