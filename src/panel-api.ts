@@ -49,7 +49,12 @@ export const PanelCard = z.looseObject({
 /** `GET /panel/api/state`. */
 export const PanelState = z.object({
   /** The signed-in account (the panel's header). */
-  account: z.object({ email: z.string().nullable() }),
+  account: z.object({
+    email: z.string().nullable(),
+    /** Google sign-in: `enabled` when the auth service has it (the panel then offers „Połącz konto Google”),
+     * `linked` once this account is linked to Google. */
+    google: z.object({ enabled: z.boolean(), linked: z.boolean() }),
+  }),
   /** The OAuth clients (Claude) this account authorised, newest token first, each with its latest tool call. */
   clients: z.array(
     z.object({

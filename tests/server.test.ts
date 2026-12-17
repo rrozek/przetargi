@@ -331,7 +331,7 @@ test("the panel state names the account, its authorised clients and whether Clau
     { client_id: AZP, name: "Claude", consented_at: "2026-12-01T10:00:00.000Z", last_token_at: "2026-12-02T10:00:00.000Z" }] });
   try {
     let s = await state("user-new");
-    assert.deepEqual(s.account, { email: "nowa@example.test" });
+    assert.deepEqual(s.account, { email: "nowa@example.test", google: { enabled: false, linked: false } });
     assert.equal(s.mcp_url, BASE + "/mcp");
     assert.ok(!s.connected && s.profile === null && s.card_set === null && s.report === null && s.recording === null);
     assert.equal(s.clients[0].last_call, null);
@@ -340,12 +340,15 @@ test("the panel state names the account, its authorised clients and whether Clau
     assert.ok(s.connected); // the connect step turns green on this account's first tool call
     assert.equal(s.clients[0].last_call!.tool, "get_profile");
     assert.equal(s.clients[0].name, "Claude");
+    fake.google = { enabled: true, linked: false }; // the auth service's word, passed on: the panel offers linking
+    assert.deepEqual((await state("user-new")).account.google, { enabled: true, linked: false });
     const page = await panel("user-new");
     assert.equal(page.status, 200);
     const csp = directives(page.headers.get("content-security-policy"));
     assert.deepEqual(csp["script-src"], ["'self'"]);
     assert.deepEqual(csp["connect-src"], ["'self'"]);
   } finally {
+    fake.google = { enabled: false, linked: false };
     fake.users.delete("user-new");
   }
 });

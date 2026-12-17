@@ -564,7 +564,7 @@ export function createServer(o: ServerOptions = {}) {
       }));
       const { calls, ...rest } = view;
       const state: PanelState = {
-        account: { email: account?.email ?? null },
+        account: { email: account?.email ?? null, google: account?.google ?? { enabled: false, linked: false } },
         clients: clients.map((x) => {
           const last = calls.find((k) => k.client === x.client_id);
           return { ...x, last_call: last ? { tool: last.tool, at: last.at } : null };

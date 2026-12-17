@@ -18,6 +18,7 @@ export interface FakeAuth {
   other: CryptoKey; // a key the JWKS does not hold
   jwksFetches: number;
   deleted: string[];
+  google: { enabled: boolean; linked: boolean }; // what every account's Google state reads
   users: Map<string, { email: string; clients: { client_id: string; name: string | null; consented_at: string | null; last_token_at: string | null }[] }>;
   close(): Promise<void>;
 }
@@ -28,7 +29,8 @@ export async function fakeAuth(): Promise<FakeAuth> {
   const other = (await jose.generateKeyPair("EdDSA", { crv: "Ed25519" })).privateKey;
   const jwk = { ...(await jose.exportJWK(publicKey)), kid: "k1", alg: "EdDSA" };
   const app = express();
-  const state: Omit<FakeAuth, "close" | "url"> = { key: privateKey, other, jwksFetches: 0, deleted: [], users: new Map() };
+  const state: Omit<FakeAuth, "close" | "url"> = { key: privateKey, other, jwksFetches: 0, deleted: [],
+    google: { enabled: false, linked: false }, users: new Map() };
   app.use((req, res, next) => {
     if (req.headers.authorization !== `Bearer ${INTERNAL_TOKEN}`) res.status(401).end();
     else next();
@@ -50,7 +52,7 @@ export async function fakeAuth(): Promise<FakeAuth> {
   });
   app.get("/internal/users/:id", (req, res) => {
     const id = req.params.id;
-    res.json({ id, email: state.users.get(id)?.email ?? `${id}@example.test`, name: id });
+    res.json({ id, email: state.users.get(id)?.email ?? `${id}@example.test`, name: id, google: state.google });
   });
   app.get("/internal/users/:id/clients", (req, res) => {
     res.json(state.users.get(req.params.id)?.clients ?? []);

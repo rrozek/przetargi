@@ -112,7 +112,7 @@ async function handle(request) {
 }
 
 // The internal listener: everything above plus, for the app (src/auth.ts), account deletion (`przetargi delete-user`),
-// the account's e-mail (`get_profile`'s "Konto: <email>", the panel's header) and the OAuth clients it authorised (the
+// the account's e-mail (`get_profile`'s "Konto: <email>", the panel's header, with its Google state) and the OAuth clients it authorised (the
 // panel's "Połączony Claude"; ADR 0004 § 3.3). Only the compose network reaches it (compose.yaml publishes no host port
 // for it), and every request must carry the shared AUTH_INTERNAL_TOKEN (review H1): a neighbouring container or a
 // DNS-rebound page without it gets 401.
@@ -143,7 +143,11 @@ async function handleInternal(request) {
   if (request.method === "GET") {
     const user = await internalAdapter.findUserById(userId);
     if (!user) return new Response(null, { status: 404 });
-    if (!clients) return json({ id: user.id, email: user.email, name: user.name });
+    if (!clients) {
+      // whether the panel offers „Połącz konto Google” (Google on here, the account not linked yet) or shows it linked
+      const linked = (await internalAdapter.findAccounts(userId)).some((a) => a.providerId === "google");
+      return json({ id: user.id, email: user.email, name: user.name, google: { enabled: config.GOOGLE !== null, linked } });
+    }
     const { rows } = await pool.query(CLIENTS, [userId]);
     return json(rows.map((r) => ({ ...r, consented_at: r.consented_at?.toISOString() ?? null,
       last_token_at: r.last_token_at?.toISOString() ?? null })));

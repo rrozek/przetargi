@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import * as jose from "jose";
+import _ from "lodash";
 import * as auth from "../src/auth.ts";
 import { AZP, fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts";
 
@@ -54,7 +55,7 @@ test("the session, the account and its clients come from the internal listener, 
   const got = await auth.sessionUser("s=user-a");
   assert.deepEqual(got.user, { id: "user-a", email: "user-a@example.test" });
   assert.match(got.setCookie[0], /^s=user-a; Max-Age=/); // the extended session's cookie, for the browser
-  assert.equal((await auth.user("user-a"))?.email, "user-a@example.test");
+  assert.deepEqual(_.pick(await auth.user("user-a"), "email", "google"), { email: "user-a@example.test", google: { enabled: false, linked: false } });
   fake.users.set("user-c", { email: "c@example.test", clients: [{ client_id: AZP, name: "Claude", consented_at: null, last_token_at: null }] });
   assert.deepEqual((await auth.clients("user-c")).map((c) => c.client_id), [AZP]);
 });

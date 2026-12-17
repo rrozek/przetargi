@@ -82,10 +82,16 @@ export async function sessionUser(cookie: string | undefined): Promise<{ user: {
   return { user: body && { id: body.user.id, email: body.user.email ?? null }, setCookie: res.headers.getSetCookie() };
 }
 
-const USER = z.object({ id: z.string(), email: z.string(), name: z.string().nullish() });
+const USER = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string().nullish(),
+  // Google sign-in on in the auth service (auth/src/config.mjs decides), and this account linked to Google
+  google: z.object({ enabled: z.boolean(), linked: z.boolean() }),
+});
 export type User = z.infer<typeof USER>;
 
-/** The account `id` (its e-mail: get_profile's „Konto”, the panel's header), null when none exists; any other answer
+/** The account `id` (its e-mail: get_profile's „Konto”, the panel's header; its Google state), null when none exists; any other answer
  * throws. */
 export async function user(id: string): Promise<User | null> {
   const res = await get("/internal/users/" + encodeURIComponent(id));

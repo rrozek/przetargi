@@ -158,7 +158,8 @@ test("internal user and clients: token required, only the user's own clients", {
     for (const path of [`/internal/users/${idA}`, `/internal/users/${idA}/clients`]) {
       for (const token of [false, "wrong"] as const) assert.equal((await internal(path, {}, token)).status, 401);
     }
-    assert.deepEqual(await (await internal(`/internal/users/${idA}`)).json(), { id: idA, email: a, name: a });
+    assert.deepEqual(await (await internal(`/internal/users/${idA}`)).json(), { id: idA, email: a, name: a,
+      google: { enabled: false, linked: false } }); // this stack runs without Google
     assert.deepEqual(await (await internal(`/internal/users/${idA}/clients`)).json(), [
       { client_id: x, name: "Claude", consented_at: "2026-12-02T10:00:00.000Z", last_token_at: "2026-12-03T10:00:00.000Z" },
     ]);
