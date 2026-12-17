@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=4 'tests/*.test.ts' 'tests/auth/**/*.test.ts'",
     "check": "npm run typecheck && npm run lint && npm test",
-    "test:convert": "node --test 'tests/convert/*.test.ts'"
+    "test:convert": "node --test 'tests/convert/*.test.ts'",
+    "test:s3": "node --env-file-if-exists=.env --test 'tests/s3/*.test.ts'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.22.0",

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . deploy/env.sh
-mkdir -p data/docs  # before any `job` run: a directory docker creates for a bind mount is root's (PermissionError)
+mkdir -p data/docs  # before any `job` run: a directory docker creates for a bind mount is root's (EACCES)
 
 PRZETARGI_S3=$(env_key PRZETARGI_S3)
 export PRZETARGI_S3=${PRZETARGI_S3:?set PRZETARGI_S3 (s3://<bucket>/<prefix>) in .env}

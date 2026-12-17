@@ -8,8 +8,9 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
 ## Wymagania na hoście (raz)
 
 1. Linux z systemd, Docker Engine z wtyczką `docker compose`.
-2. `python3` (blokada `fetch.lock` w `sync_raw.sh`) i AWS CLI (`aws`). Synchronizacja z S3 działa na hoście,
-   nie w kontenerze.
+2. `flock` (util-linux: blokada `fetch.lock` w `sync_raw.sh`), `jq` (`apt install jq`: poczta w `mail-outbox.sh`)
+   i AWS CLI (`aws`). Synchronizacja z S3 i wysyłka przez SES działają na hoście, nie w kontenerze; Pythona ani Node
+   host nie potrzebuje.
 3. Użytkownik `przetargi` w grupie `docker`, właściciel checkoutu w `/opt/przetargi` (inna ścieżka lub użytkownik:
    `systemctl edit` na obu usługach).
 4. `.env` w checkoucie (z `.env.example`): hasło bazy (bez znaków specjalnych URL, trafia do DSN), `PRZETARGI_S3`,
@@ -25,7 +26,7 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
    `BETTER_AUTH_SECRET` (szyfruje klucz podpisu tokenów w `auth.jwks`, ADR 0001 ryzyko 33).
 5. `age` (`apt install age`): szyfruje kopie zapasowe na hoście.
 6. `mkdir -p data/raw data/docs` jako użytkownik `przetargi`, przed pierwszym `docker compose run`: katalog, który
-   Docker tworzy dla montowania, należy do roota, a kontenery piszą jako `PRZETARGI_UID` (PermissionError).
+   Docker tworzy dla montowania, należy do roota, a kontenery piszą jako `PRZETARGI_UID` (EACCES).
 
 ## Pierwszy deploy: sprawdź przed `enable`
 
@@ -36,7 +37,7 @@ aws sts get-caller-identity                     # poświadczenia S3 są na hośc
 aws s3 ls "$(sed -n 's/^PRZETARGI_S3=//p' .env)/" | head    # kubełek z .env jest widoczny
 deploy/sync_raw.sh down                         # surowy magazyn przed pierwszym `up` (inaczej ingest od zera)
 docker compose --profile auth --profile job build   # każdy obraz: app, auth i convert
-docker compose run --rm --no-deps job python -c 'import zoneinfo; print(zoneinfo.ZoneInfo("Europe/Warsaw"))'
+docker compose run --rm --no-deps job node -e 'console.log(Temporal.Now.zonedDateTimeISO("Europe/Warsaw").toString())'
 ls -ln data/raw                                 # właściciel: uid/gid z .env
 ```
 

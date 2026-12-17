@@ -31,15 +31,11 @@ sent=0 failed=0 n=0
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   n=$((n + 1))
-  # one mail: its address on stdout, the SES `--content` JSON in content.json
-  if ! to=$(printf '%s' "$line" | python3 -c '
-import json, sys
-m = json.load(sys.stdin)
-with open(sys.argv[1], "w", encoding="utf-8") as f:
-    json.dump({"Simple": {"Subject": {"Data": m["subject"], "Charset": "UTF-8"},
-                          "Body": {"Text": {"Data": m["text"], "Charset": "UTF-8"},
-                                   "Html": {"Data": m["html"], "Charset": "UTF-8"}}}}, f, ensure_ascii=False)
-print(m["to"])' "$tmp/content.json"); then
+  # one mail: its address on stdout, the SES `--content` JSON in content.json (jq: every key a string, or it fails)
+  if ! { to=$(jq -er '.to | strings' <<<"$line") &&
+    jq -e '{Simple: {Subject: {Data: (.subject | strings), Charset: "UTF-8"},
+                     Body: {Text: {Data: (.text | strings), Charset: "UTF-8"},
+                            Html: {Data: (.html | strings), Charset: "UTF-8"}}}}' <<<"$line" > "$tmp/content.json"; }; then
     echo "mail-outbox.sh: mail $n is not the JSON object the contract names; skipped" >&2
     failed=$((failed + 1)); continue
   fi

@@ -17,9 +17,10 @@ esac
 
 mkdir -p "$root"
 lock=$(dirname "$root")/fetch.lock
-exec 9>"$lock"  # flock(1) is Linux-only; fcntl.flock on the inherited fd holds until this script exits
-python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2>/dev/null ||
-  { echo "sync_raw.sh: a fetch is running (holds $lock)" >&2; exit 1; }
+# flock(2) on the open file, as `przetargi fetch` takes it (src/fetch.ts); held until this script exits.
+# flock(1): util-linux on Linux, `brew install flock` on macOS
+exec 9>"$lock"
+flock -x -n 9 || { echo "sync_raw.sh: a fetch is running (holds $lock)" >&2; exit 1; }
 
 for name in 'page-*.json.gz' '.done'; do  # a failed pass stops the script (set -e) before any .done is copied
   aws s3 sync "$src" "$dst" $opts --exclude '*' --include "*/$days/$name"

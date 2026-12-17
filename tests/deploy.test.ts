@@ -1,0 +1,104 @@
+// The host scripts in deploy/ that parse data themselves (mail-outbox.sh, backup.sh check), run from a copy of deploy/
+// with stub `docker` and `aws` on PATH: nothing reaches SES, S3 or the stack. Each test name says the regression it
+// catches.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { ROOT } from "../src/paths.ts";
+
+/** A checkout holding deploy/<script>, deploy/env.sh, `.env` and stub commands in bin/ ({name: shell body}). */
+function checkout(t: { after: (fn: () => void) => void }, script: string, env: string, stubs: Record<string, string>) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-"));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(d, "deploy"));
+  fs.mkdirSync(path.join(d, "bin"));
+  for (const f of [script, "env.sh"]) fs.copyFileSync(path.join(ROOT, "deploy", f), path.join(d, "deploy", f));
+  fs.writeFileSync(path.join(d, ".env"), env);
+  for (const [name, body] of Object.entries(stubs)) {
+    fs.writeFileSync(path.join(d, "bin", name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
+  }
+  const run = (...args: string[]) =>
+    spawnSync("bash", [path.join(d, "deploy", script), ...args], {
+      encoding: "utf8",
+      env: { PATH: `${path.join(d, "bin")}${path.delimiter}${process.env.PATH}`, HOME: d, STUB: d },
+    });
+  return { dir: d, run };
+}
+
+const MAIL_ENV = "PRZETARGI_MAIL_FROM=\"przetargi <noreply@example.com>\"\nPRZETARGI_MAIL_REPLY_TO=\nAWS_REGION=eu-central-1\n";
+
+// `aws sesv2 send-email`: records each call's destination and content file, refuses the address refused@example.com
+const SES = `n=$(ls "$STUB"/sent-* 2>/dev/null | wc -l | tr -d ' ')
+args="$*"; content=\${args##*file://}; content=\${content%% *}
+[[ $args == *ToAddresses=refused@example.com* ]] && exit 254
+{ printf '%s\\n' "$args"; cat "$content"; } > "$STUB/sent-$n"; echo "msg-$n"`;
+
+test("mail-outbox.sh sends each printed mail as SES content and skips a line that is not the contract's object", (t) => {
+  const good = { to: "ola@example.com", subject: "Nowe hasło", text: "Link:\nhttps://x/reset?t=1 \"q\"", html: "<p>„Link”</p>" };
+  const lines = [
+    JSON.stringify(good),
+    JSON.stringify({ to: "x@example.com", subject: "s", text: 7, html: "h" }), // not a string: refused, not sent as "7"
+    "not json",
+    JSON.stringify({ ...good, to: "a@b.pl, c@d.pl" }), // two addresses: the CLI's shorthand would split them
+    JSON.stringify({ ...good, to: "refused@example.com" }),
+  ];
+  const { dir, run } = checkout(t, "mail-outbox.sh", MAIL_ENV, {
+    docker: `[[ "$*" == "compose run --rm -T job przetargi mail-outbox" ]] || exit 9\ncat <<'EOF'\n${lines.join("\n")}\nEOF`,
+    aws: SES,
+  });
+  const r = run();
+  assert.equal(r.status, 1, r.stderr); // failures make the unit fail, so the alert fires
+  assert.equal(r.stdout, "mail-outbox: 1 sent, 4 failed\n");
+  for (const n of [2, 3]) assert.match(r.stderr, new RegExp(`mail ${n} is not the JSON object the contract names`, "u"));
+  assert.match(r.stderr, /mail 4 has no valid address/u);
+  assert.match(r.stderr, /SES refused mail 5/u);
+  assert.ok(!r.stderr.includes("example.com") && !r.stderr.includes("reset"), "no address or link in the journal");
+  const sent = fs.readdirSync(dir).filter((f) => f.startsWith("sent-"));
+  assert.deepEqual(sent, ["sent-0"]);
+  const [args, ...content] = fs.readFileSync(path.join(dir, "sent-0"), "utf8").split("\n");
+  assert.match(args, /--region eu-central-1 --from-email-address przetargi <noreply@example.com> --destination ToAddresses=ola@example.com --content/u);
+  assert.ok(!args.includes("--reply-to-addresses"));
+  assert.deepEqual(JSON.parse(content.join("\n")), {
+    Simple: {
+      Subject: { Data: good.subject, Charset: "UTF-8" },
+      Body: { Text: { Data: good.text, Charset: "UTF-8" }, Html: { Data: good.html, Charset: "UTF-8" } },
+    },
+  });
+});
+
+test("mail-outbox.sh with nothing due sends nothing, prints nothing and succeeds", (t) => {
+  const { run } = checkout(t, "mail-outbox.sh", MAIL_ENV, { docker: "true", aws: "exit 99" });
+  const r = run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout + r.stderr, "");
+});
+
+/** backup.sh check against a stub head-object answering `modified`. */
+function check(t: { after: (fn: () => void) => void }, modified: string) {
+  const { run } = checkout(t, "backup.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n", {
+    aws: `[[ "$*" == "s3api head-object --bucket bucket --key backup/przetargi.dump.age --query LastModified --output text" ]] || exit 9\necho '${modified}'`,
+  });
+  return run("check");
+}
+
+const ago = (hours: number) => Temporal.Now.instant().subtract({ minutes: Math.round(hours * 60) }).toString({ smallestUnit: "second" }).replace("Z", "+00:00");
+
+test("backup.sh check passes a backup younger than 26 h", (t) => {
+  const r = check(t, ago(2));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^backup check: ok, the newest backup is 2\.0 h old\n$/u);
+});
+
+test("backup.sh check fails on a backup older than 26 h, so the daily unit's alert fires", (t) => {
+  const r = check(t, ago(27.5));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /backup check: FAIL, the newest backup s3:\/\/bucket\/backup\/przetargi\.dump\.age is 27\.5 h old \(limit 26 h\)/u);
+});
+
+test("backup.sh check fails when S3 answers no time (no object, no credentials)", (t) => {
+  const r = check(t, "None");
+  assert.equal(r.status, 1);
+});

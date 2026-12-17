@@ -18,15 +18,16 @@ obj="${dest%/}/przetargi.dump.age"
 
 if [ "${1:-}" = check ]; then
   # no object, no credentials, no network: head-object fails, and so does the check
-  modified=$(aws s3api head-object $(s3_args "$obj") --query LastModified --output text)
-  python3 - "$modified" "$MAX_AGE_H" "$obj" <<'PY'
-import datetime as dt, sys
-age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(sys.argv[1])
-hours = age.total_seconds() / 3600
-if hours > float(sys.argv[2]):
-    sys.exit(f"backup check: FAIL, the newest backup {sys.argv[3]} is {hours:.1f} h old (limit {sys.argv[2]} h)")
-print(f"backup check: ok, the newest backup is {hours:.1f} h old")
-PY
+  modified=$(aws s3api head-object $(s3_args "$obj") --query LastModified --output text)  # 2026-12-18T03:15:02+00:00
+  # GNU date on the host; BSD date (a macOS test run) reads the UTC seconds part
+  then=$(date -u -d "$modified" +%s 2>/dev/null || date -u -j -f %Y-%m-%dT%H:%M:%S "${modified:0:19}" +%s) ||
+    { echo "backup check: FAIL, cannot read the backup's time '$modified'" >&2; exit 1; }
+  hours=$(awk -v s=$(( $(date -u +%s) - then )) 'BEGIN { printf "%.1f", s / 3600 }')
+  if awk -v h="$hours" -v max="$MAX_AGE_H" 'BEGIN { exit !(h > max) }'; then
+    echo "backup check: FAIL, the newest backup $obj is $hours h old (limit $MAX_AGE_H h)" >&2
+    exit 1
+  fi
+  echo "backup check: ok, the newest backup is $hours h old"
   exit
 fi
 
