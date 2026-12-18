@@ -491,6 +491,19 @@ test("the panel state carries hostile BZP text as JSON data, never as a page", a
   assert.equal(got.report!.md, `# Raport ${HOSTILE}`);
 });
 
+test("a card list stored by an older version (no kwalifikacja) still reads as a valid panel state", async () => {
+  await ok("update_profile", "user-a", { profile: EXAMPLE });
+  await cardsOf();
+  const s = new store.UserStore(owner, "user-a", NOW);
+  const [set] = await s.cardSets(1);
+  const doc = set.doc as any;
+  doc.cards = doc.cards.map((card: any) => _.omit(card, "kwalifikacja")); // the Python-era cards had no such field
+  await s.saveCardSet(set.run_id, doc, set.reasons);
+  const got = PanelState.parse(await (await panel("user-a", "/panel/api/state")).json());
+  assert.ok(got.card_set!.cards.length > 0);
+  assert.ok(got.card_set!.cards.every((c) => c.kwalifikacja.werdykt === "niejasne" && /poproś Claude/.test(c.kwalifikacja.powod)));
+});
+
 test("the panel has the tools' protections: chips of the card, busy user, deleted user", async () => {
   const cardId = await cardIdOf();
   const bad = await panel("user-a", "/panel/api/feedback", { card_id: cardId, verdict: "bad", exclude: { buyer_id: ["inny-zamawiajacy"] } });

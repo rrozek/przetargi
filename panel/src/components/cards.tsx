@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "react-error-boundary";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
@@ -110,7 +111,10 @@ export function Cards({ state }: { state: PanelState }) {
           <ul className="grid gap-3">
             {cards.map((c) => (
               <li key={c.card_id}>
-                <TenderCard card={c} />
+                {/* one card the panel cannot draw (an older stored format) never blanks the whole list */}
+                <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś Claude o nowe przetargi.</p>}>
+                  <TenderCard card={c} />
+                </ErrorBoundary>
               </li>
             ))}
           </ul>

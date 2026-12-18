@@ -831,6 +831,8 @@ export type Rating = { verdict: "good" | "bad" | null; can_bid: (typeof prof.CAN
 /** What the panel shows from the store (the server adds the account and its clients): the latest served set with
  * the person's latest rating of each of its cards, the profile to read (the agent changes it, ADR 0001 § 2), the
  * latest niche report, whether full recording is on, and the latest call per client. */
+const OLD_LIST = "Lista sprzed aktualizacji serwisu: poproś Claude o nowe przetargi, żeby zobaczyć ocenę wymagań.";
+
 export async function panel(c: Call) {
   const [sets, row, rep] = [await c.store.cardSets(1), await c.store.profile(), await c.store.report()];
   const latest = _.keyBy(await c.store.feedback(), "card_id"); // one stored line per card
@@ -849,7 +851,9 @@ export async function panel(c: Call) {
           const ocena: Rating | null = r
             ? { verdict: r.verdict ?? null, can_bid: r.can_bid ?? null, reason: r.reason, at: r.at }
             : null;
-          return { ...(cards.plain(card) as { [k: string]: Json }), ocena };
+          // a list stored before the eligibility line existed (the Python-era cards) reads as unknown, not as a crash
+          const kwalifikacja = card.kwalifikacja ?? { werdykt: "niejasne", powod: OLD_LIST, warunki: "" };
+          return { ...(cards.plain({ ...card, kwalifikacja }) as { [k: string]: Json }), ocena };
         }),
       }
       : null,
