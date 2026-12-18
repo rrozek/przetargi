@@ -1121,3 +1121,10 @@ test("tool calls are recorded without the person's words (audit Q7)", async () =
   await refused("get_profile"); // a token of the erased user: refused and not recorded
   assert.equal((await db.one(owner, "SELECT count(*)::int AS n FROM app.tool_call WHERE user_id = 'user-a'"))!.n, 0);
 });
+
+test("an MCP client's origin is allowed whatever port BASE_URL has (a dev BASE_URL has one)", () => {
+  const allowed = server.origins({ ...config.settings(), BASE_URL: "http://localhost:3001", ALLOWED_CLIENT_HOSTS: ["claude.ai"] });
+  assert.ok(allowed.has("https://claude.ai"), [...allowed].join(" "));
+  assert.ok(allowed.has("http://localhost:3001"));
+  assert.ok(!allowed.has("https://claude.ai:3001"));
+});

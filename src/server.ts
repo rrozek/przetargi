@@ -442,12 +442,13 @@ const PLACEHOLDER = `<!doctype html><html lang="pl"><meta charset="utf-8"><title
 
 /** The origins a request may come from: BASE_URL's, and `https://<host>` of every MCP client host; most MCP clients
  * send no Origin at all. */
-function origins(s: config.Settings): Set<string> {
+export function origins(s: config.Settings): Set<string> {
   const out = new Set([new URL(s.BASE_URL).origin.toLowerCase()]);
   for (const h of s.ALLOWED_CLIENT_HOSTS) {
     const u = new URL(s.BASE_URL);
     u.protocol = "https:";
     u.host = h;
+    u.port = ""; // the host setter keeps BASE_URL's port (a dev BASE_URL has one); a client's origin has none
     out.add(u.origin.toLowerCase());
   }
   return out;
