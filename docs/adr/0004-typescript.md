@@ -150,6 +150,25 @@ result.
   `google: {enabled, linked}` for the panel.
 - **Recording (§ 3.5):** no `app.recording` row (the person never answered) counts as off; the agent is never told to
   ask for consent. The sign-up checkbox writes the yes; `set_recording` stays for the person's later change.
+  **Changed 2026-12-18 (owner decision):** using the app is consent; full recording is on by default (no row = on), the
+  sign-up checkbox is gone (one sentence under the sign-up buttons links /privacy), and the panel's tab „Prześlij
+  rozmowę” holds the switch (off erases the recorded content) and a form for a claude.ai share link with a comment
+  (`app.shared_conversation`, read with `przetargi shared`). Neither the welcome, the interview nor `get_profile` talks
+  about consent; the agent gets only the mechanics (fill `kontekst`, `session_note` at the end, unless off). Existing
+  rows were kept: the old sign-up hook wrote only `true`, so every stored `false` is a person's own no.
+  **Reversed the same day for sign-up (owner decision 2026-12-18):** „the user must explicitly tick acceptance of the
+  privacy policy and the terms; those are the requirements and the industry standard; there must be links to both.”
+  The sentence „Korzystając z aplikacji, zgadzasz się…” under the sign-up buttons (2092b8f) is gone; in its place a
+  required, unchecked box „Akceptuję Regulamin i Politykę prywatności” (links to `/regulamin` and `/privacy`, new tab).
+  The server refuses a sign-up without it (`/sign-up` for both buttons, the user-create hook for the API and Google's
+  callback through a `przetargi_terms` cookie beside the invite's) and records the accepted versions in
+  `app.terms_acceptance` (role `auth` through `app.accept_terms`; deleted with the account). The versions are the
+  documents' dates in `auth/src/terms.json`, which both services read. The box is not consent to recording: recording
+  stays on by default with the panel switch, and its basis in `/privacy` stays legitimate interest with the switch as
+  the objection (the privacy page's own „korzystając z aplikacji, zgadzasz się” sentence was reworded to match).
+  Accounts created between 2092b8f and this change have no acceptance row. **The terms (`/regulamin`,
+  `src/web/regulamin.html`) are a draft written without a lawyer: the owner must review them with one before the
+  service opens beyond the invite-only beta.**
 - **Stored formats (§ 4):** the card answer's `SCHEMA_ID` changed once, as planned (`warunek_doswiadczenia` replaces
   `references_fit`): stored assessments count as none and their cards return to `do_oceny` once. The extraction
   `SCHEMA_ID` (`extract.ts`) is kept as the Python constant, with the JSON Schema pinned beside it in

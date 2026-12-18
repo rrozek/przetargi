@@ -6,7 +6,7 @@ import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } fr
 import { config } from "./config.mjs";
 import { auth, pool } from "./auth.mjs";
 import { GOOGLE_ERRORS, page } from "./pages.mjs";
-import { INVITE_COOKIE, RECORDING_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, inviteIsUnused } from "./invite.mjs";
+import { INVITE_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, TERMS_COOKIE, inviteIsUnused } from "./invite.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
 const oidcMetadata = oauthProviderOpenIdConfigMetadata(auth);
@@ -31,7 +31,7 @@ const FORMS = {
     : ["/api/auth/sign-in/email", { email: f.email, password: f.password }],
   "/sign-up": (f) => f.via === "google" ? social("/sign-up", f, { requestSignUp: true })
     : ["/api/auth/sign-up/email",
-      { email: f.email, password: f.password, name: f.email, inviteCode: f.invite, recording: f.recording === "tak" }],
+      { email: f.email, password: f.password, name: f.email, inviteCode: f.invite, acceptTerms: f.terms === "tak" }],
   "/consent": (f) => ["/api/auth/oauth2/consent", { accept: f.accept === "tak" }],
   // the answer is the same whether the address has an account (Better Auth's, and this page's)
   "/forgot-password": (f) => ["/api/auth/request-password-reset", { email: f.email }],
@@ -46,19 +46,23 @@ const DONE = {
 // x-real-ip: the proxy's client address, the rate limiter's key (auth.mjs)
 const FORWARDED = ["cookie", "origin", "referer", "user-agent", "x-real-ip"];
 
-/** The invite and the recording answer carried through Google's round trip (invite.mjs reads them in the hook). */
+/** The invite and the ticked acceptance of the terms carried through Google's round trip (invite.mjs reads them in
+ * the hook). */
 function signupCookies(f) {
   const attrs = `Path=${SIGNUP_COOKIE_PATH}; Max-Age=${SIGNUP_COOKIE_SECONDS}; HttpOnly; SameSite=Lax` +
     (config.SECURE_COOKIES ? "; Secure" : "");
-  return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`,
-    `${RECORDING_COOKIE}=${f.recording === "tak" ? "tak" : "nie"}; ${attrs}`];
+  return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`, `${TERMS_COOKIE}=tak; ${attrs}`];
 }
+const TERMS_MISSING = "zaznacz akceptację Regulaminu i Polityki prywatności";
 
 async function submit(request, path) {
   const form = Object.fromEntries(await request.formData());
   const q = form.oauth_query || "";
   const again = (error, status = 400) => page(path, { q, error, status, token: form.token });
   if (form.via === "google" && !config.GOOGLE) return again("logowanie przez Google jest wyłączone");
+  // the box is required for both buttons (Google's skips the browser's check: formnovalidate); for e-mail the
+  // user-create hook refuses it too, for Google nothing goes to Google without it, so no cookie says yes
+  if (path === "/sign-up" && form.terms !== "tak") return again(TERMS_MISSING);
   const [endpoint, body] = FORMS[path](form);
   const headers = new Headers({ "content-type": "application/json", accept: "application/json" });
   for (const h of FORWARDED) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
@@ -77,7 +81,7 @@ async function submit(request, path) {
   if (DONE[path]) return page(path, { notice: DONE[path] });
   const next = new Headers({ location: out.url || "/panel" });
   // sign-up through Google: the code is checked here, after Better Auth's rate limit has counted the attempt, and
-  // used only by the hook when the account is created on Google's callback
+  // used only by the hook when the account is created on Google's callback; the acceptance travels with it
   if (path === "/sign-up" && form.via === "google") {
     if (!(await inviteIsUnused(pool, form.invite))) return again("kod zaproszenia jest nieważny albo został już użyty");
     for (const c of signupCookies(form)) next.append("set-cookie", c);

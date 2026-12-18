@@ -44,7 +44,16 @@ button.alt,button[value="nie"]{background:transparent;color:var(--ink)}button.al
 p{margin:0 0 12px}b{font-weight:600}
 .err{color:var(--stamp);border:1.5px solid var(--stamp);border-radius:6px;padding:8px 12px;font-weight:600}
 .note{border:1px solid var(--rule);border-radius:6px;padding:8px 12px}
-.hint{font-size:14px;color:var(--muted);margin:10px 0 0}`;
+.hint{font-size:14px;color:var(--muted);margin:10px 0 0}
+footer{max-width:28rem;margin:36px auto 0;border-top:1px solid var(--rule);padding-top:10px;font-size:14px;color:var(--muted)}
+footer a{color:var(--muted);margin-right:16px}`;
+
+/** The sign-up's required box (owner decision 2026-12-18, ADR 0004 § 3.5): unchecked, both documents open in a new tab.
+ * The browser's `required` stops only the e-mail button (Google's has formnovalidate): server.mjs and the user-create
+ * hook (invite.mjs) refuse a sign-up without it. */
+export const TERMS_CHECKBOX = `<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
+  `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
+  `<a href="/privacy" target="_blank" rel="noopener">Politykę prywatności</a></span></label>`;
 
 // what the person sees when Better Auth sends them back from Google with an error (`?error=<code>`)
 export const GOOGLE_ERRORS = {
@@ -52,6 +61,7 @@ export const GOOGLE_ERRORS = {
   account_not_linked: "konto z tym adresem nie może zostać połączone z Google. Zaloguj się e-mailem i hasłem.",
   INVITE_REQUIRED: "rejestracja przez Google wymaga kodu zaproszenia; zacznij od nowa na stronie rejestracji.",
   INVITE_INVALID: "kod zaproszenia jest nieważny albo został już użyty.",
+  TERMS_REQUIRED: "rejestracja wymaga akceptacji Regulaminu i Polityki prywatności; zacznij od nowa na stronie rejestracji.",
 };
 
 const BODIES = {
@@ -65,9 +75,7 @@ const BODIES = {
   "/sign-up": {
     title: "Rejestracja z zaproszeniem",
     form: () => field("invite", "Kod zaproszenia", "text", "off") + field("email", "E-mail (dowolny, będzie loginem)", "email") +
-      field("password", "Hasło (co najmniej 8 znaków)", "password", "new-password") +
-      `<label class="check"><input type="checkbox" name="recording" value="tak"> Zgadzam się na zapis pełnego przebiegu` +
-      ` rozmów (pomaga ulepszać usługę)</label>` +
+      field("password", "Hasło (co najmniej 8 znaków)", "password", "new-password") + TERMS_CHECKBOX +
       `<button>Załóż konto</button>` + googleButton("Załóż konto przez Google") +
       (config.GOOGLE ? `<p class="hint">Przez Google wystarczy kod zaproszenia.</p>` : ""),
     after: (q) => `<p>Masz już konto? <a href="${withQuery("/sign-in", q)}">Zaloguj się</a>.</p>`,
@@ -127,6 +135,7 @@ export async function page(path, { q = "", error, status = 200, notice, token = 
 <header class="mast"><a class="brand" href="/">przetargi<span>.</span></a><a href="/privacy">Prywatność</a></header>
 <main><h1>${b.title}</h1>${notice ? "" : intro ?? ""}${error ? `<p class="err">Nie udało się: ${escape(error)}</p>` : ""}
 ${notice ? `<p class="note">${notice}</p>` : ""}${form}
-${b.after ? b.after(q) : ""}</main></body></html>`;
+${b.after ? b.after(q) : ""}</main>
+<footer><a href="/regulamin">Regulamin</a><a href="/privacy">Prywatność</a></footer></body></html>`;
   return new Response(html, { status, headers: HEADERS });
 }

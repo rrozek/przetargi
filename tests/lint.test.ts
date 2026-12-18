@@ -32,11 +32,13 @@ const PLANTED: [string, string, RegExp][] = [
   ["tools/x.ts", `export const f = fetch;`, /http.ts/],
   ["tools/x.ts", `import pg from "pg"; export const p = pg;`, /only in src\/db.ts/],
   ["tools/x.ts", `export const q = "DELETE FROM app.invite";`, /schema app/],
+  ["src/server.ts", `export const q = "SELECT url FROM app.shared_conversation";`, /schema app/],
   ["auth/src/x.mjs", `export const f = fetch;`, /no network call/],
   ["auth/src/x.mjs", `import pg from "pg"; export const p = pg;`, /only in auth\/src\/auth.mjs/],
   ["auth/src/x.mjs", `import { createServer } from "node:http"; export const s = createServer;`, /only in auth\/src\/server.mjs/],
   ["auth/src/server.mjs", `import pg from "pg"; export const p = pg;`, /only in auth\/src\/auth.mjs/],
   ["auth/src/invite.mjs", `export const q = "UPDATE app.invite SET used_at = now()";`, /app.sql's functions/],
+  ["auth/src/invite.mjs", `export const q = "INSERT INTO app.terms_acceptance VALUES ($1)";`, /app.sql's functions/],
   ["auth/src/x.mjs", "export const q = `INSERT INTO app.recording VALUES (${1})`;", /app.sql's functions/],
   // review M4 (eslint.config.js, M4), also where the clock may be read
   ["src/x.ts", `export const q = "INSERT INTO t(at) VALUES (now())";`, /no now\(\) in SQL/],

@@ -47,6 +47,14 @@ built-in such as `pg` in `db.ts`, no clock read outside `cli.ts`/`server.ts`, sc
 rules). Never disable a rule inline. To add one: a `no-restricted-*` entry in `eslint.config.js` whose message says
 the fix, and a planted violation in `tests/lint.test.ts`'s `PLANTED` that the rule must report.
 
+## Legal and consent controls
+
+Sign-up acceptance of the terms and the privacy policy (a required, unchecked checkbox with links to both), the
+privacy policy, the terms, consent and opt-out switches, and what is recorded about a person are legal controls. Never
+remove, weaken or replace one (for example by a "by using the app you agree" sentence) unless the owner approved that
+exact change on its own; a proposal that touches one says so in its first words ("removes the sign-up checkbox"), never
+inside a list of wording changes. Their tests (the checkbox in the sign-up page, the refusal without it) stay.
+
 ## Deploy
 
 Compose on one host behind the host's nginx, systemd units for the stack, the daily job and the nightly encrypted

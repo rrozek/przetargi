@@ -50,6 +50,29 @@ test("/privacy escapes the controller and refuses to render without its settings
   assert.throws(() => web.privacyPage(), /PRZETARGI_CONTACT/);
 });
 
+test("/regulamin fills the provider, the contact and its version, is marked a draft, and refuses without its settings", () => {
+  process.env.PRZETARGI_CONTROLLER = "Usługodawca <b>X</b>";
+  process.env.PRZETARGI_CONTACT = "kontakt@example.test";
+  const page = web.termsPage();
+  assert.ok(page.includes("Serwis prowadzi Usługodawca &lt;b&gt;X&lt;/b&gt;") && !page.includes("<b>X"));
+  assert.doesNotMatch(page, /\$\{?[a-z_]/);
+  assert.ok(page.includes(`Wersja z ${web.TERMS.terms}.`) && page.includes("kontakt@example.test"));
+  assert.match(page, /<!-- DRAFT[^]*lawyer[^]*-->/); // the owner reviews it with a lawyer (ADR 0004 § 3.5)
+  assert.ok(page.includes('<a href="/privacy">'));
+  delete process.env.PRZETARGI_CONTACT;
+  assert.throws(() => web.termsPage(), /PRZETARGI_CONTACT/);
+});
+
+test("the landing and /privacy link /regulamin, and /regulamin links /privacy", () => {
+  process.env.PRZETARGI_CONTROLLER = "Usługodawca";
+  process.env.PRZETARGI_CONTACT = "kontakt@example.test";
+  for (const page of [web.landingPage("https://przetargi.example.test/mcp"), web.privacyPage()]) {
+    assert.ok(page.includes('<a href="/regulamin">Regulamin</a>'));
+  }
+  assert.ok(web.privacyPage().includes(`Wersja z ${web.TERMS.privacy}.`));
+  assert.ok(web.termsPage().includes('<a href="/privacy">Prywatność</a>'));
+});
+
 test("the landing names this deployment's MCP endpoint, escaped", () => {
   const page = web.landingPage("https://przetargi.example.test/mcp?a=<b>");
   assert.ok(page.includes("<pre>https://przetargi.example.test/mcp?a=&lt;b&gt;</pre>"));

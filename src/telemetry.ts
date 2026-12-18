@@ -1,8 +1,9 @@
 // One row per tool call (MCP and panel) in app.tool_call, for improving the tools later (docs/mcp-audit.md § 11,
 // audit Q7): which tool, which agent, how long, how big the reply, the outcome and the refusal, and the arguments cut
 // down to what says how the tool was used. Free text the person wrote and whole documents (profile, dossier, answer,
-// letter) are stored as their size only: their content already sits in its own table. Only for a person who consented
-// (`app.recording`) the row also keeps the full arguments, the reply and the agent's `kontekst` (why it called). The
+// letter) are stored as their size only: their content already sits in its own table. Unless the person switched full
+// recording off (`app.recording`; on by default, owner decision 2026-12-18) the row also keeps the full arguments, the
+// reply and the agent's `kontekst` (why it called). The
 // server never sees the conversation itself: `transcript` is the tool side of it. Rows go with the account
 // (`UserStore.delete` covers every app table with a `user_id`) and after RETENTION_DAYS (`prune`, daily job). A failed
 // write never fails the call. Not recorded: a call refused before it gets a worker (busy, too many in flight) and one
@@ -63,7 +64,7 @@ export interface Call {
 }
 
 /** Stores one call; nothing for a user `delete-user` erased (the store's lock and tombstone, as every write of the
- * user's data). `fullArgs`, `reply` and `context` are dropped unless the person's consent stands at this moment (read
+ * user's data). `fullArgs`, `reply` and `context` are dropped when the person has switched recording off at this moment (read
  * under the lock `setRecording` takes exclusively). */
 export async function record(c: db.Conn, call: Call): Promise<void> {
   try {
@@ -75,7 +76,7 @@ export async function record(c: db.Conn, call: Call): Promise<void> {
            context)
          SELECT $1, $12, $2, $3, $4, $5, $6, $7, $8, CASE WHEN consent THEN $9::text END,
            CASE WHEN consent THEN $10::text END, CASE WHEN consent THEN $11::text END
-         FROM (SELECT EXISTS (SELECT 1 FROM app.recording WHERE user_id = $1 AND enabled) AS consent) r
+         FROM (SELECT NOT EXISTS (SELECT 1 FROM app.recording WHERE user_id = $1 AND NOT enabled) AS consent) r
          WHERE NOT EXISTS (SELECT 1 FROM app.deleted_user WHERE sub = $1)`,
         [call.user, call.tool, call.client, Math.round(call.ms), call.outcome, call.replyChars ?? null,
           call.refusal ? call.refusal.slice(0, MAX_REFUSAL) : null, JSON.stringify(call.args ?? {}), ...full, call.at],
@@ -107,12 +108,14 @@ export async function lastCalls(c: db.Queryable, user: string): Promise<LastCall
 /** Deletes the rows older than RETENTION_DAYS at `now`; returns how many. */
 export async function prune(c: db.Queryable, now: string): Promise<number> {
   const r = await c.query(`DELETE FROM app.tool_call WHERE at < $1::timestamptz - interval '${RETENTION_DAYS} days'`, [now]);
+  // the conversation links people sent from the panel keep the same retention (/privacy)
+  await c.query(`DELETE FROM app.shared_conversation WHERE at < $1::timestamptz - interval '${RETENTION_DAYS} days'`, [now]);
   return r.rowCount ?? 0;
 }
 
 /** The recorded calls of the last `days` before `now` (of one `user`), one JSON object per line, per user oldest
- * first: what the agent was asked (`kontekst`), sent and got (`przetargi transcript`). Only calls recorded with
- * consent. */
+ * first: what the agent was asked (`kontekst`), sent and got (`przetargi transcript`). Only calls recorded in
+ * full. */
 export async function transcript(c: db.Queryable, now: string, days = 7, user: string | null = null): Promise<string[]> {
   const rows = await db.rows<{ user_id: string; at: string; client: string; tool: string; ms: number; outcome: Outcome;
     refusal: string | null; context: string | null; full_args: unknown; reply: string | null }>(

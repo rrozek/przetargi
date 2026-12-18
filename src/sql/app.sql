@@ -205,3 +205,40 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION app.record_consent(text, boolean) TO serve;
   END IF;
 END $$;
+-- owner decision 2026-12-18: using the app is consent to full recording, so no app.recording row now counts as on
+-- (telemetry.record, UserStore.recording); a row with enabled = false is the person's switch off (the panel or
+-- set_recording). No row is reset: auth's sign-up hook only ever wrote true and record_consent writes only what the
+-- person chose, so every stored false is an active no and stays. record_signup_consent stays (forward-only) unused.
+-- A claude.ai share link the person sends from the panel („Prześlij nam rozmowę”), with an optional comment; deleted
+-- with the account (UserStore.delete) and after telemetry.RETENTION_DAYS (telemetry.prune)
+CREATE TABLE IF NOT EXISTS app.shared_conversation(id bigserial PRIMARY KEY, user_id text NOT NULL, url text NOT NULL,
+  comment text, at timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS shared_conversation_at ON app.shared_conversation(at);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.shared_conversation TO serve;
+    GRANT USAGE ON SEQUENCE app.shared_conversation_id_seq TO serve;
+  END IF;
+END $$;
+-- ADR 0004 § 3.5, owner decision 2026-12-18 (reverses the sentence of the same day): a sign-up requires the person to
+-- tick acceptance of the terms (/regulamin) and the privacy policy (/privacy); the auth service's user-create hook
+-- refuses a sign-up without it and records here which versions were accepted (auth/src/terms.json, the documents'
+-- dates, which the pages show). One row per acceptance; deleted with the account (UserStore.delete: every app table
+-- with a user_id). Role auth writes only through app.accept_terms; serve gets nothing (the blanket grant above reaches
+-- this table on a later apply, so it is revoked by name)
+CREATE TABLE IF NOT EXISTS app.terms_acceptance(user_id text NOT NULL, terms_version text NOT NULL,
+  privacy_version text NOT NULL, at timestamptz NOT NULL, PRIMARY KEY (user_id, terms_version, privacy_version));
+CREATE OR REPLACE FUNCTION app.accept_terms(user_id text, terms_version text, privacy_version text) RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.terms_acceptance(user_id, terms_version, privacy_version, at) VALUES ($1, $2, $3, now())
+        ON CONFLICT DO NOTHING $$;
+REVOKE ALL ON FUNCTION app.accept_terms(text, text, text) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    REVOKE ALL ON app.terms_acceptance FROM auth;
+    GRANT EXECUTE ON FUNCTION app.accept_terms(text, text, text) TO auth;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.terms_acceptance FROM serve;
+  END IF;
+END $$;

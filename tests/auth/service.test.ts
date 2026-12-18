@@ -149,7 +149,8 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     assert.equal((await serve.query("SELECT count(*) FROM app.deleted_user")).rows[0].count, 0);
     for (const sql of ["SELECT 1 FROM app.invite LIMIT 1", "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
       "UPDATE app.invite SET used_at = now()", "DELETE FROM app.deleted_user", "INSERT INTO app.deleted_user VALUES ('u', now())",
-      "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox"]) {
+      "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox",
+      "SELECT 1 FROM app.terms_acceptance LIMIT 1", "SELECT app.accept_terms('u', 't', 'p')"]) {
       await refused(serve, sql);
     }
     assert.equal((await serve.query("SHOW statement_timeout")).rows[0].statement_timeout, "30s");
@@ -173,7 +174,9 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
       "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox", "UPDATE app.mail_outbox SET address = ''",
       "SELECT 1 FROM app.recording LIMIT 1", "INSERT INTO app.recording(user_id, enabled, at) VALUES ('u', true, now())",
       "UPDATE app.recording SET enabled = false", "DELETE FROM app.recording",
-      "SELECT app.record_consent('u', false)"]) { // review m2: the upsert is serve's (set_recording), not auth's
+      "SELECT app.record_consent('u', false)", // review m2: the upsert is serve's (set_recording), not auth's
+      "SELECT 1 FROM app.terms_acceptance LIMIT 1", "INSERT INTO app.terms_acceptance VALUES ('u', 't', 'p', now())",
+      "DELETE FROM app.terms_acceptance"]) {
       await refused(auth, sql);
     }
     // what the service does: append a mail, check, use and forget invites, record a yes
@@ -183,6 +186,9 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     await auth.query("SELECT app.forget_invites('nobody@example.test')");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)"); // a second yes: no error, no change
+    // the sign-up hook records the accepted versions; a repeat is no error
+    await auth.query("SELECT app.accept_terms('u-signup', '2026-12-18', '2026-12-18')");
+    await auth.query("SELECT app.accept_terms('u-signup', '2026-12-18', '2026-12-18')");
   } finally {
     await auth.end();
   }

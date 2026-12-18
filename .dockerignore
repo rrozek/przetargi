@@ -4,6 +4,7 @@
 !package-lock.json
 !src/
 !profile.example.toml
+!auth/src/terms.json
 !panel/
 !tests/
 !tsconfig.json

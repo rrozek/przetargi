@@ -1,9 +1,11 @@
 // Pages the app server serves as they are, apart from the values only the deployment knows: the landing, /privacy,
+// /regulamin,
 // the invite e-mail, the copy-button script, the fonts, and the card list the MCP host shows (ADR 0004 § 3.9).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import _ from "lodash";
 import { ConfigError } from "./config.ts";
-import { CARDS_VIEW, WEB } from "./paths.ts";
+import { z } from "zod";
+import { CARDS_VIEW, TERMS_VERSIONS, WEB } from "./paths.ts";
 
 export const PRIVACY_KEYS = { controller: "PRZETARGI_CONTROLLER", contact: "PRZETARGI_CONTACT" } as const;
 
@@ -15,12 +17,26 @@ function fill(page: string, values: Record<string, string>): string {
   return _.template(page, { interpolate: /\$\{?([a-z_]+)\}?/g, escape: /($^)/, evaluate: /($^)/ })(values);
 }
 
-/** `/privacy` (ADR 0001 § 9) with the controller and the contact from the environment: the names never enter the
- * public repo. Without them it throws, and the server does not start. */
-export function privacyPage(): string {
+/** The versions (dates) of the terms and the privacy policy that a sign-up accepts and the auth service records
+ * (app.terms_acceptance); the pages print them, so what was accepted is what was shown. */
+export const TERMS = z.object({ terms: z.iso.date(), privacy: z.iso.date() }).parse(JSON.parse(readFileSync(TERMS_VERSIONS, "utf8")));
+
+/** The controller and the contact from the environment: the names never enter the public repo. Without them it
+ * throws, and the server does not start. */
+function controller(): Record<keyof typeof PRIVACY_KEYS, string> {
   const missing = Object.values(PRIVACY_KEYS).filter((k) => !process.env[k]);
   if (missing.length) throw new ConfigError(`przetargi: missing environment: ${missing.join(", ")} (see .env.example)`);
-  return fill(read("privacy.html"), _.mapValues(PRIVACY_KEYS, (k) => _.escape(process.env[k])));
+  return _.mapValues(PRIVACY_KEYS, (k) => _.escape(process.env[k]));
+}
+
+/** `/privacy` (ADR 0001 § 9) with the controller, the contact and its version. */
+export function privacyPage(): string {
+  return fill(read("privacy.html"), { ...controller(), privacy_version: TERMS.privacy });
+}
+
+/** `/regulamin` (ADR 0004 § 3.5): the terms, with the service provider (the controller), the contact and its version. */
+export function termsPage(): string {
+  return fill(read("regulamin.html"), { ...controller(), terms_version: TERMS.terms });
 }
 
 /** `/`: what the service is and how to connect an agent to `mcpUrl` (the deployment's MCP_RESOURCE_URL). */

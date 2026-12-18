@@ -46,7 +46,9 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
    to the user's agent by `get_profile`: three questions fill `profile.starter()`, whose `domyslne` lists the questions
    left for later; `profile.nextQuestion` picks the one due after the person's ratings, and `recommendations` and
    `record_feedback` pass it on until a saved profile drops its id (owner decision 2026-12-13). Neither the interview,
-   the server instructions nor `get_profile` asks the agent to announce storage or recording (ADR 0004 § 3.5).
+   the server instructions nor `get_profile` asks the agent to announce storage or recording or talks about consent:
+   the instructions carry only the mechanical rule (fill `kontekst` in every call, `session_note` at the end, both
+   skipped when `get_profile` says recording is off) (ADR 0004 § 3.5, owner decision 2026-12-18).
 9. **Help with a bid** (ADR 0003). A company dossier (`app.dossier`, interview `src/web/teczka.md`) and the
    tracked tenders with the person's stated status and forwarded letters (`app.bid`) live in schema `app`; the plan
    (`bids.plan`) is computed at call time from the index and never stored. When the notice requires a wadium, the plan
@@ -82,8 +84,8 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `db.ts` | the one `pg` importer: `connect`, `pool`, `tx` (nests as a savepoint), `rows`/`one`, `iso` (times as Postgres sends them, µs kept), `applySchema` (`schema.sql`, then `app.sql`, then `docs.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(rawRoot, {rebuildAll})` (rebuild into `bzp_next`, then swap) | 320 |
 | `profile.ts` | the profile's zod schema and `validate`, `FEEDBACK` + `checkFeedback`, `mergeFeedback`, `foldFeedback(profile, rows)`, `screen(notice) → [pool, null] \| [null, reason]` (licence phrases through `phraseRegex`, RE2), `starter`, `nextQuestion`; the company dossier's schema `DOSSIER` (references with `rodzaj`, `protokol_odbioru`, `umowa`), `nipOk`, `regonOk`, `SIGNATURES` (ADR 0003) | 540 |
 | `eligibility.ts` | which dossier references count (`whyNot`: kind, protocol or contract, value, the 3/5-year window counted back from the offer deadline's month in Warsaw) and the card's verdict (`eligibility` → `brak_warunku \| spelniasz \| niejasne \| brakuje`); `CONDITION`, the answer's `warunek_doswiadczenia` (I16) | 110 |
-| `store.ts` | schema `app`, the per-user data: `UserStore(conn, userId)` (profile and dossier versions per user under the user lock, bid lines with their caps, feedback one line per card, assessments, card sets, reports, recording, `delete`), `invite`, `revokeInvite`, `revokeInvitesOf`, `drainMailOutbox`, `users`, `effectiveProfiles` | 360 |
-| `telemetry.ts` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only, `argsOf`; with the person's consent in `app.recording` also the full arguments, the reply and the agent's `kontekst`), `lastCalls` (the panel's connection status), `logFailure` (a failed call on stderr as place, error class and code only: a pg error's message and detail quote row values), `transcript` (`przetargi transcript`), `prune` (90 days, in `reports`), `usage` (`przetargi usage`) | 170 |
+| `store.ts` | schema `app`, the per-user data: `UserStore(conn, userId)` (profile and dossier versions per user under the user lock, bid lines with their caps, feedback one line per card, assessments, card sets, reports, recording, shared conversation links, `delete`), `sharedConversations` (`przetargi shared`), `invite`, `revokeInvite`, `revokeInvitesOf`, `drainMailOutbox`, `users`, `effectiveProfiles` | 360 |
+| `telemetry.ts` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only, `argsOf`; unless the person switched it off in `app.recording` (on by default) also the full arguments, the reply and the agent's `kontekst`), `lastCalls` (the panel's connection status), `logFailure` (a failed call on stderr as place, error class and code only: a pg error's message and detail quote row values), `transcript` (`przetargi transcript`), `prune` (90 days, in `reports`), `usage` (`przetargi usage`) | 170 |
 | `report.ts` | niche statistics (cancellations by `cancelKind`), `comparables(c, key, now, awarded)` and `comparablesMany` (one statement for a card set's keys; consumers: report, cards, `niche_stats`), `buyerLots`, `inScale`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 670 |
 | `stats.ts` | the statistics the report and `usage` print with Python's results (round half to even, `mostCommon`, `median`, inclusive `quantiles`), so the numbers did not move with the rewrite | 50 |
 | `cards.ts` | `Num` (`num`), `openCns` + `isOpen` (one `OPEN` statement, with the notice that set the deadline, `deadline_src`), `updates`, `wadium`, `select` + quota, `contexts` (criteria, updates and comparables of a whole set in one statement each), the agent's brief (`task`, `prompt`) and answer schema (`ANSWER`, `SCHEMA`, `SCHEMA_ID`), `build`, `decide`, `order` (eligibility tier first), `summary`, `plain`, `fence`/`fenceJson`, `changesMd` | 1030 |
@@ -91,7 +93,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `service.ts` | the per-user operations behind the MCP tools and the panel: `searchTenders`, `tenderDetails`, `nicheStats` (one `NICHE_CPV` bound for the check and the description), `getProfile` (opens with `Konto: <email>`), `updateProfile`, `recommendations` (one served `card_set` per UTC day; `isOpen` once for the set, timed), `submitAssessment` (zod `ANSWER`, served-set membership, validity key), `recordFeedback` (`checkFeedback`, chips of the card, server-set `at`/`run_id`, `mergeFeedback`), `fetchDocuments` (ADR 0002 § 11), `setRecording`, `sessionNote`; ADR 0003: `getDossier`, `updateDossier`, `deleteDossier`, `trackBid`, `addLetter`, `bidPlan`, `myBids`, `forgetBid`; `panel` (the panel's view); `Reply` + `render` (the `<dane_bzp>` fence), every reply ≤ `MAX_REPLY` | 840 |
 | `server.ts` | the app server (express 5 + helmet): MCP at `/mcp` (stateless streamable HTTP, `requireBearerAuth` with the `auth.verifyToken` verifier, protected-resource metadata; `TOOLS`: Polish title, description, hints, zod input (which also types the service operation's arguments) and optional `ui` view per tool, plus `kontekst`; a tool with `ui` (`recommendations`: `ui://przetargi/karty`) registered as an MCP App), the worker (caller only from the token or session, `PER_USER` calls in flight, `POOL` connections, `SLOT_WAIT_S`, the deleted-user refusal, every call recorded by `telemetry`), the Origin check, `/`, `/privacy`, `/copy.js`, `/fonts/:name`, the panel app and its API | 640 |
 | `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `PanelConnection`, `FeedbackBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
-| `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
+| `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `termsPage`, `TERMS` (the versions), `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
 | `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `deleteUser` | 130 |
 | `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`; `index.ts`: `ADAPTERS`, `normalise`, `adapterFor`), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
 | `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
@@ -101,7 +103,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 `src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql` and `docs.sql` (forward-only); `src/web/` holds
-the landing page, `/privacy`, the copy-button script, the fonts, the invite e-mail and the two interviews
+the landing page, `/privacy`, `/regulamin`, the copy-button script, the fonts, the invite e-mail and the two interviews
 (`onboarding.md`, `teczka.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
 the replay tests) are developer tools outside `src/`.
 
@@ -158,9 +160,13 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   answer under `bzp_number`, `company_sha`, `basis_published_at`, with the `cards.SCHEMA_ID` it was checked against;
   an answer to another schema counts as none), `card_set` (the set served per UTC day), `report`, `dossier` (versions
   1..n per user, ADR 0003), `bid` (a tracked tender's lines, keyed by `tender_id`, joined to `bzp` by value only), `tool_call` (one
-  row per tool call, `telemetry.ts`; written outside `store.ts` but under the same user lock and tombstone), `recording` (the person's yes or no to
-  recording calls in full; no row: not asked, which counts as no; `setRecording` takes the user lock exclusively and a no clears the
-  content already in `tool_call`), `mail_outbox` (password-reset mails the auth service appends and `przetargi
+  row per tool call, `telemetry.ts`; written outside `store.ts` but under the same user lock and tombstone), `recording` (the person's switch for
+  recording calls in full; no row counts as on, owner decision 2026-12-18: using the app is consent, the panel's switch
+  or `set_recording` turns it off; `setRecording` takes the user lock exclusively and off clears the content already in
+  `tool_call`), `shared_conversation` (a claude.ai share link and optional comment the person sends from the panel,
+  `przetargi shared`; 90 days like `tool_call`, `telemetry.prune`), `terms_acceptance` (which versions of /regulamin and
+  /privacy the account accepted at sign-up and when, `auth/src/terms.json`; written only by role `auth` through
+  `app.accept_terms`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
   mail-outbox` drains: address and the rendered mail, nothing else), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's, the outbox's and the tombstone's starts with `user_id`, and only `store.ts` (and
@@ -168,12 +174,14 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   the trimmed code, an address trimmed and lower-cased; check and mark in one `UPDATE`) and the recording answer have
   one implementation, `app.sql`'s functions, which `store.ts` and the auth service both call: `app.invite_hash`,
   `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.use_invite`, `app.forget_invites`,
-  `app.record_consent`, `app.record_signup_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
+  `app.record_consent`, `app.record_signup_consent`, `app.accept_terms` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
   `auth`, when it exists, gets `EXECUTE` on `app.invite_unused`, `app.use_invite` (the sign-up hook writes the
-  account's email), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the sign-up
-  checkbox: a first answer only, never over a later one), `INSERT` on `app.mail_outbox`, and no grant on `app.invite` or `app.recording`. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
+  account's email), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the former sign-up
+  checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only) and
+  `app.accept_terms` (the sign-up hook records the accepted versions), `INSERT` on `app.mail_outbox`, and no grant on
+  `app.invite`, `app.recording` or `app.terms_acceptance`. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
   `app.deleted_user`, and a 30 s `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and
-  `app.tool_call` (there also `UPDATE`) and `SELECT, INSERT, UPDATE` on `app.recording` by name (and `EXECUTE` on
+  `app.tool_call` (there also `UPDATE`), `SELECT, INSERT, DELETE` on `app.shared_conversation` and `SELECT, INSERT, UPDATE` on `app.recording` by name (and `EXECUTE` on
   `app.record_consent`), and `USAGE` on every
   sequence of `app`, after their `CREATE TABLE` (the blanket grant runs before them on their first apply). Profile and
   dossier versions are `max + 1` under the user's advisory lock; a migration at the end of `app.sql` renumbered the
@@ -412,7 +420,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
   to `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`, `/.well-known/openid-configuration*`, `/sign-in`,
-  `/sign-up`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/panel`) to `app`. `/mcp`
+  `/sign-up`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/regulamin`, `/panel`) to `app`. `/mcp`
   has `limit_req` per bearer token and per address, bodies ≤ 256 KB; the app itself refuses a user's third call in
   flight and a call that waits more than 60 s for one of its 4 pooled connections. It
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
@@ -452,10 +460,19 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `requireLocalEmailVerified: true`; local e-mails are never verified, so linking by e-mail would hand a password
   account to whoever owns the address): Google signs in an account already linked to it, and a signed-in person links
   Google from the panel (`POST /api/auth/link-social`, the session required). A new account through Google only from
-  `/sign-up`: it checks the invite without using it and keeps it (and the recording answer) in HttpOnly, SameSite=Lax
-  cookies on `/api/auth/callback/` for 10 min; the user-create hooks read the body's code or that cookie
-  (`invite.mjs`). The sign-up checkbox „Zgadzam się na zapis pełnego przebiegu rozmów”, unchecked by default, writes
-  the yes into `app.recording` (create.after hook; unchecked writes nothing, which counts as no). A password reset ends
+  `/sign-up`: it checks the invite without using it and keeps it in an HttpOnly, SameSite=Lax
+  cookie on `/api/auth/callback/` for 10 min; the user-create hook reads the body's code or that cookie
+  (`invite.mjs`). The sign-up form has a required, unchecked box „Akceptuję Regulamin i Politykę prywatności”
+  (`pages.mjs` `TERMS_CHECKBOX`; both links open `/regulamin` and `/privacy` in a new tab, `rel="noopener"`; owner
+  decision 2026-12-18, ADR 0004 § 3.5). The server refuses a sign-up without it, not only the browser: `/sign-up`
+  answers 400 for both buttons (Google's has `formnovalidate`) and sends nothing to Google; for Google it adds a
+  `przetargi_terms=tak` cookie beside the invite's; the user-create hook (`requireInvite`) refuses `TERMS_REQUIRED`
+  unless the body's `acceptTerms` is `true` or that cookie says `tak`, before it touches the code. Accepted, the hook
+  picks the account's id (Better Auth's generator; the adapter keeps a given id) and records the versions through
+  `app.accept_terms` before the account is written, so no account exists without its row. The versions are the
+  documents' dates in `auth/src/terms.json`, the one place: the auth service imports it, the app's `web.ts` reads it
+  (`TERMS`, copied into the app image) and prints them on both pages. The box is acceptance of the documents only:
+  recording stays on by default (no `app.recording` row = on). A password reset ends
   the browser sessions and every connector the account authorised: `onPasswordReset` deletes its OAuth refresh tokens,
   stored access tokens and consents (review B2), so a connector authorised with the old password cannot refresh; an
   access token issued as a JWT lives out its 15 minutes. The internal
@@ -469,6 +486,12 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Failures are visible**: the compose, daily, docs-requests, backup and mail units have `OnFailure=przetargi-alert@%n.service` (journal
   at `crit`, `wall`; a mail or push command is the operator's drop-in), and `daily.sh` ends with `backup.sh check`
   (fails when the newest backup is older than 26 h). Container logs are capped at 3 × 10 MB per service.
+- **`/regulamin`**: `src/web/regulamin.html` (Polish; the terms of the invite-only beta: provider, what the service
+  does and does not do, account and invite, acceptable use, no SLA, liability, recording (refers to /privacy),
+  account deletion, changes with 14 days' notice, law). A draft the owner reviews with a lawyer (an HTML comment at
+  its top, ADR 0004 § 3.5). `web.termsPage()` fills the provider and contact from the same `PRZETARGI_CONTROLLER` and
+  `PRZETARGI_CONTACT` and the version from `TERMS`; served like `/privacy`. The landing, `/privacy`, the panel and
+  every auth page link it in their footer.
 - **`/privacy`**: `src/web/privacy.html` (Polish; ADR 0001 § 9: account data, profile, feedback,
   assessments; ADR 0003: the dossier and letters, their retention and that they never reach the extraction API;
   winners' names and ids from BZP under legitimate interest, art. 14(5)(b); retention; rights).
@@ -496,12 +519,15 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   extends gets its new cookie): `GET /panel/api/state` → the account's e-mail and Google state, the OAuth clients it
   authorised with each client's latest tool call, `connected` (any agent of this account made a call: the connect
   step's live status), `mcp_url`, the profile (read-only), the latest card set with the person's latest rating per
-  card, the niche report (markdown) and the recording answer; `GET /panel/api/connection` → only the clients and
+  card, the niche report (markdown) and whether recording is on (`recording`, boolean); `GET /panel/api/connection` → only the clients and
   `connected` (one `telemetry.lastCalls` query on a pooled connection, outside the worker: no user slot, no
   `app.tool_call` row; one poll per account at a time, else 429), which the connect step polls from 2 s, doubling up
   to 30 s, until the first call, then the panel reloads the state; `POST /panel/api/feedback` (JSON, ≤ 16 KB, `verdict`
   and/or `can_bid`, `run_id` and `at` set by the server) → `service.recordFeedback`; `POST
-  /panel/api/recommendations` → `service.recommendations`. Without a session the API answers 401. Cross-site requests:
+  /panel/api/recommendations` → `service.recommendations`; `POST /panel/api/recording` (`{enabled}`) →
+  `service.panelRecording` (the switch „Zapisywanie przebiegu rozmów do ulepszania aplikacji”); `POST
+  /panel/api/shared` (`{url, comment?}`: `url` only `https://claude.ai/share/<id>`, `panel-api.SHARE_LINK`, comment ≤
+  2000) → `service.shareConversation` (the tab „Prześlij rozmowę”). Without a session the API answers 401. Cross-site requests:
   a foreign `Origin` gets 403 (the one Origin middleware), and Better Auth's session cookie is `SameSite=Lax`. Panel
   calls take the tools' bounded path (the worker: a deleted user is refused, the per-user and connection-wait bounds,
   the statement timeout, telemetry with client `panel`); a refusal is 403 (deleted user), 429 (busy user), 503 (busy

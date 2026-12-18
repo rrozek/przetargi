@@ -5,6 +5,7 @@
 // removes the rows it made. Every request names its own client address (X-Real-IP, as the proxy sets it), so tests
 // never share a rate-limit bucket.
 import { createHash, randomBytes, randomInt } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { after, before } from "node:test";
 import pg from "pg";
 import * as db from "../../src/db.ts";
@@ -48,6 +49,7 @@ export function ownerConnection(): { conn: () => pg.Client; emails: string[] } {
   after(async () => {
     if (!conn) return;
     for (const email of emails) {
+      await conn.query('DELETE FROM app.terms_acceptance WHERE user_id IN (SELECT id FROM auth."user" WHERE lower(email) = $1)', [email]);
       await conn.query('DELETE FROM auth."user" WHERE lower(email) = $1', [email]);
       await conn.query("DELETE FROM app.invite WHERE lower(email) = $1", [email]);
       await conn.query("DELETE FROM app.mail_outbox WHERE address = $1", [email]);
@@ -95,8 +97,20 @@ export function api(path: string, body: unknown, extra: Record<string, string> =
 
 export const PASSWORD = "correct-horse-battery";
 
+/** Better Auth's e-mail sign-up with the terms accepted, as the sign-up form sends it; `extra` overrides (acceptTerms). */
 export function signUp(to: string, code?: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
-  return api("/sign-up/email", { email: to, password: PASSWORD, name: to, ...(code ? { inviteCode: code } : {}), ...extra }, headers);
+  return api("/sign-up/email",
+    { email: to, password: PASSWORD, name: to, ...(code ? { inviteCode: code } : {}), acceptTerms: true, ...extra }, headers);
+}
+
+/** The versions a sign-up accepts (the auth service's file, which the app's pages print). */
+export const TERMS: { terms: string; privacy: string } = JSON.parse(
+  readFileSync(new URL("../../auth/src/terms.json", import.meta.url), "utf8"));
+
+/** The acceptance rows of the account with this address. */
+export async function acceptances(conn: pg.Client, address: string) {
+  return (await conn.query(`SELECT terms_version, privacy_version FROM app.terms_acceptance
+    WHERE user_id = (SELECT id FROM auth."user" WHERE email = $1)`, [address])).rows;
 }
 
 /** The cookies a response set, as the browser sends them back. */

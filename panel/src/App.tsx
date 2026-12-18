@@ -4,6 +4,7 @@ import { Cards } from "@/components/cards.tsx";
 import { Connect } from "@/components/connect.tsx";
 import { Header } from "@/components/header.tsx";
 import { Profile } from "@/components/profile.tsx";
+import { Share } from "@/components/share.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +17,7 @@ const pollMs = (polls: number) => Math.min(2000 * 2 ** polls, 30_000);
 // the report's markdown renderer loads only when the tab opens
 const Report = lazy(() => import("@/components/report.tsx").then((m) => ({ default: m.Report })));
 
-type Tab = "polacz" | "karty" | "profil" | "raport";
+type Tab = "polacz" | "karty" | "profil" | "raport" | "rozmowa";
 
 /** The tab a visit opens on: connecting Claude while the person has no profile or no connected agent. */
 const firstTab = (s: PanelState): Tab => (!s.profile || !s.connected ? "polacz" : "karty");
@@ -61,6 +62,14 @@ export function App() {
           </div>
         )}
       </main>
+      <footer className="mx-auto flex max-w-5xl gap-4 border-t px-4 py-4 text-sm text-muted-foreground">
+        <a href="/regulamin" className="underline underline-offset-4 hover:text-foreground">
+          Regulamin
+        </a>
+        <a href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+          Prywatność
+        </a>
+      </footer>
     </div>
   );
 }
@@ -74,6 +83,7 @@ function Panel({ state }: { state: PanelState }) {
         <TabsTrigger value="karty">Przetargi</TabsTrigger>
         <TabsTrigger value="profil">Profil</TabsTrigger>
         <TabsTrigger value="raport">Rynek</TabsTrigger>
+        <TabsTrigger value="rozmowa">Prześlij rozmowę</TabsTrigger>
       </TabsList>
       <TabsContent value="polacz" className="pt-4">
         <Connect state={state} />
@@ -88,6 +98,9 @@ function Panel({ state }: { state: PanelState }) {
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>
           <Report report={state.report} />
         </Suspense>
+      </TabsContent>
+      <TabsContent value="rozmowa" className="pt-4">
+        <Share state={state} />
       </TabsContent>
     </Tabs>
   );

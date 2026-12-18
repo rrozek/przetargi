@@ -1,12 +1,12 @@
 // ADR 0004 § 3.1–3.5 and req 10 on the auth service: password reset through the mail outbox, Google sign-in off
-// without its keys, the internal user and clients endpoints, the recording consent at sign-up, the invite cookie of a
-// Google sign-up, and the pages' system fonts (helpers.ts says how the tests reach the service).
+// without its keys, the internal user and clients endpoints, the sign-up's required acceptance of the terms and the
+// privacy policy (recorded in app.terms_acceptance), the invite and terms cookies of a Google sign-up, and the pages' system fonts (helpers.ts says how the tests reach the service).
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import {
-  PASSWORD, api, client, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, sessionUser, sha256,
-  signUp, skip, userId,
+  PASSWORD, TERMS, acceptances, api, client, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl,
+  sessionUser, sha256, signUp, skip, userId, users,
 } from "./helpers.ts";
 import { setting } from "../helpers/db.ts";
 
@@ -208,41 +208,69 @@ test("Google is hidden and refused without its keys", { skip }, async () => {
   assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
 });
 
-test("the recording consent is stored only when the sign-up box is checked", { skip }, async () => {
-  const conn = owner.conn();
-  const [yes, no] = [email("rec-yes"), email("rec-no")];
-  owner.emails.push(yes, no);
+test("the sign-up page has the unchecked, required terms box with both documents, and no consent sentence", { skip }, async () => {
   const page = await (await fetch(`${publicUrl()}/sign-up`)).text();
-  // unchecked by default
-  assert.match(page, /<input type="checkbox" name="recording" value="tak"> Zgadzam się na zapis pełnego przebiegu rozmów \(pomaga ulepszać usługę\)/);
-  for (const [address, box] of [[yes, { recording: "tak" }], [no, {}]] as const) {
-    const res = await postForm("/sign-up", { invite: await invite(conn, address), email: address, password: PASSWORD, ...box });
-    assert.equal(res.status, 303, await res.text());
-    assert.equal(res.headers.get("location"), "/panel");
+  assert.ok(page.includes(`<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
+    `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
+    `<a href="/privacy" target="_blank" rel="noopener">Politykę prywatności</a></span></label>`), page);
+  assert.doesNotMatch(page, /checked/);
+  assert.doesNotMatch(page, /Korzystając z aplikacji/); // the sentence 2092b8f put there instead of the box
+  assert.doesNotMatch(page, /name="recording"/);
+  for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) { // every auth page's footer
+    assert.match(await (await fetch(`${publicUrl()}${path}`)).text(), /<footer><a href="\/regulamin">Regulamin<\/a><a href="\/privacy">Prywatność<\/a><\/footer>/);
   }
-  const recording = async (address: string) =>
-    (await conn.query("SELECT enabled FROM app.recording WHERE user_id = $1", [await userId(conn, address)])).rows;
-  assert.deepEqual(await recording(yes), [{ enabled: true }]);
-  assert.deepEqual(await recording(no), []); // no row: not asked; the agent may ask later
-  await conn.query("DELETE FROM app.recording WHERE user_id = $1", [await userId(conn, yes)]);
 });
 
-test("a sign-up takes the invite (and the recording answer) from the cookie /sign-up sets before Google", { skip }, async () => {
-  // the browser sends these cookies only to the OAuth callback, where Better Auth runs the user-create hooks; a direct
+test("a sign-up without the ticked box is refused (the form and the API) and uses no code", { skip }, async () => {
+  const conn = owner.conn();
+  const address = email("terms-no");
+  owner.emails.push(address);
+  const code = await invite(conn, address);
+  const form = await postForm("/sign-up", { invite: code, email: address, password: PASSWORD });
+  assert.equal(form.status, 400);
+  assert.match(await form.text(), /zaznacz akceptację Regulaminu i Polityki prywatności/);
+  // a script that skips the page: the user-create hook refuses it
+  for (const extra of [{ acceptTerms: false }, { acceptTerms: undefined }, { acceptTerms: "tak" }]) {
+    const res = await signUp(address, code, extra);
+    assert.equal(res.status, 403);
+    assert.equal(((await res.json()) as { code?: string }).code, "TERMS_REQUIRED");
+  }
+  assert.equal(await users(conn, address), 0);
+  assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
+});
+
+test("a sign-up with the ticked box records the accepted versions, and recording stays on by default", { skip }, async () => {
+  const conn = owner.conn();
+  const address = email("terms-yes");
+  owner.emails.push(address);
+  const res = await postForm("/sign-up", { invite: await invite(conn, address), email: address, password: PASSWORD, terms: "tak" });
+  assert.equal(res.status, 303, await res.text());
+  assert.equal(res.headers.get("location"), "/panel");
+  assert.deepEqual(await acceptances(conn, address), [{ terms_version: TERMS.terms, privacy_version: TERMS.privacy }]);
+  // the box is acceptance of the documents only: no app.recording row (= on, owner decision 2026-12-18)
+  assert.deepEqual((await conn.query("SELECT enabled FROM app.recording WHERE user_id = $1", [await userId(conn, address)])).rows, []);
+});
+
+test("a sign-up takes the invite and the acceptance from the cookies /sign-up sets before Google", { skip }, async () => {
+  // the browser sends these cookies only to the OAuth callback, where Better Auth runs the user-create hook; a direct
   // call with them stands in for Google's callback, which a test cannot reach
   const conn = owner.conn();
   const [a, b] = [email("cookie"), email("cookie")];
   owner.emails.push(a, b);
   const code = await invite(conn, a);
-  const res = await signUp(a, undefined, {}, { cookie: `przetargi_invite=${code}; przetargi_recording=tak` });
+  // the invite cookie without the terms cookie opens nothing and uses nothing
+  const refused = await signUp(a, undefined, { acceptTerms: undefined }, { cookie: `przetargi_invite=${code}` });
+  assert.equal(refused.status, 403);
+  assert.equal(((await refused.json()) as { code?: string }).code, "TERMS_REQUIRED");
+  assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
+  const res = await signUp(a, undefined, { acceptTerms: undefined }, { cookie: `przetargi_invite=${code}; przetargi_terms=tak` });
   assert.equal(res.status, 200);
-  const id = await userId(conn, a);
   assert.equal((await conn.query("SELECT email FROM app.invite WHERE code_hash = $1 AND used_at IS NOT NULL",
     [sha256(code)])).rows[0].email, a);
-  assert.deepEqual((await conn.query("SELECT enabled FROM app.recording WHERE user_id = $1", [id])).rows, [{ enabled: true }]);
-  await conn.query("DELETE FROM app.recording WHERE user_id = $1", [id]);
+  assert.deepEqual(await acceptances(conn, a), [{ terms_version: TERMS.terms, privacy_version: TERMS.privacy }]);
   // the cookie of a used code opens nothing
-  assert.equal((await signUp(b, undefined, {}, { cookie: `przetargi_invite=${code}` })).status, 403);
+  assert.equal((await signUp(b, undefined, { acceptTerms: undefined }, { cookie: `przetargi_invite=${code}; przetargi_terms=tak` })).status, 403);
+  assert.equal(await users(conn, b), 0);
 });
 
 test("internal user and clients: token required, only the user's own clients", { skip }, async () => {

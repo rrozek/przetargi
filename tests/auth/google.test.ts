@@ -23,24 +23,31 @@ test("Google sign-in goes to Google with this service's callback and no sign-up"
   assert.ok(!res.headers.getSetCookie().some((c) => c.startsWith("przetargi_invite=")));
 });
 
-test("Google sign-up checks the code, keeps it in a short HttpOnly cookie and does not use it", { skip }, async () => {
+test("Google sign-up checks the box and the code, keeps both in short HttpOnly cookies and does not use the code", { skip }, async () => {
   const conn = owner.conn();
   const a = email("g-up");
   owner.emails.push(a);
   const code = await invite(conn, a);
-  const res = await postForm("/sign-up", { invite: code, via: "google", recording: "tak" }, {}, base);
+  // without the ticked box (Google's button skips the browser's `required`): refused here, nothing goes to Google
+  const unticked = await postForm("/sign-up", { invite: code, via: "google" }, {}, base);
+  assert.equal(unticked.status, 400);
+  assert.match(await unticked.text(), /zaznacz akceptację Regulaminu i Polityki prywatności/);
+  assert.equal(unticked.headers.getSetCookie().filter((c) => /^przetargi_(invite|terms)=/.test(c)).length, 0);
+
+  const res = await postForm("/sign-up", { invite: code, via: "google", terms: "tak" }, {}, base);
   assert.equal(res.status, 303, await res.text());
   assert.equal(new URL(res.headers.get("location")!).origin, "https://accounts.google.com");
   const cookies = res.headers.getSetCookie();
   const attrs = "Path=/api/auth/callback/; Max-Age=600; HttpOnly; SameSite=Lax";
   assert.ok(cookies.includes(`przetargi_invite=${code}; ${attrs}`), cookies.join("\n"));
-  assert.ok(cookies.includes(`przetargi_recording=tak; ${attrs}`), cookies.join("\n"));
+  assert.ok(cookies.includes(`przetargi_terms=tak; ${attrs}`), cookies.join("\n"));
+  assert.ok(!cookies.some((c) => c.startsWith("przetargi_recording=")), cookies.join("\n")); // the box is not about recording
   assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
 
-  const bad = await postForm("/sign-up", { invite: "not-a-code", via: "google" }, {}, base);
+  const bad = await postForm("/sign-up", { invite: "not-a-code", via: "google", terms: "tak" }, {}, base);
   assert.equal(bad.status, 400);
   assert.match(await bad.text(), /kod zaproszenia jest nieważny/);
-  assert.ok(!bad.headers.getSetCookie().some((c) => c.startsWith("przetargi_invite=")));
+  assert.ok(!bad.headers.getSetCookie().some((c) => /^przetargi_(invite|terms)=/.test(c)));
 });
 
 test("Google's error code comes back as a Polish message, the signed query kept", { skip }, async () => {

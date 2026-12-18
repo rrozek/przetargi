@@ -71,9 +71,9 @@ The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`,
 `submit_assessment`, `record_feedback`, `fetch_documents`, `set_recording`, `session_note`, and for a bid
 `get_dossier`, `update_dossier`, `delete_dossier`, `track_bid`, `add_letter`, `bid_plan`, `my_bids`, `forget_bid`. The
 server records every tool call (tool, agent, time, outcome, arguments without your own text) for 90 days to improve
-the tools. Only with your consent (a checkbox at sign-up, unchecked by default; later `set_recording`, withdrawn any
-time) it also keeps the full arguments and replies and your agent's notes about the session (`session_note`): see
-`/privacy`.
+the tools. Unless you switch it off in the panel (on by default: using the app is consent), it also keeps the full
+arguments and replies and your agent's notes about the session (`kontekst`, `session_note`); in the panel you can also
+send us a whole conversation as a claude.ai share link: see `/privacy`.
 
 **Moving from the old local version.** The single-person mode (`profile.toml`, a local feedback file, the CLI cards and
 report) is gone. Paste your old `profile.toml` to Claude once and ask it to save it with `update_profile`.
@@ -126,7 +126,7 @@ test commands, lint rules and privacy hooks.
 `src/` (TypeScript, run directly by Node 26): `fetch` (BZP API), `bzp` (parsing), `db` (Postgres), `profile`,
 `eligibility`, `report`, `cards`, `bids`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web),
 `platforms/`, `docs`, `convert` and `extract` (tender documents), `auth`, `config`, `cli`. `src/sql/`: the schemas.
-`src/web/`: the landing page, `/privacy`, the card list shown in Claude, the invite e-mail and the interviews.
+`src/web/`: the landing page, `/privacy`, `/regulamin` (the terms, a draft), the card list shown in Claude, the invite e-mail and the interviews.
 `panel/`: the web panel (React, shadcn/ui). `auth/`: the account service. `deploy/`: the compose deploy. `tools/`:
 privacy scan, git hooks and the platform recorder. `referencje/`: how to get references that public buyers accept.
 
