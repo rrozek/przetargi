@@ -127,6 +127,13 @@ export function fingerprint(file = SCHEMA_FILE): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
+/** app.sql, docs.sql and bk.sql together: stored as schema app's comment, so `migrate` skips them when unchanged. */
+export function sqlFingerprint(files = FILES): string {
+  const h = createHash("sha256");
+  for (const f of [files.app, files.docs, files.bk]) h.update(readFileSync(f));
+  return h.digest("hex");
+}
+
 const ident = (s: string) => `"${s.replaceAll('"', '""')}"`;
 
 /** schema.sql with its fingerprint as the schema's comment, then app.sql, docs.sql and bk.sql (forward-only,
@@ -139,6 +146,7 @@ export async function applySchema(c: Queryable, schema = "bzp", files = FILES): 
     await c.query(readFileSync(files.app, "utf8"));
     await c.query(readFileSync(files.docs, "utf8"));
     await c.query(readFileSync(files.bk, "utf8"));
+    await c.query(`COMMENT ON SCHEMA app IS '${sqlFingerprint(files)}'`);
     await c.query(`COMMENT ON SCHEMA ${ident(schema)} IS '${fingerprint(files.schema)}'`);
   });
 }
@@ -274,12 +282,17 @@ export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPen
   if (stored !== undefined && stored.d === fingerprint(files.schema)) {
     // the index is current: only app.sql and docs.sql, under their own lock, so a compose `up` while the daily ingest
     // holds LOCK (a refresh of result_lot runs for minutes) does not keep auth and app from starting
+    // and only when they changed: their grants on the index wait for an ingest's open transaction (a refresh of
+    // result_lot holds the rows they update), so a plain restart must not run them
+    const applied = await one<{ d: string | null }>(c, "SELECT obj_description(oid, 'pg_namespace') AS d FROM pg_namespace WHERE nspname = 'app'");
+    if (applied?.d === sqlFingerprint(files)) return { rebuildPending: false };
     await tx(c, async () => {
       await c.query("SELECT pg_advisory_xact_lock($1)", [APP_LOCK]);
       await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
       await c.query(readFileSync(files.app, "utf8"));
       await c.query(readFileSync(files.docs, "utf8"));
       await c.query(readFileSync(files.bk, "utf8"));
+      await c.query(`COMMENT ON SCHEMA app IS '${sqlFingerprint(files)}'`);
     });
     return { rebuildPending: false };
   }

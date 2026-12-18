@@ -546,6 +546,7 @@ test("what platformazakupowa listed before its operator's refusal is dropped on 
     await put("old-list", "listed", "list");
     await put("old-unsupported", "unsupported", "not_found");
     await put("now-link", "listed", "link");
+    await c.query("COMMENT ON SCHEMA app IS 'before'"); // the deploy that brings this docs.sql
     await db.migrate(c);
     assert.deepEqual((await db.rows<any>(c, "SELECT tender_id FROM doc.tender")).map((x) => x.tender_id), ["now-link"]);
   }));

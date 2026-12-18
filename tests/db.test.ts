@@ -552,15 +552,33 @@ test("migrate on a current index does not wait for the ingest lock (a compose up
   const holder = await db.connect(dsn);
   const c = await db.connect(dsn);
   try {
-    await holder.query("SELECT pg_advisory_lock($1)", [db.LOCK]); // an ingest refreshing result_lot
+    await db.migrate(c); // the SQL applied once, as after the previous deploy
+    await holder.query("SELECT pg_advisory_lock($1)", [db.LOCK]); // an ingest refreshing result_lot,
+    // inside its transaction, holding the catalog rows app.sql's grants update (as REFRESH ... CONCURRENTLY does)
+    await holder.query("BEGIN; GRANT SELECT ON bzp.notice TO serve; GRANT SELECT ON bzp.lot TO serve");
     const r = await Promise.race([
       db.migrate(c).then(() => "done"),
       new Promise((res) => setTimeout(() => res("blocked"), 5000)),
     ]);
     assert.equal(r, "done");
   } finally {
+    await holder.query("ROLLBACK");
     await holder.query("SELECT pg_advisory_unlock($1)", [db.LOCK]);
     await holder.end();
+    await c.end();
+  }
+});
+
+test("migrate applies changed app.sql on a current index and records it in schema app's comment", async () => {
+  const dsn = await testDsn();
+  const c = await db.connect(dsn);
+  try {
+    await db.migrate(c);
+    await c.query("COMMENT ON SCHEMA app IS 'stale'"); // the SQL of an older deploy
+    await db.migrate(c);
+    const r = await c.query<{ d: string }>("SELECT obj_description(oid, 'pg_namespace') AS d FROM pg_namespace WHERE nspname = 'app'");
+    assert.equal(r.rows[0]?.d, db.sqlFingerprint());
+  } finally {
     await c.end();
   }
 });
