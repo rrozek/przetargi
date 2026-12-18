@@ -47,6 +47,10 @@ function SendConversation() {
       <CardContent>
         <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>W Claude otwórz rozmowę i kliknij „Share” (Udostępnij) w prawym górnym rogu.</li>
+          <li>
+            W polu dostępu wybierz „Anyone with the link” (Każdy, kto ma link), nie „Only invited”: inaczej nie
+            otworzymy rozmowy.
+          </li>
           <li>Kliknij „Copy link” (Kopiuj link).</li>
           <li>Wklej link niżej i kliknij „Wyślij”.</li>
         </ol>
