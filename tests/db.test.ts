@@ -546,3 +546,21 @@ test("a connection or an idle pooled one the server terminates does not end the 
   await p.end();
   await admin.end();
 });
+
+test("migrate on a current index does not wait for the ingest lock (a compose up during the daily ingest)", async () => {
+  const dsn = await testDsn();
+  const holder = await db.connect(dsn);
+  const c = await db.connect(dsn);
+  try {
+    await holder.query("SELECT pg_advisory_lock($1)", [db.LOCK]); // an ingest refreshing result_lot
+    const r = await Promise.race([
+      db.migrate(c).then(() => "done"),
+      new Promise((res) => setTimeout(() => res("blocked"), 5000)),
+    ]);
+    assert.equal(r, "done");
+  } finally {
+    await holder.query("SELECT pg_advisory_unlock($1)", [db.LOCK]);
+    await holder.end();
+    await c.end();
+  }
+});

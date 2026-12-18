@@ -22,6 +22,8 @@ pg.types.setTypeParser(pg.types.builtins.TIMESTAMP, (v) => v);
 pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v);
 
 export const LOCK = 0x70727a74; // pg_advisory_lock key of the one bzp writer (schema apply, ingest, refresh, swap)
+// transaction lock around app.sql and docs.sql: `migrate` applies them without waiting for an ingest that holds LOCK
+export const APP_LOCK = 0x70727a61;
 export const NEXT = "bzp_next"; // a rebuild is written here; only a finished one replaces `bzp` (I6)
 export const OLD = "bzp_old";
 export const SCHEMA_FILE = SQL + "schema.sql";
@@ -130,6 +132,7 @@ export async function applySchema(c: Queryable, schema = "bzp", files = FILES): 
   await tx(c, async () => {
     await c.query(`CREATE SCHEMA IF NOT EXISTS ${ident(schema)}; SET LOCAL search_path TO ${ident(schema)}`);
     await c.query(readFileSync(files.schema, "utf8"));
+    await c.query("SELECT pg_advisory_xact_lock($1)", [APP_LOCK]);
     await c.query(readFileSync(files.app, "utf8"));
     await c.query(readFileSync(files.docs, "utf8"));
     await c.query(`COMMENT ON SCHEMA ${ident(schema)} IS '${fingerprint(files.schema)}'`);
@@ -263,6 +266,18 @@ async function current(c: Queryable, files: SchemaFiles): Promise<boolean> {
  * schema.sql changed only app.sql and docs.sql (the rebuild stays ingest's). Under the writer lock, so its grants on
  * the cluster-wide roles never race an ingest's. Returns whether the index awaits that rebuild. */
 export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPending: boolean }> {
+  const stored = await one<{ d: string | null }>(c, "SELECT obj_description(oid, 'pg_namespace') AS d FROM pg_namespace WHERE nspname = 'bzp'");
+  if (stored !== undefined && stored.d === fingerprint(files.schema)) {
+    // the index is current: only app.sql and docs.sql, under their own lock, so a compose `up` while the daily ingest
+    // holds LOCK (a refresh of result_lot runs for minutes) does not keep auth and app from starting
+    await tx(c, async () => {
+      await c.query("SELECT pg_advisory_xact_lock($1)", [APP_LOCK]);
+      await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
+      await c.query(readFileSync(files.app, "utf8"));
+      await c.query(readFileSync(files.docs, "utf8"));
+    });
+    return { rebuildPending: false };
+  }
   return exclusive(c, async () => {
     if (await current(c, files)) {
       await applySchema(c, "bzp", files);
