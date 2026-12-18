@@ -111,7 +111,7 @@ test commands, lint rules and privacy hooks.
 
 ## Limits
 
-- BZP and Baza Konkurencyjności (open notices of EU-funded purchases, ADR 0005; their attachments stay in BK): TED
+- BZP and Baza Konkurencyjności (open notices of EU-funded purchases, ADR 0005; their attachments are downloaded and extracted like BZP documents, § 10): TED
   (above EU thresholds) is not fetched.
 - Participation conditions often live only in the tender documents (SWZ) on the buyer's platform. For tenders on
   someone's cards the service fetches them from five platforms (two only list them: their robots.txt forbids

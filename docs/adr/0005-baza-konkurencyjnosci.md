@@ -235,3 +235,11 @@ as it is.
 **Open for the owner.** (1) BK card tenders now share the monthly extraction budget with BZP (≈ 36 of 38 cards of
 `profile.example.toml` on the dev index were BK): more spend, or the budget stops BZP extractions earlier. (2) The
 parity of D-BK12 (no scrubbing of attachment text).
+(3) The privacy policy (`src/web/privacy.html` § 3, a legal control, not changed here) describes documents as „publiczne
+dokumenty postępowania (art. 133 ustawy Prawo zamówień publicznych) z platformy zamawiającego”: BK attachments are
+neither; its wording needs the owner's own change before this is deployed.
+
+**As built: the first live run (dev machine, 2026-12-18).** `docs-fetch --bzp` with 6 open BK notices: 6 `fetched`,
+31 requests (robots.txt, 6 details, 24 files), 61 s at 2 s per request; 24 files (12 PDF, 11 DOCX, 1 ZIP), 51.9 MB.
+`docker compose run --rm convert`: 6 sets, 0 failed; 35 files converted (15 PDF, 19 office, 1 archive), 543 pages,
+525 with a text layer. `docs-extract` not run (paid).
