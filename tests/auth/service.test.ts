@@ -9,6 +9,7 @@ import {
   api, client, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, serviceDsn, sessionUser, sha256,
   signUp, skip, userId, users,
 } from "./helpers.ts";
+import { VECTOR } from "../helpers/invite.ts";
 
 const owner = ownerConnection();
 
@@ -29,6 +30,22 @@ test("signup requires an unused code under any email", { skip }, async () => {
 
   assert.equal((await signUp(b, code)).status, 403); // a used code never opens a second account
   assert.equal(await users(conn, b), 0);
+});
+
+test("the sign-up hook and account deletion apply the invite rule of app.sql, as store.ts does (M5 vector)", { skip }, async () => {
+  const conn = owner.conn();
+  owner.emails.push(VECTOR.email);
+  await conn.query('DELETE FROM auth."user" WHERE email = $1', [VECTOR.email]); // a run that failed half-way
+  await conn.query("DELETE FROM app.invite WHERE code_hash = $1", [VECTOR.hash]);
+  await conn.query("SELECT app.add_invite($1, $2)", [VECTOR.code, email("vector")]);
+  // the code as pasted, the address as typed: the hook trims and hashes the one, normalises the other
+  const res = await signUp(VECTOR.email.toUpperCase(), VECTOR.typedCode);
+  assert.equal(res.status, 200, await res.text());
+  assert.deepEqual((await conn.query("SELECT email, used_at IS NOT NULL AS used FROM app.invite WHERE code_hash = $1",
+    [VECTOR.hash])).rows, [{ email: VECTOR.email, used: true }]);
+  const id = await userId(conn, VECTOR.email);
+  assert.equal((await internal(`/internal/users/${id}`, { method: "DELETE" })).status, 204);
+  assert.equal((await conn.query("SELECT count(*) FROM app.invite WHERE code_hash = $1", [VECTOR.hash])).rows[0].count, 0);
 });
 
 test("session user and delete user through the internal listener", { skip }, async () => {
@@ -99,7 +116,8 @@ test("only allowlisted CIMD clients, and only signed consent queries", { skip },
 
 test("roles serve and auth reach only their schemas", { skip }, async () => {
   // dbinit's roles: `serve` (the app server) reads the index and writes `app`, and reads nothing of `auth`; `auth`
-  // reads nothing of the index or of the users' data, and only appends to the mail outbox and the recording answers.
+  // reads nothing of the index or of the users' data, only appends to the mail outbox, and reaches invites and the
+  // recording answers only through app.sql's functions.
   // Deviation from the Python test: the index is applied here, not built by a rebuild ingest and swapped in (the
   // ingest port lands in parallel; its own tests cover the swap's grants)
   const role = async (name: string, key: string, dbname: string) => {
@@ -147,17 +165,23 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
   }
   const auth = await role("auth", "AUTH_DB_PASSWORD", dbname);
   try {
+    // review M5: invites and the recording answer only through app.sql's functions, no table grant
     for (const sql of ["SELECT 1 FROM bzp.notice LIMIT 1", "SELECT 1 FROM app.profile LIMIT 1",
-      "SELECT 1 FROM app.feedback LIMIT 1", "UPDATE app.invite SET code_hash = code_hash",
-      "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
+      "SELECT 1 FROM app.feedback LIMIT 1", "SELECT 1 FROM app.invite LIMIT 1", "UPDATE app.invite SET code_hash = code_hash",
+      "UPDATE app.invite SET used_at = now()", "DELETE FROM app.invite", "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
+      "SELECT app.add_invite('c', 'e')", "SELECT app.invite_hash('c')",
       "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox", "UPDATE app.mail_outbox SET address = ''",
-      "SELECT 1 FROM app.recording LIMIT 1", "UPDATE app.recording SET enabled = false", "DELETE FROM app.recording"]) {
+      "SELECT 1 FROM app.recording LIMIT 1", "INSERT INTO app.recording(user_id, enabled, at) VALUES ('u', true, now())",
+      "UPDATE app.recording SET enabled = false", "DELETE FROM app.recording"]) {
       await refused(auth, sql);
     }
-    // what the service does: append a mail, append a yes (ON CONFLICT DO NOTHING needs no more than INSERT)
+    // what the service does: append a mail, check, use and forget invites, record a yes
     await auth.query("INSERT INTO app.mail_outbox(address, subject, text, html) VALUES ('a@example.test', 's', 't', 'h')");
-    await auth.query("INSERT INTO app.recording(user_id, enabled, at) VALUES ('u', true, now()) ON CONFLICT DO NOTHING");
-    await auth.query("INSERT INTO app.recording(user_id, enabled, at) VALUES ('u', true, now()) ON CONFLICT DO NOTHING");
+    assert.equal((await auth.query("SELECT app.invite_unused('no-such-code') AS u")).rows[0].u, false);
+    assert.equal((await auth.query("SELECT app.use_invite('no-such-code', 'a@example.test') AS u")).rows[0].u, false);
+    await auth.query("SELECT app.forget_invites('nobody@example.test')");
+    await auth.query("SELECT app.record_consent('u', true)");
+    await auth.query("SELECT app.record_consent('u', true)");
   } finally {
     await auth.end();
   }

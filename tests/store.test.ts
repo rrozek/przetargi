@@ -8,6 +8,7 @@ import { SQL } from "../src/paths.ts";
 import * as store from "../src/store.ts";
 import * as telemetry from "../src/telemetry.ts";
 import { createDatabase, testDsn, withConn } from "./helpers/db.ts";
+import { VECTOR } from "./helpers/invite.ts";
 
 const BASIS = "2026-11-02 08:00:00+00";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -48,7 +49,7 @@ test("I17: profile and dossier versions count per user from 1, without gaps, and
     assert.equal(await a.saveProfile({ n: 1 }), 1);
     assert.equal(await b.saveProfile({ n: 1 }), 1); // a global sequence gave 2 („wersja 5” on a first profile)
     for (let i = 2; i <= store.PROFILE_VERSIONS + 2; i++) assert.equal(await a.saveProfile({ n: i }), i);
-    const kept = await db.rows(c, "SELECT version FROM app.profile WHERE user_id = 'user-a' ORDER BY version");
+    const kept = await db.rows<any>(c, "SELECT version FROM app.profile WHERE user_id = 'user-a' ORDER BY version");
     assert.deepEqual(kept.map((r) => r.version), Array.from({ length: store.PROFILE_VERSIONS }, (_x, i) => i + 3));
     assert.deepEqual(await a.profile(), { version: store.PROFILE_VERSIONS + 2, doc: { n: store.PROFILE_VERSIONS + 2 } });
     assert.equal(await b.saveDossier({ d: 1 }), 1);
@@ -106,7 +107,7 @@ test("a migration renumbers profile and dossier versions written by the global s
     await db.applySchema(c); // forward-only and idempotent: a second apply changes nothing
     assert.deepEqual(await state(), want);
     assert.equal(await new store.UserStore(c, "a").saveProfile({}), 4);
-    assert.equal(await db.one(c, "SELECT to_regclass('app.profile_version_seq') AS s").then((r) => r.s), null);
+    assert.equal(await db.one<any>(c, "SELECT to_regclass('app.profile_version_seq') AS s").then((r) => r.s), null);
   } finally {
     await c.end();
   }
@@ -135,6 +136,24 @@ test("an invite stores only the hash and the normalised email", async () => {
   });
 });
 
+test("the invite rule has one implementation: app.sql's functions, as store.ts and the auth hook call them (M5)", async () => {
+  await withConn(async (c) => {
+    assert.deepEqual(await db.one(c, "SELECT app.invite_hash($1) AS hash, app.invite_email($2) AS email",
+      [VECTOR.typedCode, VECTOR.typedEmail]), { hash: VECTOR.hash, email: VECTOR.email });
+    assert.equal(VECTOR.hash, sha(VECTOR.code)); // the stored hash of a code store.invite returns is its sha256
+    // what the auth hook does with what the person typed: an unused code is found, used once, the address normalised
+    await c.query("SELECT app.add_invite($1, $2)", [VECTOR.code, "kto@example.com"]);
+    assert.equal((await db.one<any>(c, "SELECT app.invite_unused($1) AS u", [VECTOR.typedCode]))!.u, true);
+    assert.equal((await db.one<any>(c, "SELECT app.use_invite($1, $2) AS u", [VECTOR.typedCode, VECTOR.typedEmail]))!.u, true);
+    assert.equal((await db.one<any>(c, "SELECT app.use_invite($1, $2) AS u", [VECTOR.code, "inny@example.com"]))!.u, false);
+    assert.deepEqual(await db.rows(c, "SELECT code_hash, email, used_at IS NOT NULL AS used FROM app.invite"),
+      [{ code_hash: VECTOR.hash, email: VECTOR.email, used: true }]);
+    assert.equal(await store.revokeInvite(c, VECTOR.typedCode), false); // used: stays
+    await c.query("SELECT app.forget_invites($1)", [VECTOR.typedEmail]); // account deletion finds it by the address
+    assert.deepEqual(await db.rows(c, "SELECT 1 FROM app.invite"), []);
+  });
+});
+
 test("revoking an address's invites deletes only its unused codes", async () => {
   await withConn(async (c) => {
     await store.invite(c, "a@example.com");
@@ -142,7 +161,7 @@ test("revoking an address's invites deletes only its unused codes", async () => 
     const [used, other] = [await store.invite(c, "a@example.com"), await store.invite(c, "b@example.com")];
     await c.query("UPDATE app.invite SET used_at = now() WHERE code_hash = $1", [sha(used)]);
     assert.equal(await store.revokeInvitesOf(c, " A@Example.com "), 2);
-    const left = await db.rows(c, "SELECT code_hash FROM app.invite ORDER BY 1");
+    const left = await db.rows<any>(c, "SELECT code_hash FROM app.invite ORDER BY 1");
     assert.deepEqual(left.map((r) => r.code_hash), [sha(used), sha(other)].sort());
   });
 });
@@ -155,7 +174,7 @@ test("revoking an invite deletes only that unused code", async () => {
     assert.equal(await store.revokeInvite(c, failed), true);
     assert.equal(await store.revokeInvite(c, failed), false);
     assert.equal(await store.revokeInvite(c, used), false);
-    const left = await db.rows(c, "SELECT code_hash FROM app.invite ORDER BY 1");
+    const left = await db.rows<any>(c, "SELECT code_hash FROM app.invite ORDER BY 1");
     assert.deepEqual(left.map((r) => r.code_hash), [sha(sent), sha(used)].sort());
   });
 });
@@ -196,12 +215,12 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
       await telemetry.record(c, { user: u, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
       await s.setRecording(true);
     }
-    const tables = (await db.rows(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
+    const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
       "column_name = 'user_id'")).map((r) => r.table_name);
     assert.equal(tables.length, 9);
     const count = async (u: string) => {
       let n = 0;
-      for (const t of tables) n += (await db.one(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
+      for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
       return n;
     };
     assert.equal(await new store.UserStore(c, "user-a").delete(), 9);

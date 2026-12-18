@@ -2,12 +2,13 @@
 // without its keys, the internal user and clients endpoints, the recording consent at sign-up, the invite cookie of a
 // Google sign-up, and the pages' system fonts (helpers.ts says how the tests reach the service).
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import {
-  PASSWORD, api, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, sessionUser, sha256, signUp,
-  skip, userId,
+  PASSWORD, api, client, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, sessionUser, sha256,
+  signUp, skip, userId,
 } from "./helpers.ts";
+import { setting } from "../helpers/db.ts";
 
 const owner = ownerConnection();
 
@@ -52,6 +53,62 @@ test("password reset: a mail in the outbox, the link sets a new password once, s
   const again = await postForm("/reset-password", { token, password: "third-horse-battery" }); // the link works once
   assert.equal(again.status, 400);
   assert.match(await again.text(), /link wygasł albo został już użyty/);
+});
+
+/** A password reset of `address` through the outbox's link, as the person does it. */
+async function resetPassword(address: string, newPassword: string) {
+  assert.equal((await postForm("/forgot-password", { email: address })).status, 200);
+  const [mail] = await outbox(address);
+  const token = new RegExp(`${publicUrl()}/reset-password\\?token=([A-Za-z0-9_-]+)`).exec(mail.text)![1];
+  const done = await postForm("/reset-password", { token, password: newPassword });
+  assert.equal(done.status, 200, await done.text());
+}
+
+test("a password reset ends the connectors: their refresh tokens and consents go (review B2)", { skip }, async () => {
+  const conn = owner.conn();
+  const a = email("reset-oauth");
+  owner.emails.push(a);
+  const cookie = cookieOf(await signUp(a, await invite(conn, a)));
+  const id = await userId(conn, a);
+  // a public client linked to the MCP resource, as the CIMD plugin registers claude.ai's (a test cannot serve the
+  // metadata document from an allowlisted host)
+  const clientId = `test-client-${randomBytes(4).toString("hex")}`;
+  const [redirect, resource] = ["http://localhost:9/cb", setting("MCP_RESOURCE_URL", "the auth settings in .env")];
+  await conn.query(`INSERT INTO auth."oauthClient"(id, "clientId", name, "redirectUris", "tokenEndpointAuthMethod",
+                      "grantTypes", "responseTypes", "createdAt", "updatedAt")
+                    VALUES ($1, $1, 'Test', $2, 'none', '["authorization_code","refresh_token"]', '["code"]', now(), now())`,
+    [clientId, JSON.stringify([redirect])]);
+  try {
+    await conn.query(`INSERT INTO auth."oauthClientResource"(id, "clientId", "resourceId", "createdAt")
+                      VALUES ($1, $1, $2, now())`, [clientId, resource]);
+    // the client's flow: authorize with PKCE, consent on the page, the code for tokens
+    const verifier = randomBytes(32).toString("base64url");
+    const query = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, state: "s",
+      resource, scope: "openid offline_access", code_challenge_method: "S256",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url") });
+    const authorized = await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`,
+      { headers: { cookie, ...client() }, redirect: "manual" });
+    const consentUrl = new URL(((await authorized.json()) as { url: string }).url, publicUrl());
+    assert.equal(consentUrl.pathname, "/consent");
+    const consented = await postForm("/consent", { accept: "tak", oauth_query: consentUrl.search.slice(1) }, { cookie });
+    assert.equal(consented.status, 303, await consented.text());
+    const code = new URL(consented.headers.get("location")!).searchParams.get("code")!;
+    const token = (body: Record<string, string>) => fetch(`${publicUrl()}/api/auth/oauth2/token`, {
+      method: "POST", headers: client(), body: new URLSearchParams({ client_id: clientId, resource, ...body }) });
+    const issued = await token({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: verifier });
+    assert.equal(issued.status, 200, await issued.clone().text());
+    const { refresh_token: refreshToken } = (await issued.json()) as { refresh_token: string };
+    const grants = async () => (await conn.query(`SELECT (SELECT count(*) FROM auth."oauthRefreshToken" WHERE "userId" = $1)
+      + (SELECT count(*) FROM auth."oauthConsent" WHERE "userId" = $1) AS n`, [id])).rows[0].n;
+    assert.ok((await grants()) >= 2);
+
+    await resetPassword(a, "reset-horse-battery");
+    const refreshed = await token({ grant_type: "refresh_token", refresh_token: refreshToken });
+    assert.equal(refreshed.status, 400, await refreshed.text()); // invalid_grant: the connector must be authorised again
+    assert.equal(await grants(), 0);
+  } finally {
+    await conn.query(`DELETE FROM auth."oauthClient" WHERE "clientId" = $1`, [clientId]); // links and tokens cascade
+  }
 });
 
 test("password reset for an unknown address: the same answer and no mail", { skip }, async () => {

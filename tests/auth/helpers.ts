@@ -60,10 +60,11 @@ export function ownerConnection(): { conn: () => pg.Client; emails: string[] } {
 /** An address no other test uses. */
 export const email = (prefix: string) => `${prefix}-${randomBytes(4).toString("hex")}@example.test`;
 
-/** A one-time invite code sent to `to`, stored as store.invite stores it (its sha256, the address normalised). */
+/** A one-time invite code sent to `to`, stored as store.invite stores it (app.add_invite: its sha256, the address
+ * normalised). */
 export async function invite(conn: pg.Client, to: string): Promise<string> {
   const code = randomBytes(16).toString("base64url");
-  await conn.query("INSERT INTO app.invite(code_hash, email) VALUES ($1, $2)", [sha256(code), to.trim().toLowerCase()]);
+  await conn.query("SELECT app.add_invite($1, $2)", [code, to]);
   return code;
 }
 

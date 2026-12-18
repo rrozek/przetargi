@@ -148,3 +148,52 @@ DO $$ BEGIN
     DROP SEQUENCE IF EXISTS app.dossier_version_seq;
   END IF;
 END $$;
+-- review M5: one implementation of the invite rule and of the recording answer, called by role `auth` (the sign-up
+-- hooks, account deletion) and by store.ts (`przetargi invite`, set_recording). A code is stored as the sha256 hex of
+-- the code without surrounding whitespace, an address trimmed and lower-cased. The functions that write run as their
+-- owner (SECURITY DEFINER, fixed search_path), so `auth` needs no grant on app.invite or app.recording, only EXECUTE on
+-- the four it calls; PUBLIC gets none (a new function's default)
+CREATE OR REPLACE FUNCTION app.invite_hash(code text) RETURNS text LANGUAGE sql IMMUTABLE STRICT
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT encode(sha256(convert_to(regexp_replace($1, '^\s+|\s+$', '', 'g'), 'UTF8')), 'hex') $$;
+CREATE OR REPLACE FUNCTION app.invite_email(email text) RETURNS text LANGUAGE sql IMMUTABLE STRICT
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT lower(regexp_replace($1, '^\s+|\s+$', '', 'g')) $$;
+-- a new invite (store.invite: the owner's `przetargi invite`)
+CREATE OR REPLACE FUNCTION app.add_invite(code text, email text) RETURNS void LANGUAGE sql VOLATILE
+  SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.invite(code_hash, email) VALUES (app.invite_hash($1), app.invite_email($2)) $$;
+-- whether `code` is an unused invite, without using it (auth's /sign-up before Google)
+CREATE OR REPLACE FUNCTION app.invite_unused(code text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT EXISTS (SELECT 1 FROM app.invite WHERE code_hash = app.invite_hash($1) AND used_at IS NULL) $$;
+-- the sign-up hook: check and mark in one UPDATE (two sign-ups racing on one code cannot both pass); the row then
+-- holds the account's address, which account deletion erases (owner decision 2026-12-13)
+CREATE OR REPLACE FUNCTION app.use_invite(code text, email text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ WITH used AS (UPDATE app.invite SET used_at = now(), email = app.invite_email($2)
+                       WHERE code_hash = app.invite_hash($1) AND used_at IS NULL RETURNING 1)
+        SELECT count(*) = 1 FROM used $$;
+-- account deletion (auth's internal DELETE /internal/users/<id>): the invite rows holding the account's address
+CREATE OR REPLACE FUNCTION app.forget_invites(email text) RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ DELETE FROM app.invite WHERE email = app.invite_email($1) $$;
+-- the person's answer about full recording (auth's sign-up checkbox, store.setRecording); the latest answer wins
+CREATE OR REPLACE FUNCTION app.record_consent(user_id text, enabled boolean) RETURNS void LANGUAGE sql VOLATILE
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now())
+        ON CONFLICT (user_id) DO UPDATE SET enabled = EXCLUDED.enabled, at = EXCLUDED.at $$;
+REVOKE ALL ON FUNCTION app.invite_hash(text), app.invite_email(text), app.add_invite(text, text),
+  app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text), app.record_consent(text, boolean)
+  FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    -- the direct grants above (re-given on every apply) are taken back after them: the functions are auth's only way in
+    REVOKE ALL ON app.invite, app.recording FROM auth;
+    GRANT EXECUTE ON FUNCTION app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text),
+      app.record_consent(text, boolean) TO auth;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT EXECUTE ON FUNCTION app.record_consent(text, boolean) TO serve;
+  END IF;
+END $$;

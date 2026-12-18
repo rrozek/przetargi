@@ -98,7 +98,9 @@ function show(path, search) {
   const code = params.get("error");
   if (!code) return page(path, { q: search.slice(1) });
   // Better Auth appends error (and error_description) to the errorCallbackURL; the rest is the signed query as it was
-  const q = search.slice(1).split("&").filter((p) => !/^error(_description)?=/.test(p)).join("&");
+  params.delete("error");
+  params.delete("error_description");
+  const q = params.toString();
   return page(path, { q, error: GOOGLE_ERRORS[code] ?? `logowanie przez Google (${code})`, status: 400 });
 }
 
@@ -157,7 +159,7 @@ async function handleInternal(request) {
   if (!user) return new Response(null, { status: 404 });
   // the invite row holds the email (RODO erasure). It goes first: if the account deletion then fails, a retry still
   // finds the user and deletes both; the other order would leave the email behind a 404
-  await pool.query("DELETE FROM app.invite WHERE email = $1", [String(user.email).trim().toLowerCase()]);
+  await pool.query("SELECT app.forget_invites($1)", [String(user.email)]);
   await internalAdapter.deleteUser(userId); // sessions and accounts; OAuth tokens and consents cascade (FKs)
   return new Response(null, { status: 204 });
 }

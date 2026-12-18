@@ -159,12 +159,17 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   mail-outbox` drains: address and the rendered mail, nothing else), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's, the outbox's and the tombstone's starts with `user_id`, and only `store.ts` (and
-  `telemetry.ts` for `tool_call`) reads or writes them (lint). Role
-  `auth`, when it exists, gets `SELECT`, `UPDATE (used_at, email)` (the hook writes the account's email) and `DELETE`
-  (account deletion erases the email) on `app.invite`, `INSERT` on `app.mail_outbox` and on `app.recording` (the
-  sign-up checkbox), nothing else. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
+  `telemetry.ts` for `tool_call`) reads or writes them (lint). The invite rule (a code stored as the sha256 hex of
+  the trimmed code, an address trimmed and lower-cased; check and mark in one `UPDATE`) and the recording answer have
+  one implementation, `app.sql`'s functions, which `store.ts` and the auth service both call: `app.invite_hash`,
+  `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.use_invite`, `app.forget_invites`,
+  `app.record_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
+  `auth`, when it exists, gets `EXECUTE` on `app.invite_unused`, `app.use_invite` (the sign-up hook writes the
+  account's email), `app.forget_invites` (account deletion erases the email) and `app.record_consent` (the sign-up
+  checkbox), `INSERT` on `app.mail_outbox`, and no grant on `app.invite` or `app.recording`. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
   `app.deleted_user`, and a 30 s `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and
-  `app.tool_call` (there also `UPDATE`) and `SELECT, INSERT, UPDATE` on `app.recording` by name, and `USAGE` on every
+  `app.tool_call` (there also `UPDATE`) and `SELECT, INSERT, UPDATE` on `app.recording` by name (and `EXECUTE` on
+  `app.record_consent`), and `USAGE` on every
   sequence of `app`, after their `CREATE TABLE` (the blanket grant runs before them on their first apply). Profile and
   dossier versions are `max + 1` under the user's advisory lock; a migration at the end of `app.sql` renumbered the
   versions the global sequence had written and remapped `app.report.profile_version`. The store keeps the newest 20 profile
@@ -206,10 +211,10 @@ the ones needing the DB or the open set (bad verdict, cap via `inCap`, duplicate
 
 ## Architecture rules
 
-Static rules are ESLint rules in `eslint.config.js` (on `src/**/*.ts`), each with the fix in its message and a planted
-violation in `tests/lint.test.ts` (a vacuous rule fails there; „the tree is lint-clean” lints the whole tree). Rules
-that need run time are tests. `npm run check` runs typecheck, lint and every test; there is no CI, so run it before
-every commit.
+Static rules are ESLint rules in `eslint.config.js` (on `src/**/*.ts`, `tools/**/*.ts` and `auth/src/**/*.mjs`), each
+with the fix in its message and a planted violation in `tests/lint.test.ts` (a vacuous rule fails there; „the tree is
+lint-clean” lints the whole tree). Rules that need run time are tests. `npm run check` runs typecheck, lint, the
+panel's build and lint, and every test; there is no CI, so run it before every commit.
 - **R1** deleted (ADR 0001 commit 9: its premise I4 is gone, and `auth.ts` talks HTTP to the auth service).
 - **R2** (lint) no string or template literal starting with `http://`/`https://` in `src/` but the BZP endpoint
   `https://ezamowienia.gov.pl/mo-board/api/v1/notice` (`fetch.URL`; `fetch` test „R2: fetch.URL is the BZP
@@ -232,7 +237,13 @@ every commit.
   „a robots.txt Disallow throws before any request and its Crawl-delay sets the gap (D11)”).
 - Lint also holds: no clock read (`new Date()`, `Date.now()`, `Temporal.Now`) outside `cli.ts` and `server.ts` (`now`
   is a parameter); no hand-written HTML escaping (lodash `escape`); schema `app` SQL only in `store.ts` and
-  `telemetry.ts`; no `any`; no `console.log` outside `cli.ts`/`server.ts`. A new rule goes into `eslint.config.js`
+  `telemetry.ts`; no `any`; no `console.log` outside `cli.ts`/`server.ts`. A module's home lifts only its own import
+  restriction. `tools/` keep the import rules, the global `fetch` rule (`platforms/http.ts` `network`) and the schema
+  `app` rule; the auth service (`auth/src`) imports `pg` only in `auth.mjs` and `node:http` only in `server.mjs`,
+  calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.use_invite`, `app.invite_unused`,
+  `app.forget_invites`, `app.record_consent`), except `mail.mjs`'s append to `app.mail_outbox`. Warnings until their
+  known sites change (`PENDING`): no `now()` in SQL (times come from the `now` parameter), no `as unknown as`, no
+  `<T = any>`. A new rule goes into `eslint.config.js`
   with its fix in the message and a planted violation in `tests/lint.test.ts`; a rule is never disabled inline.
 - The panel app has its own rules (oxlint, `panel/.oxlintrc.json`, run by `npm run lint` in `panel/`): `fetch` only
   in `panel/src/lib/api.ts`, no `dangerouslySetInnerHTML` or raw HTML in markdown, no Node modules, the API contract
@@ -433,7 +444,10 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `/sign-up`: it checks the invite without using it and keeps it (and the recording answer) in HttpOnly, SameSite=Lax
   cookies on `/api/auth/callback/` for 10 min; the user-create hooks read the body's code or that cookie
   (`invite.mjs`). The sign-up checkbox „Zgadzam się na zapis pełnego przebiegu rozmów”, unchecked by default, writes
-  the yes into `app.recording` (create.after hook; unchecked writes nothing, which counts as no). The internal
+  the yes into `app.recording` (create.after hook; unchecked writes nothing, which counts as no). A password reset ends
+  the browser sessions and every connector the account authorised: `onPasswordReset` deletes its OAuth refresh tokens,
+  stored access tokens and consents (review B2), so a connector authorised with the old password cannot refresh; an
+  access token issued as a JWT lives out its 15 minutes. The internal
   listener (token as for DELETE) also answers `GET /internal/users/<id>` → `{id, email, name, google: {enabled,
   linked}}` and `GET /internal/users/<id>/clients` → `[{client_id, name, consented_at, last_token_at}]`, the OAuth
   clients this user consented to or holds tokens of, only theirs. Tests: `tests/auth/` on the compose stack

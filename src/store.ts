@@ -2,7 +2,7 @@
 // also in telemetry.ts). `new UserStore(conn, userId)` binds every statement to one user; the user id comes only from
 // the caller's token, never from request input. Callers validate before a write (`profile.validate`,
 // `profile.checkFeedback`, the card answer's schema), not here. Write times are the database's `now()`.
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import * as db from "./db.ts";
 import { type Feedback, type Folded, foldFeedback, mergeFeedback, type Profile } from "./profile.ts";
 
@@ -21,8 +21,6 @@ export class Deleted extends Error {}
 /** Runs `fn` inside the caller's open transaction, else in its own (`db.tx`): a store write called from a caller's
  * transaction (a re-judgement under `cardSetLocked`, a test's rolled-back connection) joins it. */
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
-
 /** True for a user `delete-user` erased (app.deleted_user, written only by the owner role). */
 export async function deleted(c: db.Queryable, userId: string): Promise<boolean> {
   return (await db.one(c, "SELECT 1 FROM app.deleted_user WHERE sub = $1", [userId])) !== undefined;
@@ -32,22 +30,22 @@ export async function deleted(c: db.Queryable, userId: string): Promise<boolean>
  * email: the auth hook hashes what the person types, marks the row used and writes the account's email into it. */
 export async function invite(c: db.Conn, email: string): Promise<string> {
   const code = randomBytes(16).toString("base64url");
-  // stored normalised; the hook normalises the sign-up email the same way
-  await c.query("INSERT INTO app.invite(code_hash, email) VALUES ($1, $2)", [sha256(code), email.trim().toLowerCase()]);
+  // hashed and normalised by app.sql's functions, the ones the auth hook calls (one implementation of the rule)
+  await c.query("SELECT app.add_invite($1, $2)", [code, email]);
   return code;
 }
 
 /** Deletes the unused invite `code` (`deploy/invite.sh`, when its e-mail was not sent): no valid code is left that
  * nobody received. Returns whether a row was deleted. */
 export async function revokeInvite(c: db.Conn, code: string): Promise<boolean> {
-  const r = await c.query("DELETE FROM app.invite WHERE code_hash = $1 AND used_at IS NULL", [sha256(code)]);
+  const r = await c.query("DELETE FROM app.invite WHERE code_hash = app.invite_hash($1) AND used_at IS NULL", [code]);
   return r.rowCount === 1;
 }
 
 /** Deletes the unused codes sent to `email` (a code is a bearer token, and the owner never sees it): the number
  * deleted. A used row holds the account's email and goes with the account. */
 export async function revokeInvitesOf(c: db.Conn, email: string): Promise<number> {
-  const r = await c.query("DELETE FROM app.invite WHERE email = $1 AND used_at IS NULL", [email.trim().toLowerCase()]);
+  const r = await c.query("DELETE FROM app.invite WHERE email = app.invite_email($1) AND used_at IS NULL", [email]);
   return r.rowCount ?? 0;
 }
 
@@ -239,7 +237,7 @@ export class UserStore {
 
   /** The bzp numbers this user has ever assessed (the candidates for `answers`). */
   async assessed(): Promise<string[]> {
-    const rows = await db.rows(this.conn, "SELECT DISTINCT bzp_number FROM app.assessment WHERE user_id = $1", [this.userId]);
+    const rows = await db.rows<{ bzp_number: string }>(this.conn, "SELECT DISTINCT bzp_number FROM app.assessment WHERE user_id = $1", [this.userId]);
     return rows.map((r) => r.bzp_number);
   }
 
@@ -298,7 +296,7 @@ export class UserStore {
 
   /** The person's answer about recording their calls in full: true, false, or null (not asked yet). */
   async recording(): Promise<boolean | null> {
-    const r = await db.one(this.conn, "SELECT enabled FROM app.recording WHERE user_id = $1", [this.userId]);
+    const r = await db.one<{ enabled: boolean }>(this.conn, "SELECT enabled FROM app.recording WHERE user_id = $1", [this.userId]);
     return r ? r.enabled : null;
   }
 
@@ -307,11 +305,7 @@ export class UserStore {
   setRecording(enabled: boolean): Promise<void> {
     return db.tx(this.conn, async () => {
       await this.alive(true);
-      await this.conn.query(
-        "INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now()) " +
-          "ON CONFLICT (user_id) DO UPDATE SET enabled = EXCLUDED.enabled, at = EXCLUDED.at",
-        [this.userId, enabled],
-      );
+      await this.conn.query("SELECT app.record_consent($1, $2)", [this.userId, enabled]); // also auth's sign-up hook
       if (!enabled)
         await this.conn.query("UPDATE app.tool_call SET full_args = NULL, reply = NULL, context = NULL WHERE user_id = $1", [
           this.userId,
@@ -344,7 +338,7 @@ export class UserStore {
 
 /** Every user with a stored profile (`przetargi reports`). */
 export async function users(c: db.Queryable): Promise<string[]> {
-  return (await db.rows(c, "SELECT DISTINCT user_id FROM app.profile ORDER BY 1")).map((r) => r.user_id);
+  return (await db.rows<{ user_id: string }>(c, "SELECT DISTINCT user_id FROM app.profile ORDER BY 1")).map((r) => r.user_id);
 }
 
 /** {user_id: [profile version, the profile folded with the user's feedback]} of every user with a profile: what the

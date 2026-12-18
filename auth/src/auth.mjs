@@ -11,6 +11,15 @@ import { RESET_TOKEN_SECONDS, sendResetPassword } from "./mail.mjs";
 // Role `auth` has search_path = auth (deploy/init.sql), so Better Auth's tables and migrations stay in schema auth.
 export const pool = new pg.Pool({ connectionString: config.AUTH_DATABASE_URL, max: 10 });
 
+// The oauth-provider plugin's models holding what a user granted to a client; access tokens first (they may point at
+// their refresh token)
+const GRANT_MODELS = ["oauthAccessToken", "oauthRefreshToken", "oauthConsent"];
+
+async function revokeOAuthGrants(userId) {
+  const { adapter } = await auth.$context;
+  for (const model of GRANT_MODELS) await adapter.deleteMany({ model, where: [{ field: "userId", value: userId }] });
+}
+
 export const auth = betterAuth({
   baseURL: config.BASE_URL,
   secret: config.BETTER_AUTH_SECRET,
@@ -23,6 +32,10 @@ export const auth = betterAuth({
     sendResetPassword: sendResetPassword(pool),
     resetPasswordTokenExpiresIn: RESET_TOKEN_SECONDS,
     revokeSessionsOnPasswordReset: true,
+    // review B2: a reset also ends every MCP connector this account authorised: its refresh tokens, stored access
+    // tokens and consents go, so a connector authorised by whoever knew the old password cannot refresh and is asked
+    // for consent again. Access tokens issued as JWTs are not stored and live out their 15 minutes (accessTokenExpiresIn)
+    onPasswordReset: async ({ user }) => revokeOAuthGrants(user.id),
   },
   // ADR 0004 § 3.2: Google only when config.mjs says so. It signs in an account already linked to Google (no
   // implicit linking, below); a new account through Google only from /sign-up, with requestSignUp and the invite

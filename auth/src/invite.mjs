@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { APIError } from "better-auth/api";
 import { parseCookies } from "better-auth/cookies";
 
-const sha256 = (code) => createHash("sha256").update(code.trim()).digest("hex");
+// The invite rule (hash and trim the code, normalise the address, check and mark) and the recording answer are app.sql's
+// functions, the ones store.ts calls too (review M5): role `auth` has EXECUTE on them and no grant on the tables.
 
 // Sign-up through Google (ADR 0004 § 3.2): /sign-up checks the code and keeps it, and the recording answer, in these
 // HttpOnly cookies for the round trip through Google; the user-create hooks below read them from the callback request
@@ -25,8 +25,8 @@ const inviteCodeOf = (ctx) => {
 /** Whether `code` is an unused invite, without using it (/sign-up before it sends the person to Google). */
 export async function inviteIsUnused(pool, code) {
   if (typeof code !== "string" || !code.trim()) return false;
-  const { rowCount } = await pool.query("SELECT 1 FROM app.invite WHERE code_hash = $1 AND used_at IS NULL", [sha256(code)]);
-  return rowCount === 1;
+  const { rows } = await pool.query("SELECT app.invite_unused($1) AS unused", [code]);
+  return rows[0].unused === true;
 }
 
 // databaseHooks.user.create.before: the one enforcement point of "sign-up only with an unused code, under any email"
@@ -40,25 +40,19 @@ export const requireInvite = (pool) => async (user, ctx) => {
   if (typeof code !== "string" || !code.trim()) {
     throw new APIError("FORBIDDEN", { message: "invite code required", code: "INVITE_REQUIRED" });
   }
-  const { rowCount } = await pool.query(
-    `UPDATE app.invite SET used_at = now(), email = $2
-      WHERE code_hash = $1 AND used_at IS NULL`,  // trimmed, lower-case: as store.invite stores it, as deletion finds it
-    [sha256(code), String(user.email).trim().toLowerCase()],
-  );
-  if (rowCount !== 1) {
+  const { rows } = await pool.query("SELECT app.use_invite($1, $2) AS used", [code, String(user.email)]);
+  if (rows[0].used !== true) {
     throw new APIError("FORBIDDEN", { message: "invalid invite code", code: "INVITE_INVALID" });
   }
 };
 
 // databaseHooks.user.create.after (ADR 0004 § 3.5): the sign-up checkbox "Zgadzam się na zapis pełnego przebiegu
-// rozmów", unchecked by default. Checked: the yes goes into app.recording as store.ts setRecording writes it. Unchecked:
+// rozmów", unchecked by default. Checked: the yes goes into app.recording through app.record_consent, as store.ts
+// setRecording writes it. Unchecked:
 // nothing (no row = not asked, which counts as no; the person may turn it on later, set_recording). A failed write
 // loses only the answer, never the account.
 export const recordConsent = (pool) => async (user, ctx) => {
   const yes = ctx?.body?.recording === true || cookiesOf(ctx).get(RECORDING_COOKIE) === "tak";
   if (!yes) return;
-  await pool.query(
-    "INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, true, now()) ON CONFLICT DO NOTHING",
-    [user.id],
-  ).catch((e) => console.error(`auth: the recording consent of a new account was not stored: ${e.message}`));
+  await pool.query("SELECT app.record_consent($1, true)", [user.id]).catch((e) => console.error(`auth: the recording consent of a new account was not stored: ${e.message}`));
 };
