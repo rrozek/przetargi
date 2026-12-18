@@ -345,7 +345,7 @@ function Summary({ p }: { p: ProfileView }) {
         {cap ? <>, do <strong>{whole(cap)} zł netto</strong></> : <>, <strong>bez limitu wartości</strong></>}
         {explore.length ? <>, i chcesz spróbować <strong>{explore.join(", ")}</strong></> : null}.
         {hidden.length ? <> Nie bierzesz: {types(hidden)}.</> : null}
-        {phrases.length ? <> Nie masz: {phrases.slice(0, 4).join(", ")}{phrases.length > 4 ? " i in." : ""}.</> : null}
+        {phrases.length ? <> Nie masz uprawnień: {phrases.slice(0, 4).join(", ")}{phrases.length > 4 ? ` i ${phrases.length - 4} innych` : ""}.</> : null}
       </p>
       <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-sm text-muted-foreground">
         <span>Skąd to wiemy:</span>
@@ -477,14 +477,15 @@ export function Profile({ profile: p }: { profile: ProfileView | null }) {
 /** „Czego nauczyliśmy się z Twoich ocen”: each exclusion with its card and reason, undone (and restored) here. */
 function Rules({ p }: { p: ProfileView }) {
   const queryClient = useQueryClient();
-  const [undone, setUndone] = useState<Record<string, RuleBody>>({});
+  // the rules undone on this page, with their card's title, until „Przywróć”
+  const [undone, setUndone] = useState<Record<string, RuleBody & { title: string | null }>>({});
   const rule = useMutation({
     mutationFn: postRule,
     onSuccess: (r, body) => {
       const k = `${body.card_id} ${body.kind} ${body.value}`;
       setUndone((u) => {
         const next = { ...u };
-        if (body.action === "undo") next[k] = body;
+        if (body.action === "undo") next[k] = { ...body, title: p.rules.find((x) => `${x.card_id} ${x.kind} ${x.value}` === k)?.title ?? null };
         else delete next[k];
         return next;
       });
@@ -495,7 +496,7 @@ function Rules({ p }: { p: ProfileView }) {
   });
   const rows = [...p.rules.map((r) => ({ ...r, gone: false })),
     ...Object.values(undone).filter((u) => !p.rules.some((r) => r.card_id === u.card_id && r.kind === u.kind && r.value === u.value))
-      .map((u) => ({ ...u, reason: "", at: "", title: null, hidden: 0, gone: true }))];
+      .map((u) => ({ ...u, reason: "", at: "", hidden: 0, gone: true }))];
   return (
     <section aria-labelledby="s-rules" className="grid gap-3 rounded-2xl border bg-card px-5 py-5">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
