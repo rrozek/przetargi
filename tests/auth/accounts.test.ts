@@ -55,18 +55,24 @@ test("password reset: a mail in the outbox, the link sets a new password once, s
   assert.match(await again.text(), /link wygasł albo został już użyty/);
 });
 
+/** The reset token the outbox's newest mail to `address` links to, after asking for one. */
+async function resetToken(address: string): Promise<string> {
+  assert.equal((await postForm("/forgot-password", { email: address })).status, 200);
+  const mails = await outbox(address);
+  return new RegExp(`${publicUrl()}/reset-password\\?token=([A-Za-z0-9_-]+)`).exec(mails.at(-1)!.text)![1];
+}
+
 /** A password reset of `address` through the outbox's link, as the person does it. */
 async function resetPassword(address: string, newPassword: string) {
-  assert.equal((await postForm("/forgot-password", { email: address })).status, 200);
-  const [mail] = await outbox(address);
-  const token = new RegExp(`${publicUrl()}/reset-password\\?token=([A-Za-z0-9_-]+)`).exec(mail.text)![1];
-  const done = await postForm("/reset-password", { token, password: newPassword });
+  const done = await postForm("/reset-password", { token: await resetToken(address), password: newPassword });
   assert.equal(done.status, 200, await done.text());
 }
 
-test("a password reset ends the connectors: their refresh tokens and consents go (review B2)", { skip }, async () => {
+/** A new account with one MCP connector authorised (a refresh token and a consent): its id, cookie, the connector's
+ * refresh call, the count of its grants, and the cleanup. */
+async function connected(prefix: string) {
   const conn = owner.conn();
-  const a = email("reset-oauth");
+  const a = email(prefix);
   owner.emails.push(a);
   const cookie = cookieOf(await signUp(a, await invite(conn, a)));
   const id = await userId(conn, a);
@@ -78,36 +84,84 @@ test("a password reset ends the connectors: their refresh tokens and consents go
                       "grantTypes", "responseTypes", "createdAt", "updatedAt")
                     VALUES ($1, $1, 'Test', $2, 'none', '["authorization_code","refresh_token"]', '["code"]', now(), now())`,
     [clientId, JSON.stringify([redirect])]);
-  try {
-    await conn.query(`INSERT INTO auth."oauthClientResource"(id, "clientId", "resourceId", "createdAt")
-                      VALUES ($1, $1, $2, now())`, [clientId, resource]);
-    // the client's flow: authorize with PKCE, consent on the page, the code for tokens
-    const verifier = randomBytes(32).toString("base64url");
-    const query = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, state: "s",
-      resource, scope: "openid offline_access", code_challenge_method: "S256",
-      code_challenge: createHash("sha256").update(verifier).digest("base64url") });
-    const authorized = await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`,
-      { headers: { cookie, ...client() }, redirect: "manual" });
-    const consentUrl = new URL(((await authorized.json()) as { url: string }).url, publicUrl());
-    assert.equal(consentUrl.pathname, "/consent");
-    const consented = await postForm("/consent", { accept: "tak", oauth_query: consentUrl.search.slice(1) }, { cookie });
-    assert.equal(consented.status, 303, await consented.text());
-    const code = new URL(consented.headers.get("location")!).searchParams.get("code")!;
-    const token = (body: Record<string, string>) => fetch(`${publicUrl()}/api/auth/oauth2/token`, {
-      method: "POST", headers: client(), body: new URLSearchParams({ client_id: clientId, resource, ...body }) });
-    const issued = await token({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: verifier });
-    assert.equal(issued.status, 200, await issued.clone().text());
-    const { refresh_token: refreshToken } = (await issued.json()) as { refresh_token: string };
-    const grants = async () => (await conn.query(`SELECT (SELECT count(*) FROM auth."oauthRefreshToken" WHERE "userId" = $1)
-      + (SELECT count(*) FROM auth."oauthConsent" WHERE "userId" = $1) AS n`, [id])).rows[0].n;
-    assert.ok((await grants()) >= 2);
+  const cleanup = () => conn.query(`DELETE FROM auth."oauthClient" WHERE "clientId" = $1`, [clientId]); // links and tokens cascade
+  await conn.query(`INSERT INTO auth."oauthClientResource"(id, "clientId", "resourceId", "createdAt")
+                    VALUES ($1, $1, $2, now())`, [clientId, resource]);
+  // the client's flow: authorize with PKCE, consent on the page, the code for tokens
+  const verifier = randomBytes(32).toString("base64url");
+  const query = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, state: "s",
+    resource, scope: "openid offline_access", code_challenge_method: "S256",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url") });
+  const authorized = await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`,
+    { headers: { cookie, ...client() }, redirect: "manual" });
+  const consentUrl = new URL(((await authorized.json()) as { url: string }).url, publicUrl());
+  assert.equal(consentUrl.pathname, "/consent");
+  const consented = await postForm("/consent", { accept: "tak", oauth_query: consentUrl.search.slice(1) }, { cookie });
+  assert.equal(consented.status, 303, await consented.text());
+  const code = new URL(consented.headers.get("location")!).searchParams.get("code")!;
+  const token = (body: Record<string, string>) => fetch(`${publicUrl()}/api/auth/oauth2/token`, {
+    method: "POST", headers: client(), body: new URLSearchParams({ client_id: clientId, resource, ...body }) });
+  const issued = await token({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: verifier });
+  assert.equal(issued.status, 200, await issued.clone().text());
+  const { refresh_token: refreshToken } = (await issued.json()) as { refresh_token: string };
+  const grants = async () => Number((await conn.query(`SELECT (SELECT count(*) FROM auth."oauthRefreshToken" WHERE "userId" = $1)
+    + (SELECT count(*) FROM auth."oauthConsent" WHERE "userId" = $1) AS n`, [id])).rows[0].n);
+  assert.ok((await grants()) >= 2);
+  const refresh = () => token({ grant_type: "refresh_token", refresh_token: refreshToken });
+  return { a, id, cookie, refresh, grants, cleanup };
+}
 
-    await resetPassword(a, "reset-horse-battery");
-    const refreshed = await token({ grant_type: "refresh_token", refresh_token: refreshToken });
+test("a password reset ends the connectors: their refresh tokens and consents go (review B2)", { skip }, async () => {
+  const c = await connected("reset-oauth");
+  try {
+    await resetPassword(c.a, "reset-horse-battery");
+    const refreshed = await c.refresh();
     assert.equal(refreshed.status, 400, await refreshed.text()); // invalid_grant: the connector must be authorised again
-    assert.equal(await grants(), 0);
+    assert.equal(await c.grants(), 0);
   } finally {
-    await conn.query(`DELETE FROM auth."oauthClient" WHERE "clientId" = $1`, [clientId]); // links and tokens cascade
+    await c.cleanup();
+  }
+});
+
+test("a password change ends the connectors too (review M-c)", { skip }, async () => {
+  const c = await connected("change-oauth");
+  try {
+    const changed = await api("/change-password", { currentPassword: PASSWORD, newPassword: "changed-horse-battery" },
+      { cookie: c.cookie });
+    assert.equal(changed.status, 200, await changed.clone().text());
+    const refreshed = await c.refresh();
+    assert.equal(refreshed.status, 400, await refreshed.text());
+    assert.equal(await c.grants(), 0);
+    assert.equal((await api("/sign-in/email", { email: c.a, password: "changed-horse-battery" })).status, 200);
+  } finally {
+    await c.cleanup();
+  }
+});
+
+test("a reset whose revocation fails changes nothing: the password, the grants and the link stay (review M-c)", { skip }, async () => {
+  const conn = owner.conn();
+  const c = await connected("reset-fail");
+  const block = `test_block_${randomBytes(4).toString("hex")}`;
+  // the revocation's DELETE of this user's consent fails, as a lost connection or a lock timeout would
+  await conn.query(`CREATE FUNCTION auth.${block}() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN IF OLD."userId" = '${c.id}' THEN RAISE EXCEPTION 'blocked'; END IF; RETURN OLD; END $$`);
+  await conn.query(`CREATE TRIGGER ${block} BEFORE DELETE ON auth."oauthConsent" FOR EACH ROW EXECUTE FUNCTION auth.${block}()`);
+  try {
+    const token = await resetToken(c.a);
+    const failed = await postForm("/reset-password", { token, password: "lost-horse-battery" });
+    assert.notEqual(failed.status, 200, await failed.text());
+    assert.equal((await api("/sign-in/email", { email: c.a, password: PASSWORD })).status, 200); // the old password
+    assert.equal((await api("/sign-in/email", { email: c.a, password: "lost-horse-battery" })).status, 401);
+    assert.ok((await c.grants()) >= 2);
+    assert.equal((await c.refresh()).status, 200);
+    await conn.query(`DROP TRIGGER ${block} ON auth."oauthConsent"`);
+    const done = await postForm("/reset-password", { token, password: "lost-horse-battery" }); // the link still works
+    assert.equal(done.status, 200, await done.text());
+    assert.equal(await c.grants(), 0);
+  } finally {
+    await conn.query(`DROP TRIGGER IF EXISTS ${block} ON auth."oauthConsent"`);
+    await conn.query(`DROP FUNCTION IF EXISTS auth.${block}()`);
+    await c.cleanup();
   }
 });
 

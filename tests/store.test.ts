@@ -202,6 +202,19 @@ test("the mail outbox drain returns due mails oldest first, deletes them and dro
   });
 });
 
+test("the sign-up consent writes only a first answer, never over the person's later one (review m2)", async () => {
+  await withConn(async (c) => {
+    const s = new store.UserStore(c, "user-a", AT);
+    await c.query("SELECT app.record_signup_consent('user-a', true)");
+    assert.equal(await s.recording(), true);
+    await s.setRecording(false);
+    await c.query("SELECT app.record_signup_consent('user-a', true)"); // a replayed or forged hook call
+    assert.equal(await s.recording(), false);
+    await s.setRecording(true); // set_recording still changes it
+    assert.equal(await s.recording(), true);
+  });
+});
+
 test("T23: delete-user leaves no app rows of the user, keeps the other's, writes the tombstone", async () => {
   await withConn(async (c) => {
     for (const u of ["user-a", "user-b"]) {

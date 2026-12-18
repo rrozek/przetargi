@@ -178,20 +178,26 @@ CREATE OR REPLACE FUNCTION app.use_invite(code text, email text) RETURNS boolean
 CREATE OR REPLACE FUNCTION app.forget_invites(email text) RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
   AS $$ DELETE FROM app.invite WHERE email = app.invite_email($1) $$;
--- the person's answer about full recording (auth's sign-up checkbox, store.setRecording); the latest answer wins
+-- the person's answer about full recording (store.setRecording: set_recording, the panel); the latest answer wins
 CREATE OR REPLACE FUNCTION app.record_consent(user_id text, enabled boolean) RETURNS void LANGUAGE sql VOLATILE
   SECURITY DEFINER SET search_path = pg_catalog, pg_temp
   AS $$ INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now())
         ON CONFLICT (user_id) DO UPDATE SET enabled = EXCLUDED.enabled, at = EXCLUDED.at $$;
+-- the sign-up checkbox's answer (auth's user-create hook): only a first answer, never over one the person gave later
+-- (review m2: role auth could otherwise overwrite any user's answer)
+CREATE OR REPLACE FUNCTION app.record_signup_consent(user_id text, enabled boolean) RETURNS void LANGUAGE sql VOLATILE
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now()) ON CONFLICT (user_id) DO NOTHING $$;
 REVOKE ALL ON FUNCTION app.invite_hash(text), app.invite_email(text), app.add_invite(text, text),
-  app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text), app.record_consent(text, boolean)
-  FROM PUBLIC;
+  app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text), app.record_consent(text, boolean),
+  app.record_signup_consent(text, boolean) FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
     -- the direct grants above (re-given on every apply) are taken back after them: the functions are auth's only way in
     REVOKE ALL ON app.invite, app.recording FROM auth;
+    REVOKE ALL ON FUNCTION app.record_consent(text, boolean) FROM auth; -- granted before review m2
     GRANT EXECUTE ON FUNCTION app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text),
-      app.record_consent(text, boolean) TO auth;
+      app.record_signup_consent(text, boolean) TO auth;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
     GRANT EXECUTE ON FUNCTION app.record_consent(text, boolean) TO serve;

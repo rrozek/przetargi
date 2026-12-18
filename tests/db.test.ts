@@ -506,3 +506,27 @@ test("a changed app.sql is applied without a rebuild", async () => {
     [[1]],
   );
 });
+
+test("migrate applies app.sql without reading a page, and leaves a changed schema.sql to ingest's rebuild (review m1)", async () => {
+  // The auth service calls app.sql's functions: a new auth image started before the slow ingest applied them failed
+  // every sign-up until it did.
+  const root = tmp();
+  const c = await fresh();
+  assert.deepEqual(await db.migrate(c), { rebuildPending: false }); // a fresh volume: the whole schema, no pages
+  assert.deepEqual(await q(c, "SELECT count(*) FROM notice"), [[0]]);
+  page(root, "ContractNotice", "2026-08-12", [rec(CN)]);
+  assert.equal((await db.ingest(c, root)).rebuild, false);
+  const app = path.join(root, "app.sql");
+  fs.writeFileSync(app, fs.readFileSync(db.FILES.app, "utf8") + "ALTER TABLE app.report ADD COLUMN IF NOT EXISTS probe int;\n");
+  const schema = path.join(root, "schema.sql");
+  fs.writeFileSync(schema, fs.readFileSync(db.SCHEMA_FILE, "utf8") + "\n-- changed\n");
+  const files = { ...db.FILES, app, schema };
+  const comment = await q(c, "SELECT obj_description('bzp'::regnamespace, 'pg_namespace')");
+  assert.deepEqual(await db.migrate(c, files), { rebuildPending: true });
+  assert.deepEqual(
+    await q(c, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'report' AND column_name = 'probe'"),
+    [[1]],
+  );
+  assert.deepEqual(await q(c, "SELECT obj_description('bzp'::regnamespace, 'pg_namespace')"), comment); // still the old index
+  assert.equal((await db.ingest(c, root, { files })).rebuild, true);
+});

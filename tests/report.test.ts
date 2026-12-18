@@ -310,6 +310,20 @@ test("the report: Wnioski first, the scale section from the profile's cap, no re
   });
 });
 
+test("one profile that throws while screening loses only its own report (review M-b)", async (t) => {
+  const errors = t.mock.method(console, "error", () => {});
+  await withConn(async (c) => {
+    await seedMany(c, 0, 6, (i) => ({ estimate: 1000 * i }));
+    const p = example();
+    const broken = { ...p, pools: {} } as unknown as typeof p; // no pool section: screen throws on every lot
+    const out = await report.render(c, { a: p, broken, z: p });
+    assert.deepEqual(Object.keys(out).sort(), ["a", "z"]);
+    assert.equal(out.a, out.z);
+    assert.equal(errors.mock.callCount(), 1); // logged once, then skipped
+    assert.match(String(errors.mock.calls[0].arguments[0]), /^report of one user failed: TypeError$/);
+  });
+});
+
 test("rendering in chunks equals each profile alone (risk 2)", async () => {
   await withConn(async (c) => {
     const ps = Object.fromEntries([500, 2000, 5000].map((cap) => {

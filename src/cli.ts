@@ -9,6 +9,7 @@ import * as convert from "./convert.ts";
 import * as db from "./db.ts";
 import * as docs from "./docs.ts";
 import * as fetchBzp from "./fetch.ts";
+import * as profile from "./profile.ts";
 import * as report from "./report.ts";
 import * as store from "./store.ts";
 import * as telemetry from "./telemetry.ts";
@@ -107,8 +108,26 @@ async function reports(): Promise<void> {
         if (!(e instanceof store.Deleted)) throw e; // `delete-user` during the render: only that user loses the report
       }
     }
-    io.out(`reports: ${saved} of ${effective.size} users, ${seconds(t0)} s`);
+    const failed = effective.size - Object.keys(rendered).length;
+    io.out(`reports: ${saved} of ${effective.size} users${failed ? `, ${failed} failed (stderr)` : ""}, ${seconds(t0)} s`);
   });
+}
+
+/** Every stored exclude phrase RE2 refuses (saved before validate checked RE2): screening skips them, so the owner
+ * runs this before a deploy and asks the person to fix them. Exit 1 when there is one. */
+async function checkPhrases(): Promise<void> {
+  const bad = await withConn((c) => store.phrases(c));
+  let n = 0;
+  for (const { user, phrases } of bad) {
+    for (const [label, rx] of Object.entries(phrases)) {
+      const why = profile.phraseError(rx);
+      if (why === null) continue;
+      n += 1;
+      io.out(`${user}\t${label}\t${why}`);
+    }
+  }
+  if (n) throw new Exit(`check-phrases: ${n} stored phrases RE2 refuses (skipped in screening)`);
+  io.out("check-phrases: every stored phrase compiles");
 }
 
 async function docsFetch(o: { bzp?: string[]; requested?: boolean; force?: boolean }): Promise<void> {
@@ -197,12 +216,21 @@ export function program(): Command {
     .option("--root <dir>", "raw store root (default data/raw/bzp)")
     .action((o: { since?: Temporal.PlainDate; root?: string }) =>
       fetchBzp.fetch({ since: o.since, root: o.root ?? fetchBzp.ROOT, now: io.now }));
+  p.command("migrate")
+    .description("apply the schemas the auth service and the app server need, without reading pages (before a new auth image)")
+    .action(async () => {
+      const { rebuildPending } = await withConn((c) => db.migrate(c));
+      io.out(`migrate: schemas app and doc applied${rebuildPending ? "; schema.sql changed: the next ingest rebuilds the index" : ""}`);
+    });
   p.command("ingest")
     .description("read the raw store's new pages into the index")
     .option("--root <dir>", "raw store root (default data/raw/bzp)")
     .option("--rebuild", "re-read every page into a new schema, then swap it in")
     .action(ingest);
   p.command("reports").description("the niche report of every user with a profile").action(reports);
+  p.command("check-phrases")
+    .description("list the stored exclude phrases RE2 refuses (run before a deploy)")
+    .action(checkPhrases);
   p.command("invite")
     .description("issue an invite code for the person's email (printed once: only its hash is stored)")
     .argument("<email>", "the person's email")

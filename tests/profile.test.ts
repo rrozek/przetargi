@@ -72,6 +72,37 @@ test("a phrase RE2 cannot run (lookahead, backreference, atomic group) is refuse
   for (const label of ["'ahead': zły regex", "'back': zły regex", "'atomic': zły regex"]) assert.ok(msg.includes(label), msg);
 });
 
+test("a stored phrase RE2 refuses (saved before RE2) is skipped and logged, never fails screening (review M-b)", (t) => {
+  const errors = t.mock.method(console, "error", () => {});
+  const p = { ...prof, exclude: { ...prof.exclude, phrases: { stara: "SEP(?=\\s)", dobra: "koncesj" } } };
+  assert.deepEqual(profile.screen({ ...CN, conditions_text: "SEP do 1 kV" }, p), ["core", null]);
+  assert.deepEqual(profile.screen({ ...CN, conditions_text: "koncesja" }, p), [null, "uprawnienia: dobra"]);
+  assert.deepEqual(profile.screen({ ...CN, conditions_text: "SEP do 1 kV, znowu" }, p), ["core", null]);
+  assert.equal(errors.mock.callCount(), 1); // once per process, without the phrase or its label
+  const line = String(errors.mock.calls[0].arguments[0]);
+  assert.ok(line.startsWith("exclude phrase compile") && !line.includes("SEP") && !line.includes("stara"), line);
+  assert.equal(profile.phraseError("SEP(?=\\s)") !== null && profile.phraseError("SEP"), null);
+});
+
+test("\\W and \\S inside a class are refused with the fix; \\D and \\d inside one are Unicode (review m3)", () => {
+  const p = raw();
+  p.exclude.phrases = { w: "a[\\W]b", s: "a[^\\S]b" };
+  const msg = invalid(p);
+  assert.ok(msg.includes("'w': zły regex (\\W wewnątrz […] niedozwolone: zapisz je poza nawiasem"), msg);
+  assert.ok(msg.includes("'s': zły regex (\\S wewnątrz […]"), msg);
+  const hit = (rx: string, text: string) => profile.phraseRegex(rx).matcher(text).find();
+  assert.ok(hit("a[\\D]b", "aąb") && !hit("a[\\D]b", "a\u0663b") && hit("a[\\d]b", "a\u0663b"));
+  assert.ok(hit("a(?:x|\\W)b", "a b") && !hit("a(?:x|\\W)b", "aąb")); // the spelling the message suggests
+});
+
+test("$ matches at the end and before a final newline, as in Python (review m3)", () => {
+  const hit = (rx: string, text: string) => profile.phraseRegex(rx).matcher(text).find();
+  assert.ok(hit("SEP$", "uprawnienia SEP") && hit("SEP$", "uprawnienia SEP\n") && !hit("SEP$", "SEP\nx") && !hit("SEP$", "SEP\n\n"));
+  assert.ok(hit("(SEP$|UDT)", "a SEP\n") && hit("x|SEP$", "SEP\n"));
+  assert.ok(hit("(?m)SEP$", "SEP\nx") && hit("(?m)SEP$", "SEP")); // m: before every newline, as in Python
+  assert.throws(() => profile.phraseRegex("SEP$x"), /\$ tylko na końcu frazy lub alternatywy/);
+});
+
 test("phrase on an out-of-profile notice counts as poza profilem, not uprawnienia", () => {
   const n = { ...CN, main_cpv: "79710000-4", cpvs: "79710000-4", title: "Ochrona mienia", conditions_text: "koncesja MSWiA" };
   assert.deepEqual(profile.screen(n, prof), [null, "poza profilem"]);

@@ -1,3 +1,4 @@
+import { getCurrentAdapter } from "@better-auth/core/context";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
@@ -15,10 +16,32 @@ export const pool = new pg.Pool({ connectionString: config.AUTH_DATABASE_URL, ma
 // their refresh token)
 const GRANT_MODELS = ["oauthAccessToken", "oauthRefreshToken", "oauthConsent"];
 
+// Inside the password write's transaction (getCurrentAdapter: the endpoint's runWithTransaction), so the new password
+// and the revocation commit together or not at all (review M-c: onPasswordReset ran after the commit, and a failure
+// there left the grants with the password changed)
 async function revokeOAuthGrants(userId) {
-  const { adapter } = await auth.$context;
-  for (const model of GRANT_MODELS) await adapter.deleteMany({ model, where: [{ field: "userId", value: userId }] });
+  const db = await getCurrentAdapter((await auth.$context).adapter);
+  for (const model of GRANT_MODELS) await db.deleteMany({ model, where: [{ field: "userId", value: userId }] });
 }
+
+// review B2 and M-c: a password reset or change ends every MCP connector this account authorised: its refresh tokens,
+// stored access tokens and consents go, so a connector authorised by whoever knew the old password cannot refresh and
+// is asked for consent again. Access tokens issued as JWTs are not stored and live out their 15 minutes
+// (accessTokenExpiresIn). Both run as `before` hooks, which Better Auth 1.7.30 calls inside the transaction:
+// - reset: the reset token's verification row is consumed in the transaction that sets the password
+//   (utils/password.mjs resetCredentialPassword); only this request's token, unexpired (the expired-row cleanup
+//   deletes through the same hook, also during /reset-password, and must revoke nothing)
+// - change: the credential account's password update (api/routes/update-user.mjs changePassword), the session's user
+const revokeOnReset = async (verification, ctx) => {
+  const token = ctx?.body?.token ?? ctx?.query?.token;
+  if (!token || verification.identifier !== `reset-password:${token}`) return;
+  if (new Date(verification.expiresAt).getTime() < Date.now()) return;
+  await revokeOAuthGrants(verification.value);
+};
+const revokeOnChange = async (data, ctx) => {
+  const user = ctx?.context?.session?.user?.id;
+  if (data.password !== undefined && user && ctx.path?.endsWith("/change-password")) await revokeOAuthGrants(user);
+};
 
 export const auth = betterAuth({
   baseURL: config.BASE_URL,
@@ -32,10 +55,6 @@ export const auth = betterAuth({
     sendResetPassword: sendResetPassword(pool),
     resetPasswordTokenExpiresIn: RESET_TOKEN_SECONDS,
     revokeSessionsOnPasswordReset: true,
-    // review B2: a reset also ends every MCP connector this account authorised: its refresh tokens, stored access
-    // tokens and consents go, so a connector authorised by whoever knew the old password cannot refresh and is asked
-    // for consent again. Access tokens issued as JWTs are not stored and live out their 15 minutes (accessTokenExpiresIn)
-    onPasswordReset: async ({ user }) => revokeOAuthGrants(user.id),
   },
   // ADR 0004 § 3.2: Google only when config.mjs says so. It signs in an account already linked to Google (no
   // implicit linking, below); a new account through Google only from /sign-up, with requestSignUp and the invite
@@ -54,7 +73,11 @@ export const auth = betterAuth({
   // the client address is the proxy's X-Real-IP, which the proxy overwrites (deploy/README.md); without the header
   // every request shares one bucket per path, so the public port is never reached except through that proxy
   advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip"] } },
-  databaseHooks: { user: { create: { before: requireInvite(pool), after: recordConsent(pool) } } },
+  databaseHooks: {
+    user: { create: { before: requireInvite(pool), after: recordConsent(pool) } },
+    verification: { delete: { before: revokeOnReset } },
+    account: { update: { before: revokeOnChange } },
+  },
   plugins: [
     // Ed25519 is the plugin's default key pair; JWKS at /api/auth/jwks
     jwt({ disableSettingJwtHeader: true }),

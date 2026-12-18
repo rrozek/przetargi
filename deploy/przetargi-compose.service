@@ -1,5 +1,5 @@
 [Unit]
-Description=przetargi: docker compose stack at boot (db, the one-shot ingest, auth and app)
+Description=przetargi: docker compose stack at boot (db, the one-shots migrate and ingest, auth and app)
 OnFailure=przetargi-alert@%n.service
 Requires=docker.service
 After=docker.service network-online.target

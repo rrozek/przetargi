@@ -76,8 +76,21 @@ services:
       db:
         condition: service_healthy
 
-  # one-shot on every `compose up`, the only schema applier (ADR 0001 § 2); after dbinit, so app.sql's grant on
-  # app.invite finds role auth
+  # one-shot on every `compose up`: schemas app and doc (and the index's on a fresh volume) without reading a page
+  # (`przetargi migrate`, seconds), so a new `auth` image never starts before the app.sql functions it calls; after
+  # dbinit, so app.sql's grants find roles auth and serve. A changed schema.sql is left to ingest's rebuild
+  migrate:
+    <<: *app
+    command: ["przetargi", "migrate"]
+    restart: "no"
+    volumes: []
+    depends_on:
+      db:
+        condition: service_healthy
+      dbinit:
+        condition: service_completed_successfully
+
+  # one-shot on every `compose up`: the raw store's new pages, and a schema.sql change rebuilds the index (ADR 0001 § 2)
   ingest:
     <<: *app
     command: ["przetargi", "ingest"]
@@ -87,7 +100,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      dbinit:
+      migrate:
         condition: service_completed_successfully
 
   # `docker compose run --rm job przetargi <command>` (deploy/daily.sh)
@@ -159,7 +172,7 @@ services:
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"
     depends_on:
-      dbinit:
+      migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/auth/ok').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -167,8 +180,8 @@ services:
       timeout: 3s
       retries: 30
 
-  # the MCP server (ADR 0001 commit 10): starts once the one-shot ingest has applied the schema and the auth service
-  # answers. The proxy (commit 11) forwards /mcp and /.well-known/oauth-protected-resource* here
+  # the MCP server (ADR 0001 commit 10): starts once the one-shot migrate has applied the schema (ingest waits for it
+  # too) and the auth service answers. The proxy (commit 11) forwards /mcp and /.well-known/oauth-protected-resource* here
   app:
     <<: *app
     profiles: ["auth"]

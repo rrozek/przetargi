@@ -9,8 +9,11 @@
 // the SDK refuses before our code runs (arguments off the input schema).
 import _ from "lodash";
 import * as db from "./db.ts";
+import { logFailure } from "./log.ts";
 import { counts, mostCommon, quantiles, roundHalfEven } from "./stats.ts";
 import { USER_LOCK } from "./store.ts";
+
+export { logFailure };
 
 export const RETENTION_DAYS = 90;
 export const MAX_VALUE = 200; // characters kept of one string argument
@@ -100,13 +103,6 @@ export async function lastCalls(c: db.Queryable, user: string): Promise<LastCall
   return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
 }
 
-/** One line on stderr for a failed call: where, the error's class and code (a SQLSTATE, a node errno), never its
- * message, detail or stack, which can quote a row's values or the caller's arguments (review M7). */
-export function logFailure(where: string, e: unknown): void {
-  const kind = e instanceof Error ? e.constructor.name : typeof e;
-  const code = (e as { code?: unknown } | null)?.code;
-  console.error(`${where} failed: ${kind}${typeof code === "string" || typeof code === "number" ? ` (${code})` : ""}`);
-}
 
 /** Deletes the rows older than RETENTION_DAYS at `now`; returns how many. */
 export async function prune(c: db.Queryable, now: string): Promise<number> {

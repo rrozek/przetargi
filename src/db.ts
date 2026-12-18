@@ -241,13 +241,38 @@ export interface IngestOptions {
 
 /** Raw pages not yet read → `bzp` under the writer lock, then the `result_lot` refresh; a rebuild (asked, or `bzp`
  * built from another schema.sql) fills `bzp_next` and swaps it in only on success (I6). */
+/** Whether `bzp` is missing or carries `files.schema`'s fingerprint (applySchema runs on it as it is); else ingest
+ * rebuilds. Read under the writer lock. */
+async function current(c: Queryable, files: SchemaFiles): Promise<boolean> {
+  const stored = await one<{ d: string | null }>(
+    c,
+    "SELECT obj_description(oid, 'pg_namespace') AS d FROM pg_namespace WHERE nspname = 'bzp'",
+  );
+  return stored === undefined || stored.d === fingerprint(files.schema);
+}
+
+/** The schemas the auth service and the app server need, without reading a page (`przetargi migrate`, the compose
+ * one-shot `auth`, `app` and `ingest` start after): the whole schema on a fresh or current index; on an index whose
+ * schema.sql changed only app.sql and docs.sql (the rebuild stays ingest's). Under the writer lock, so its grants on
+ * the cluster-wide roles never race an ingest's. Returns whether the index awaits that rebuild. */
+export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPending: boolean }> {
+  return exclusive(c, async () => {
+    if (await current(c, files)) {
+      await applySchema(c, "bzp", files);
+      return { rebuildPending: false };
+    }
+    await tx(c, async () => {
+      await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
+      await c.query(readFileSync(files.app, "utf8"));
+      await c.query(readFileSync(files.docs, "utf8"));
+    });
+    return { rebuildPending: true };
+  });
+}
+
 export async function ingest(c: Queryable, rawRoot: string, { rebuildAll = false, files = FILES }: IngestOptions = {}): Promise<IngestStats> {
   return exclusive(c, async () => {
-    const stored = await one<{ d: string | null }>(
-      c,
-      "SELECT obj_description(oid, 'pg_namespace') AS d FROM pg_namespace WHERE nspname = 'bzp'",
-    );
-    if (!rebuildAll && (stored === undefined || stored.d === fingerprint(files.schema))) {
+    if (!rebuildAll && (await current(c, files))) {
       await applySchema(c, "bzp", files);
       return { ...(await ingestPages(c, rawRoot)), rebuild: false };
     }

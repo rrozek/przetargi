@@ -172,7 +172,8 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
       "SELECT app.add_invite('c', 'e')", "SELECT app.invite_hash('c')",
       "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox", "UPDATE app.mail_outbox SET address = ''",
       "SELECT 1 FROM app.recording LIMIT 1", "INSERT INTO app.recording(user_id, enabled, at) VALUES ('u', true, now())",
-      "UPDATE app.recording SET enabled = false", "DELETE FROM app.recording"]) {
+      "UPDATE app.recording SET enabled = false", "DELETE FROM app.recording",
+      "SELECT app.record_consent('u', false)"]) { // review m2: the upsert is serve's (set_recording), not auth's
       await refused(auth, sql);
     }
     // what the service does: append a mail, check, use and forget invites, record a yes
@@ -180,8 +181,8 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     assert.equal((await auth.query("SELECT app.invite_unused('no-such-code') AS u")).rows[0].u, false);
     assert.equal((await auth.query("SELECT app.use_invite('no-such-code', 'a@example.test') AS u")).rows[0].u, false);
     await auth.query("SELECT app.forget_invites('nobody@example.test')");
-    await auth.query("SELECT app.record_consent('u', true)");
-    await auth.query("SELECT app.record_consent('u', true)");
+    await auth.query("SELECT app.record_signup_consent('u-signup', true)");
+    await auth.query("SELECT app.record_signup_consent('u-signup', true)"); // a second yes: no error, no change
   } finally {
     await auth.end();
   }

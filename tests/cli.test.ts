@@ -145,3 +145,27 @@ test("invite prints the code alone on its last line, and invite-revoke by addres
     assert.equal(out.at(-1), "invite-revoke: no unused invite with this code");
   });
 });
+
+test("check-phrases lists the stored phrases RE2 refuses and exits 1; reports runs past them (review M-b)", async (t) => {
+  t.after(() => mock.restoreAll());
+  mock.method(console, "error", () => {});
+  await withConn(async (c) => {
+    const out = onConn(c);
+    const now = Temporal.Instant.from("2026-11-07T18:00:00Z");
+    const good = profile.example();
+    const old = profile.example(); // saved before validate checked RE2
+    old.exclude.phrases = { ...old.exclude.phrases, stara: "SEP(?=\\s)" };
+    await new store.UserStore(c, "user-good", now).saveProfile(good);
+    await new store.UserStore(c, "user-old", now).saveProfile(old);
+    await new store.UserStore(c, "user-broken", now).saveProfile({ exclude: "x" }); // no longer screens
+    await assert.rejects(cli.main(["check-phrases"]), (e: Error) => e instanceof cli.Exit && /1 stored phrases RE2 refuses/.test(e.message));
+    assert.deepEqual(out.filter((l) => l.includes("\t")).map((l) => l.split("\t").slice(0, 2)), [["user-old", "stara"]]);
+    out.length = 0;
+    await db.refresh(c);
+    await cli.main(["reports"]);
+    assert.match(out.at(-1)!, /^reports: 2 of 3 users, 1 failed \(stderr\), /); // the broken one alone
+    await new store.UserStore(c, "user-old", now).saveProfile(good);
+    await cli.main(["check-phrases"]);
+    assert.equal(out.at(-1), "check-phrases: every stored phrase compiles");
+  });
+});

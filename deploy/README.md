@@ -1,7 +1,8 @@
 # Stos compose (hostowany indeks, ADR 0001)
 
 Jeden `compose.yaml` to i produkcja na VPS, i stos deweloperski: `docker compose up -d` startuje `db`, jednorazowy
-`dbinit` (role i schemat `auth`) i jednorazowy `ingest`; `--profile auth` dokłada usługę kont (`auth`) i serwer
+`dbinit` (role i schemat `auth`), jednorazowy `migrate` (schematy `app` i `doc`, bez czytania stron) i jednorazowy
+`ingest`; `--profile auth` dokłada usługę kont (`auth`) i serwer
 aplikacji (`app`, commit 10). `docker compose run --rm job przetargi …` wykonuje kroki dzienne. Przed stosem stoi
 istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/nginx-site.conf.example`.
 
@@ -41,6 +42,18 @@ docker compose run --rm --no-deps job node -e 'console.log(Temporal.Now.zonedDat
 ls -ln data/raw                                 # właściciel: uid/gid z .env
 ```
 
+Przed każdym deployem nowego kodu na wolumenie z kontami (pierwszy deploy wersji TypeScript i każda aktualizacja):
+
+```sh
+docker compose run --rm job przetargi migrate         # schemat app/doc nowego kodu, zanim wstanie nowy obraz auth
+docker compose run --rm job przetargi check-phrases   # frazy wykluczeń zapisane przed RE2, których RE2 nie skompiluje
+```
+
+`check-phrases` wypisuje `<user_id>  <etykieta>  <powód>` dla każdej takiej frazy i kończy się kodem 1. Działanie i
+raporty jej nie potrzebują (przesiewanie ją pomija i zapisuje jedną linię `exclude phrase compile … failed` na stderr),
+ale osoba traci to wykluczenie, dopóki go nie poprawi: poproś ją o nowe brzmienie (agent zapisuje je przez
+`update_profile`).
+
 `sync_raw.sh` czyta `PRZETARGI_S3` ze środowiska: `export PRZETARGI_S3=…` przed `down` (`daily.sh` czyta je sam).
 
 ## Instalacja unitów
@@ -65,7 +78,11 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   osoby (`fetch_documents`, ADR 0002 D11) → `docs-fetch --requested` → `docs-convert` → `docs-extract`. Gdy kroki
   dokumentów nocnego przebiegu trzymają `data/docs/.lock`, tura jest pomijana.
 - Aktualizacja kodu: `git pull && docker compose --profile auth --profile job build && docker compose --profile auth up -d`
-  (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie). Zmiana `schema.sql` sprawia, że
+  (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie).
+  Kolejność w `up` pilnuje schematu: `dbinit` → `migrate` (funkcje `app.sql`, których woła usługa kont) → `auth` i
+  `ingest`; nowy obraz `auth` nie wstaje przed schematem nowego kodu. `migrate` czeka na blokadę zapisu indeksu, więc
+  w trakcie nocnego `ingest` (do ~40 min przy przebudowie) `up` czeka razem z nim; wynik: `docker compose logs migrate`.
+  Ręcznie, bez `up`: `docker compose run --rm job przetargi migrate` przed startem nowego obrazu `auth`. Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - `przetargi-mail.timer` (co minutę) uruchamia `deploy/mail-outbox.sh`: e-maile z `app.mail_outbox` (reset hasła,
@@ -93,13 +110,13 @@ Skrypty z `/docker-entrypoint-initdb.d` Postgres uruchamia tylko na pustym katal
 już istnieją. Dlatego role `auth` (usługa kont) i `serve` (serwer aplikacji) oraz schemat `auth` tworzy jednorazowa
 usługa `dbinit` (`psql -f deploy/init.sql`) przy **każdym** `docker compose up`: istniejącej roli nie tworzy drugi raz,
 hasła ustawia na `AUTH_DB_PASSWORD` i `SERVE_DB_PASSWORD` z `.env` (zmiana hasła = zmiana w `.env` i
-`docker compose --profile auth up -d`). `ingest` i `auth` startują dopiero po jej sukcesie, więc `app.sql` zawsze widzi role i nadaje
+`docker compose --profile auth up -d`). `migrate` (a po nim `ingest` i `auth`) startuje dopiero po jej sukcesie, więc `app.sql` zawsze widzi role i nadaje
 im dostęp: `auth` do `app.invite`, `serve` do odczytu indeksu i zapisu w `app` (nic w `auth` ani w `app.invite`;
 każde zapytanie `serve` przerywane po 30 s). Serwer aplikacji łączy
 się jako `serve` (DSN `x-serve-dsn` w `compose.yaml`), nigdy jako właściciel, który jest superużytkownikiem. Błąd
 `dbinit` (też hasło-zaślepka) zatrzymuje `compose up` (i `przetargi-compose.service`): `docker compose logs dbinit`.
-Na świeżym wolumenie rejestracja i narzędzia działają dopiero po pierwszym `ingest` (wcześniej nie ma `app.invite` ani
-indeksu). `app` startuje obok `ingest`, nie czeka na jego koniec: po restarcie hosta serwis działa od razu, a
+Na świeżym wolumenie `migrate` zakłada cały schemat (z pustym indeksem), więc rejestracja działa od razu; narzędzia
+mają dane dopiero po pierwszym `ingest`. `app` startuje obok `ingest`, nie czeka na jego koniec: po restarcie hosta serwis działa od razu, a
 odświeżenie `result_lot` idzie w tle.
 
 ## Usługa kont (`auth`, Better Auth)
@@ -164,7 +181,7 @@ konfigurację proxy uruchom je na stosie:
 ```sh
 export COMPOSE_PROJECT_NAME=przetargi-authtest PRZETARGI_DB_PORT=55433 PRZETARGI_AUTH_PORT=53001 \
   PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp
-docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d --build --wait auth   # z nim db i dbinit
+docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d --build --wait auth   # z nim db, dbinit i migrate
 docker compose -f compose.yaml -f compose.test.yaml --profile auth run -d --name przetargi-authtest-google \
   -p 127.0.0.1:53004:3000 -e GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com \
   -e GOOGLE_CLIENT_SECRET=placeholder-secret auth
@@ -221,7 +238,7 @@ Kod działa pod dowolnym adresem, więc zaproszenie, które trafiło nie tam, gd
 który je wysłano: `docker compose run --rm -T job przetargi invite-revoke <email>` usuwa niewykorzystane kody tego
 adresu. Wykorzystany kod zostaje w `app.invite` z adresem konta; konto usuwa `deploy/delete-user.sh`. Przy
 aktualizacji z wersji sprzed tej decyzji najpierw schemat (`app.sql` z uprawnieniem `auth` do `UPDATE (email)`:
-stosuje go `ingest` albo jednolinijkowiec z sekcji testów powyżej), potem nowy obraz `auth`: w odwrotnej kolejności
+stosuje go `migrate`, sam w `up` albo `docker compose run --rm job przetargi migrate`), potem nowy obraz `auth`: w odwrotnej kolejności
 każda rejestracja kończy się błędem, a kod zostaje ważny.
 
 ## Reset hasła (`deploy/mail-outbox.sh`, `przetargi-mail.timer`)

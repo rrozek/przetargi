@@ -168,10 +168,10 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   the trimmed code, an address trimmed and lower-cased; check and mark in one `UPDATE`) and the recording answer have
   one implementation, `app.sql`'s functions, which `store.ts` and the auth service both call: `app.invite_hash`,
   `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.use_invite`, `app.forget_invites`,
-  `app.record_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
+  `app.record_consent`, `app.record_signup_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
   `auth`, when it exists, gets `EXECUTE` on `app.invite_unused`, `app.use_invite` (the sign-up hook writes the
-  account's email), `app.forget_invites` (account deletion erases the email) and `app.record_consent` (the sign-up
-  checkbox), `INSERT` on `app.mail_outbox`, and no grant on `app.invite` or `app.recording`. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
+  account's email), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the sign-up
+  checkbox: a first answer only, never over a later one), `INSERT` on `app.mail_outbox`, and no grant on `app.invite` or `app.recording`. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
   `app.deleted_user`, and a 30 s `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and
   `app.tool_call` (there also `UPDATE`) and `SELECT, INSERT, UPDATE` on `app.recording` by name (and `EXECUTE` on
   `app.record_consent`), and `USAGE` on every
@@ -246,7 +246,7 @@ panel's build and lint, and every test; there is no CI, so run it before every c
   restriction. `tools/` keep the import rules, the global `fetch` rule (`platforms/http.ts` `network`) and the schema
   `app` rule; the auth service (`auth/src`) imports `pg` only in `auth.mjs` and `node:http` only in `server.mjs`,
   calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.use_invite`, `app.invite_unused`,
-  `app.forget_invites`, `app.record_consent`), except `mail.mjs`'s append to `app.mail_outbox`. In `src/`: no
+  `app.forget_invites`, `app.record_signup_consent`), except `mail.mjs`'s append to `app.mail_outbox`. In `src/`: no
   `now()` in SQL (times come from the `now` parameter, also where a column has a `now()` default), no
   `as unknown as`, no `<T = any>`. A new rule goes into `eslint.config.js`
   with its fix in the message and a planted violation in `tests/lint.test.ts`; a rule is never disabled inline.
@@ -396,8 +396,9 @@ A `requires_license` answer with `value: true` excludes the card („uprawnienia
 
 ## Hosted deployment (ADR 0001; operator steps in `deploy/README.md`)
 
-One `compose.yaml` on the VPS: `db`, the one-shots `dbinit` (roles `auth`, `serve`; schema `auth`) and `ingest` (the
-only schema applier), in profile `auth` the Better Auth service `auth` and the app server `app`, and in profile
+One `compose.yaml` on the VPS: `db`, the one-shots `dbinit` (roles `auth`, `serve`; schema `auth`), `migrate` (schemas `app`
+and `doc` without reading a page, before `auth` and `ingest` start; both appliers take the writer lock) and `ingest`
+(the index, and its rebuild on a changed `schema.sql`), in profile `auth` the Better Auth service `auth` and the app server `app`, and in profile
 `job` the one-off `job` (the CLI, with `data/raw` and `data/docs` mounted) and `convert` (documents → text: no
 network, no secrets, only `data/docs`). The app image (`Dockerfile`) is Node 26.15.0 with production dependencies,
 `src/`, `profile.example.toml` and the built panel (`panel/dist`, its own build stage), `przetargi` on `PATH`; `convert`

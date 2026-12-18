@@ -5,6 +5,7 @@ import _ from "lodash";
 import { RE2JS } from "re2js";
 import { parse as parseToml } from "smol-toml";
 import { z } from "zod";
+import { logFailure } from "./log.ts";
 import { PROFILE_EXAMPLE } from "./paths.ts";
 
 export const POOLS = ["core", "explore"] as const; // core is checked first
@@ -95,8 +96,10 @@ export const pyRegex = _.memoize(
 //   located, never returned); before a group it moves into each alternative of the group. Anywhere else (before `.`, a
 //   class, an optional token, a quantified group) it stays RE2's ASCII one, which differs from Python's only next to a
 //   non-ASCII letter or digit.
+// - $ (without the m flag) matches at the end and before a final newline, as in Python: at the end of the pattern or of
+//   an alternative it consumes that newline (\n?\z); anywhere else it is refused. With the m flag RE2's $ is Python's.
 // - Not in RE2, so refused as „zły regex”: lookahead (?= (?!, backreferences, possessive and atomic groups, \N{…}, the
-//   (?a) (?L) (?u) flags.
+//   (?a) (?L) (?u) flags, and \W \S inside a class (RE2 has no class difference to say Python's Unicode meaning there).
 const WORD = "\\p{L}\\p{N}_";
 const SPACE = "\\t-\\r\\x{1c}-\\x{20}\\x{85}\\p{Z}"; // str.isspace()
 const RE2_OUTSIDE: Record<string, string> = {
@@ -112,6 +115,7 @@ const TOKEN =
   /\\[pP]\{[^}]*\}|\\x\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\.|\[\^?\]?(?:\\.|[^\]])*\]|\((?:\?(?:P<[^>]*>|<[=!]|[=!#>]|[aiLmsux-]*[:)]))?|\)|\||\{\d*(?:,\d*)?\}\??|[*+?]\??|./gsu;
 const QUANTIFIER = /^(?:[*+?]|\{\d*,?\d*\}\??$)/u;
 const OPTIONAL = /^(?:[*?]|\{0?(?:,|\}))/u; // a quantifier that allows zero repetitions
+const MULTILINE = /^\(\?[aiLsux]*m/u; // a flag group that turns on m
 const isGroup = (t: string) => t.startsWith("(") && !t.endsWith(")") && t !== "(?<=" && t !== "(?<!";
 
 /** What a token always consumes: a word character, a non-word one, or either (null). */
@@ -130,6 +134,7 @@ const unicodeEscape = (t: string) => (/^\\[uU]/u.test(t) ? `\\x{${t.slice(2)}}` 
  * boundaries, a pattern matching wherever the exact one does (and more), which RE2 runs on its DFA. */
 export function re2Source(src: string, loose = false): string {
   const tokens = src.match(TOKEN) ?? [];
+  const multiline = tokens.some((t) => MULTILINE.test(t));
   // a \b before a group (not quantified) moves to the start of each of its alternatives: `\b(SEP|UDT)` = `(\bSEP|\bUDT)`
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i] !== "\\b" || !isGroup(tokens[i + 1] ?? "")) continue;
@@ -163,7 +168,17 @@ export function re2Source(src: string, loose = false): string {
         if (next) return (t === "\\b" ? BEFORE : NOT_BEFORE)[next];
         return t;
       }
-      if (t.startsWith("[")) return t.replace(/\\[pPx]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\./gsu, (e) => RE2_INSIDE[e] ?? unicodeEscape(e));
+      if (t === "$" && !multiline) {
+        let j = i + 1;
+        while (tokens[j] === ")") j++;
+        if (j === tokens.length || tokens[j] === "|") return "(?:\\n?\\z)";
+        throw new Error("$ tylko na końcu frazy lub alternatywy");
+      }
+      if (t.startsWith("["))
+        return t.replace(/\\[pPx]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\./gsu, (e) => {
+          if (e === "\\W" || e === "\\S") throw new Error(`${e} wewnątrz […] niedozwolone: zapisz je poza nawiasem, np. (?:[ab]|${e})`);
+          return RE2_INSIDE[e] ?? unicodeEscape(e);
+        });
       if (t === "{}" || t === "{,}") return t.replace(/[{}]/gu, "\\$&"); // no quantifier: literal braces, as in Python
       if (/^\{,\d/u.test(t)) return "{0" + t.slice(1);
       return RE2_OUTSIDE[t] ?? unicodeEscape(t);
@@ -177,6 +192,28 @@ export const phraseRegex = _.memoize((src: string): RE2JS => RE2JS.compile(re2So
 // The boundaries' lookbehinds put RE2JS on its NFA, several times slower than its DFA: a text the loose pattern misses
 // (most notices) is ruled out on the DFA first
 const phraseFilter = _.memoize((src: string): RE2JS => RE2JS.compile(re2Source(src, true), RE2JS.CASE_INSENSITIVE | RE2JS.LOOKBEHINDS));
+
+/** A stored phrase's [filter, exact] patterns, or null when RE2 refuses it (a phrase saved before validate checked
+ * RE2, review M-b): screening skips it and logs the failure once per process, without the phrase or its label. */
+const screening = _.memoize((src: string): [RE2JS, RE2JS] | null => {
+  try {
+    return [phraseFilter(src), phraseRegex(src)];
+  } catch (e) {
+    logFailure("exclude phrase compile (skipped in screening; run `przetargi check-phrases`)", e);
+    return null;
+  }
+});
+
+/** Why RE2 refuses a stored phrase, or null when it compiles (`przetargi check-phrases`). */
+export function phraseError(src: unknown): string | null {
+  if (typeof src !== "string") return "to nie tekst";
+  try {
+    phraseRegex(src);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
 
 // an unescaped `)` followed by *, + or {n}: a backtracking engine's blow-up (ADR 0001 S7); kept as the profile's rule
 // although RE2 runs such a group in linear time
@@ -503,8 +540,9 @@ export function screen(n: Screened, profile: Screenable): [Pool, null] | [null, 
   if (pool === undefined) return [null, OUT_OF_PROFILE]; // before phrases: "uprawnienia" counts only notices we would show
   const text = [n.title, n.description, n.conditions_text].filter(Boolean).join(" ");
   for (const [label, ph] of Object.entries(ex.phrases)) {
-    if (!phraseFilter(ph).test(text)) continue;
-    const m = phraseRegex(ph).matcher(text);
+    const rx = screening(ph);
+    if (!rx || !rx[0].test(text)) continue;
+    const m = rx[1].matcher(text);
     while (m.find()) if (!NEGATION.test(text.slice(Math.max(0, m.start() - 60), m.start()))) return [null, `uprawnienia: ${label}`];
   }
   return [pool, null];

@@ -2,6 +2,7 @@
 // Niche statistics („wspólny klucz”), `comparables`, the niche report (docs/architecture.md). Reads the DB only.
 import _ from "lodash";
 import * as db from "./db.ts";
+import { logFailure } from "./log.ts";
 import { type Folded, matches, POOLS, type Pool, pyRegex, screen } from "./profile.ts";
 import { counts, fixed, median, mostCommon, roundHalfEven } from "./stats.ts";
 
@@ -194,7 +195,8 @@ type Profiles = Record<string, Pick<Folded, "limits" | "pools" | "exclude" | "ru
 /** {key: report markdown} for every effective profile of `profiles`, from one streamed pass over `result_lot` per
  * CHUNK profiles: each lot is screened against the chunk's profiles and kept only for the pools it falls in (ADR 0001
  * S5); a chunk's pools are dropped before the next pass, so the peak memory does not grow with the number of
- * profiles (risk 2). */
+ * profiles (risk 2). A profile that throws (screening or rendering) is left out of the result and logged: the other
+ * users still get theirs. */
 export async function render(c: db.Conn, profiles: Profiles): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const keys of _.chunk(Object.keys(profiles), CHUNK)) Object.assign(out, await renderChunk(c, _.pick(profiles, keys)));
@@ -206,11 +208,23 @@ async function renderChunk(c: db.Conn, profiles: Profiles): Promise<Record<strin
   const pools = _.mapValues(profiles, () => ({ core: [], explore: [] }) as Record<Pool, PoolRow[]>);
   const seen = new Map<string, string>(); // one string per distinct value (buyers, winners, CPVs): a third less per row
   const intern = (v: unknown) => (typeof v === "string" ? (seen.get(v) ?? (seen.set(v, v), v)) : v);
+  const failed = new Set<string>(); // one user's profile that throws loses that user's report, not everyone's (review M-b)
+  const fail = (k: string, e: unknown) => {
+    failed.add(k);
+    logFailure("report of one user", e);
+  };
   await streamLots(c, (r) => {
     count(t, r);
     let kept: PoolRow | undefined;
     for (const [k, p] of Object.entries(profiles)) {
-      const [pool] = screen(r, p); // with the joined CN's description/conditions, as for cards
+      if (failed.has(k)) continue;
+      let pool: Pool | null;
+      try {
+        [pool] = screen(r, p); // with the joined CN's description/conditions, as for cards
+      } catch (e) {
+        fail(k, e);
+        continue;
+      }
       if (pool) {
         kept ??= Object.fromEntries(POOL_COLUMNS.map((col) => [col, intern(r[col])])) as PoolRow;
         pools[k][pool].push(kept);
@@ -218,7 +232,14 @@ async function renderChunk(c: db.Conn, profiles: Profiles): Promise<Record<strin
     }
   });
   const out: Record<string, string> = {};
-  for (const [k, p] of Object.entries(profiles)) out[k] = await renderOne(c, p, pools[k], t);
+  for (const [k, p] of Object.entries(profiles)) {
+    if (failed.has(k)) continue;
+    try {
+      out[k] = await renderOne(c, p, pools[k], t);
+    } catch (e) {
+      fail(k, e);
+    }
+  }
   return out;
 }
 

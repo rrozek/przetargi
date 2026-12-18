@@ -34,7 +34,7 @@ export function serviceDsn(dbname = "przetargi", user?: { name: string; password
 }
 
 /**
- * The owner's connection to the service's database for this file, with the schemas applied (what the compose `ingest`
+ * The owner's connection to the service's database for this file, with the schemas applied (what the compose `migrate`
  * does on every start; the test stack does not run it), and the e-mails whose rows are removed when the file ends.
  */
 export function ownerConnection(): { conn: () => pg.Client; emails: string[] } {

@@ -4,6 +4,7 @@
 // `profile.checkFeedback`, the card answer's schema), not here. Write times are the caller's `now` (tests pin it).
 import { randomBytes } from "node:crypto";
 import * as db from "./db.ts";
+import { logFailure } from "./log.ts";
 import { type Feedback, type Folded, foldFeedback, mergeFeedback, type Profile } from "./profile.ts";
 
 export const USER_LOCK = 0x75736572; // pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete`
@@ -313,7 +314,7 @@ export class UserStore {
   setRecording(enabled: boolean): Promise<void> {
     return db.tx(this.conn, async () => {
       await this.alive(true);
-      await this.conn.query("SELECT app.record_consent($1, $2)", [this.userId, enabled]); // also auth's sign-up hook
+      await this.conn.query("SELECT app.record_consent($1, $2)", [this.userId, enabled]); // auth's sign-up hook: record_signup_consent
       if (!enabled)
         await this.conn.query("UPDATE app.tool_call SET full_args = NULL, reply = NULL, context = NULL WHERE user_id = $1", [
           this.userId,
@@ -349,6 +350,16 @@ export async function users(c: db.Queryable): Promise<string[]> {
   return (await db.rows<{ user_id: string }>(c, "SELECT DISTINCT user_id FROM app.profile ORDER BY 1")).map((r) => r.user_id);
 }
 
+/** Every user's exclude phrases of the latest profile, as stored ({} when none): `przetargi check-phrases`. */
+export async function phrases(c: db.Queryable): Promise<{ user: string; phrases: Record<string, unknown> }[]> {
+  const rows = await db.rows<{ user_id: string; phrases: Record<string, unknown> | null }>(
+    c,
+    `SELECT DISTINCT ON (user_id) user_id, doc->'exclude'->'phrases' AS phrases FROM app.profile
+     ORDER BY user_id, version DESC`,
+  );
+  return rows.map((r) => ({ user: r.user_id, phrases: r.phrases !== null && typeof r.phrases === "object" ? r.phrases : {} }));
+}
+
 /** {user_id: [profile version, the profile folded with the user's feedback]} of every user with a profile: what the
  * report renders and what the documents step selects for. */
 export async function effectiveProfiles(c: db.Conn, now: Temporal.Instant): Promise<Map<string, [number, Folded]>> {
@@ -356,7 +367,12 @@ export async function effectiveProfiles(c: db.Conn, now: Temporal.Instant): Prom
   for (const u of await users(c)) {
     const s = new UserStore(c, u, now);
     const row = await s.profile();
-    if (row) out.set(u, [row.version, foldFeedback(row.doc, await s.feedback())]); // none: deleted since `users`
+    if (!row) continue; // deleted since `users`
+    try {
+      out.set(u, [row.version, foldFeedback(row.doc, await s.feedback())]);
+    } catch (e) {
+      logFailure("profile of one user", e); // a stored profile that no longer folds: that user is left out, not everyone
+    }
   }
   return out;
 }
