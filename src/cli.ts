@@ -163,14 +163,16 @@ async function docsExtract(o: { bzp?: string[]; model?: string }): Promise<void>
   });
 }
 
-/** The invite e-mail for `email` with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with
- * `--text` the subject and the plain text (deploy/invite.sh --dry-run). */
-async function inviteMail(email: string, o: { text?: boolean }): Promise<void> {
+/** The invite e-mail with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with `--text` the
+ * subject and the plain text (deploy/invite.sh --dry-run). It names no address (the code works under any e-mail); who
+ * invites is `PRZETARGI_INVITER`, else web.DEFAULT_INVITER. */
+async function inviteMail(o: { text?: boolean }): Promise<void> {
   const web = await import("./web.ts");
   const s = config.settings();
   const contact = process.env.PRZETARGI_CONTACT;
   if (!contact) throw new Exit("przetargi: missing environment: PRZETARGI_CONTACT (see .env.example)");
-  const content = web.inviteMail(await stdinCode(), email, s.BASE_URL, s.MCP_RESOURCE_URL, contact);
+  const content = web.inviteMail(await stdinCode(), { baseUrl: s.BASE_URL, mcpUrl: s.MCP_RESOURCE_URL, contact,
+    inviter: process.env.PRZETARGI_INVITER });
   const mail = content.Simple;
   if (o.text) process.stdout.write(`Subject: ${mail.Subject.Data}\n\n${mail.Body.Text.Data}`);
   else io.out(JSON.stringify(content));
@@ -237,7 +239,6 @@ export function program(): Command {
     .action(async (email: string) => io.out(await withConn((c) => store.invite(c, email))));
   p.command("invite-mail")
     .description("render the invite e-mail with the code from stdin (deploy/invite.sh)")
-    .argument("<email>", "the person's email")
     .option("--text", "print the subject and the plain text, not the SES content")
     .action(inviteMail);
   p.command("invite-revoke")

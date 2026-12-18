@@ -24,7 +24,7 @@ import * as auth from "./auth.ts";
 import * as bids from "./bids.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
-import { FeedbackBody, RecordingBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
+import { FeedbackBody, RecordingBody, RevokeBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
 import { PANEL_DIST } from "./paths.ts";
 import { CAN_BID, VERDICTS } from "./profile.ts";
 import * as service from "./service.ts";
@@ -37,6 +37,10 @@ export const POOL = 4; // pooled connections = calls running at once; a further 
 export const PER_USER = 2; // calls of one user in flight; a further one is refused at once
 export const SLOT_WAIT_S = 60; // seconds a call waits for a connection before it is refused (role `serve` stops a statement after 30 s)
 export const BUSY_USER = `Masz już ${PER_USER} wywołania w toku: poczekaj na ich wynik i wywołuj narzędzia po kolei.`;
+/** The panel's „Odłącz” done: the app's refresh tokens and consent are gone, an access token it holds lives out its
+ * 15 minutes (auth.revokeClient). */
+export const REVOKED = "Odłączono. Ta aplikacja straci dostęp do Twojego konta najpóźniej w ciągu 15 minut. Usuń też" +
+  " konektor przetargi w jej ustawieniach; połączysz ją ponownie, dodając go jeszcze raz.";
 export const BUSY = "Serwer zajęty, spróbuj za chwilę.";
 export const TOO_LONG = "Zapytanie trwało za długo i zostało przerwane; spróbuj za chwilę.";
 export const GONE = "To konto zostało usunięte; nic nie zapisano.";
@@ -715,6 +719,27 @@ export function createServer(o: ServerOptions = {}) {
     try {
       const reply = await worker(user, PANEL_CLIENT, "share_conversation", (c) => service.shareConversation(c, body.data),
         { reply: (r) => r.text });
+      res.json({ text: reply.text });
+    } catch (e) {
+      refused(res, e);
+    }
+  });
+  // „Odłącz”: what this account granted one app goes in the auth service (its user from the session, never the body)
+  api.post("/revoke", express.json({ limit: MAX_BODY }), async (req, res) => {
+    const user = await sessionUser(req, res);
+    if (!user) {
+      res.status(401).json({ error: "Zaloguj się ponownie." });
+      return;
+    }
+    const body = RevokeBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Oczekiwane pole client_id." });
+      return;
+    }
+    try {
+      const reply = await worker(user, PANEL_CLIENT, "revoke_client", async () => ({
+        text: (await auth.revokeClient(user, body.data.client_id)) ? REVOKED : "Ta aplikacja nie ma już dostępu do Twojego konta.",
+      }), { args: body.data, reply: (r) => r.text });
       res.json({ text: reply.text });
     } catch (e) {
       refused(res, e);

@@ -96,9 +96,9 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `bids.ts` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`, `WADIUM_LAW`, `WADIUM_CAP`), the bid brief (`BRIEF`), `questionDay`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status; JSON only), `nearest` | 260 |
 | `service.ts` | the per-user operations behind the MCP tools and the panel: `searchTenders`, `tenderDetails`, `nicheStats` (one `NICHE_CPV` bound for the check and the description), `getProfile` (opens with `Konto: <email>`), `updateProfile`, `recommendations` (one served `card_set` per UTC day; `isOpen` once for the set, timed), `submitAssessment` (zod `ANSWER`, served-set membership, validity key), `recordFeedback` (`checkFeedback`, chips of the card, server-set `at`/`run_id`, `mergeFeedback`), `fetchDocuments` (ADR 0002 § 11), `setRecording`, `sessionNote`; ADR 0003: `getDossier`, `updateDossier`, `deleteDossier`, `trackBid`, `addLetter`, `bidPlan`, `myBids`, `forgetBid`; `panel` (the panel's view); `Reply` + `render` (the `<dane_bzp>` fence), every reply ≤ `MAX_REPLY` | 840 |
 | `server.ts` | the app server (express 5 + helmet): MCP at `/mcp` (stateless streamable HTTP, `requireBearerAuth` with the `auth.verifyToken` verifier, protected-resource metadata; `TOOLS`: Polish title, description, hints, zod input (which also types the service operation's arguments) and optional `ui` view per tool, plus `kontekst`; a tool with `ui` (`recommendations`: `ui://przetargi/karty`) registered as an MCP App), the worker (caller only from the token or session, `PER_USER` calls in flight, `POOL` connections, `SLOT_WAIT_S`, the deleted-user refusal, every call recorded by `telemetry`), the Origin check, `/`, `/privacy`, `/copy.js`, `/fonts/:name`, the panel app and its API | 640 |
-| `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `PanelConnection`, `FeedbackBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
+| `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `PanelConnection`, `FeedbackBody`, `RevokeBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
 | `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `termsPage`, `TERMS` (the versions), `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
-| `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `deleteUser` | 130 |
+| `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `revokeClient` (the panel's „Odłącz”), `deleteUser` | 130 |
 | `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`: `auto`, `on_demand`, `list`, `link`; `index.ts`: `ADAPTERS`, `KNOWN_DOMAINS` for `normalise` and `adapterFor`, `DOMAINS` = what `Http` may reach, never a `link` platform's), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
 | `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`; a `link` platform's tender is written `listed`/`link` with the notice's link and no request), `request` (`link`: refused, documents on the platform only)/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
@@ -452,7 +452,19 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   [version]` decrypts first, then replaces the three schemas in one `pg_restore -n app -n auth -n doc --clean --single-transaction`
   with the stack stopped, then replays the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
   encrypts the signing key in `auth.jwks`).
-- **Accounts (`auth/`, ADR 0004 § 3.1–3.5)**: server-rendered pages, system font stack. Password reset: Better Auth's
+- **Accounts (`auth/`, ADR 0004 § 3.1–3.5)**: server-rendered pages without script, system font stack, the panel's
+  colour tokens (light and dark), one centred card. `/sign-up`: the invite code field (filled from `?code=`, which
+  `show` checks with `app.invite_unused` without using it: „Kod przyjęty.” or the spent-code error at the field; the
+  parameter is taken out of the query the form carries on, a signed OAuth query has no `code`), the terms box, then
+  „Kontynuuj z Google” (only with Google's keys) and „lub e-mailem”: e-mail, password (≥ 8, the rule shown) and its
+  repetition, „Załóż konto”; without a code it says the service is invite-only. An invisible e-mail submit button
+  comes first in each form with Google, so Enter in a field never starts Google. `/sign-in`: Google, e-mail and
+  password, „Nie pamiętasz hasła?”, „Masz zaproszenie? Załóż konto”. Errors are Polish and sit at their field
+  (`server.mjs` `ERRORS` by Better Auth's code; a taken e-mail links to `/sign-in`; different passwords are refused
+  before Better Auth); what was typed comes back, never a password. A person who signs up on their own (no OAuth
+  query; e-mail or Google) lands on `/panel?start`, the panel's start guide. The pages send `Referrer-Policy:
+  strict-origin` and load nothing from another site, so the invite code in `/sign-up?code=` reaches no third party
+  (not `no-referrer`: the form posts would carry `Origin: null`, which Better Auth refuses). Password reset: Better Auth's
   `sendResetPassword` appends the rendered mail (Polish, text and HTML, `auth/src/mail.mjs`; link
   `<BASE_URL>/reset-password?token=…`, 1 h, one use; a reset ends every session) to `app.mail_outbox` (role `auth`:
   INSERT only; `serve`: nothing); `/forgot-password` answers the same whether the address exists.
@@ -482,7 +494,9 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   access token issued as a JWT lives out its 15 minutes. The internal
   listener (token as for DELETE) also answers `GET /internal/users/<id>` → `{id, email, name, google: {enabled,
   linked}}` and `GET /internal/users/<id>/clients` → `[{client_id, name, consented_at, last_token_at}]`, the OAuth
-  clients this user consented to or holds tokens of, only theirs. Tests: `tests/auth/` on the compose stack
+  clients this user consented to or holds tokens of, only theirs, and `DELETE /internal/users/<id>/clients/<client_id>`
+  (the panel's „Odłącz”: that client's consent, refresh tokens and stored access tokens of this user, in one
+  transaction; 204, or 404 when the user holds none; an access token issued as a JWT lives out its 15 minutes). Tests: `tests/auth/` on the compose stack
   (deploy/README.md, the test block).
 - **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`
   first, then `przetargi delete-user`; `restore.sh` deletes every tombstoned account again, so a restore never
@@ -504,8 +518,11 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `serve`) and sends it with a CSP that allows only its own inline style and the fonts.
 - **Invites by e-mail**: `deploy/invite.sh <email>` on the host issues the code (`przetargi invite`), renders the
   e-mail in the job container (`przetargi invite-mail`, code on stdin: `web.inviteMail` fills
-  `src/web/invite-mail.txt` and `.html` with the code, the email, `BASE_URL`, `MCP_RESOURCE_URL` and `PRZETARGI_CONTACT`;
-  only the HTML part escaped) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
+  `src/web/invite-mail.txt` and `.html` with the code, its sign-up link `<BASE_URL>/sign-up?code=<code>` (the main
+  button „Załóż konto”; the code printed too, as the fallback), who invites (`PRZETARGI_INVITER`, else „Właściciel
+  serwisu przetargi”), `BASE_URL`, `MCP_RESOURCE_URL` and `PRZETARGI_CONTACT`; only the HTML part escaped). The mail
+  names no address: the code is one-time and works under any e-mail or Google account, and the mail says so, with the
+  account model (one account = one company, any number of Claude apps) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
   not reach IMDS), From `PRZETARGI_MAIL_FROM`. The code is never printed; a failed send revokes it
   (`store.revokeInvite`, by its hash, unused rows only) rather than show it, so no valid code exists that nobody
   received.
@@ -520,7 +537,14 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `connect-src` and `font-src` `'self'` (plus inline styles); without a build it serves a placeholder. It uses the system font stack. Its
   data comes from the JSON API `/panel/api/*` (`src/panel-api.ts`, `no-store`), whose user is only the Better Auth
   session (`auth.sessionUser`: the browser's cookie sent to get-session on the internal listener; a session Better Auth
-  extends gets its new cookie): `GET /panel/api/state` → the account's e-mail and Google state, the OAuth clients it
+  extends gets its new cookie). A visit opens on the start guide (`components/wizard.tsx`, the rule in
+  `lib/wizard.ts`, tests in `tests/panel-wizard.test.ts`) right after sign-up (`?start`, then dropped from the address)
+  and later while Claude is not connected or there is no profile, unless skipped („Pomiń przewodnik”, kept in the
+  browser's localStorage): 1 „Połącz Claude” (the account model: one account = one company, one profile, any number
+  of Claude apps, sign in with this account's e-mail; the address to copy; where to click; the live status naming the
+  app that called), 2 „Pierwsza rozmowa” (the message to paste, the profile's arrival), 3 „Gotowe” → the tenders. The
+  „Połącz Claude” tab says the same account model, reopens the guide and lists the connected apps with „Odłącz”.
+  `GET /panel/api/state` → the account's e-mail and Google state, the OAuth clients it
   authorised with each client's latest tool call, `connected` (any agent of this account made a call: the connect
   step's live status), `mcp_url`, the profile (read-only), the latest card set with the person's latest rating per
   card, the niche report (markdown) and whether recording is on (`recording`, boolean); `GET /panel/api/connection` → only the clients and
@@ -531,7 +555,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   /panel/api/recommendations` → `service.recommendations`; `POST /panel/api/recording` (`{enabled}`) →
   `service.panelRecording` (the switch „Zapisywanie przebiegu rozmów do ulepszania aplikacji”); `POST
   /panel/api/shared` (`{url, comment?}`: `url` only `https://claude.ai/share/<id>`, `panel-api.SHARE_LINK`, comment ≤
-  2000) → `service.shareConversation` (the tab „Prześlij rozmowę”). Without a session the API answers 401. Cross-site requests:
+  2000) → `service.shareConversation` (the tab „Prześlij rozmowę”); `POST /panel/api/revoke` (`{client_id}`) →
+  `auth.revokeClient` for the session's user (tool `revoke_client` in telemetry). Without a session the API answers 401. Cross-site requests:
   a foreign `Origin` gets 403 (the one Origin middleware), and Better Auth's session cookie is `SameSite=Lax`. Panel
   calls take the tools' bounded path (the worker: a deleted user is refused, the per-user and connection-wait bounds,
   the statement timeout, telemetry with client `panel`); a refusal is 403 (deleted user), 429 (busy user), 503 (busy

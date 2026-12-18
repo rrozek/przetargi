@@ -108,6 +108,10 @@ export type FeedbackBody = z.infer<typeof FeedbackBody>;
 export const RecordingBody = z.object({ enabled: z.boolean() });
 export type RecordingBody = z.infer<typeof RecordingBody>;
 
+/** `POST /panel/api/revoke` (JSON): „Odłącz” one connected app (an OAuth client of `clients`). */
+export const RevokeBody = z.object({ client_id: z.string().min(1).max(2048) });
+export type RevokeBody = z.infer<typeof RevokeBody>;
+
 /** A claude.ai share link (in Claude: Share → Copy link), nothing else: no query, no fragment. */
 export const SHARE_LINK = /^https:\/\/claude\.ai\/share\/[A-Za-z0-9-]{8,64}$/;
 export const MAX_SHARE_COMMENT = 2000;
@@ -120,7 +124,8 @@ export const SharedBody = z.object({
 });
 export type SharedBody = z.infer<typeof SharedBody>;
 
-/** The answer of every POST (`/panel/api/feedback`, `/recommendations`, `/recording`, `/shared`): the service's text. */
+/** The answer of every POST (`/panel/api/feedback`, `/recommendations`, `/recording`, `/shared`, `/revoke`): the service's
+ * text. */
 export const PanelReply = z.object({ text: z.string() });
 /** Any refusal: 400 (the service's message), 401 (signed out), 403 (account deleted, foreign origin), 413, 429 (two
  * calls of this account in flight), 503 (server busy, statement too long). */

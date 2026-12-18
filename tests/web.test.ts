@@ -2,14 +2,16 @@
 // deployment's values, and the card list page of the MCP host. Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import _ from "lodash";
 import * as server from "../src/server.ts";
 import * as web from "../src/web.ts";
 
 const CODE = "Zx9_k-Q2wErTyUiOp3aSdF";
-const URLS = ["https://przetargi.example.test/", "https://przetargi.example.test/mcp", "kontakt@example.test"] as const;
+const OPTS = { baseUrl: "https://przetargi.example.test/", mcpUrl: "https://przetargi.example.test/mcp", contact: "kontakt@example.test" };
+const SIGN_UP = `https://przetargi.example.test/sign-up?code=${CODE}`;
 
-function parts(email = "osoba@example.test", code = CODE): [string, string] {
-  const body = web.inviteMail(code, email, ...URLS).Simple.Body;
+function parts(o: Partial<typeof OPTS> & { inviter?: string } = {}, code = CODE): [string, string] {
+  const body = web.inviteMail(code, { ...OPTS, ...o }).Simple.Body;
   return [body.Text.Data, body.Html.Data];
 }
 
@@ -18,26 +20,46 @@ test("every placeholder is filled in both parts of the invite", () => {
   for (const part of parts()) {
     assert.doesNotMatch(part, /\$\{?[a-z_]/);
     for (const s of ["https://przetargi.example.test/mcp", "kontakt@example.test", "https://przetargi.example.test/privacy",
-      "https://przetargi.example.test/panel"])
+      "https://przetargi.example.test/sign-up", web.DEFAULT_INVITER])
       assert.ok(part.includes(s), s);
-    assert.ok(!part.includes("//panel") && !part.includes("//privacy")); // BASE_URL's trailing slash dropped
+    assert.ok(!part.includes("//sign-up") && !part.includes("//privacy")); // BASE_URL's trailing slash dropped
   }
 });
 
-test("the invite code appears once in its place", () => {
+test("the invite's main button opens the sign-up with the code filled in, not the panel's sign-in", () => {
   const [text, page] = parts();
-  assert.equal(text.split(CODE).length, 2);
-  assert.equal(page.split(CODE).length, 2);
+  assert.match(page, new RegExp(`<a href="${_.escapeRegExp(SIGN_UP)}"[^>]*>Załóż konto</a>`));
+  assert.ok(!page.includes("/panel") && !text.includes("/panel") && !page.includes("Otwórz panel"));
+  assert.ok(text.includes(`\n    ${SIGN_UP}\n`));
+  // the code is URL-encoded in the link (a code is base64url, but the link must survive any)
+  assert.equal(web.signUpUrl("https://x.example.test/", "a b+c"), "https://x.example.test/sign-up?code=a%20b%2Bc");
+});
+
+test("the invite code is in the link and printed once as the fallback", () => {
+  const [text, page] = parts();
+  assert.equal(text.split(CODE).length, 3);
+  assert.equal(page.split(CODE).length, 3);
   assert.ok(text.includes(`\n    ${CODE}\n`));
   assert.match(page, new RegExp(`<p [^>]*monospace[^>]*>${CODE}</p>`));
 });
 
-test("the e-mail address is escaped in the HTML part only", () => {
-  const email = 'a<b>&"c@example.test';
-  const [text, page] = parts(email);
-  assert.ok(!page.includes("<b>") && page.includes("a&lt;b&gt;&amp;&quot;c@example.test"));
-  assert.equal(text.split(email).length, 2);
-  assert.equal(web.inviteMail(CODE, email, ...URLS).Simple.Subject.Data, web.INVITE_SUBJECT);
+test("the invite names no address and says the code is one-time and works under any e-mail or Google", () => {
+  for (const part of parts()) {
+    // the code works under any e-mail: the mail never says it was sent to "this account" or names the address
+    assert.doesNotMatch(part, /na ten adres|przyszło na|to this account/);
+    assert.ok(!part.replaceAll(OPTS.contact, "").includes("@")); // no address but the contact
+    assert.ok(part.replace(/\s+/g, " ").includes("jednorazowy i działa do pierwszego użycia"));
+    assert.ok(part.replace(/\s+/g, " ").includes("Konto możesz założyć na dowolny adres e-mail lub kontem Google"));
+    assert.ok(part.replace(/\s+/g, " ").includes("Jedno konto to jedna firma"));
+  }
+});
+
+test("who invites is escaped in the HTML part only, and the subject stays", () => {
+  const inviter = 'Ola <b>&"K';
+  const [text, page] = parts({ inviter });
+  assert.ok(!page.includes("<b>&") && page.includes("Ola &lt;b&gt;&amp;&quot;K zaprasza Cię do przetargi"));
+  assert.ok(text.includes(`${inviter} zaprasza Cię do przetargi`));
+  assert.equal(web.inviteMail(CODE, OPTS).Simple.Subject.Data, web.INVITE_SUBJECT);
 });
 
 test("/privacy escapes the controller and refuses to render without its settings", () => {

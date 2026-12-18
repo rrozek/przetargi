@@ -4,49 +4,100 @@ import { config } from "./config.mjs";
 
 // The pages of the auth service as plain server-rendered HTML: the three Better Auth's authorize endpoint redirects to
 // (sign-in, sign-up, consent) and the password reset (ADR 0004 § 3.1). `q` is the signed authorization request the
-// page was opened with; it goes back unchanged in a hidden field.
+// page was opened with; it goes back unchanged in a hidden field. No script runs in them (CSP below): everything a
+// person needs to see (the invite code's state, an error at its field) is rendered by the server.
 
-const field = (name, label, type, autocomplete = type === "password" ? "current-password" : "on") =>
-  `<label>${label}<input name="${name}" type="${type}" required autocomplete="${autocomplete}"></label>`;
-// a second submit button of the same form: Google needs no e-mail or password, so the browser does not ask for them
-const googleButton = (label) =>
-  config.GOOGLE ? `<button class="alt" name="via" value="google" formnovalidate>${label}</button>` : "";
+/** The password bounds Better Auth enforces (its defaults), shown at the field and set on the input. */
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;
+
 const withQuery = (path, q) => `${path}${q ? `?${escape(q)}` : ""}`;
 
-// ADR 0004 req 10: the system UI font stack (no web fonts), light and dark
+/** An error as the page shows it: at its field (`field`), else above the form; `link` is an action next to it
+ * (e.g. „Zaloguj się” when the e-mail has an account). A plain string is a page-level error. */
+const asError = (e) => (typeof e === "string" ? { text: e } : e ?? null);
+const errorHtml = (e) => escape(e.text) + (e.link ? ` <a href="${escape(e.link.href)}">${escape(e.link.label)}</a>` : "");
+
+/** One labelled input. `hint` is trusted HTML ({html, ok}); the error of this field, when there is one, goes under it
+ * and is announced (role=alert). */
+function input({ name, label, type = "text", autocomplete, value = "", hint, err, aside = "", attrs = "" }) {
+  const mine = err?.field === name ? err : null;
+  const described = [mine && `${name}-err`, hint && `${name}-hint`].filter(Boolean).join(" ");
+  return `<div class="field"><div class="row"><label for="${name}">${label}</label>${aside}</div>` +
+    `<input id="${name}" name="${name}" type="${type}" autocomplete="${autocomplete}" required${attrs}` +
+    (value ? ` value="${escape(value)}"` : "") + (described ? ` aria-describedby="${described}"` : "") +
+    (mine ? ` aria-invalid="true"` : "") + `>` +
+    (mine ? `<p class="field-err" id="${name}-err" role="alert">${errorHtml(mine)}</p>` : "") +
+    (hint ? `<p class="hint${hint.ok ? " ok" : ""}" id="${name}-hint">${hint.html}</p>` : "") + `</div>`;
+}
+
+// Google's "G" (its sign-in branding guidelines: the four-colour mark on a neutral button)
+const G_LOGO = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>`;
+
+// The Google button is a second submit button of the same form (it needs the invite and the ticked box of the
+// sign-up, not the e-mail or password, so `formnovalidate`). It comes first on the page, and the first submit button
+// of a form is the one Enter in a field presses: an invisible e-mail button before it keeps Enter on the e-mail path.
+const google = () => config.GOOGLE
+  ? `<button class="implicit" tabindex="-1" aria-hidden="true"></button>` +
+    `<button class="google" name="via" value="google" formnovalidate>${G_LOGO}<span>Kontynuuj z Google</span></button>` +
+    `<div class="or" role="separator"><span>lub e-mailem</span></div>`
+  : "";
+
+// ADR 0004 req 10: the system UI font stack (no web fonts), light and dark; the colours are the panel's tokens
+// (panel/src/index.css), so the sign-up and the panel look like one product
 const STYLE = `
-:root{--paper:#F4EFE4;--sheet:#FFFDF8;--ink:#1B1A17;--muted:#5C564C;--muted2:#4A453D;--rule:#CFC6B4;--stamp:#B3261E;
---link:#9E2A1F;--link-hover:#6E1A12;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif}
-@media (prefers-color-scheme: dark){:root{--paper:#1C1A16;--sheet:#26231D;--ink:#EDE6D6;--muted:#B5AC9A;--muted2:#D2C9B6;
---rule:#4A453D;--stamp:#F2877B;--link:#F4A493;--link-hover:#FFC9BC;color-scheme:dark}}
+:root{--bg:oklch(.97 0 0);--card:oklch(1 0 0);--fg:oklch(.145 0 0);--muted:oklch(.5 0 0);--border:oklch(.922 0 0);
+--input:oklch(.87 0 0);--primary:oklch(.205 0 0);--primary-fg:oklch(.985 0 0);--accent:oklch(.97 0 0);
+--destructive:oklch(.577 .245 27.325);--ok:oklch(.527 .154 150.069);--ring:oklch(.708 0 0);--radius:.625rem;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif}
+@media (prefers-color-scheme: dark){:root{--bg:oklch(.145 0 0);--card:oklch(.205 0 0);--fg:oklch(.985 0 0);
+--muted:oklch(.708 0 0);--border:oklch(1 0 0 / 10%);--input:oklch(1 0 0 / 18%);--primary:oklch(.922 0 0);
+--primary-fg:oklch(.205 0 0);--accent:oklch(.269 0 0);--destructive:oklch(.704 .191 22.216);--ok:oklch(.792 .209 151.711);
+--ring:oklch(.556 0 0);color-scheme:dark}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);padding:22px 20px 60px}
-a{color:var(--link);text-underline-offset:3px}a:hover{color:var(--link-hover)}
-a:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--stamp);outline-offset:2px}
-.mast,main{max-width:28rem;margin:0 auto}
-.mast{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--rule);padding-bottom:10px}
-.brand{font-weight:700;font-size:24px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
-.brand span{color:var(--stamp)}.brand:hover{color:var(--ink)}
-.mast a:not(.brand){font-size:14px;color:var(--muted)}
-main{margin-top:28px}
-h1{font-weight:650;font-size:26px;line-height:1.2;letter-spacing:-.01em;margin:0 0 16px}
-form{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:20px 22px 22px;margin:18px 0 22px}
-label{display:block;margin:0 0 14px;font-size:14px;font-weight:600;color:var(--muted2)}
-input{display:block;width:100%;margin-top:5px;padding:.6rem .7rem;font:16px var(--sans);color:var(--ink);background:var(--paper);
-border:1px solid var(--rule);border-radius:6px}
-label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--ink)}
-label.check input{width:auto;margin:4px 0 0;flex:none}
-button{min-height:44px;padding:.55rem 1.3rem;margin:6px 8px 0 0;font:600 16px var(--sans);color:var(--paper);background:var(--ink);
-border:1.5px solid var(--ink);border-radius:6px;cursor:pointer}
-button:hover{background:var(--muted2)}
-button.alt,button[value="nie"]{background:transparent;color:var(--ink)}button.alt:hover,button[value="nie"]:hover{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans)}
+.wrap{max-width:27rem;margin:0 auto;padding:40px 16px 28px}
+.brand{display:block;width:fit-content;margin:0 auto 20px;font-weight:700;font-size:22px;letter-spacing:-.02em;color:var(--fg);text-decoration:none}
+.brand span{color:var(--destructive)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius) * 1.4);padding:28px 24px;
+box-shadow:0 1px 3px oklch(0 0 0 / 6%)}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 20px}
 p{margin:0 0 12px}b{font-weight:600}
-.err{color:var(--stamp);border:1.5px solid var(--stamp);border-radius:6px;padding:8px 12px;font-weight:600}
-.note{border:1px solid var(--rule);border-radius:6px;padding:8px 12px}
-.hint{font-size:14px;color:var(--muted);margin:10px 0 0}
-footer{max-width:28rem;margin:36px auto 0;border-top:1px solid var(--rule);padding-top:10px;font-size:14px;color:var(--muted)}
-footer a{color:var(--muted);margin-right:16px}`;
+a{color:var(--fg);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.field{margin:0 0 16px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+label{font-size:14px;font-weight:500}
+.row a{font-size:13px;color:var(--muted)}
+input[type=text],input[type=email],input[type=password]{display:block;width:100%;margin-top:6px;height:42px;padding:0 12px;
+font:16px var(--sans);color:var(--fg);background:transparent;border:1px solid var(--input);border-radius:calc(var(--radius) * .8)}
+input[name=invite]{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:15px;letter-spacing:.02em}
+input[aria-invalid=true]{border-color:var(--destructive)}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.hint.ok{color:var(--ok);font-weight:500}
+.field-err{font-size:13px;color:var(--destructive);font-weight:500;margin:6px 0 0}
+label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:2px 0 4px}
+label.check input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--primary)}
+.terms{margin:0 0 20px}
+button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;padding:0 16px;
+font:500 15px var(--sans);border-radius:calc(var(--radius) * .8);border:1px solid transparent;cursor:pointer}
+button.primary{background:var(--primary);color:var(--primary-fg)}
+button.primary:hover{opacity:.9}
+button.google,button.secondary{background:var(--card);color:var(--fg);border-color:var(--input)}
+button.google:hover,button.secondary:hover{background:var(--accent)}
+button.implicit{position:absolute;left:-9999px;width:1px;min-height:0;height:1px;padding:0;overflow:hidden}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.or{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:13px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--border)}
+.err{color:var(--destructive);border:1px solid var(--destructive);border-radius:calc(var(--radius) * .8);padding:10px 12px;font-weight:500}
+.note{background:var(--accent);border-radius:calc(var(--radius) * .8);padding:10px 12px;font-size:14px}
+.switch{text-align:center;margin:20px 0 0;font-size:14px;color:var(--muted)}
+.switch a{font-weight:500}
+footer{display:flex;justify-content:center;gap:16px;margin-top:24px;font-size:13px}
+footer a{color:var(--muted)}
+@media (max-width:480px){.wrap{padding-top:24px}.card{padding:22px 18px}}`;
 
 /** The sign-up's required box (owner decision 2026-12-18, ADR 0004 § 3.5): unchecked, both documents open in a new tab.
  * The browser's `required` stops only the e-mail button (Google's has formnovalidate): server.mjs and the user-create
@@ -64,25 +115,52 @@ export const GOOGLE_ERRORS = {
   TERMS_REQUIRED: "rejestracja wymaga akceptacji Regulaminu i Polityki prywatności; zacznij od nowa na stronie rejestracji.",
 };
 
+/** The invite field's hint: the code from the invite link was checked (`invite.valid`), or where to find one. */
+function inviteHint(invite) {
+  if (invite?.valid) {
+    return { ok: true, html: "Kod przyjęty. Jest jednorazowy; konto możesz założyć na dowolny adres e-mail" +
+      (config.GOOGLE ? " lub kontem Google." : ".") };
+  }
+  return { html: "Jest w e-mailu z zaproszeniem." };
+}
+
 const BODIES = {
   "/sign-in": {
-    title: "Logowanie",
-    form: () => field("email", "E-mail", "email") + field("password", "Hasło", "password") + `<button>Zaloguj</button>` +
-      googleButton("Zaloguj przez Google"),
-    after: (q) => `<p><a href="/forgot-password">Nie pamiętasz hasła?</a></p>` +
-      `<p>Nie masz konta? <a href="${withQuery("/sign-up", q)}">Załóż je z kodem zaproszenia</a>.</p>`,
+    title: "Zaloguj się",
+    lead: "Do panelu przetargów i przy łączeniu Claude z kontem.",
+    form: ({ values, err }) => google() +
+      input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err }) +
+      input({ name: "password", label: "Hasło", type: "password", autocomplete: "current-password", err,
+        aside: `<a href="/forgot-password">Nie pamiętasz hasła?</a>` }) +
+      `<button class="primary">Zaloguj się</button>`,
+    after: (q) => `<p class="switch">Masz zaproszenie? <a href="${withQuery("/sign-up", q)}">Załóż konto</a></p>`,
   },
   "/sign-up": {
-    title: "Rejestracja z zaproszeniem",
-    form: () => field("invite", "Kod zaproszenia", "text", "off") + field("email", "E-mail (dowolny, będzie loginem)", "email") +
-      field("password", "Hasło (co najmniej 8 znaków)", "password", "new-password") + TERMS_CHECKBOX +
-      `<button>Załóż konto</button>` + googleButton("Załóż konto przez Google") +
-      (config.GOOGLE ? `<p class="hint">Przez Google wystarczy kod zaproszenia.</p>` : ""),
-    after: (q) => `<p>Masz już konto? <a href="${withQuery("/sign-in", q)}">Zaloguj się</a>.</p>`,
+    title: "Załóż konto",
+    lead: "Przetargi publiczne z BZP dopasowane do Twojej firmy, z analizą AI w Twoim Claude.",
+    // without a code from the invite link: the service is invite-only, and where the code is
+    before: async (_q, { values, invite }) => invite || values.invite ? "" :
+      `<p class="note">przetargi działa na zaproszenia: konto założysz z kodem z e-maila z zaproszeniem. Nie masz go?` +
+      ` Poproś o zaproszenie osobę, która poleciła Ci serwis.</p>`,
+    form: ({ values, err, invite }) =>
+      input({ name: "invite", label: "Kod zaproszenia", autocomplete: "off", value: values.invite ?? invite?.code, err,
+        hint: inviteHint(invite), attrs: ` spellcheck="false" autocapitalize="off"` }) +
+      `<div class="terms">${TERMS_CHECKBOX}` +
+      (err?.field === "terms" ? `<p class="field-err" role="alert">${errorHtml(err)}</p>` : "") + `</div>` +
+      google() +
+      input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err,
+        hint: { html: "Dowolny adres; będzie Twoim loginem." } }) +
+      input({ name: "password", label: "Hasło", type: "password", autocomplete: "new-password", err,
+        hint: { html: `Co najmniej ${PASSWORD_MIN} znaków.` }, attrs: ` minlength="${PASSWORD_MIN}" maxlength="${PASSWORD_MAX}"` }) +
+      input({ name: "password2", label: "Powtórz hasło", type: "password", autocomplete: "new-password", err,
+        attrs: ` minlength="${PASSWORD_MIN}" maxlength="${PASSWORD_MAX}"` }) +
+      `<button class="primary">Załóż konto</button>`,
+    after: (q) => `<p class="switch">Masz konto? <a href="${withQuery("/sign-in", q)}">Zaloguj się</a></p>`,
   },
   "/consent": {
     title: "Zgoda na dostęp",
-    form: () => `<button name="accept" value="tak">Zezwól</button> <button name="accept" value="nie">Odmów</button>`,
+    form: () => `<div class="actions"><button class="primary" name="accept" value="tak">Zezwól</button>` +
+      `<button class="secondary" name="accept" value="nie">Odmów</button></div>`,
     // only a query Better Auth signed is shown: one parameter added to the link and the page shows no client at all
     // (review M2). The redirect host is where the code goes, so the user sees it next to the client
     before: async (q) => {
@@ -95,47 +173,57 @@ const BODIES = {
   },
   "/forgot-password": {
     title: "Nowe hasło",
-    before: async () => `<p>Podaj adres e-mail konta. Wyślemy na niego link do ustawienia nowego hasła.</p>`,
-    form: () => field("email", "E-mail", "email") + `<button>Wyślij link</button>`,
-    after: () => `<p><a href="/sign-in">Wróć do logowania</a></p>`,
+    lead: "Podaj adres e-mail konta. Wyślemy na niego link do ustawienia nowego hasła.",
+    form: ({ values, err }) => input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err }) +
+      `<button class="primary">Wyślij link</button>`,
+    after: () => `<p class="switch"><a href="/sign-in">Wróć do logowania</a></p>`,
   },
   "/reset-password": {
     title: "Ustaw nowe hasło",
-    form: (token) => `<input type="hidden" name="token" value="${escape(token)}">` +
-      field("password", "Nowe hasło (co najmniej 8 znaków)", "password", "new-password") + `<button>Ustaw hasło</button>`,
-    after: () => `<p><a href="/forgot-password">Poproś o nowy link</a></p>`,
+    form: ({ token, err }) => `<input type="hidden" name="token" value="${escape(token)}">` +
+      input({ name: "password", label: "Nowe hasło", type: "password", autocomplete: "new-password", err,
+        hint: { html: `Co najmniej ${PASSWORD_MIN} znaków.` }, attrs: ` minlength="${PASSWORD_MIN}" maxlength="${PASSWORD_MAX}"` }) +
+      `<button class="primary">Ustaw hasło</button>`,
+    after: () => `<p class="switch"><a href="/forgot-password">Poproś o nowy link</a></p>`,
   },
 };
 
 // no script, no framing, no outside resource, no web font. No form-action: the forms' answers redirect to the OAuth
-// client (consent) and to Google, which form-action would have to list. The signed query sits in the URL, so the
-// referrer is the origin alone ("strict-origin"): never the path or query, which a proxy's access log would keep. Not
-// "no-referrer": under it a browser posts the form with `Origin: null` and Better Auth refuses it ("Missing or null
-// Origin"), so no person could sign in, sign up or consent
-const HEADERS = {
+// client (consent) and to Google, which form-action would have to list. The signed query, and on /sign-up the invite
+// code of the invite link, sit in the URL, so the referrer is the origin alone ("strict-origin"): never the path or
+// query, so neither reaches another site (the pages load nothing from one; Google gets the origin) nor a proxy's
+// log of a later request. Not "no-referrer": under it a browser posts the form with `Origin: null` and Better Auth
+// refuses it ("Missing or null Origin"), so no person could sign in, sign up or consent
+export const HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin",
 };
 
-/** One page. `notice` replaces the form (a request done, e.g. "link sent"); `token` is the reset token. */
-export async function page(path, { q = "", error, status = 200, notice, token = "" } = {}) {
-  const intro = BODIES[path].before ? await BODIES[path].before(q) : "";
+/** One page. `notice` replaces the form (a request done, e.g. "link sent"); `token` is the reset token; `values` the
+ * form's fields to show again after an error (never a password); `invite` the code of the invite link on /sign-up
+ * and whether it is unused (`{code, valid}`). */
+export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite } = {}) {
+  const err = asError(error);
+  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite }) : "";
   const b = intro === null
     ? { title: "Nieważny link", form: null, after: () => "<p>Wróć do aplikacji i połącz się jeszcze raz.</p>" }
     : BODIES[path];
   if (intro === null) status = 400;
   const form = !notice && b.form
-    ? `<form method="post" action="${path}"><input type="hidden" name="oauth_query" value="${escape(q)}">${b.form(token)}</form>`
+    ? `<form method="post" action="${path}"><input type="hidden" name="oauth_query" value="${escape(q)}">` +
+      `${b.form({ token, values, err, invite })}</form>`
     : "";
+  // an error of a field is shown at the field; any other above the form
+  const top = err && !(form && err.field) ? `<p class="err" role="alert">Nie udało się: ${errorHtml(err)}</p>` : "";
   const html = `<!doctype html><html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${b.title} · przetargi</title>
-<style>${STYLE}</style></head><body>
-<header class="mast"><a class="brand" href="/">przetargi<span>.</span></a><a href="/privacy">Prywatność</a></header>
-<main><h1>${b.title}</h1>${notice ? "" : intro ?? ""}${error ? `<p class="err">Nie udało się: ${escape(error)}</p>` : ""}
-${notice ? `<p class="note">${notice}</p>` : ""}${form}
+<style>${STYLE}</style></head><body><div class="wrap">
+<a class="brand" href="/">przetargi<span>.</span></a>
+<main class="card"><h1>${b.title}</h1>${b.lead && !notice ? `<p class="lead">${b.lead}</p>` : ""}${notice ? "" : intro ?? ""}${top}
+${notice ? `<p class="note" role="status">${notice}</p>` : ""}${form}
 ${b.after ? b.after(q) : ""}</main>
-<footer><a href="/regulamin">Regulamin</a><a href="/privacy">Prywatność</a></footer></body></html>`;
+<footer><a href="/regulamin">Regulamin</a><a href="/privacy">Prywatność</a></footer></div></body></html>`;
   return new Response(html, { status, headers: HEADERS });
 }

@@ -5,11 +5,13 @@ import { Connect } from "@/components/connect.tsx";
 import { Header } from "@/components/header.tsx";
 import { Profile } from "@/components/profile.tsx";
 import { Share } from "@/components/share.tsx";
+import { Wizard } from "@/components/wizard.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getConnection, getState, type PanelState } from "@/lib/api.ts";
+import { DISMISSED_KEY, START_PARAM, wizardOpens } from "@/lib/wizard.ts";
 
 // the connect step's live status: asked after 2 s, then twice as long each time up to 30 s, until Claude has called
 const pollMs = (polls: number) => Math.min(2000 * 2 ** polls, 30_000);
@@ -21,6 +23,36 @@ type Tab = "polacz" | "karty" | "profil" | "raport" | "rozmowa";
 
 /** The tab a visit opens on: connecting Claude while the person has no profile or no connected agent. */
 const firstTab = (s: PanelState): Tab => (!s.profile || !s.connected ? "polacz" : "karty");
+
+// the start guide's memory in this browser (lib/wizard.ts); storage may be off (private mode): then it is not kept
+const dismissed = () => {
+  try {
+    return window.localStorage.getItem(DISMISSED_KEY) === "tak";
+  } catch {
+    return false;
+  }
+};
+const remember = (closed: boolean) => {
+  try {
+    if (closed) window.localStorage.setItem(DISMISSED_KEY, "tak");
+    else window.localStorage.removeItem(DISMISSED_KEY);
+  } catch {
+    // nothing to keep it in: the guide may open again on the next visit
+  }
+};
+
+/** Whether the visit opens on the start guide; `/panel?start` (the sign-up's redirect) is read once and dropped from
+ * the address, so a reload or a bookmark does not reopen it. */
+function opensOnGuide(s: PanelState): boolean {
+  const url = new URL(window.location.href);
+  const start = url.searchParams.has(START_PARAM);
+  if (start) {
+    url.searchParams.delete(START_PARAM);
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    remember(false);
+  }
+  return wizardOpens({ start, dismissed: dismissed(), connected: s.connected, hasProfile: s.profile !== null });
+}
 
 export function App() {
   const queryClient = useQueryClient();
@@ -76,6 +108,19 @@ export function App() {
 
 function Panel({ state }: { state: PanelState }) {
   const [tab, setTab] = useState<Tab>(() => firstTab(state));
+  const [guide, setGuide] = useState(() => opensOnGuide(state));
+  if (guide) {
+    return (
+      <Wizard
+        state={state}
+        onClose={(finished) => {
+          remember(true);
+          setGuide(false);
+          setTab(finished ? "karty" : firstTab(state));
+        }}
+      />
+    );
+  }
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
       <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
@@ -86,7 +131,7 @@ function Panel({ state }: { state: PanelState }) {
         <TabsTrigger value="rozmowa">Prześlij rozmowę</TabsTrigger>
       </TabsList>
       <TabsContent value="polacz" className="pt-4">
-        <Connect state={state} />
+        <Connect state={state} onOpenGuide={() => setGuide(true)} />
       </TabsContent>
       <TabsContent value="karty" className="pt-4">
         <Cards state={state} />

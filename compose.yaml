@@ -111,6 +111,7 @@ services:
       <<: *auth-client
       PRZETARGI_DSN: *owner-dsn
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}  # the invite e-mail's footer (`przetargi invite-mail`)
+      PRZETARGI_INVITER: ${PRZETARGI_INVITER:-}  # who the invite e-mail says invites (optional)
       # docs-extract only (ADR 0002): the Claude API key never reaches app, ingest or convert
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}

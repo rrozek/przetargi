@@ -393,6 +393,31 @@ test("the connect step's poll is light: session-checked, no tool-call row, no us
   }
 });
 
+test("„Odłącz” revokes one connected app of the signed-in account only, and says how long its access lasts", async () => {
+  const [mine, theirs] = [{ client_id: AZP, name: "Claude", consented_at: null, last_token_at: null },
+    { client_id: "https://claude.ai/oauth/other", name: "Claude", consented_at: null, last_token_at: null }];
+  fake.users.set("user-new", { email: "nowa@example.test", clients: [mine] });
+  fake.users.set("user-other", { email: "inna@example.test", clients: [theirs, mine] });
+  try {
+    assert.equal((await panel(null, "/panel/api/revoke", { client_id: AZP })).status, 401);
+    assert.equal((await panel("user-new", "/panel/api/revoke", { client_id: 7 })).status, 400);
+    assert.equal((await panel("user-new", "/panel/api/revoke", { client_id: AZP }, { origin: "https://evil.example.test" })).status, 403);
+    // the user comes from the session, never the body: user-new cannot revoke user-other's apps
+    const done = await panel("user-new", "/panel/api/revoke", { client_id: AZP, user_id: "user-other" });
+    assert.equal(done.status, 200, await done.clone().text());
+    assert.equal(PanelReply.parse(await done.json()).text, server.REVOKED);
+    assert.deepEqual((await state("user-new")).clients, []);
+    assert.equal(fake.users.get("user-other")!.clients.length, 2);
+    const again = await panel("user-new", "/panel/api/revoke", { client_id: AZP });
+    assert.match(PanelReply.parse(await again.json()).text, /nie ma już dostępu/);
+    assert.deepEqual(await ownerRows("SELECT tool FROM app.tool_call WHERE user_id = 'user-new' AND tool = 'revoke_client'"),
+      [{ tool: "revoke_client" }, { tool: "revoke_client" }]);
+  } finally {
+    fake.users.delete("user-new");
+    fake.users.delete("user-other");
+  }
+});
+
 test("the panel's recording switch turns full recording off and on, and off erases the content", async () => {
   await ok("get_profile", "user-a", { kontekst: "zapisane" });
   assert.equal((await state("user-a")).recording, true);

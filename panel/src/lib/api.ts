@@ -1,9 +1,9 @@
 // The panel's one door to the server: the app's JSON API (src/panel-api.ts is the contract, imported as types only:
 // its zod schemas stay on the server) and Better Auth's sign-out and Google linking. Every request goes through
 // `request`; components never call fetch (the lint config refuses it outside this file).
-import type { FeedbackBody, PanelConnection, PanelState, RecordingBody, SharedBody } from "../../../src/panel-api.ts";
+import type { FeedbackBody, PanelConnection, PanelState, RecordingBody, RevokeBody, SharedBody } from "../../../src/panel-api.ts";
 
-export type { FeedbackBody, PanelConnection, PanelState, RecordingBody, SharedBody };
+export type { FeedbackBody, PanelConnection, PanelState, RecordingBody, RevokeBody, SharedBody };
 export type PanelCard = NonNullable<PanelState["card_set"]>["cards"][number];
 export type Rating = NonNullable<PanelCard["ocena"]>;
 export type Client = PanelState["clients"][number];
@@ -70,6 +70,9 @@ export const postRecording = (body: RecordingBody) =>
 
 /** `POST /panel/api/shared`: a claude.ai share link of a conversation, with an optional comment. */
 export const postShared = (body: SharedBody) => request<{ text: string }>("/panel/api/shared", { method: "POST", body });
+
+/** `POST /panel/api/revoke`: „Odłącz” one connected app of this account. */
+export const postRevoke = (body: RevokeBody) => request<{ text: string }>("/panel/api/revoke", { method: "POST", body });
 
 /** Better Auth's sign-out; resolves only when the server ended the session. */
 export const signOut = () => request<unknown>("/api/auth/sign-out", { method: "POST", body: {} });

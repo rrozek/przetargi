@@ -4,8 +4,8 @@ import { toNodeHandler } from "better-auth/node";
 import { getMigrations } from "better-auth/db/migration";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { config } from "./config.mjs";
-import { auth, pool } from "./auth.mjs";
-import { GOOGLE_ERRORS, page } from "./pages.mjs";
+import { auth, pool, revokeOAuthGrants } from "./auth.mjs";
+import { GOOGLE_ERRORS, PASSWORD_MAX, PASSWORD_MIN, page } from "./pages.mjs";
 import { INVITE_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, TERMS_COOKIE, inviteIsUnused } from "./invite.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
@@ -22,10 +22,12 @@ const WELL_KNOWN = {
 // Google's URL, and its errors come back to the page as `?error=<code>` (GOOGLE_ERRORS)
 const social = (path, f, extra = {}) => ["/api/auth/sign-in/social", {
   provider: "google",
-  callbackURL: "/panel",
+  callbackURL: path === "/sign-up" ? WELCOME : "/panel",
   errorCallbackURL: f.oauth_query ? `${path}?${f.oauth_query}` : path,
   ...extra,
 }];
+// where a person who signed up on their own lands: the panel's start guide (connect Claude, the first conversation)
+const WELCOME = "/panel?start";
 const FORMS = {
   "/sign-in": (f) => f.via === "google" ? social("/sign-in", f)
     : ["/api/auth/sign-in/email", { email: f.email, password: f.password }],
@@ -43,6 +45,26 @@ const DONE = {
     " godzinę. Nie widzisz wiadomości? Sprawdź spam albo poproś o link jeszcze raz za kilka minut.",
   "/reset-password": `Hasło zmienione. <a href="/sign-in">Zaloguj się</a> nowym hasłem.`,
 };
+// Better Auth's error codes as the person reads them, at the field they concern; anything else shows its message
+const ERRORS = {
+  TERMS_REQUIRED: { field: "terms", text: "zaznacz akceptację Regulaminu i Polityki prywatności" },
+  INVITE_REQUIRED: { field: "invite", text: "wpisz kod zaproszenia z e-maila" },
+  INVITE_INVALID: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty" },
+  INVALID_EMAIL: { field: "email", text: "to nie jest poprawny adres e-mail" },
+  PASSWORD_TOO_SHORT: { field: "password", text: `hasło jest za krótkie: co najmniej ${PASSWORD_MIN} znaków` },
+  PASSWORD_TOO_LONG: { field: "password", text: `hasło jest za długie: najwyżej ${PASSWORD_MAX} znaków` },
+  INVALID_EMAIL_OR_PASSWORD: { text: "nieprawidłowy e-mail lub hasło" },
+};
+/** The error a refused form shows: by Better Auth's code, the taken e-mail with a link to sign in (the signed query
+ * kept), a spent reset link, too many attempts. */
+function explain(path, out, status, q) {
+  if (status === 429) return { text: "za dużo prób; odczekaj minutę i spróbuj ponownie" };
+  if (path === "/reset-password" && out.code === "INVALID_TOKEN") return "link wygasł albo został już użyty; poproś o nowy";
+  if (out.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" || out.code === "USER_ALREADY_EXISTS") {
+    return { field: "email", text: "konto z tym adresem już istnieje.", link: { href: q ? `/sign-in?${q}` : "/sign-in", label: "Zaloguj się" } };
+  }
+  return ERRORS[out.code] ?? { text: out.message || out.error_description || out.error || String(status) };
+}
 // x-real-ip: the proxy's client address, the rate limiter's key (auth.mjs)
 const FORWARDED = ["cookie", "origin", "referer", "user-agent", "x-real-ip"];
 
@@ -53,16 +75,19 @@ function signupCookies(f) {
     (config.SECURE_COOKIES ? "; Secure" : "");
   return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`, `${TERMS_COOKIE}=tak; ${attrs}`];
 }
-const TERMS_MISSING = "zaznacz akceptację Regulaminu i Polityki prywatności";
-
 async function submit(request, path) {
   const form = Object.fromEntries(await request.formData());
   const q = form.oauth_query || "";
-  const again = (error, status = 400) => page(path, { q, error, status, token: form.token });
+  // what the person typed comes back with the error (never a password)
+  const values = { email: form.email, invite: form.invite };
+  const again = (error, status = 400) => page(path, { q, error, status, token: form.token, values });
   if (form.via === "google" && !config.GOOGLE) return again("logowanie przez Google jest wyłączone");
   // the box is required for both buttons (Google's skips the browser's check: formnovalidate); for e-mail the
   // user-create hook refuses it too, for Google nothing goes to Google without it, so no cookie says yes
-  if (path === "/sign-up" && form.terms !== "tak") return again(TERMS_MISSING);
+  if (path === "/sign-up" && form.terms !== "tak") return again(ERRORS.TERMS_REQUIRED);
+  if (path === "/sign-up" && form.via !== "google" && form.password !== form.password2) {
+    return again({ field: "password2", text: "hasła się różnią; wpisz to samo hasło dwa razy" });
+  }
   const [endpoint, body] = FORMS[path](form);
   const headers = new Headers({ "content-type": "application/json", accept: "application/json" });
   for (const h of FORWARDED) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
@@ -72,35 +97,45 @@ async function submit(request, path) {
     body: JSON.stringify({ ...body, oauth_query: q || undefined }),
   }));
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const why = path === "/reset-password" && out.code === "INVALID_TOKEN"
-      ? "link wygasł albo został już użyty; poproś o nowy"
-      : out.message || out.error_description || out.error || String(res.status);
-    return again(why, res.status === 429 ? 429 : 400);
-  }
+  if (!res.ok) return again(explain(path, out, res.status, q), res.status === 429 ? 429 : 400);
   if (DONE[path]) return page(path, { notice: DONE[path] });
-  const next = new Headers({ location: out.url || "/panel" });
+  // Better Auth names the next step of an OAuth flow (authorize, consent, the client's redirect, Google); a person who
+  // signed up on their own (no oauth_query) goes to the panel's start guide, one who signed in to the panel
+  const next = new Headers({ location: out.url || (path === "/sign-up" ? WELCOME : "/panel") });
   // sign-up through Google: the code is checked here, after Better Auth's rate limit has counted the attempt, and
   // used only by the hook when the account is created on Google's callback; the acceptance travels with it
   if (path === "/sign-up" && form.via === "google") {
-    if (!(await inviteIsUnused(pool, form.invite))) return again("kod zaproszenia jest nieważny albo został już użyty");
+    if (!form.invite?.trim()) return again(ERRORS.INVITE_REQUIRED);
+    if (!(await inviteIsUnused(pool, form.invite))) return again(ERRORS.INVITE_INVALID);
     for (const c of signupCookies(form)) next.append("set-cookie", c);
   }
-  // Better Auth names the next step of an OAuth flow (authorize, consent, the client's redirect, Google); a person who
-  // signed in or up on their own (no oauth_query) goes to the panel
   for (const c of res.headers.getSetCookie()) next.append("set-cookie", c);
   return new Response(null, { status: 303, headers: next });
 }
 
-/** A page opened by a link: the reset token, or Google's error appended to the signed query by Better Auth. */
-function show(path, search) {
+/** A page opened by a link: the reset token, the invite link's code (`/sign-up?code=`), or Google's error appended
+ * to the signed query by Better Auth. */
+async function show(path, search) {
   const params = new URLSearchParams(search);
   if (path === "/reset-password") {
     const token = params.get("token") ?? "";
     return token ? page(path, { token }) : page(path, { error: "w linku brakuje tokenu; poproś o nowy", status: 400 });
   }
+  // the invite e-mail's button: the code fills the field and is checked (without using it), so the person sees it
+  // accepted or spent before typing anything. It is no part of a signed OAuth query (whose parameters never include
+  // `code`), so it is taken out of the query the form carries on
+  let invite;
+  if (path === "/sign-up" && params.has("code")) {
+    const code = params.get("code").trim();
+    params.delete("code");
+    if (code) invite = { code, valid: await inviteIsUnused(pool, code) };
+    search = params.size ? `?${params}` : "";
+  }
   const code = params.get("error");
-  if (!code) return page(path, { q: search.slice(1) });
+  if (!code) {
+    return page(path, { q: search.slice(1), invite,
+      error: invite && !invite.valid ? ERRORS.INVITE_INVALID : undefined });
+  }
   // Better Auth appends error (and error_description) to the errorCallbackURL; the rest is the signed query as it was
   params.delete("error");
   params.delete("error_description");
@@ -118,11 +153,11 @@ async function handle(request) {
 }
 
 // The internal listener: everything above plus, for the app (src/auth.ts), account deletion (`przetargi delete-user`),
-// the account's e-mail (`get_profile`'s "Konto: <email>", the panel's header, with its Google state) and the OAuth clients it authorised (the
-// panel's "Połączony Claude"; ADR 0004 § 3.3). Only the compose network reaches it (compose.yaml publishes no host port
+// the account's e-mail (`get_profile`'s "Konto: <email>", the panel's header, with its Google state), the OAuth clients it authorised (the
+// panel's "Połączone aplikacje"; ADR 0004 § 3.3) and the revocation of one of them (the panel's „Odłącz”). Only the compose network reaches it (compose.yaml publishes no host port
 // for it), and every request must carry the shared AUTH_INTERNAL_TOKEN (review H1): a neighbouring container or a
 // DNS-rebound page without it gets 401.
-const USER = /^\/internal\/users\/([^/]+)(\/clients)?$/;
+const USER = /^\/internal\/users\/([^/]+)(\/clients(?:\/([^/]+))?)?$/;
 const digest = (s) => createHash("sha256").update(s).digest();
 const TOKEN = digest(`Bearer ${config.AUTH_INTERNAL_TOKEN}`);
 const json = (body) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -142,10 +177,16 @@ SELECT c."clientId" AS client_id, c.name, max(m.consent) AS consented_at, max(m.
 
 async function handleInternal(request) {
   if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), TOKEN)) return new Response(null, { status: 401 });
-  const [, id, clients] = new URL(request.url).pathname.match(USER) ?? [];
+  const [, id, clients, client] = new URL(request.url).pathname.match(USER) ?? [];
   if (!id) return handle(request);
   const { internalAdapter } = await auth.$context;
   const userId = decodeURIComponent(id);
+  // DELETE /internal/users/<id>/clients/<client_id>: the panel's „Odłącz”, this user's grants to that client go
+  if (client) {
+    if (request.method !== "DELETE") return new Response(null, { status: 405 });
+    if (!(await internalAdapter.findUserById(userId))) return new Response(null, { status: 404 });
+    return new Response(null, { status: (await revokeOAuthGrants(userId, decodeURIComponent(client))) ? 204 : 404 });
+  }
   if (request.method === "GET") {
     const user = await internalAdapter.findUserById(userId);
     if (!user) return new Response(null, { status: 404 });

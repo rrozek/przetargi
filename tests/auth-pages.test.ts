@@ -20,6 +20,8 @@ delete process.env.GOOGLE_CLIENT_SECRET;
 // plain .mjs of the auth package (its own node_modules): no types, imported by URL so tsc does not resolve them
 const pages: any = await import(new URL("../auth/src/pages.mjs", import.meta.url).href);
 const invite: any = await import(new URL("../auth/src/invite.mjs", import.meta.url).href);
+const { config }: any = await import(new URL("../auth/src/config.mjs", import.meta.url).href);
+const html = async (path: string, o: Record<string, unknown> = {}) => (await pages.page(path, o)).text() as Promise<string>;
 
 const BOX = `<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
   `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
@@ -31,12 +33,91 @@ test("the sign-up page keeps the unchecked, required terms box with both documen
   assert.ok(page.includes(BOX), page);
   assert.ok(!/checked/.test(page) && !page.includes("Korzystając z aplikacji"));
   // the box sits in the form, before its submit button
-  assert.ok(page.indexOf(BOX) < page.indexOf("<button>Załóż konto</button>"));
+  assert.ok(page.indexOf(BOX) < page.indexOf(`<button class="primary">Załóż konto</button>`));
   // no other page asks for it, and every page links both documents in its footer
   for (const path of ["/sign-in", "/forgot-password", "/sign-up"]) {
     const html = await (await pages.page(path)).text();
     assert.equal(html.includes('name="terms"'), path === "/sign-up", path);
     assert.ok(html.includes('<footer><a href="/regulamin">Regulamin</a><a href="/privacy">Prywatność</a></footer>'), path);
+  }
+});
+
+test("the invite link's code is filled in and shown accepted, a spent one at its field, none says the service is invite-only", async () => {
+  const ok = await html("/sign-up", { invite: { code: "Zx9_k-Q2", valid: true } });
+  assert.match(ok, /<input id="invite" name="invite" type="text" autocomplete="off" required spellcheck="false" autocapitalize="off" value="Zx9_k-Q2" aria-describedby="invite-hint">/);
+  assert.match(ok, /<p class="hint ok" id="invite-hint">Kod przyjęty\. Jest jednorazowy; konto możesz założyć na dowolny adres e-mail\.<\/p>/);
+  assert.ok(!ok.includes("działa na zaproszenia")); // the invite-only note is for a visit without a code
+  // the field stays editable: a person may paste another code
+  assert.ok(!/name="invite"[^>]*(readonly|disabled)/.test(ok));
+  const spent = await html("/sign-up", { invite: { code: "used", valid: false },
+    error: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty" } });
+  assert.match(spent, /value="used" aria-describedby="invite-err invite-hint" aria-invalid="true">/);
+  assert.match(spent, /<p class="field-err" id="invite-err" role="alert">kod zaproszenia jest nieważny albo został już użyty<\/p>/);
+  assert.ok(!spent.includes("Kod przyjęty"));
+  const none = await html("/sign-up");
+  assert.match(none, /przetargi działa na zaproszenia: konto założysz z kodem z e-maila z zaproszeniem/);
+  assert.match(none, /<a href="\/sign-in">Zaloguj się<\/a>/);
+});
+
+test("sign-up shows the password rule and a confirmation field; errors sit at their field, a taken e-mail links to sign-in", async () => {
+  const page = await html("/sign-up");
+  assert.match(page, /<input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="password-hint">/);
+  assert.match(page, /<p class="hint" id="password-hint">Co najmniej 8 znaków\.<\/p>/);
+  assert.match(page, /<label for="password2">Powtórz hasło<\/label>/);
+  const taken = await html("/sign-up", { values: { email: "a@example.test", invite: "kod" },
+    error: { field: "email", text: "konto z tym adresem już istnieje.", link: { href: "/sign-in", label: "Zaloguj się" } } });
+  assert.match(taken, /value="a@example\.test" aria-describedby="email-err email-hint" aria-invalid="true">/);
+  assert.match(taken, /role="alert">konto z tym adresem już istnieje\. <a href="\/sign-in">Zaloguj się<\/a><\/p>/);
+  assert.match(taken, /name="invite"[^>]*value="kod"/); // what the person typed comes back, never the password
+  assert.ok(!/name="password"[^>]*value=/.test(taken));
+  assert.ok(!taken.includes(`class="err"`)); // shown once, at the field
+  const terms = await html("/sign-up", { error: { field: "terms", text: "zaznacz akceptację Regulaminu i Polityki prywatności" } });
+  assert.ok(terms.includes(`${BOX}<p class="field-err" role="alert">zaznacz akceptację Regulaminu i Polityki prywatności</p>`));
+  // an error of no field (Google's, a rate limit) goes above the form
+  assert.match(await html("/sign-in", { error: "nieprawidłowy e-mail lub hasło" }), /<p class="err" role="alert">Nie udało się: nieprawidłowy e-mail lub hasło<\/p>/);
+});
+
+test("sign-in offers the reset and the sign-up; no Google anywhere without its keys", async () => {
+  const page = await html("/sign-in");
+  assert.match(page, /<a href="\/forgot-password">Nie pamiętasz hasła\?<\/a>/);
+  assert.match(page, /Masz zaproszenie\? <a href="\/sign-up">Załóż konto<\/a>/);
+  assert.match(page, /<button class="primary">Zaloguj się<\/button>/);
+  for (const path of ["/sign-in", "/sign-up"]) assert.doesNotMatch(await html(path), /Google|name="via"/, path);
+});
+
+test("with Google's keys „Kontynuuj z Google” comes first, after the code and the box on sign-up, and Enter stays on e-mail", async () => {
+  config.GOOGLE = { clientId: "placeholder", clientSecret: "placeholder" };
+  try {
+    const GOOGLE = `<button class="google" name="via" value="google" formnovalidate>`;
+    const IMPLICIT = `<button class="implicit" tabindex="-1" aria-hidden="true"></button>`;
+    for (const path of ["/sign-in", "/sign-up"]) {
+      const page = await html(path);
+      assert.ok(page.includes(GOOGLE) && page.includes("<span>Kontynuuj z Google</span>"), path);
+      // the first submit button of the form is the one Enter presses: the e-mail path's, before Google's
+      assert.equal(page.indexOf("<button"), page.indexOf(IMPLICIT), path);
+      assert.ok(page.indexOf(GOOGLE) < page.indexOf('name="email"'), path); // Google first, then „lub e-mailem”
+      assert.ok(page.indexOf(GOOGLE) < page.indexOf("lub e-mailem") && page.indexOf("lub e-mailem") < page.indexOf('name="email"'));
+    }
+    const up = await html("/sign-up", { invite: { code: "c", valid: true } });
+    // the code and the box gate both paths, so both sit before Google's button, in the same form
+    assert.ok(up.indexOf('name="invite"') < up.indexOf(BOX) && up.indexOf(BOX) < up.indexOf(GOOGLE));
+    assert.equal(up.split("<form").length, 2);
+    assert.match(up, /Kod przyjęty\. Jest jednorazowy; konto możesz założyć na dowolny adres e-mail lub kontem Google\./);
+  } finally {
+    config.GOOGLE = null;
+  }
+});
+
+test("the auth pages send only the origin as referrer and load nothing from another site (the invite code is in the URL)", async () => {
+  const res = await pages.page("/sign-up", { invite: { code: "secret-code", valid: true } });
+  assert.equal(res.headers.get("referrer-policy"), "strict-origin");
+  assert.match(res.headers.get("content-security-policy"), /^default-src 'none';/);
+  const page = await res.text();
+  assert.doesNotMatch(page, /<(img|script|link|iframe)\b|src=|url\(/);
+  // the only links out of the page are this site's (paths) and nothing carries the code
+  for (const [, href] of page.matchAll(/href="([^"]*)"/g)) {
+    assert.ok(href.startsWith("/"), href);
+    assert.ok(!href.includes("secret-code"), href);
   }
 });
 

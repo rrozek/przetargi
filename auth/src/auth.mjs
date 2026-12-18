@@ -1,4 +1,4 @@
-import { getCurrentAdapter } from "@better-auth/core/context";
+import { getCurrentAdapter, runWithTransaction } from "@better-auth/core/context";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
@@ -18,10 +18,18 @@ const GRANT_MODELS = ["oauthAccessToken", "oauthRefreshToken", "oauthConsent"];
 
 // Inside the password write's transaction (getCurrentAdapter: the endpoint's runWithTransaction), so the new password
 // and the revocation commit together or not at all (review M-c: onPasswordReset ran after the commit, and a failure
-// there left the grants with the password changed)
-async function revokeOAuthGrants(userId) {
-  const db = await getCurrentAdapter((await auth.$context).adapter);
-  for (const model of GRANT_MODELS) await db.deleteMany({ model, where: [{ field: "userId", value: userId }] });
+// there left the grants with the password changed). With `clientId` only that client's (the panel's „Odłącz”, through
+// the internal listener: its own transaction). Returns the number of rows deleted.
+export async function revokeOAuthGrants(userId, clientId) {
+  const { adapter } = await auth.$context;
+  const where = [{ field: "userId", value: userId }, ...(clientId ? [{ field: "clientId", value: clientId }] : [])];
+  const run = async () => {
+    const db = await getCurrentAdapter(adapter);
+    let n = 0;
+    for (const model of GRANT_MODELS) n += await db.deleteMany({ model, where });
+    return n;
+  };
+  return clientId ? runWithTransaction(adapter, run) : run();
 }
 
 // review B2 and M-c: a password reset or change ends every MCP connector this account authorised: its refresh tokens,

@@ -46,10 +46,18 @@ export function landingPage(mcpUrl: string): string {
 
 export const INVITE_SUBJECT = "Zaproszenie do przetargi";
 
+/** Who the invite e-mail says invites the person when `PRZETARGI_INVITER` is not set. */
+export const DEFAULT_INVITER = "Właściciel serwisu przetargi";
+
+/** The sign-up link of an invite: the auth service's /sign-up fills and checks the code from it. */
+export const signUpUrl = (baseUrl: string, code: string) => `${baseUrl.replace(/\/+$/, "")}/sign-up?code=${encodeURIComponent(code)}`;
+
 /** The invite e-mail (`deploy/invite.sh`) as the `--content` of `aws sesv2 send-email`: the plain text and the HTML
- * part from `invite-mail.txt` and `.html`. Only the HTML part is escaped; every placeholder must be filled. */
-export function inviteMail(code: string, email: string, baseUrl: string, mcpUrl: string, contact: string) {
-  const values = { code, email, base_url: baseUrl.replace(/\/+$/, ""), mcp_url: mcpUrl, contact };
+ * part from `invite-mail.txt` and `.html`, whose button opens /sign-up with the code filled in. It names no address:
+ * the code works under any e-mail. Only the HTML part is escaped; every placeholder must be filled. */
+export function inviteMail(code: string, o: { baseUrl: string; mcpUrl: string; contact: string; inviter?: string }) {
+  const values = { code, signup_url: signUpUrl(o.baseUrl, code), base_url: o.baseUrl.replace(/\/+$/, ""), mcp_url: o.mcpUrl,
+    contact: o.contact, inviter: o.inviter?.trim() || DEFAULT_INVITER };
   const part = (name: string, esc: (s: string) => string) => ({
     Data: fill(read(`invite-mail.${name}`), _.mapValues(values, esc)),
     Charset: "UTF-8",

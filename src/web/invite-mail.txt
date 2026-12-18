@@ -1,37 +1,30 @@
 Zaproszenie do przetargi
 
-przetargi to codzienny przegląd przetargów z Biuletynu Zamówień Publicznych (BZP), wybieranych i analizowanych razem
-z Twoim Claude.
+$inviter zaprasza Cię do przetargi: przetargi publiczne z Biuletynu Zamówień Publicznych (BZP) dopasowane do Twojej
+firmy, z analizą AI w Twoim Claude.
 
-Twój kod zaproszenia:
+Załóż konto (kod zaproszenia jest już wpisany):
+
+    $signup_url
+
+Kod jest jednorazowy i działa do pierwszego użycia. Konto możesz założyć na dowolny adres e-mail lub kontem Google.
+Gdyby link nie zadziałał, otwórz $base_url/sign-up i wpisz kod:
 
     $code
 
-Kod działa raz. Zaproszenie przyszło na $email, ale konto możesz założyć na ten albo dowolny inny adres e-mail:
-będzie Twoim loginem.
+Co dalej (około dziesięciu minut; wystarczy konto Claude, także darmowe):
 
-Jak zacząć (około dziesięciu minut; potrzebujesz konta Claude, własny konektor da się dodać na każdym planie, także
-darmowym):
-
-1. Dodaj konektor w Claude (claude.ai lub aplikacja Claude na komputer). Otwórz Ustawienia albo Dostosuj (Settings,
-   Customize) → Konektory (Connectors) → Dodaj własny konektor (Add custom connector). Nazwa: przetargi, adres
-   serwera:
+1. Załóż konto z linku powyżej.
+2. Panel przeprowadzi Cię przez połączenie Claude z kontem: dodasz w Claude konektor przetargi z adresem
    $mcp_url
-   Na planie Team lub Enterprise konektor dodaje właściciel organizacji, w ustawieniach organizacji.
+3. W pierwszej rozmowie napiszesz Claude: Skonfiguruj mój profil przetargów
+   Claude zada kilka pytań o Twoją firmę i pokaże pierwsze przetargi.
 
-2. Załóż konto z kodem. Kliknij przy konektorze Połącz (Connect): Claude otworzy stronę logowania serwisu. Wybierz
-   „Załóż je z kodem zaproszenia”, wpisz kod z tego e-maila, swój adres e-mail i hasło, a potem zgódź się na
-   dostęp Claude do Twojego konta.
-
-3. Pierwsza rozmowa. Otwórz nowy czat, włącz w nim konektor przetargi (przycisk + albo menu narzędzi pod polem
-   wiadomości) i napisz:
-   Skonfiguruj mój profil przetargów
-   Claude zada kilka pytań o firmę (branża, region, skala zleceń, czego unikać) i zapisze profil.
-
-Strona serwisu: $base_url
-Panel (przetargi na dziś, profil, rynek w Twojej branży): $base_url/panel
+Jedno konto to jedna firma: jeden profil i jedna lista przetargów. Możesz połączyć z nim dowolnie wiele aplikacji
+Claude (claude.ai, aplikacja na komputer, Claude Code): wszystkie widzą to samo.
 
 --
-Dostajesz tę wiadomość, bo właściciel serwisu przetargi zaprosił Cię do zamkniętej bety. Jeśli to pomyłka, zignoruj
-ją: bez kodu nikt nie założy konta na Twój adres. Kontakt: $contact
+Dostajesz tę wiadomość, bo zaproszono Cię do zamkniętej bety przetargi. Jeśli to pomyłka, zignoruj ją: bez
+założenia konta nic się nie dzieje. Kontakt: $contact
+Strona serwisu: $base_url
 Prywatność: $base_url/privacy

@@ -200,7 +200,7 @@ Wynik musi mieć `ℹ skipped 0`: pominięty test znaczy, że usługa albo konte
 
 ### Logowanie przez Google (opcjonalne)
 
-Bez kluczy przycisku „Zaloguj przez Google” nie ma, a `/api/auth/sign-in/social` odmawia. Google loguje do
+Bez kluczy przycisku „Kontynuuj z Google” nie ma, a `/api/auth/sign-in/social` odmawia. Google loguje do
 konta już z nim połączonego: sam adres e-mail go nie łączy (adresy kont z hasłem nie są weryfikowane, więc takie
 łączenie oddałoby konto właścicielowi adresu); zalogowana osoba łączy konto z Google w panelu. Nowe konto przez
 Google powstaje tylko ze strony rejestracji, z kodem zaproszenia. Klucze (raz):
@@ -216,7 +216,7 @@ Google powstaje tylko ze strony rejestracji, z kodem zaproszenia. Klucze (raz):
    dokładnie `<BASE_URL>/api/auth/callback/google`.
 4. Client ID i Client secret do `.env` na hoście: `GOOGLE_CLIENT_ID=…` i `GOOGLE_CLIENT_SECRET=…` (oba albo żaden:
    jeden bez drugiego zatrzymuje usługę `auth`). Potem `docker compose --profile auth up -d auth`.
-5. Sprawdzenie: `https://<host>/sign-in` pokazuje „Zaloguj przez Google”; kliknięcie prowadzi na ekran zgody Google
+5. Sprawdzenie: `https://<host>/sign-in` pokazuje „Kontynuuj z Google”; kliknięcie prowadzi na ekran zgody Google
    z nazwą `przetargi`, a po nim, dla adresu bez konta, z powrotem na `/sign-in` z komunikatem „nie ma konta z tym
    adresem Google”.
 
@@ -228,8 +228,11 @@ deploy/invite.sh osoba@firma.pl             # wydaje kod i wysyła zaproszenie: 
 ```
 
 Skrypt wydaje jednorazowy kod (`przetargi invite` w kontenerze `job`; konto można nim założyć na dowolny adres, decyzja 2026-12-13), składa z nim e-mail
-(`przetargi invite-mail`: tekst i HTML z `src/web/invite-mail.txt` i `.html`, adresy z `BASE_URL` i
-`MCP_RESOURCE_URL`, stopka z `PRZETARGI_CONTACT`) i wysyła go na hoście przez Amazon SES (`aws sesv2 send-email`,
+(`przetargi invite-mail`: tekst i HTML z `src/web/invite-mail.txt` i `.html`; główny przycisk „Załóż konto” otwiera
+`<BASE_URL>/sign-up?code=<kod>` z wpisanym kodem, kod jest też wypisany na wypadek, gdyby link nie zadziałał; adresy z
+`BASE_URL` i `MCP_RESOURCE_URL`, kto zaprasza z `PRZETARGI_INVITER` (opcjonalnie; bez niego „Właściciel serwisu
+przetargi”), stopka z `PRZETARGI_CONTACT`; e-mail nie wymienia adresu odbiorcy, bo kod działa pod dowolnym). Link z
+kodem trafia do dziennika dostępu nginx jak każdy adres; strony usługi kont wysyłają tylko origin jako Referer) i wysyła go na hoście przez Amazon SES (`aws sesv2 send-email`,
 rola instancji; kontenery nie sięgają IMDS). Nadawca: `PRZETARGI_MAIL_FROM` (`przetargi <adres@domena>`, domena
 zweryfikowana w SES), opcjonalnie `PRZETARGI_MAIL_REPLY_TO` i `AWS_REGION`. Kod nie trafia na terminal ani do
 dziennika: między kontenerami idzie przez zmienną i stdin. Gdy wysyłka się nie uda, skrypt usuwa właśnie wydany kod

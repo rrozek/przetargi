@@ -15,7 +15,7 @@ const owner = ownerConnection();
 const outbox = async (address: string) =>
   (await owner.conn().query("SELECT subject, text, html FROM app.mail_outbox WHERE address = $1", [address])).rows;
 
-const main = (html: string) => html.slice(html.indexOf("<main>"));
+const main = (html: string) => html.slice(html.indexOf("<main"));
 
 test("password reset: a mail in the outbox, the link sets a new password once, sessions end", { skip }, async () => {
   const conn = owner.conn();
@@ -243,12 +243,57 @@ test("a sign-up with the ticked box records the accepted versions, and recording
   const conn = owner.conn();
   const address = email("terms-yes");
   owner.emails.push(address);
-  const res = await postForm("/sign-up", { invite: await invite(conn, address), email: address, password: PASSWORD, terms: "tak" });
+  const res = await postForm("/sign-up", { invite: await invite(conn, address), email: address, password: PASSWORD,
+    password2: PASSWORD, terms: "tak" });
   assert.equal(res.status, 303, await res.text());
-  assert.equal(res.headers.get("location"), "/panel");
+  assert.equal(res.headers.get("location"), "/panel?start"); // the panel's start guide, not the generic panel
   assert.deepEqual(await acceptances(conn, address), [{ terms_version: TERMS.terms, privacy_version: TERMS.privacy }]);
   // the box is acceptance of the documents only: no app.recording row (= on, owner decision 2026-12-18)
   assert.deepEqual((await conn.query("SELECT enabled FROM app.recording WHERE user_id = $1", [await userId(conn, address)])).rows, []);
+});
+
+test("the invite link fills the code and checks it without using it; the signed query is kept, the code is not", { skip }, async () => {
+  const conn = owner.conn();
+  const address = email("link");
+  owner.emails.push(address);
+  const code = await invite(conn, address);
+  const res = await fetch(`${publicUrl()}/sign-up?code=${encodeURIComponent(code)}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("referrer-policy"), "strict-origin"); // the code in the URL never leaves as a referrer
+  const page = await res.text();
+  assert.ok(page.includes(`value="${code}"`) && page.includes("Kod przyjęty."), page);
+  assert.match(page, /name="oauth_query" value="">/); // the code is not carried on as an OAuth query
+  assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
+  const kept = await (await fetch(`${publicUrl()}/sign-up?client_id=x&code=${encodeURIComponent(code)}&sig=y`)).text();
+  assert.match(kept, /name="oauth_query" value="client_id=x&amp;sig=y">/);
+  const spent = await (await fetch(`${publicUrl()}/sign-up?code=not-a-code`)).text();
+  assert.match(spent, /<p class="field-err" id="invite-err" role="alert">kod zaproszenia jest nieważny albo został już użyty<\/p>/);
+  assert.ok(!spent.includes("Kod przyjęty."));
+});
+
+test("sign-up errors are Polish and at their field: different passwords, a short one, a spent code, a taken e-mail", { skip }, async () => {
+  const conn = owner.conn();
+  const [address, other] = [email("errors"), email("errors")];
+  owner.emails.push(address, other);
+  const code = await invite(conn, address);
+  const form = (o: Record<string, string>) => postForm("/sign-up", { invite: code, email: address, password: PASSWORD,
+    password2: PASSWORD, terms: "tak", ...o });
+  const differ = await form({ password2: "something-else-entirely" });
+  assert.equal(differ.status, 400);
+  assert.match(await differ.text(), /id="password2-err" role="alert">hasła się różnią/);
+  const short = await form({ password: "krotkie", password2: "krotkie" });
+  assert.match(await short.text(), /id="password-err" role="alert">hasło jest za krótkie: co najmniej 8 znaków/);
+  assert.equal(await users(conn, address), 0);
+  assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
+  assert.match(await (await form({ invite: "not-a-code" })).text(), /id="invite-err" role="alert">kod zaproszenia jest nieważny/);
+  assert.equal((await form({})).status, 303);
+  // the address has an account now: another code, the same address
+  const taken = await postForm("/sign-up", { invite: await invite(conn, other), email: address, password: PASSWORD,
+    password2: PASSWORD, terms: "tak" });
+  assert.equal(taken.status, 400);
+  assert.match(await taken.text(), /id="email-err" role="alert">konto z tym adresem już istnieje\. <a href="\/sign-in">Zaloguj się<\/a>/);
+  const wrong = await postForm("/sign-in", { email: address, password: "not-the-password" });
+  assert.match(await wrong.text(), /Nie udało się: nieprawidłowy e-mail lub hasło/);
 });
 
 test("a sign-up takes the invite and the acceptance from the cookies /sign-up sets before Google", { skip }, async () => {
@@ -308,6 +353,21 @@ test("internal user and clients: token required, only the user's own clients", {
     assert.equal((await internal("/internal/users/no-such-user")).status, 404);
     assert.equal((await internal("/internal/users/no-such-user/clients")).status, 404);
     assert.equal((await internal(`/internal/users/${idA}/clients`, { method: "DELETE" })).status, 405);
+
+    // the panel's „Odłącz”: one client's grants of one user go, nobody else's (token required)
+    const revoke = (id: string, client: string, token?: string | false) =>
+      internal(`/internal/users/${id}/clients/${encodeURIComponent(client)}`, { method: "DELETE" }, token);
+    for (const token of [false, "wrong"] as const) assert.equal((await revoke(idA, x, token)).status, 401);
+    assert.equal((await internal(`/internal/users/${idA}/clients/${encodeURIComponent(x)}`)).status, 405);
+    assert.equal((await revoke(idA, y)).status, 404); // B's client: nothing of A's to revoke, B keeps it
+    assert.equal((await revoke("no-such-user", x)).status, 404);
+    assert.equal((await revoke(idA, x)).status, 204);
+    assert.deepEqual(await (await internal(`/internal/users/${idA}/clients`)).json(), []);
+    for (const t of ["oauthConsent", "oauthRefreshToken"]) {
+      assert.equal(Number((await conn.query(`SELECT count(*) FROM auth."${t}" WHERE "userId" = $1`, [idA])).rows[0].count), 0, t);
+    }
+    assert.equal((await (await internal(`/internal/users/${idB}/clients`)).json() as unknown[]).length, 1);
+    assert.equal((await revoke(idA, x)).status, 404); // already revoked
   } finally {
     await conn.query(`DELETE FROM auth."oauthClient" WHERE "clientId" IN ($1, $2)`, [x, y]); // consents and tokens cascade
   }

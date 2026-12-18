@@ -9,9 +9,11 @@ const base = process.env.PRZETARGI_TEST_AUTH_GOOGLE_URL?.replace(/\/+$/, "");
 const skip = noService || (!base && "PRZETARGI_TEST_AUTH_GOOGLE_URL is not set (deploy/README.md, the auth test block)");
 const owner = ownerConnection();
 
-test("with Google's keys the pages show the Google buttons", { skip }, async () => {
-  assert.match(await (await fetch(`${base}/sign-in`)).text(), /<button class="alt" name="via" value="google" formnovalidate>Zaloguj przez Google<\/button>/);
-  assert.match(await (await fetch(`${base}/sign-up`)).text(), /Załóż konto przez Google/);
+test("with Google's keys the pages show „Kontynuuj z Google”", { skip }, async () => {
+  for (const path of ["/sign-in", "/sign-up"]) {
+    assert.match(await (await fetch(`${base}${path}`)).text(),
+      /<button class="google" name="via" value="google" formnovalidate><svg[^]*?<span>Kontynuuj z Google<\/span><\/button>/);
+  }
 });
 
 test("Google sign-in goes to Google with this service's callback and no sign-up", { skip }, async () => {
@@ -21,6 +23,13 @@ test("Google sign-in goes to Google with this service's callback and no sign-up"
   assert.equal(to.origin, "https://accounts.google.com");
   assert.equal(to.searchParams.get("redirect_uri"), `${publicUrl()}/api/auth/callback/google`);
   assert.ok(!res.headers.getSetCookie().some((c) => c.startsWith("przetargi_invite=")));
+});
+
+test("Google sign-up with an empty code is refused here and nothing goes to Google", { skip }, async () => {
+  const res = await postForm("/sign-up", { invite: " ", via: "google", terms: "tak" }, {}, base);
+  assert.equal(res.status, 400);
+  assert.match(await res.text(), /wpisz kod zaproszenia z e-maila/);
+  assert.ok(!res.headers.getSetCookie().some((c) => /^przetargi_(invite|terms)=/.test(c)));
 });
 
 test("Google sign-up checks the box and the code, keeps both in short HttpOnly cookies and does not use the code", { skip }, async () => {

@@ -57,6 +57,17 @@ export async function fakeAuth(): Promise<FakeAuth> {
   app.get("/internal/users/:id/clients", (req, res) => {
     res.json(state.users.get(req.params.id)?.clients ?? []);
   });
+  // the panel's „Odłącz”: drops the client from the user's list, 404 when the user holds none of it
+  app.delete("/internal/users/:id/clients/:client", (req, res) => {
+    const u = state.users.get(req.params.id);
+    const left = u?.clients.filter((c) => c.client_id !== req.params.client);
+    if (!u || !left || left.length === u.clients.length) {
+      res.status(404).end();
+      return;
+    }
+    u.clients = left;
+    res.status(204).end();
+  });
   app.delete("/internal/users/:id", (req, res) => {
     if (req.params.id === "missing") {
       res.status(404).end();

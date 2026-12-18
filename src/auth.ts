@@ -116,6 +116,21 @@ export async function clients(id: string): Promise<Client[]> {
   return z.array(CLIENT).parse(await res.json());
 }
 
+/** Revokes what account `id` granted OAuth client `clientId` (its consent, refresh tokens and stored access tokens): the
+ * panel's „Odłącz”. True when something was revoked, false when the account holds nothing of that client; any other
+ * answer throws. An access token issued as a JWT is not stored and lives out its 15 minutes. */
+export async function revokeClient(id: string, clientId: string): Promise<boolean> {
+  const [url, headers] = internal();
+  const res = await fetch(`${url}/internal/users/${encodeURIComponent(id)}/clients/${encodeURIComponent(clientId)}`, {
+    method: "DELETE",
+    headers,
+    signal: AbortSignal.timeout(TIMEOUT_S * 1000),
+  });
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`auth revoke: ${res.status}`);
+  return true;
+}
+
 /** Deletes the Better Auth account (its sessions, OAuth tokens and consents cascade). True when one was deleted,
  * false when none exists; any other answer throws. */
 export async function deleteUser(id: string): Promise<boolean> {
