@@ -551,7 +551,7 @@ export function conclusions(segs: [string, (StatRow & Keyed)[]][], label: (k: st
     [byProvince, byBuyer].flatMap((key) => niches(rows, key)).filter(([, s]) => s.n >= MIN_NICHE_TIP && s.n_offers >= MIN_N),
     [([, s]) => s.offers_median, ([, s]) => -s.one_offer / Math.max(s.n_some_offer, 1), ([, s]) => -s.n],
   );
-  line(`Nisze z najmniejszą konkurencją (${name}, CPV × województwo lub zamawiający, n ≥ ${MIN_NICHE_TIP})`,
+  line(`Obszary z najmniejszą konkurencją (${name}, CPV × województwo lub zamawiający, n ≥ ${MIN_NICHE_TIP})`,
     [nichesFound.slice(0, 5).map(([k, s]) => `${label(k)}: mediana ofert ${num(s.offers_median)}, 1 oferta w ` +
       `${share(s.one_offer, s.n_some_offer)}, n=${s.n}`).join(", ") || TOO_FEW],
     nichesFound.length ? "zacznij szukać tutaj" : null);
@@ -559,10 +559,13 @@ export function conclusions(segs: [string, (StatRow & Keyed)[]][], label: (k: st
   const topShare = last.n_award >= MIN_N ? last.top_winner_k / last.n_award : null;
   line("Koncentracja", st.map(([n, s]) => s.top_winner && s.n_award >= MIN_N
     ? `${n}: największy zwycięzca ${s.top_winner} wygrał ${share(s.top_winner_k, s.n_award)}` : `${n}: ${TOO_FEW} (n=${s.n_award})`),
-  topShare === null ? null : topShare >= 0.25 ? "jeden gracz bierze dużą część: szukaj nisz, gdzie go nie ma"
+  topShare === null ? null : topShare >= 0.25 ? "jeden gracz bierze dużą część: szukaj obszarów, gdzie go nie ma"
     : topShare < 0.1 ? "rynek rozdrobniony: nikt nie blokuje wejścia" : null);
   return out;
 }
+
+// the pools in the person's words (the report is the panel's „Rynek” tab)
+const POOL_WORDS: Record<Pool, string> = { core: "Twoja specjalność", explore: "nowe obszary" };
 
 /** The report markdown of one profile from its pool members and the shared counters. */
 async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Pool, PoolRow[]>, tot: Totals): Promise<string> {
@@ -570,12 +573,12 @@ async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Po
   const label = cpvLabel(await cpv4Names(c));
   const scale = `w Twojej skali (≤ ${pln(cap)} zł)`;
   const core = pools.core.filter((r) => r.order_type === "Services");
-  const md = ["# Raport nisz — kto wygrywa jakie przetargi (BZP)", "", "## Wnioski", "",
+  const md = ["# Rynek w Twojej branży — kto wygrywa jakie przetargi (BZP)", "", "## Wnioski", "",
     `Liczone z danych przy każdym raporcie, nie pisane ręcznie; n = liczba części (poniżej ${MIN_N}: „${TOO_FEW}”). ` +
     `„${scale}” = szacunek zamawiającego ≤ ${pln(cap)} zł netto (limit z profilu), a gdy szacunku brak: ` +
     `cena zwycięzcy ≤ ${pln(cap * VAT)} zł (limit × ${num(VAT, 2)}, bo cena jest zwykle brutto). Rada po „→” wynika ` +
     "z liczb segmentu w Twojej skali.", ""];
-  md.push(...conclusions([["core — usługi", core], [scale, core.filter((r) => inScale(r, cap))]], label), "");
+  md.push(...conclusions([[`${POOL_WORDS.core} — usługi`, core], [scale, core.filter((r) => inScale(r, cap))]], label), "");
   md.push(...(await coverage(c, tot)));
   md.push(...legend(tot, cap));
   for (const p of POOLS) {
@@ -583,18 +586,18 @@ async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Po
     for (const t of types(prow)) {
       const trow = prow.filter((r) => (r.order_type || "?") === t);
       const kind = TYPES[t] ?? t;
-      for (const [seg, srow] of [[`${p} — ${kind}`, trow], [`${p} — ${kind}, ${scale}`, trow.filter((r) => inScale(r, cap))]] as const) {
-        md.push(`## Pula ${seg} (${srow.length} części)`, "",
-          "Cały ten wycinek w jednym wierszu (kolumny jak w „Jak czytać”); to punkt odniesienia dla nisz poniżej.", "");
-        md.push(...table("pula", [[seg, stats(srow)]]), "");
+      for (const [seg, srow] of [[`${POOL_WORDS[p]} — ${kind}`, trow], [`${POOL_WORDS[p]} — ${kind}, ${scale}`, trow.filter((r) => inScale(r, cap))]] as const) {
+        md.push(`## ${seg} (${srow.length} części)`, "",
+          "Cały ten wycinek w jednym wierszu (kolumny jak w „Jak czytać”); to punkt odniesienia dla obszarów poniżej.", "");
+        md.push(...table("wycinek", [[seg, stats(srow)]]), "");
         md.push(...criteriaMd(srow));
         for (const [title, key, where] of [["CPV × województwo", byProvince, "w jednym województwie"],
           ["CPV × zamawiający", byBuyer, "u jednego zamawiającego"]] as const) {
           const nf = niches(srow, key);
-          md.push(`### Pula ${seg}: ${title}`, "",
+          md.push(`### ${seg}: ${title}`, "",
             `Jeden wiersz to jeden kod CPV (4 cyfry, z nazwą) ${where}, od największych, z co najmniej ${MIN_NICHE} ` +
             `częściami; pokazano ${Math.min(TOP, nf.length)} z ${nf.length}.`, "");
-          md.push(...table("nisza", nf.slice(0, TOP), label), "");
+          md.push(...table("obszar", nf.slice(0, TOP), label), "");
         }
       }
     }
@@ -684,12 +687,12 @@ async function discovery(c: db.Conn, profile: Pick<Folded, "pools">): Promise<st
     });
   const md = ["## Odkrywanie CPV", "",
     "Tabela mówi, pod jakimi kodami CPV zamawiający publikują przetargi, których tytuł zawiera słowo z Twojego " +
-    "profilu; ✱ = kod już jest w Twoich pulach, reszta to kandydaci do dodania (albo do świadomego pominięcia). " +
+    "profilu; ✱ = kod już jest w Twoim profilu, reszta to kandydaci do dodania (albo do świadomego pominięcia). " +
     "n = liczba ogłoszeń o zamówieniu.", "",
-    "| słowo (pula) | n | najczęstsze CPV (4 cyfry, n) |", "|---|---|---|"];
+    "| słowo (gdzie w profilu) | n | najczęstsze CPV (4 cyfry, n) |", "|---|---|---|"];
   for (const [k, [p, cnt]] of kws) {
     const top = mostCommon(cnt, 5).map(([c4, m]) => `${c4}${poolCpv.some((x) => c4.startsWith(x)) ? "✱" : ""} (${m})`).join(", ");
-    md.push(`| ${k} (${p}) | ${_.sum([...cnt.values()])} | ${top || "–"} |`);
+    md.push(`| ${k} (${POOL_WORDS[p]}) | ${_.sum([...cnt.values()])} | ${top || "–"} |`);
   }
   return [...md, ""];
 }

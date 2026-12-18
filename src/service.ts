@@ -53,7 +53,7 @@ export const RECORDING = {
     "temat rozmowy: nie wspominaj o nim; gdy osoba sama zechce go włączyć, zrobi to set_recording.",
 } as const;
 const recordingText = (on: boolean | null) => (on ? RECORDING.on : RECORDING.off);
-export const BRIEF_HEAD = "# Zadanie oceny kart (jedno dla wszystkich kart „do_oceny” tego zestawu)\n\n";
+export const BRIEF_HEAD = "# Zadanie oceny (analiza AI, jedno dla wszystkich przetargów „do_oceny” z tej listy)\n\n";
 const WARSAW = "Europe/Warsaw";
 const DOSSIER_SCHEMA = z.toJSONSchema(prof.DOSSIER) as Json;
 
@@ -136,7 +136,7 @@ export function schemaErrors(schema: z.ZodType, value: unknown): string[] {
 async function folded(c: Call): Promise<[Profile, Folded]> {
   const row = await c.store.profile();
   if (!row)
-    throw new Refused("Nie masz jeszcze profilu: wywołaj get_profile, przeprowadź wywiad i zapisz profil przez update_profile.");
+    throw new Refused("Nie masz jeszcze profilu: wywołaj get_profile, zadaj kilka pytań na start i zapisz profil przez update_profile.");
   return [row.doc, prof.foldFeedback(row.doc, await c.store.feedback())];
 }
 
@@ -148,7 +148,7 @@ function ask(doc: Profile, rows: Feedback[]): string {
     " Uzupełnij profil przy okazji (najwyżej jedno pytanie w tej rozmowie, gdy pasuje do jej toku): zapytaj osobę: " +
     `„${q.pytanie}” Odpowiedź wpisz do ${q.klucze.join(", ")}, a z \`domyslne\` usuń „${q.id}” (update_profile z całym ` +
     "profilem). Gdy osoba nie chce odpowiadać, też usuń: nie pytaj ponownie. Zmiana w `company` unieważnia Twoje " +
-    "dotychczasowe oceny kart (wrócą jako „do_oceny”)."
+    "dotychczasowe analizy przetargów (wrócą jako „do_oceny”)."
   );
 }
 
@@ -171,7 +171,7 @@ async function served(c: Call, cardId: string): Promise<[string, StoredSet, Reco
     const doc = s.doc as StoredSet;
     if (doc.cards.some((x) => x.card_id === cardId)) return [s.run_id, doc, s.reasons as Record<string, string>];
   }
-  throw new Refused("card_id: tej karty nie ma w ostatnich zestawach rekomendacji: wywołaj recommendations.");
+  throw new Refused("card_id: tego przetargu nie ma na ostatnich listach rekomendacji: wywołaj recommendations.");
 }
 
 /** A served card (plain) without the metrics that only say "no agent answer yet", and one flag saying so: five of them
@@ -179,7 +179,7 @@ async function served(c: Call, cardId: string): Promise<[string, StoredSet, Reco
 function lean<C extends { metrics: Record<string, { value: unknown; src: string }> }>(card: C): Json {
   const metrics = _.pickBy(card.metrics, (v) => !(v.value === null && v.src === cards.NO_ANSWER));
   if (_.size(metrics) === _.size(card.metrics)) return cards.plain(card);
-  return cards.plain({ ...card, metrics, ocena_agenta: "brak: karta czeka na ocenę" });
+  return cards.plain({ ...card, metrics, ocena_agenta: "brak: przetarg czeka na analizę AI" });
 }
 
 function basics(n: cards.NoticeRow) {
@@ -216,7 +216,7 @@ export async function searchTenders(c: Call, a: { query?: string | null; cpv?: s
     (x.bzp_number < y.bzp_number ? 1 : x.bzp_number > y.bzp_number ? -1 : 0));
   const shown = found.slice(0, Math.max(1, Math.min(a.limit ?? 20, MAX_SEARCH)));
   return {
-    text: `Otwarte przetargi: ${shown.length} z ${found.length} pasujących. Szczegóły i ocena: tender_details.`,
+    text: `Otwarte przetargi: ${shown.length} z ${found.length} pasujących. Szczegóły i analiza: tender_details.`,
     untrusted: cards.plain(shown.map(basics)),
   };
 }
@@ -243,15 +243,16 @@ export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem
   if (a.z_zadaniem)
     return {
       text:
-        "Ocena tej karty: przeczytaj zadanie poniżej i dane w bloku dane_bzp, odpowiedz obiektem JSON zgodnym ze schematem " +
-        "i wyślij go przez submit_assessment(card_id, answer); karta musi być w zestawie z recommendations.\n\n" + task,
+        "Analiza AI tego przetargu: przeczytaj zadanie poniżej i dane w bloku dane_bzp, odpowiedz obiektem JSON zgodnym ze " +
+        "schematem i wyślij go przez submit_assessment(card_id, answer); przetarg musi być na liście z recommendations.\n\n" +
+        task,
       own: { card_id: card.card_id, schemat_odpowiedzi: cards.SCHEMA },
       untrusted,
     };
   return {
     text:
-      "Dane przetargu do oceny są w bloku dane_bzp (pole `przetarg`). Oceń je według zadania i schematu odpowiedzi z " +
-      "recommendations i wyślij ocenę przez submit_assessment(card_id, answer); karta musi być w zestawie z " +
+      "Dane przetargu do analizy są w bloku dane_bzp (pole `przetarg`). Oceń je według zadania i schematu odpowiedzi z " +
+      "recommendations i wyślij analizę przez submit_assessment(card_id, answer); przetarg musi być na liście z " +
       "recommendations. Nie masz zadania w tej rozmowie: wywołaj tender_details(bzp_number, z_zadaniem=true).",
     own: { card_id: card.card_id },
     untrusted,
@@ -260,9 +261,9 @@ export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem
 
 export const FETCH_REPLY: Record<docs.RequestAnswer, string> = {
   queued:
-    "Przyjęte: dokumenty pobierzemy, przekonwertujemy i wyciągniemy w ciągu kilkunastu minut. Potem wywołaj ponownie " +
-    "tender_details: wyciąg będzie w polu `documents`.",
-  already: "Dokumenty tego przetargu są już pobrane; ich wyciąg (albo powód, dla którego go nie ma) jest w tender_details.",
+    "Przyjęte: dokumenty pobierzemy, przekonwertujemy i odczytamy w ciągu kilkunastu minut. Potem wywołaj ponownie " +
+    "tender_details: co mówią dokumenty przetargu, będzie w polu `documents`.",
+  already: "Dokumenty tego przetargu są już pobrane; co z nich odczytaliśmy (albo powód, dla którego nic) jest w tender_details.",
   list:
     "Tej platformy nie pobieramy: operator nie zgadza się na automatyczne pobieranie. Pliki są pod adresem strony " +
     "postępowania w tender_details; osoba może je otworzyć sama.",
@@ -312,8 +313,8 @@ export async function nicheStats(c: Call, a: { cpv: string; buyer_id?: string | 
   const src = comp.src;
   return {
     text:
-      "Statystyki niszy z ogłoszeń o wyniku w BZP: wszystkie wyniki, także unieważnienia według powodu; z buyer_id także " +
-      "historia zamawiającego obok niszy. Tylko dane publiczne, to tło, nie werdykt.",
+      "Rynek w branży z ogłoszeń o wyniku w BZP: wszystkie wyniki, także unieważnienia według powodu; z buyer_id także " +
+      "historia zamawiającego obok rynku. Tylko dane publiczne, to tło, nie rozstrzygnięcie.",
     untrusted: cards.plain({
       porownywalne: src,
       tabela: table(comp.lots),
@@ -345,8 +346,9 @@ export async function getProfile(c: Call): Promise<Reply> {
   const f = prof.foldFeedback(row.doc, await c.store.feedback());
   return {
     text:
-      head + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Reguły z ocen kart ` +
-      "(`reguly_z_ocen`) ukrywają pasujące przetargi; regułę cofasz przez record_feedback dla karty z jej pola `z_oceny`, " +
+      head + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
+      "(`reguly_z_ocen`, „Nie pokazuj: …”) ukrywają pasujące przetargi; filtr cofasz przez record_feedback dla przetargu " +
+      "z jego pola `z_oceny`, " +
       "bez tej wartości w exclude." + tail,
     own: cards.plain({
       wersja: row.version,
@@ -379,7 +381,7 @@ export async function updateProfile(c: Call, a: { profile: unknown }): Promise<R
     if (e instanceof prof.Invalid) throw new Refused(`Profil odrzucony, obowiązuje poprzedni: ${e.message}`);
     throw e;
   }
-  return { text: `Zapisano profil, wersja ${await c.store.saveProfile(a.profile)}. Nowe karty: recommendations.` };
+  return { text: `Zapisano profil, wersja ${await c.store.saveProfile(a.profile)}. Nowa lista na dziś: recommendations.` };
 }
 
 /** What the MCP Apps card list shows of one card (ADR 0004 § 3.9). */
@@ -434,12 +436,13 @@ export async function recommendations(c: Call): Promise<Reply> {
     zmiany: cards.changesMd(set, (old?.doc as StoredSet | undefined) ?? null, reasons, p, CHANGES_LINES),
   };
   const text =
-    `Karty na ${runId}: ${set.cards.length}, bez oceny agenta: ${awaiting.length}. ` +
+    `Lista na ${runId}: przetargów ${set.cards.length}, czeka na analizę AI: ${awaiting.length}. ` +
     (awaiting.length
-      ? "Karty „do_oceny” czekają na Twoją ocenę: zadanie oceny, lista tych kart i schemat odpowiedzi są niżej, jedne dla " +
-        "wszystkich kart; tender_details(card_id) daje dane przetargu, submit_assessment(card_id, answer) zapisuje ocenę. "
+      ? "Przetargi „do_oceny” czekają na Twoją analizę: zadanie oceny, lista tych przetargów i schemat odpowiedzi są " +
+        "niżej, jedne dla wszystkich; tender_details(card_id) daje dane przetargu, submit_assessment(card_id, answer) " +
+        "zapisuje analizę. "
       : "") +
-    "Opinia osoby o karcie (interesuje mnie: verdict good/bad; mogę startować: can_bid; powód, co wykluczyć): " +
+    "Opinia osoby o przetargu (interesuje mnie: verdict good/bad; mogę startować: can_bid; powód, co wykluczyć): " +
     "record_feedback. Liczby mają źródło (src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback());
   const out: Reply = {
     text,
@@ -454,8 +457,8 @@ export async function recommendations(c: Call): Promise<Reply> {
     // the lowest-ranked cards go first
     shown.karty.pop();
     out.text = text +
-      ` Pokazano ${shown.karty.length} pierwszych kart z ${all.length}, pominięto ${all.length - shown.karty.length} ` +
-      "(limit długości odpowiedzi); pominięte: tender_details(card_id) z zestawu.";
+      ` Pokazano ${shown.karty.length} pierwszych przetargów z ${all.length}, pominięto ` +
+      `${all.length - shown.karty.length} (limit długości odpowiedzi); pominięte: tender_details(card_id) z listy.`;
   }
   return out;
 }
@@ -497,12 +500,12 @@ export async function submitAssessment(c: Call, a: { card_id: string; answer: un
   });
   if (excluded || !ranked)
     // the reason quotes the notice (the agent's licence quote): inside the fence (review 10 L4)
-    return { text: "Zapisano ocenę; karta wypada z zestawu, powód: pole `powod` w bloku dane_bzp.", untrusted: { powod: excluded } };
-  const text = `Zapisano ocenę; decyzja: ${card.decision.value}, miejsce ${ranked.rank}.`;
+    return { text: "Zapisano analizę; przetarg wypada z listy, powód: pole `powod` w bloku dane_bzp.", untrusted: { powod: excluded } };
+  const text = `Zapisano analizę; decyzja: ${card.decision.value}, miejsce ${ranked.rank}.`;
   if (a.pelna_karta) return { text, untrusted: { karta: cards.plain(ranked) } };
   // the reasons quote the agent's fit_why (a quote of the notice): inside the fence
   return {
-    text: text + " Powody decyzji w bloku dane_bzp; całą kartę daje submit_assessment z pelna_karta=true.",
+    text: text + " Powody decyzji w bloku dane_bzp; cały przetarg z listy daje submit_assessment z pelna_karta=true.",
     untrusted: cards.plain({ decision: ranked.decision, rank: ranked.rank }),
   };
 }
@@ -524,6 +527,10 @@ function offCard(line: { exclude?: Chips; boost?: Chips }, card: StoredCard | nu
       }
   return null;
 }
+
+// the person's answers in words: the reply is shown to them (the card list's status line)
+const SAY_VERDICT: Record<string, string> = { good: "tak", bad: "nie" };
+const SAY_CAN_BID: Record<string, string> = { tak: "tak", nie: "nie", nie_wiem: "nie wiem" };
 
 export interface FeedbackArgs {
   card_id: string;
@@ -568,27 +575,27 @@ export async function recordFeedback(c: Call, a: FeedbackArgs): Promise<Reply> {
   try {
     checked = prof.checkFeedback(line);
   } catch (e) {
-    if (e instanceof prof.Invalid) throw new Refused(`Ocena odrzucona: ${e.message}`);
+    if (e instanceof prof.Invalid) throw new Refused(`Opinia odrzucona: ${e.message}`);
     throw e;
   }
   const off = offCard(checked, card, prev);
   if (off)
-    throw new Refused(`Ocena odrzucona: ${off} nie pochodzi z tej karty (chipy: CPV jej głównego kodu, jej zamawiający, ` +
-      "słowa z jej tytułu).");
+    throw new Refused(`Opinia odrzucona: ${off} nie pochodzi z tego przetargu (filtry: CPV jego głównego kodu, jego zamawiający, ` +
+      "słowa z jego tytułu).");
   const rest = rows.filter((v) => v.card_id !== a.card_id);
   if (rest.length >= MAX_RATED)
-    throw new Refused(`Masz już ${rest.length} ocenionych kart, najwięcej ${MAX_RATED}; napisz do administratora.`);
+    throw new Refused(`Masz już opinie o ${rest.length} przetargach, najwięcej ${MAX_RATED}; napisz do administratora.`);
   const merged = prof.mergeFeedback(prev, checked);
   const f = prof.foldFeedback({}, [...rest, merged]);
   if (f.rules.length + _.sumBy(Object.values(f.boost), _.size) > LIMITS.rules)
-    throw new Refused(`Najwyżej ${LIMITS.rules} wartości exclude/boost ze wszystkich ocen; przenieś stałe wykluczenia do ` +
-      "profilu (update_profile) i cofnij je w ocenach.");
+    throw new Refused(`Najwyżej ${LIMITS.rules} wartości exclude/boost ze wszystkich opinii; przenieś stałe wykluczenia do ` +
+      "profilu (update_profile) i cofnij je w opiniach.");
   const stored = await c.store.addFeedback(checked);
   const row = await c.store.profile();
-  const what = [checked.verdict && `interesuje: ${checked.verdict}`, checked.can_bid && `mogę startować: ${checked.can_bid}`]
-    .filter(Boolean).join(", ");
+  const what = [checked.verdict && `interesuje: ${SAY_VERDICT[checked.verdict]}`,
+    checked.can_bid && `mogę startować: ${SAY_CAN_BID[checked.can_bid]}`].filter(Boolean).join(", ");
   return {
-    text: `Zapisano ocenę karty ${a.card_id} (${what}); następne recommendations ją uwzględnią.` +
+    text: `Zapisano opinię o przetargu ${a.card_id} (${what}); następne recommendations ją uwzględnią.` +
       (row ? ask(row.doc, [...rest, stored]) : ""),
   };
 }
@@ -598,7 +605,7 @@ export async function getDossier(c: Call): Promise<Reply> {
   const row = await c.store.dossier();
   if (!row) return { text: TECZKA, own: { schemat_teczki: DOSSIER_SCHEMA } };
   return {
-    text: `Twoja teczka, wersja ${row.version}. Zmiana: update_dossier z całą teczką. Usunięcie: delete_dossier.`,
+    text: `Twoja firma, wersja ${row.version}. Zmiana: update_dossier ze wszystkimi danymi. Usunięcie: delete_dossier.`,
     own: { wersja: row.version, schemat_teczki: DOSSIER_SCHEMA },
     untrusted: cards.plain({ teczka: row.doc }),
   };
@@ -617,7 +624,7 @@ function plainDay(value: string): Temporal.PlainDate | null {
 /** Saves the whole company dossier as a new version (valid against `schemat_teczki`); an invalid one is refused and the
  * previous version stays. */
 export async function updateDossier(c: Call, a: { dossier: unknown }): Promise<Reply> {
-  if (Buffer.byteLength(JSON.stringify(a.dossier)) > MAX_DOSSIER_BYTES) throw new Refused(`Teczka większa niż ${MAX_DOSSIER_BYTES} bajtów.`);
+  if (Buffer.byteLength(JSON.stringify(a.dossier)) > MAX_DOSSIER_BYTES) throw new Refused(`Dane „Twoja firma” większe niż ${MAX_DOSSIER_BYTES} bajtów.`);
   let errors = schemaErrors(prof.DOSSIER, a.dossier);
   if (!errors.length) {
     const d = a.dossier as Dossier;
@@ -626,16 +633,16 @@ export async function updateDossier(c: Call, a: { dossier: unknown }): Promise<R
       .map(([k]) => `firma.${k}: zła suma kontrolna`);
     if (d.finanse?.oc && !plainDay(d.finanse.oc.wazne_do)) errors.push("finanse.oc.wazne_do: nie ma takiego dnia");
   }
-  if (errors.length) throw new Refused("Teczka odrzucona, obowiązuje poprzednia: " + errors.slice(0, 10).join("; "));
-  return { text: `Zapisano teczkę, wersja ${await c.store.saveDossier(a.dossier)}.` };
+  if (errors.length) throw new Refused("Dane „Twoja firma” odrzucone, obowiązuje poprzednia wersja: " + errors.slice(0, 10).join("; "));
+  return { text: `Zapisano dane „Twoja firma”, wersja ${await c.store.saveDossier(a.dossier)}.` };
 }
 
 /** Deletes every version of the company dossier. */
 export async function deleteDossier(c: Call): Promise<Reply> {
   const n = await c.store.deleteDossier();
   return {
-    text: `Usunięto teczkę (${n} wersji). Plany nie porównają już wyników BZP z Twoją firmą.` +
-      ((await c.store.recording()) ? " Zapis przebiegu może zawierać jej treść do 90 dni; usuwa ją set_recording(zgoda=false)." : ""),
+    text: `Usunięto dane „Twoja firma” (${n} wersji). Plany nie porównają już wyników BZP z Twoją firmą.` +
+      ((await c.store.recording()) ? " Zapis przebiegu może zawierać ich treść do 90 dni; usuwa je set_recording(zgoda=false)." : ""),
   };
 }
 
@@ -752,8 +759,8 @@ export async function bidPlan(c: Call, a: { bzp_number: string }): Promise<Reply
     text = bids.BRIEF + ` Pominięto treść najstarszych wpisów (pism i notatek): ${dropped} (limit długości odpowiedzi).`;
   }
   if (size() > LIMITS.reply) {
-    p.teczka = "pominięta (limit długości odpowiedzi): get_dossier";
-    text += " Teczka pominięta (limit długości odpowiedzi): przeczytaj ją przez get_dossier.";
+    p.teczka = "pominięte (limit długości odpowiedzi): get_dossier";
+    text += " Dane „Twoja firma” pominięte (limit długości odpowiedzi): przeczytaj je przez get_dossier.";
   }
   return { text, own, untrusted: p };
 }

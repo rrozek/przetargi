@@ -415,7 +415,7 @@ test("the panel has the tools' protections: chips of the card, busy user, delete
   const cardId = await cardIdOf();
   const bad = await panel("user-a", "/panel/api/feedback", { card_id: cardId, verdict: "bad", exclude: { buyer_id: ["inny-zamawiajacy"] } });
   assert.equal(bad.status, 400);
-  assert.match(((await bad.json()) as any).error, /nie pochodzi z tej karty/);
+  assert.match(((await bad.json()) as any).error, /nie pochodzi z tego przetargu/);
   assert.equal(await count("feedback"), 0);
   assert.equal((await panel("user-a", "/panel/api/feedback", { card_id: cardId, can_bid: "kto wie" })).status, 400);
   FeedbackBody.parse({ card_id: cardId, can_bid: "tak" });
@@ -736,7 +736,7 @@ test("an invalid profile or dossier is refused and the previous one kept", async
   assert.deepEqual(await docs("profile"), [JSON.parse(JSON.stringify(EXAMPLE))]);
   await ok("update_dossier", "user-a", { dossier: DOSSIER });
   const t = await refused("update_dossier", "user-a", { dossier: _.merge({}, DOSSIER, { firma: { regon: "241567741" } }) });
-  assert.ok(t.endsWith("obowiązuje poprzednia: firma.regon: zła suma kontrolna"), t);
+  assert.ok(t.endsWith("obowiązuje poprzednia wersja: firma.regon: zła suma kontrolna"), t);
   assert.deepEqual(await docs("dossier"), [DOSSIER]);
 });
 
@@ -964,7 +964,7 @@ test("an exclusion is listed and can be lifted, and the rules are capped per use
   assert.ok(!(planted in (await cardsOf()))); // today's set replaced: the card is served nowhere
   assert.ok((await ok("get_profile")).includes(`"reguly_z_ocen":[{"rodzaj":"cpv","wartosc":"73","z_oceny":"ocena ${id}`));
   assert.match(await refused("record_feedback", "user-a", { card_id: id, verdict: "bad", exclude: { buyer_id: ["B9"] } }),
-    /nie pochodzi z tej karty/); // an unserved card keeps only its earlier chips, or fewer
+    /nie pochodzi z tego przetargu/); // an unserved card keeps only its earlier chips, or fewer
   await ok("record_feedback", "user-a", { card_id: id, verdict: "good", reason: "jednak tak" });
   assert.ok(planted in (await cardsOf()));
   assert.equal(await count("feedback"), 1); // one stored line per rated card
@@ -988,7 +988,7 @@ test("a reply is bounded: the lowest-ranked cards and the oldest letters' text g
   assert.ok(text.length <= service.LIMITS.reply);
   const shown = fenced(text).karty.length;
   assert.ok(shown > 0 && shown < Object.keys(full).length);
-  assert.ok(text.includes(`Pokazano ${shown} pierwszych kart z ${Object.keys(full).length}, pominięto ${Object.keys(full).length - shown}`));
+  assert.ok(text.includes(`Pokazano ${shown} pierwszych przetargów z ${Object.keys(full).length}, pominięto ${Object.keys(full).length - shown}`));
   assert.equal(fenced(text).karty.length, shown);
   const r = await call("recommendations");
   assert.equal(r[2]._meta[server.VIEW_META].karty.length, Object.keys(full).length); // the card list keeps every card
@@ -1131,7 +1131,7 @@ test("full recording needs consent, and withdrawing it erases the content", asyn
   await call("search_tenders", "user-b", { query: "usług", kontekst: "inna osoba" });
   const [rated, refusal, note] = (await content()).slice(before);
   assert.equal(JSON.parse(rated.full_args).reason, "powód łódź");
-  assert.ok(rated.reply.startsWith("Zapisano ocenę") && rated.context === "osoba: „biorę”"); // a NUL never loses the row
+  assert.ok(rated.reply.startsWith("Zapisano opinię") && rated.context === "osoba: „biorę”"); // a NUL never loses the row
   assert.ok(refusal.reply === null && refusal.context === "k".repeat(telemetry.MAX_CONTEXT) && refusal.full_args.includes("2099/BZP 0"));
   assert.deepEqual(JSON.parse(note.full_args), { text: "czegoś zabrakło" });
   assert.ok(note.reply.startsWith("Dziękujemy"));

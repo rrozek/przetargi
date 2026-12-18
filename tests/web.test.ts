@@ -68,5 +68,5 @@ test("the card list page is the self-contained Vite build: the App bridge inline
 
 test("the card list says the host passed no card list, not that there are no cards (review m4)", () => {
   const page = web.cardsApp();
-  assert.ok(page.includes("Host nie przekazał listy kart") && page.includes("Brak kart w tym zestawie."));
+  assert.ok(page.includes("Host nie przekazał listy przetargów") && page.includes("Nie ma przetargów na liście."));
 });

@@ -71,9 +71,9 @@ function Panel({ state }: { state: PanelState }) {
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
       <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
         <TabsTrigger value="polacz">Połącz Claude</TabsTrigger>
-        <TabsTrigger value="karty">Karty</TabsTrigger>
+        <TabsTrigger value="karty">Przetargi</TabsTrigger>
         <TabsTrigger value="profil">Profil</TabsTrigger>
-        <TabsTrigger value="raport">Raport niszy</TabsTrigger>
+        <TabsTrigger value="raport">Rynek</TabsTrigger>
       </TabsList>
       <TabsContent value="polacz" className="pt-4">
         <Connect state={state} />

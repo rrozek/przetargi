@@ -128,10 +128,10 @@ export const WADIUM_CAP =
   "ust. 4 Pzp); art. 97 ust. 2 (najwyżej 3 %) nie ma tu zastosowania (art. 266 Pzp).";
 
 export const BRIEF =
-  "Plan oferty. Zrób z niego listę zadań z datami (terminy: każda data ma źródło; szacunek oznacz jako szacunek) " +
+  "Terminy i lista do oferty. Zrób z tego listę zadań z datami (terminy: każda data ma źródło; szacunek oznacz jako szacunek) " +
   "i projekty pism, gdy osoba o nie poprosi. Warunki udziału i doświadczenie z dokumentów (warunki_udzialu, " +
-  "doswiadczenie) porównaj z teczką: „spełniasz (…)” albo „brakuje: …”. Dane firmy w projektach bierz tylko z " +
-  "teczki. Stan według osoby i wynik z BZP to dwie różne rzeczy: nie łącz ich. Ani serwer, ani Ty nie wysyłasz, " +
+  "doswiadczenie) porównaj z danymi „Twoja firma”: „Spełniasz wymagania (…)” albo „Brakuje doświadczenia: …”. Dane " +
+  "firmy w projektach bierz tylko z „Twoja firma”. Stan według osoby i wynik z BZP to dwie różne rzeczy: nie łącz ich. Ani serwer, ani Ty nie wysyłasz, " +
   "nie podpisujesz i nie składasz niczego za osobę: pokazujesz projekt, osoba podpisuje i wysyła.";
 export const QUESTION_SRC =
   "art. 284 ust. 2 Pzp (Dz.U. 2026 poz. 793); tylko tryb podstawowy; liczone ostrożnie: koniec dnia D−5 czasu polskiego";
@@ -162,7 +162,7 @@ function outcome(results: ResultRow[], dossier: Dossier | null) {
   return {
     ogloszenie: results[0]?.bzp_number ?? null,
     czesci: results.map((r) => {
-      const [mine, why] = dossier ? bzp.namesCompany(r.winner_id, firma?.nip, firma?.regon) : [null, "brak teczki"];
+      const [mine, why] = dossier ? bzp.namesCompany(r.winner_id, firma?.nip, firma?.regon) : [null, "brak danych „Twoja firma”"];
       return { czesc: r.part_no, rozstrzygniecie: r.outcome, wykonawca: r.winner_name, to_ty: mine, dlaczego: why };
     }),
     uwaga: "przy ofercie wspólnej BZP podaje tylko pełnomocnika",
@@ -170,15 +170,15 @@ function outcome(results: ResultRow[], dossier: Dossier | null) {
 }
 
 function todo(wadiumRequired: boolean | null, dossier: Dossier | null): string[] {
-  if (dossier === null) return ["brak teczki: uzupełnij ją (get_dossier), żeby plan sprawdził wadium, podpis i wynik z BZP"];
+  if (dossier === null) return ["brak danych „Twoja firma”: uzupełnij je (get_dossier), żeby plan sprawdził wadium, podpis i wynik z BZP"];
   const out: string[] = [];
   const w = dossier.wadium;
-  if (wadiumRequired && w === undefined) out.push("wadium wymagane, a teczka nie mówi, jak je wniesiesz");
+  if (wadiumRequired && w === undefined) out.push("wadium wymagane, a „Twoja firma” nie mówi, jak je wniesiesz");
   else if (wadiumRequired && !(w!.pieniadz || w!.gwarancja))
-    out.push("wadium wymagane, a teczka nie przewiduje ani pieniądza, ani gwarancji");
+    out.push("wadium wymagane, a „Twoja firma” nie przewiduje ani pieniądza, ani gwarancji");
   if (!(dossier.podpis ?? []).some((s) => (profile.SIGNATURES as readonly string[]).includes(s)))
-    out.push("w teczce brak podpisu przyjmowanego przez art. 63 ust. 2");
-  if (!dossier.firma.regon) out.push("brak REGON w teczce: wynik z BZP podany REGON-em nie wskaże Twojej wygranej");
+    out.push("w danych „Twoja firma” brak podpisu przyjmowanego przez art. 63 ust. 2");
+  if (!dossier.firma.regon) out.push("brak REGON w danych „Twoja firma”: wynik z BZP podany REGON-em nie wskaże Twojej wygranej");
   return out;
 }
 

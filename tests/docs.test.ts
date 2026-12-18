@@ -387,7 +387,7 @@ test("brief says why a fetched set has no extract", () =>
     // a scanned set (no text layer) will never get fields: the agent is told so, not "not ready yet"
     const f = await tender(c);
     const [tid, sha] = await fetched(c, f);
-    assert.match(cards.documentsText(await docs.forTender(c, tid, "m")), /jeszcze nie gotowy/);
+    assert.match(cards.documentsText(await docs.forTender(c, tid, "m")), /jeszcze nie gotowe/);
     pages(f.root, tid, sha, " ");
     await extract(c, f, new FakeEx());
     let d = (await docs.forTender(c, tid, "m"))!;
@@ -586,7 +586,7 @@ test("brief dates the extract and names its file set (audit Q10)", () =>
     assert.ok(d.fields_current && d.fields_at);
     assert.equal(typeof d.fields_at, "string"); // JSON-safe (ADR 0004 § 3.13): bid_plan's reply carries it
     assert.match(d.fields_at, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
-    assert.ok(cards.documentsText(d).startsWith(`(wyciąg z ${d.fields_at.slice(0, 10)}, z bieżącego zestawu plików)\n`));
+    assert.ok(cards.documentsText(d).startsWith(`(co mówią dokumenty przetargu, stan z ${d.fields_at.slice(0, 10)}, z bieżącego zestawu plików)\n`));
     await c.query("UPDATE doc.tender SET set_sha = 'newer' WHERE tender_id = $1", [tid]);
     d = (await docs.forTender(c, tid, "m"))!;
     assert.deepEqual(d.fields, FakeEx.FIELDS);

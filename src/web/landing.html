@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>przetargi: przetargi publiczne dopasowane do Twojej firmy</title>
-<meta name="description" content="Otwarte przetargi z Biuletynu Zamówień Publicznych dopasowane do Twojego profilu i oceniane przez Twojego Claude.">
+<meta name="description" content="Otwarte przetargi z Biuletynu Zamówień Publicznych dopasowane do Twojego profilu i analizowane przez Twojego Claude.">
 <style>
   /* the brand fonts, served by the app (/fonts, web/fonts/README.md) */
   @font-face { font-family: "Fraunces"; font-weight: 600; font-display: swap; src: url(/fonts/Fraunces-SemiBold.woff2) format("woff2"); }
@@ -73,7 +73,7 @@
   .btn:hover { color: var(--paper); background: var(--muted2); }
   .actions .plain { color: var(--ink); font-weight: 600; padding: 12px 6px; }
 
-  /* the sample decision card: a clipping, pinned at an angle, with the stamp over its corner */
+  /* the sample tender: a clipping, pinned at an angle, with the stamp over its corner */
   figure { flex: 1 1 380px; min-width: 0; margin: 0; }
   .pin { position: relative; }
   .clip { background: var(--sheet); border: 1px solid var(--rule); box-shadow: 6px 6px 0 var(--shadow); padding: 26px 28px 52px;
@@ -155,7 +155,7 @@
 <body>
 <header class="mast"><div class="wrap">
   <div class="dateline">
-    <span>Wydanie codzienne · 06:30</span>
+    <span>Nowe przetargi co rano · 06:30</span>
     <nav><a href="/panel">Panel</a><a class="cta" href="/sign-in">Zaloguj się</a></nav>
   </div>
   <div class="plate">
@@ -168,13 +168,13 @@
   <section class="hero">
     <div>
       <span class="badge">Zamknięta beta · z zaproszeniem</span>
-      <h1>Z całego Biuletynu wybieramy te przetargi, na które warto złożyć ofertę.</h1>
+      <h1>Co rano przetargi dopasowane do Twojej firmy</h1>
       <p class="lead">Każdego ranka czytamy nowe ogłoszenia z Biuletynu Zamówień Publicznych (BZP) i zestawiamy je
-        z profilem Twojej firmy. Każdą propozycję ocenia Twój własny Claude, z liczbami i ich źródłem. Ty decydujesz,
+        z profilem Twojej firmy. Każdą propozycję analizuje Twój własny Claude, z liczbami i ich źródłem. Ty decydujesz,
         czy warto złożyć ofertę.</p>
       <p class="need">Serwis działa przez <strong>Twojego własnego Claude</strong> (claude.ai albo aplikacja Claude na
-        komputer): podłączasz go jako konektor, a Claude czyta przetargi, prowadzi wywiad o firmie i ocenia karty na
-        Twoim koncie. Potrzebujesz konta Claude; własny konektor da się dodać na każdym planie, także
+        komputer): podłączasz go jako konektor, a Claude czyta przetargi, zadaje kilka pytań na start o firmę i analizuje
+        przetargi na Twoim koncie. Potrzebujesz konta Claude; własny konektor da się dodać na każdym planie, także
         darmowym (tam najwyżej jeden).</p>
       <div class="actions">
         <a class="btn" href="#start">Jak zacząć</a>
@@ -184,40 +184,40 @@
     <figure>
       <div class="pin">
       <div class="clip">
-        <div class="slug"><span>KARTA 3 / 12</span><span>Termin: [DATA] 10:00</span></div>
+        <div class="slug"><span>Przykład: przetarg 3 z 12 znalezionych dla Ciebie · pasuje</span><span>Termin: [DATA] 10:00</span></div>
         <p class="head">Przebudowa drogi gminnej wraz z odwodnieniem</p>
         <p class="by">[Zamawiający] · CPV 45233140-2 · [województwo]</p>
         <dl>
           <div><dt>Szacunek</dt><dd class="num">[KWOTA] zł</dd></div>
           <div><dt>Wygrywa zwykle</dt><dd class="num">[% szacunku]</dd></div>
           <div><dt>Kryteria</dt><dd>cena 60 · gwarancja 40</dd></div>
-          <div><dt>Ocena Claude</dt><dd>dobre dopasowanie, ryzyko: termin</dd></div>
+          <div><dt>Analiza AI</dt><dd>dobre dopasowanie, ryzyko: termin</dd></div>
         </dl>
       </div>
       <div class="stamp" aria-hidden="true">PASUJE</div>
       </div>
-      <figcaption>Przykładowa karta decyzyjna. Pola w nawiasach wypełniają dane z ogłoszenia.</figcaption>
+      <figcaption>Przykładowy przetarg z listy na dziś. Pola w nawiasach wypełniają dane z ogłoszenia.</figcaption>
     </figure>
   </section>
 
   <section class="band">
-    <h2>Co znajdziesz w porannym wydaniu</h2>
+    <h2>Co znajdziesz co rano</h2>
     <ul class="cols">
-      <li><div class="rn" aria-hidden="true">I</div><h3>Karty decyzyjne</h3><p>Do 40 otwartych przetargów naraz:
-        termin, szacunek zamawiającego, ceny zwycięskie w tej niszy, kryteria oceny i warunki udziału.</p></li>
+      <li><div class="rn" aria-hidden="true">I</div><h3>Przetargi na dziś</h3><p>Do 40 otwartych przetargów naraz:
+        termin, szacunek zamawiającego, ceny zwycięskie w Twojej branży, kryteria oceny i warunki udziału.</p></li>
       <li><div class="rn" aria-hidden="true">II</div><h3>Liczby ze źródłem</h3><p>Każda liczba mówi, skąd pochodzi.
         Szacunek jest oznaczony jako szacunek, nigdy udawany jako fakt z ogłoszenia.</p></li>
-      <li><div class="rn" aria-hidden="true">III</div><h3>Ocena Twojego Claude</h3><p>Claude czyta ogłoszenie i ocenia
+      <li><div class="rn" aria-hidden="true">III</div><h3>Analiza AI Twojego Claude</h3><p>Claude czyta ogłoszenie i sprawdza
         dopasowanie, pracochłonność i ryzyka, na Twoim koncie i z Twoim profilem firmy.</p></li>
-      <li><div class="rn" aria-hidden="true">IV</div><h3>Uczy się z Twoich ocen</h3><p>Oznaczasz karty: interesuje mnie
-        albo nie, i osobno, czy możesz startować; odrzucone nie wracają, a reguły z ocen zawężają kolejne wydania.</p></li>
+      <li><div class="rn" aria-hidden="true">IV</div><h3>Uczy się z Twoich opinii</h3><p>Oznaczasz przetargi: interesuje mnie
+        albo nie, i osobno, czy możesz startować; odrzucone nie wracają, a Twoje filtry zawężają kolejne listy.</p></li>
     </ul>
   </section>
 
   <section id="start">
     <div>
       <h2>Jak zacząć</h2>
-      <p>Pięć kroków, około dziesięciu minut. Wywiad o firmie przeprowadza Claude.</p>
+      <p>Pięć kroków, około dziesięciu minut. Kilka pytań na start o firmę zadaje Claude.</p>
     </div>
     <ol class="steps">
       <li><span class="n" aria-hidden="true">1</span><div><h3>Poproś o zaproszenie</h3><p>Serwis jest w zamkniętej
@@ -239,13 +239,13 @@
           <li><div class="copyrow"><pre>Skonfiguruj mój profil przetargów</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
             <p>Claude zada kilka pytań o firmę (branża, region, skala zleceń, czego unikać) i zapisze profil.</p></li>
           <li><div class="copyrow"><pre>Pokaż mi rekomendacje przetargów na ten tydzień</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
-            <p>Claude pobierze karty i oceni każdą; to trwa do minuty.</p></li>
-          <li><div class="copyrow"><pre>Ta karta mi nie pasuje, bo [powód]</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
-            <p>Claude zapisze ocenę; podobne karty nie wrócą.</p></li>
+            <p>Claude pobierze listę na dziś i przeanalizuje każdy przetarg; to trwa do minuty.</p></li>
+          <li><div class="copyrow"><pre>Ten przetarg mi nie pasuje, bo [powód]</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
+            <p>Claude zapisze Twoją opinię; podobne przetargi nie wrócą.</p></li>
         </ol></div></li>
-      <li><span class="n" aria-hidden="true">5</span><div><h3>Czytaj wydanie, oceniaj karty</h3><p>Poproś Claude
-        o rekomendacje albo otwórz <a href="/panel">panel</a>: ostatni zestaw kart, Twój profil i raport Twojej niszy,
-        a każdą kartę ocenisz jednym kliknięciem.</p></div></li>
+      <li><span class="n" aria-hidden="true">5</span><div><h3>Zobacz przykład</h3><p>Poproś Claude
+        o rekomendacje albo otwórz <a href="/panel">panel</a>: listę na dziś, Twój profil i rynek w Twojej branży,
+        a opinię o każdym przetargu dasz jednym kliknięciem.</p></div></li>
     </ol>
   </section>
 </main>

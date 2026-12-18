@@ -11,10 +11,10 @@ import { when } from "@/lib/format.ts";
 // the first conversation (the landing page's prompts): what to paste into Claude once connected
 const PROMPTS: [string, string][] = [
   ["Skonfiguruj mój profil przetargów", "Claude zada trzy pytania o firmę i zapisze profil."],
-  ["Pokaż mi rekomendacje przetargów na ten tydzień", "Claude pobierze karty i oceni każdą; wynik zobaczysz też w zakładce Karty."],
+  ["Pokaż mi rekomendacje przetargów na ten tydzień", "Claude pobierze listę na dziś i przeanalizuje każdy przetarg; wynik zobaczysz też w zakładce Przetargi."],
   ["Znajdź otwarte przetargi na [czego szukasz] w [województwo]", "Claude przeszuka otwarte ogłoszenia z BZP."],
-  ["Ta karta mi nie pasuje, bo [powód]", "Claude zapisze ocenę; podobne karty nie wrócą."],
-  ["Jak wygląda rynek w mojej niszy?", "Statystyki niszy z ostatnich 24 miesięcy: liczba ofert, ceny, zwycięzcy."],
+  ["Ten przetarg mi nie pasuje, bo [powód]", "Claude zapisze Twoją opinię; podobne przetargi nie wrócą."],
+  ["Jak wygląda rynek w mojej branży?", "Rynek w Twojej branży z ostatnich 24 miesięcy: liczba ofert, ceny, zwycięzcy."],
 ];
 
 function CopyButton({ text, label = "Kopiuj" }: { text: string; label?: string }) {
@@ -78,8 +78,8 @@ export function Connect({ state }: { state: PanelState }) {
         <CardHeader>
           <CardTitle>Połącz Claude z tym kontem</CardTitle>
           <CardDescription>
-            Claude łączy się z przetargami przez konektor (MCP): czyta przetargi, przeprowadza z Tobą krótki wywiad o firmie
-            i ocenia karty na Twoim koncie. Ten panel pokazuje wyniki.
+            Claude łączy się z przetargami przez konektor (MCP): czyta przetargi, zadaje Ci kilka pytań na start o firmę
+            i analizuje przetargi na Twoim koncie. Ten panel pokazuje wyniki.
           </CardDescription>
         </CardHeader>
         <CardContent>

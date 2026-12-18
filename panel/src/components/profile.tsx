@@ -5,20 +5,20 @@ import { ORDER_TYPE, say } from "@/lib/format.ts";
 
 const SECTIONS: Record<string, string> = {
   company: "Firma",
-  pools: "Czego szukasz (pule)",
+  pools: "Czego szukasz",
   limits: "Limity",
   exclude: "Wykluczenia",
-  rank: "Kolejność kart",
+  rank: "Kolejność na liście",
 };
 // profile keys (src/profile.ts) in Polish; a key not listed shows as it is
 const KEY: Record<string, string> = {
   executor: "Kto wykonuje",
   competences: "Kompetencje",
   interests: "Co ciekawi, co nudzi",
-  references: "Referencje",
-  core: "Główna branża",
+  references: "Twoje referencje",
+  core: "Twoja specjalność",
   explore: "Nowe obszary",
-  share: "Udział w kartach",
+  share: "Udział na liście",
   main_cpv_only: "Tylko główny kod CPV",
   cpv: "Kody CPV",
   keywords: "Słowa kluczowe",
@@ -26,9 +26,9 @@ const KEY: Record<string, string> = {
   rate_pln_h: "Stawka (zł/h)",
   hours_per_month: "Godzin w miesiącu",
   min_days_left: "Min. dni do terminu",
-  max_cards: "Kart w zestawie",
+  max_cards: "Przetargów na liście",
   order_types: "Rodzaje zamówień",
-  order_types_unless_main_cpv_in_pool: "Rodzaje zamówień, chyba że główny CPV jest w puli",
+  order_types_unless_main_cpv_in_pool: "Rodzaje zamówień, chyba że główny CPV jest wśród Twoich kodów",
   main_cpv: "Główny kod CPV",
   phrases: "Wymagania w ogłoszeniu",
   penalty_cpv: "Niżej: główny kod CPV",

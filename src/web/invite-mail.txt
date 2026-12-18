@@ -1,6 +1,6 @@
 Zaproszenie do przetargi
 
-przetargi to codzienny przegląd przetargów z Biuletynu Zamówień Publicznych (BZP), wybieranych i ocenianych razem
+przetargi to codzienny przegląd przetargów z Biuletynu Zamówień Publicznych (BZP), wybieranych i analizowanych razem
 z Twoim Claude.
 
 Twój kod zaproszenia:
@@ -29,7 +29,7 @@ darmowym):
    Claude zada kilka pytań o firmę (branża, region, skala zleceń, czego unikać) i zapisze profil.
 
 Strona serwisu: $base_url
-Panel (karty, profil, raport Twojej niszy): $base_url/panel
+Panel (przetargi na dziś, profil, rynek w Twojej branży): $base_url/panel
 
 --
 Dostajesz tę wiadomość, bo właściciel serwisu przetargi zaprosił Cię do zamkniętej bety. Jeśli to pomyłka, zignoruj
