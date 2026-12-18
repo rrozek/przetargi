@@ -132,6 +132,32 @@ export async function transcript(c: db.Queryable, now: string, days = 7, user: s
   );
 }
 
+/** The tools whose argument names one tender (`card_id` or `bzp_number`), and search_tenders, whose results only the
+ * recorded reply holds. */
+export const TENDER_TOOLS = ["tender_details", "submit_assessment", "record_feedback", "fetch_documents", "bid_plan", "track_bid",
+  "add_letter", "forget_bid"] as const;
+export interface SourceCall {
+  user_id: string;
+  at: string;
+  tool: string;
+  outcome: Outcome;
+  tender: string | null; // the argument as given: `bzp:…`, `bk:…` or a bare BZP number
+  reply: string | null; // search_tenders only, null when not recorded (recording off)
+}
+
+/** The calls since the day `since` (YYYY-MM-DD, UTC) that name a tender, and every search_tenders with its reply when
+ * recorded: the owner's per-source funnel (funnel.ts). Oldest first. */
+export async function sourceCalls(c: db.Queryable, since: string): Promise<SourceCall[]> {
+  const rows = await db.rows<SourceCall>(
+    c,
+    `SELECT user_id, at, tool, outcome, coalesce(args->>'card_id', args->>'bzp_number') AS tender,
+       CASE WHEN tool = 'search_tenders' THEN reply END AS reply
+     FROM app.tool_call WHERE at >= $1::timestamptz AND (tool = ANY($2) OR tool = 'search_tenders') ORDER BY at, id`,
+    [`${since}T00:00:00Z`, [...TENDER_TOOLS]],
+  );
+  return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
+}
+
 function p(xs: number[], q: number): number {
   return xs.length > 1 ? roundHalfEven(quantiles(xs, 20)[q - 1]) : (xs[0] ?? 0);
 }

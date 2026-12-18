@@ -367,6 +367,39 @@ export async function sharedConversations(c: db.Queryable, now: string, days = 7
   return rows.map((r) => JSON.stringify({ user: r.user_id, at: r.at, url: r.url, komentarz: r.comment }));
 }
 
+/** What every user's cards met since the day `since` (YYYY-MM-DD, UTC), ids and numbers only, for the owner's
+ * per-source funnel (`przetargi usage-by-source`, funnel.ts): each card of each served set (the day's last serve),
+ * each assessment's fit and interest, each card's current feedback (one line per rated card). */
+export interface SourceActivity {
+  listed: { user_id: string; run_id: string; card_id: string; rank: number; judgement: string | null; decision: string | null }[];
+  assessed: { user_id: string; key: string; at: string; fit: number | null; interest: number | null }[];
+  rated: { user_id: string; card_id: string; verdict: string | null; can_bid: string | null; reason: string; at: string }[];
+}
+export async function sourceActivity(c: db.Queryable, since: string): Promise<SourceActivity> {
+  const from = `${since}T00:00:00Z`;
+  return {
+    listed: await db.rows(
+      c,
+      `SELECT user_id, run_id, x->>'card_id' AS card_id, (x->>'rank')::int AS rank, x->>'judgement' AS judgement,
+         x->'decision'->>'value' AS decision
+       FROM app.card_set, jsonb_array_elements(doc->'cards') x WHERE run_id >= $1 ORDER BY user_id, run_id, rank`,
+      [since],
+    ),
+    assessed: (await db.rows<SourceActivity["assessed"][number]>(
+      c,
+      `SELECT user_id, bzp_number AS key, at, (answer->>'fit')::int AS fit, (answer->>'interest')::int AS interest
+       FROM app.assessment WHERE at >= $1::timestamptz ORDER BY at`,
+      [from],
+    )).map((r) => ({ ...r, at: db.iso(r.at)! })),
+    rated: (await db.rows<SourceActivity["rated"][number]>(
+      c,
+      `SELECT user_id, line->>'card_id' AS card_id, line->>'verdict' AS verdict, line->>'can_bid' AS can_bid,
+         coalesce(line->>'reason', '') AS reason, at FROM app.feedback WHERE at >= $1::timestamptz ORDER BY at, id`,
+      [from],
+    )).map((r) => ({ ...r, at: db.iso(r.at)! })),
+  };
+}
+
 /** Every user with a stored profile (`przetargi reports`). */
 export async function users(c: db.Queryable): Promise<string[]> {
   return (await db.rows<{ user_id: string }>(c, "SELECT DISTINCT user_id FROM app.profile ORDER BY 1")).map((r) => r.user_id);
