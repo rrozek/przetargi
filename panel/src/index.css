@@ -40,6 +40,23 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    /* the tender list's meanings (components/cards.tsx): spełniasz/warto, sprawdź, brakuje/odpuść, little time,
+       the AI's assessment, the person's own opinion; `control` borders what can be clicked */
+    --color-ok: var(--ok);
+    --color-ok-soft: var(--ok-soft);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
+    --color-bad: var(--bad);
+    --color-bad-soft: var(--bad-soft);
+    --color-urgent: var(--urgent);
+    --color-urgent-soft: var(--urgent-soft);
+    --color-ai: var(--ai);
+    --color-ai-soft: var(--ai-soft);
+    --color-opinion: var(--opinion);
+    --color-opinion-soft: var(--opinion-soft);
+    --color-opinion-fill: var(--opinion-fill);
+    --color-opinion-fill-foreground: var(--opinion-fill-foreground);
+    --color-control: var(--control);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -61,7 +78,7 @@
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
+    --muted-foreground: oklch(0.5 0 0); /* ≥4.5:1 on the soft fills too (shadcn's 0.556 is not) */
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
@@ -82,6 +99,22 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    /* each pair: text ≥4.5:1 on its soft fill and on the background */
+    --ok: #146c3c;
+    --ok-soft: #e4f3e9;
+    --warn: #8a4f00;
+    --warn-soft: #fcf0da;
+    --bad: #b3261e;
+    --bad-soft: #fcebe9;
+    --urgent: #ae4306;
+    --urgent-soft: #fdece0;
+    --ai: #6534c2;
+    --ai-soft: #f4effc;
+    --opinion: #1b5bc9;
+    --opinion-soft: #e9f0fc;
+    --opinion-fill: #1b5bc9;
+    --opinion-fill-foreground: #ffffff;
+    --control: oklch(0.58 0 0); /* ≥3:1 against the background: a button's edge reads as a button */
 }
 
 .dark {
@@ -116,6 +149,21 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --ok: #74d69f;
+    --ok-soft: #12271b;
+    --warn: #f2c063;
+    --warn-soft: #2c2210;
+    --bad: #ff9c92;
+    --bad-soft: #331718;
+    --urgent: #ffb07a;
+    --urgent-soft: #331f10;
+    --ai: #c7aeff;
+    --ai-soft: #221a36;
+    --opinion: #8db4ff;
+    --opinion-soft: #1a2742;
+    --opinion-fill: #2e63d6;
+    --opinion-fill-foreground: #ffffff;
+    --control: oklch(0.6 0 0);
 }
 
 @layer base {

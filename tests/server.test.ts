@@ -264,8 +264,18 @@ test("/privacy escapes its settings, allows only its own style, and a missing se
   }
 });
 
-test("/regulamin is served with the deployment's provider and the pages' strict policy", async () => {
-  const res = await fetch(url + "/regulamin");
+test("every path is English; an old Polish path answers a permanent redirect, so links already sent keep working", async () => {
+  for (const [old, now] of Object.entries(server.MOVED)) {
+    const res = await fetch(url + old, { redirect: "manual" });
+    assert.equal(res.status, 308, old);
+    assert.equal(res.headers.get("location"), now, old);
+    assert.equal((await fetch(url + now)).status, 200, now);
+  }
+  assert.deepEqual(server.MOVED, { "/regulamin": "/terms" });
+});
+
+test("/terms is served with the deployment's provider and the pages' strict policy", async () => {
+  const res = await fetch(url + "/terms");
   const page = await res.text();
   assert.equal(res.status, 200);
   assert.ok(page.includes("Regulamin serwisu przetargi") && page.includes("Administrator &lt;b&gt;X&lt;/b&gt;"));
@@ -291,7 +301,7 @@ test("the landing shows this deployment's MCP URL and the copy script runs from 
 test("fonts are served from this origin, cached, and nothing else under /fonts", async () => {
   const names = new Set([...(await (await fetch(url + "/")).text()).matchAll(/url\(\/fonts\/([\w.-]+)\)/g)].map((m) => m[1]));
   assert.ok(names.size && [...names].every((n) => web.FONTS.has(n)));
-  for (const path of ["/", "/privacy", "/regulamin"]) assert.ok(directives((await fetch(url + path)).headers.get("content-security-policy"))["font-src"].includes("'self'"));
+  for (const path of ["/", "/privacy", "/terms"]) assert.ok(directives((await fetch(url + path)).headers.get("content-security-policy"))["font-src"].includes("'self'"));
   for (const name of names) {
     const res = await fetch(url + "/fonts/" + name);
     assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 4).toString(), "wOF2");
@@ -325,6 +335,18 @@ test("the panel needs a session and shows, rates and generates only its own user
   assert.equal((await panel("user-a", "/panel/api/feedback", { card_id: `bzp:${target}`, verdict: "bad", reason: 7 })).status, 400);
   const page = await panel("user-a");
   assert.equal(page.status, 200);
+  // every view of the panel has its own address that a reload or a pasted note opens: the same page, the same session
+  const views = ["/panel/", "/panel/tenders", "/panel/tenders/" + encodeURIComponent(`bzp:${target}`), "/panel/profile",
+    "/panel/market", "/panel/connect", "/panel/share"];
+  for (const view of views) {
+    const got = await panel("user-a", view);
+    assert.equal(got.status, 200, view);
+    assert.ok(got.headers.get("content-type")!.startsWith("text/html"), view);
+    assert.equal(await got.text(), await (await panel("user-a")).text(), view);
+    assert.equal((await panel(null, view)).status, 303, view); // never without a session
+  }
+  for (const other of ["/panel/nieznane", "/panel/tenders/a/b", "/panel/assets/brak.js"])
+    assert.equal((await panel("user-a", other)).status, 404, other); // a missing file is not the app
   assert.equal(page.headers.get("referrer-policy"), "strict-origin");
   assert.equal(page.headers.get("cache-control"), "no-store");
   assert.match(page.headers.get("set-cookie")!, /^s=user-a; Max-Age=/); // the extended session reaches the browser
@@ -535,7 +557,7 @@ test("the panel has the tools' protections: chips of the card, busy user, delete
 
 // --- the panel and the agent, both ways (owner 2026-12-18) ---
 
-const cardLink = (cardId: string) => `${BASE}/panel#card=${encodeURIComponent(cardId)}`;
+const cardLink = (cardId: string) => `${BASE}/panel/tenders/${encodeURIComponent(cardId)}`;
 
 test("every tender the agent is served carries its panel link, and the list its own (owner 2026-12-18)", async () => {
   await ok("update_profile", "user-a", { profile: EXAMPLE });

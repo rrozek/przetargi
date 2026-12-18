@@ -110,7 +110,7 @@ footer a{color:var(--muted)}
  * The browser's `required` stops only the e-mail button (Google's has formnovalidate): server.mjs and the user-create
  * hook (invite.mjs) refuse a sign-up without it. */
 export const TERMS_CHECKBOX = `<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
-  `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
+  `<a href="/terms" target="_blank" rel="noopener">Regulamin</a> i ` +
   `<a href="/privacy" target="_blank" rel="noopener">Politykę prywatności</a></span></label>`;
 
 /** The sign-up's box refused with „Kontynuuj z Google”: the person ticks it and clicks the same button again. */
@@ -254,6 +254,6 @@ export async function page(path, { q = "", error, status = 200, notice, token = 
 <main class="card"><h1>${b.title}</h1>${b.lead && !notice ? `<p class="lead">${b.lead}</p>` : ""}${notice ? "" : intro ?? ""}${top}
 ${notice ? `<p class="note" role="status">${notice}</p>` : ""}${form}
 ${b.after ? b.after(q) : ""}</main>
-<footer><a href="/regulamin">Regulamin</a><a href="/privacy">Prywatność</a></footer></div></body></html>`;
+<footer><a href="/terms">Regulamin</a><a href="/privacy">Prywatność</a></footer></div></body></html>`;
   return new Response(html, { status, headers: HEADERS });
 }

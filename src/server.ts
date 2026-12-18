@@ -1,5 +1,5 @@
 // The app server (ADR 0001 § 2, ADR 0004 § 1): the MCP endpoint at /mcp behind Better Auth tokens, the landing page,
-// /privacy, /regulamin, the fonts, and the panel (its built app and its API) behind the Better Auth session. Every tool is a
+// /privacy, /terms, the fonts, and the panel (its built app and its API) behind the Better Auth session. Every tool is a
 // `service` operation registered in TOOLS; the caller comes only from the verified token (MCP) or the session (panel).
 // Both run through `worker`, which refuses a deleted user, bounds the caller's calls in flight and the wait for one of
 // the pooled connections, and records every call (telemetry) (H1, H2; review 10 H1, M4). A tool's reply puts its
@@ -481,6 +481,12 @@ const PANEL_CSP = csp({ scriptSrc: ["'self'"], connectSrc: ["'self'"], styleSrc:
   imgSrc: ["'self'", "data:"] });
 // a font never changes under its name (web/fonts/README.md): cached for a year, never revalidated
 const FONT_CACHE = "public, max-age=31536000, immutable";
+/** The panel's own addresses, each the app's index.html (the panel routes them in the browser, panel/src/App.tsx): `/panel`,
+ * a tab (`/panel/tenders`, `/panel/profile`, `/panel/market`, `/panel/connect`, `/panel/share`) and one tender
+ * (`/panel/tenders/<card_id, URI-encoded>`, service.panelLink). Anything else under /panel is a file or the API. */
+export const PANEL_VIEW = /^\/panel(?:\/(?:tenders(?:\/[^/]+)?|profile|market|connect|share))?\/?$/;
+/** Paths renamed to English (owner 2026-12-18), each answered with a permanent redirect (308) to its new path. */
+export const MOVED: Record<string, string> = { "/regulamin": "/terms" };
 const PLACEHOLDER = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>przetargi: panel</title>
 <p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój Claude (recommendations, get_profile).</p>`;
 
@@ -554,9 +560,11 @@ export function createServer(o: ServerOptions = {}) {
   app.get("/privacy", PAGE_CSP, (_req, res) => {
     res.type("html").send(privacy);
   });
-  app.get("/regulamin", PAGE_CSP, (_req, res) => {
+  app.get("/terms", PAGE_CSP, (_req, res) => {
     res.type("html").send(terms);
   });
+  // the paths were Polish before (owner 2026-12-18: every path in English); links already sent keep working
+  for (const [old, now] of Object.entries(MOVED)) app.get(old, (_req, res) => res.redirect(308, now));
   app.get("/copy.js", (_req, res) => {
     // revalidated, so a deploy never runs an old script against a new page
     res.set("cache-control", "no-cache").type("text/javascript").send(web.COPY_JS);
@@ -582,7 +590,7 @@ export function createServer(o: ServerOptions = {}) {
     res.status(REFUSED_STATUS[e.message] ?? 400).json({ error: e.message });
   };
 
-  app.get("/panel", PANEL_CSP, async (req, res) => {
+  app.get(PANEL_VIEW, PANEL_CSP, async (req, res) => {
     res.set("cache-control", "no-store").set("referrer-policy", "strict-origin");
     if (!(await sessionUser(req, res))) {
       // the sign-in page takes no return path: its query is the signed OAuth request

@@ -127,7 +127,7 @@ test commands, lint rules and privacy hooks.
 `src/` (TypeScript, run directly by Node 26): `fetch` (BZP API), `bzp` (parsing), `db` (Postgres), `profile`,
 `eligibility`, `report`, `cards`, `bids`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web),
 `platforms/`, `docs`, `convert` and `extract` (tender documents), `auth`, `config`, `cli`. `src/sql/`: the schemas.
-`src/web/`: the landing page, `/privacy`, `/regulamin` (the terms, a draft), the card list shown in Claude, the invite e-mail and the interviews.
+`src/web/`: the landing page, `/privacy`, `/terms` (the terms, a draft), the card list shown in Claude, the invite e-mail and the interviews.
 `panel/`: the web panel (React, shadcn/ui). `auth/`: the account service. `deploy/`: the compose deploy. `tools/`:
 privacy scan, git hooks and the platform recorder. `referencje/`: how to get references that public buyers accept.
 

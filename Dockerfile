@@ -24,7 +24,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY profile.example.toml ./
-# the versions of /regulamin and /privacy (src/web.ts prints them; the auth service records the ones a sign-up accepts)
+# the versions of /terms and /privacy (src/web.ts prints them; the auth service records the ones a sign-up accepts)
 COPY auth/src/terms.json ./auth/src/terms.json
 # where src/server.ts serves /panel from, and the MCP Apps card list (src/web.ts cardsApp, one self-contained page)
 COPY --from=panel /app/panel/dist ./panel/dist

@@ -1,5 +1,5 @@
 // Pages the app server serves as they are, apart from the values only the deployment knows: the landing, /privacy,
-// /regulamin,
+// /terms,
 // the invite e-mail, the copy-button script, the fonts, and the card list the MCP host shows (ADR 0004 § 3.9).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import _ from "lodash";
@@ -34,7 +34,7 @@ export function privacyPage(): string {
   return fill(read("privacy.html"), { ...controller(), privacy_version: TERMS.privacy });
 }
 
-/** `/regulamin` (ADR 0004 § 3.5): the terms, with the service provider (the controller), the contact and its version. */
+/** `/terms` (ADR 0004 § 3.5): the terms, with the service provider (the controller), the contact and its version. */
 export function termsPage(): string {
   return fill(read("regulamin.html"), { ...controller(), terms_version: TERMS.terms });
 }

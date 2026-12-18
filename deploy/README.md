@@ -22,7 +22,7 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
    < 32 znaków) zatrzymuje `dbinit` i usługę `auth`. Kopie zapasowe: `PRZETARGI_S3_BACKUP` i
    `PRZETARGI_BACKUP_RECIPIENT` (sekcja „Kopie zapasowe”). Strona `/privacy`: `PRZETARGI_CONTROLLER` (administrator
    danych: nazwa i adres) i `PRZETARGI_CONTACT` (e-mail do spraw danych); bez nich aplikacja nie wyrenderuje strony.
-   Te same dwie wartości wypełniają `/regulamin` (usługodawca i kontakt). Nowa wersja regulaminu albo strony
+   Te same dwie wartości wypełniają `/terms` (usługodawca i kontakt). Nowa wersja regulaminu albo strony
    `/privacy`: nowa data w `auth/src/terms.json` (strony ją pokazują, a rejestracja zapisuje zaakceptowane wersje w
    `app.terms_acceptance`), przebudowa obrazów `app` i `auth` i zawiadomienie użytkowników co najmniej 14 dni
    wcześniej (§ 10 regulaminu).
@@ -146,7 +146,7 @@ Stos nie ma własnego proxy ani TLS: host ma już nginx z certbotem dla innych s
 `deploy/nginx-site.conf.example` (`<host>`, `<upstream>` i porty z `.env` wpisane na stałe, nie ze zmiennej):
 `/mcp` i `/.well-known/oauth-protected-resource*` idą do `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`,
 `/.well-known/openid-configuration*`, `/sign-in`, `/sign-up`, `/consent`, `/forgot-password` i `/reset-password` do `auth` (treść żądania do 16 KB); wszystko
-inne (`/`, `/privacy`, `/regulamin`, `/panel`) do `app`. Wewnętrznego wejścia `auth` (port 3001 kontenera) plik nie zna i znać nie
+inne (`/`, `/privacy`, `/terms`, `/panel`) do `app`. Wewnętrznego wejścia `auth` (port 3001 kontenera) plik nie zna i znać nie
 może.
 
 Limit prób logowania (3 na 10 s) liczy się per adres klienta z nagłówka `X-Real-IP`, który proxy musi **nadpisać**

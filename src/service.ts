@@ -60,10 +60,10 @@ export const PANEL_CLIENT = "panel";
 const PANEL_READS = ["get_profile", "recommendations"] as const;
 export const MAX_PANEL_RATINGS = 20; // newest panel ratings shown in one reply; the rest is counted
 
-/** The panel's address for the agent to give the person: the list (`#karty`), or one card on it (`#card=<card_id>`,
- * which the panel opens and scrolls to: panel/src/lib/deep-link.ts). */
+/** The panel's address for the agent to give the person: the list (`/panel/tenders`), or one tender on it
+ * (`/panel/tenders/<card_id>`, which the panel selects and highlights: panel/src/lib/deep-link.ts, server.PANEL_VIEW). */
 export function panelLink(cardId?: string): string {
-  return config.settings().BASE_URL + "/panel" + (cardId ? "#card=" + encodeURIComponent(cardId) : "#karty");
+  return config.settings().BASE_URL + "/panel/tenders" + (cardId ? "/" + encodeURIComponent(cardId) : "");
 }
 const DOSSIER_SCHEMA = z.toJSONSchema(prof.DOSSIER) as Json;
 

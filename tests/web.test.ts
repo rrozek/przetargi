@@ -86,7 +86,7 @@ test("/privacy escapes the controller and refuses to render without its settings
   assert.throws(() => web.privacyPage(), /PRZETARGI_CONTACT/);
 });
 
-test("/regulamin fills the provider, the contact and its version, is marked a draft, and refuses without its settings", () => {
+test("/terms fills the provider, the contact and its version, is marked a draft, and refuses without its settings", () => {
   process.env.PRZETARGI_CONTROLLER = "Usługodawca <b>X</b>";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
   const page = web.termsPage();
@@ -99,11 +99,11 @@ test("/regulamin fills the provider, the contact and its version, is marked a dr
   assert.throws(() => web.termsPage(), /PRZETARGI_CONTACT/);
 });
 
-test("the landing and /privacy link /regulamin, and /regulamin links /privacy", () => {
+test("the landing and /privacy link /terms, and /terms links /privacy", () => {
   process.env.PRZETARGI_CONTROLLER = "Usługodawca";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
   for (const page of [web.landingPage("https://przetargi.example.test/mcp"), web.privacyPage()]) {
-    assert.ok(page.includes('<a href="/regulamin">Regulamin</a>'));
+    assert.ok(page.includes('<a href="/terms">Regulamin</a>'));
   }
   assert.ok(web.privacyPage().includes(`Wersja z ${web.TERMS.privacy}.`));
   assert.ok(web.termsPage().includes('<a href="/privacy">Prywatność</a>'));

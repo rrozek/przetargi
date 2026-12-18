@@ -1,6 +1,6 @@
 // The auth service's sign-up gate without its stack (npm test; the auth suite drives the running service): the sign-up
 // page's required terms box, rendered from auth/src/pages.mjs, and the user-create hook (auth/src/invite.mjs) on a
-// stand-in pool. Owner decision 2026-12-18 (ADR 0004 § 3.5): a sign-up ticks acceptance of /regulamin and /privacy.
+// stand-in pool. Owner decision 2026-12-18 (ADR 0004 § 3.5): a sign-up ticks acceptance of /terms and /privacy.
 // Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,7 +26,7 @@ const { makeSignature }: any = await import(new URL("../auth/node_modules/better
 const html = async (path: string, o: Record<string, unknown> = {}) => (await pages.page(path, o)).text() as Promise<string>;
 
 const BOX = `<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
-  `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
+  `<a href="/terms" target="_blank" rel="noopener">Regulamin</a> i ` +
   `<a href="/privacy" target="_blank" rel="noopener">Politykę prywatności</a></span></label>`;
 
 test("the sign-up page keeps the unchecked, required terms box with both documents, and not the consent sentence", async () => {
@@ -40,7 +40,7 @@ test("the sign-up page keeps the unchecked, required terms box with both documen
   for (const path of ["/sign-in", "/forgot-password", "/sign-up"]) {
     const html = await (await pages.page(path)).text();
     assert.equal(html.includes('name="terms"'), path === "/sign-up", path);
-    assert.ok(html.includes('<footer><a href="/regulamin">Regulamin</a><a href="/privacy">Prywatność</a></footer>'), path);
+    assert.ok(html.includes('<footer><a href="/terms">Regulamin</a><a href="/privacy">Prywatność</a></footer>'), path);
   }
 });
 

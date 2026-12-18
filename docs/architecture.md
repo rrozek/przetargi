@@ -97,7 +97,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `stats.ts` | the statistics the report and `usage` print with Python's results (round half to even, `mostCommon`, `median`, inclusive `quantiles`), so the numbers did not move with the rewrite | 50 |
 | `cards.ts` | `Num` (`num`), `openCns` + `isOpen` (one `OPEN` statement, with the notice that set the deadline, `deadline_src`), `updates`, `wadium`, `select` + quota, `contexts` (criteria, updates and comparables of a whole set in one statement each), the agent's brief (`task`, `prompt`) and answer schema (`ANSWER`, `SCHEMA`, `SCHEMA_ID`), `build`, `decide`, `order` (eligibility tier first), `summary`, `plain`, `fence`/`fenceJson`, `changesMd` | 1030 |
 | `bids.ts` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`, `WADIUM_LAW`, `WADIUM_CAP`), the bid brief (`BRIEF`), `questionDay`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status; JSON only), `nearest` | 260 |
-| `service.ts` | the per-user operations behind the MCP tools and the panel: `searchTenders`, `tenderDetails`, `nicheStats` (one `NICHE_CPV` bound for the check and the description), `getProfile` (opens with `Konto: <email>`), `updateProfile`, `recommendations` (one served `card_set` per UTC day; `isOpen` once for the set, timed), `submitAssessment` (zod `ANSWER`, served-set membership, validity key), `recordFeedback` (`checkFeedback`, chips of the card, server-set `at`/`run_id`/`via`, `mergeFeedback`), `panelLink` (`panel_url` on every tender `recommendations`, `search_tenders` and `tender_details` serve: `<BASE_URL>/panel#card=<card_id>`, the list `#karty`), `fetchDocuments` (ADR 0002 § 11), `setRecording`, `sessionNote`; ADR 0003: `getDossier`, `updateDossier`, `deleteDossier`, `trackBid`, `addLetter`, `bidPlan`, `myBids`, `forgetBid`; `panel` (the panel's view); `Reply` + `render` (the `<dane_bzp>` fence), every reply ≤ `MAX_REPLY` | 840 |
+| `service.ts` | the per-user operations behind the MCP tools and the panel: `searchTenders`, `tenderDetails`, `nicheStats` (one `NICHE_CPV` bound for the check and the description), `getProfile` (opens with `Konto: <email>`), `updateProfile`, `recommendations` (one served `card_set` per UTC day; `isOpen` once for the set, timed), `submitAssessment` (zod `ANSWER`, served-set membership, validity key), `recordFeedback` (`checkFeedback`, chips of the card, server-set `at`/`run_id`/`via`, `mergeFeedback`), `panelLink` (`panel_url` on every tender `recommendations`, `search_tenders` and `tender_details` serve: `<BASE_URL>/panel/tenders/<card_id>`, the list `/panel/tenders`), `fetchDocuments` (ADR 0002 § 11), `setRecording`, `sessionNote`; ADR 0003: `getDossier`, `updateDossier`, `deleteDossier`, `trackBid`, `addLetter`, `bidPlan`, `myBids`, `forgetBid`; `panel` (the panel's view); `Reply` + `render` (the `<dane_bzp>` fence), every reply ≤ `MAX_REPLY` | 840 |
 | `server.ts` | the app server (express 5 + helmet): MCP at `/mcp` (stateless streamable HTTP, `requireBearerAuth` with the `auth.verifyToken` verifier, protected-resource metadata; `TOOLS`: Polish title, description, hints, zod input (which also types the service operation's arguments) and optional `ui` view per tool, plus `kontekst`; a tool with `ui` (`recommendations`: `ui://przetargi/karty`) registered as an MCP App), the worker (caller only from the token or session, `PER_USER` calls in flight, `POOL` connections, `SLOT_WAIT_S`, the deleted-user refusal, every call recorded by `telemetry`), the Origin check, `/`, `/privacy`, `/copy.js`, `/fonts/:name`, the panel app and its API | 640 |
 | `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `PanelConnection`, `FeedbackBody`, `RevokeBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
 | `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `termsPage`, `TERMS` (the versions), `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
@@ -111,7 +111,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 `src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql`, `docs.sql` and `bk.sql` (forward-only); `src/web/` holds
-the landing page, `/privacy`, `/regulamin`, the copy-button script, the fonts, the invite e-mail and the two interviews
+the landing page, `/privacy`, `/terms`, the copy-button script, the fonts, the invite e-mail and the two interviews
 (`onboarding.md`, `teczka.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
 the replay tests) are developer tools outside `src/`.
 
@@ -172,7 +172,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   recording calls in full; no row counts as on, owner decision 2026-12-18: using the app is consent, the panel's switch
   or `set_recording` turns it off; `setRecording` takes the user lock exclusively and off clears the content already in
   `tool_call`), `shared_conversation` (a claude.ai share link and optional comment the person sends from the panel,
-  `przetargi shared`; 90 days like `tool_call`, `telemetry.prune`), `terms_acceptance` (which versions of /regulamin and
+  `przetargi shared`; 90 days like `tool_call`, `telemetry.prune`), `terms_acceptance` (which versions of /terms and
   /privacy the account accepted at sign-up and when, `auth/src/terms.json`; written only by role `auth` through
   `app.accept_terms`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
   mail-outbox` drains: address and the rendered mail, nothing else), `deleted_user`
@@ -439,7 +439,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
   to `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`, `/.well-known/openid-configuration*`, `/sign-in`,
-  `/sign-up`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/regulamin`, `/panel`) to `app`. `/mcp`
+  `/sign-up`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/terms`, `/panel`) to `app`. `/mcp`
   has `limit_req` per bearer token and per address, bodies ≤ 256 KB; the app itself refuses a user's third call in
   flight and a call that waits more than 60 s for one of its 4 pooled connections. It
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
@@ -505,7 +505,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `/sign-up`: it checks the invite without using it and keeps it in an HttpOnly, SameSite=Lax
   cookie on `/api/auth/callback/` for 10 min; the user-create hook reads the body's code or that cookie
   (`invite.mjs`). The sign-up form has a required, unchecked box „Akceptuję Regulamin i Politykę prywatności”
-  (`pages.mjs` `TERMS_CHECKBOX`; both links open `/regulamin` and `/privacy` in a new tab, `rel="noopener"`; owner
+  (`pages.mjs` `TERMS_CHECKBOX`; both links open `/terms` and `/privacy` in a new tab, `rel="noopener"`; owner
   decision 2026-12-18, ADR 0004 § 3.5). The server refuses a sign-up without it, not only the browser: `/sign-up`
   answers 400 for both buttons (Google's has `formnovalidate`) and sends nothing to Google; for Google it adds a
   `przetargi_terms=tak` cookie beside the invite's; the user-create hook (`requireInvite`) refuses `TERMS_REQUIRED`
@@ -530,7 +530,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Failures are visible**: the compose, daily, bk, docs-requests, backup and mail units have `OnFailure=przetargi-alert@%n.service` (journal
   at `crit`, `wall`; a mail or push command is the operator's drop-in), and `daily.sh` ends with `backup.sh check`
   (fails when the newest backup is older than 26 h). Container logs are capped at 3 × 10 MB per service.
-- **`/regulamin`**: `src/web/regulamin.html` (Polish; the terms of the invite-only beta: provider, what the service
+- **`/terms`** (`/regulamin` answers 308 to it): `src/web/regulamin.html` (Polish; the terms of the invite-only beta: provider, what the service
   does and does not do, account and invite, acceptable use, no SLA, liability, recording (refers to /privacy),
   account deletion, changes with 14 days' notice, law). A draft the owner reviews with a lawyer (an HTML comment at
   its top, ADR 0004 § 3.5). `web.termsPage()` fills the provider and contact from the same `PRZETARGI_CONTROLLER` and
@@ -560,7 +560,10 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   (the copy buttons, revalidated, hidden without it). Fonts are served from `/fonts/<name>` (woff2 only, cached for a
   year, `src/web/fonts/README.md`).
 - **Panel (`/panel`, ADR 0004 § 3.3, 3.4, 3.10)**: a React + shadcn/ui + Tailwind app in `panel/`, built by Vite into
-  `panel/dist`, which the app serves under `/panel` (`index.html` only to a signed-in user, else a 303 to `/sign-in`,
+  `panel/dist`, which the app serves under `/panel` (`index.html`, for `/panel` and every view's address
+  `server.PANEL_VIEW`: `/panel/tenders`, `/panel/tenders/<card_id, URI-encoded>`, `/panel/profile`, `/panel/market`,
+  `/panel/connect`, `/panel/share`, routed in the browser by react-router (`lib/deep-link.ts`; the older
+  `#karty`/`#card=<id>` links redirect there; the host's nginx forwards every path under `/panel` unchanged), only to a signed-in user, else a 303 to `/sign-in`,
   which takes no return path: its query is the signed OAuth request) with a CSP of `script-src`, `style-src`,
   `connect-src` and `font-src` `'self'` (plus inline styles); without a build it serves a placeholder. It uses the system font stack. Its
   data comes from the JSON API `/panel/api/*` (`src/panel-api.ts`, `no-store`), whose user is only the Better Auth

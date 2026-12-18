@@ -1,53 +1,46 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDownIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { AlertCircleIcon, ArrowLeftIcon, CheckCircle2Icon, ChevronDownIcon, ChevronUpIcon, CircleIcon, ExternalLinkIcon, LinkIcon, RefreshCwIcon, SparklesIcon, XCircleIcon } from "lucide-react";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils.ts";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { postFeedback, postRecommendations, type FeedbackBody, type PanelCard, type PanelState } from "@/lib/api.ts";
-import { CAN_BID, CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, VERDICT, days, num, platformName, safeUrl, say, when } from "@/lib/format.ts";
+import { CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, num, platformName, safeUrl, say, when } from "@/lib/format.ts";
+import { TAB_PATH, cardPath } from "@/lib/deep-link.ts";
+import { DECISION_TONE, ELIGIBILITY_TONE, FILTERS, deadlineTile, groups, isRated, nextUnrated, opinionSummary, step, tone, type Filter, type Tone } from "@/lib/inbox.ts";
+import { cn } from "@/lib/utils.ts";
 
 type Verdict = NonNullable<FeedbackBody["verdict"]>;
 type CanBid = NonNullable<FeedbackBody["can_bid"]>;
+type CardSet = NonNullable<PanelState["card_set"]>;
 
-const ELIGIBILITY_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  brak_warunku: "default",
-  spelniasz: "default",
-  niejasne: "outline",
-  brakuje: "destructive",
-};
-const DECISION_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  go: "default",
-  rozwaz: "secondary",
-  do_oceny: "outline",
-  no_go: "destructive",
-};
+// a signal's colour (index.css tokens): text on the surface, and the soft fill of its section
+const TEXT: Record<Tone, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad", muted: "text-muted-foreground" };
+const FILL: Record<Tone, string> = { ok: "bg-ok-soft", warn: "bg-warn-soft", bad: "bg-bad-soft", muted: "bg-muted" };
+const ICON: Record<Tone, typeof CheckCircle2Icon> = { ok: CheckCircle2Icon, warn: AlertCircleIcon, bad: XCircleIcon, muted: CircleIcon };
 
-// a chosen rating reads at a glance, in light and dark
-const PRESSED = "data-[pressed]:border-primary data-[pressed]:bg-primary data-[pressed]:text-primary-foreground";
+// what can be clicked has a visible edge; a chosen rating is filled with the opinion's blue, in light and dark
+const CONTROL = "min-h-11 border border-control px-4";
+const PRESSED = "data-[pressed]:border-opinion-fill data-[pressed]:bg-opinion-fill data-[pressed]:text-opinion-fill-foreground";
 
-const FILTERS = {
-  all: { label: "Wszystkie", keep: () => true },
-  todo: { label: "Bez Twojej opinii", keep: (c: PanelCard) => !c.ocena },
-  good: { label: "Interesujące", keep: (c: PanelCard) => c.ocena?.verdict === "good" },
-  can: { label: "Mogę startować", keep: (c: PanelCard) => c.ocena?.can_bid === "tak" },
-} as const;
-type Filter = keyof typeof FILTERS;
+// below lg the list and a tender's details are two views; at lg and above they sit side by side
+const WIDE = "(min-width: 1024px)";
+const HIGHLIGHT_MS = 2500;
 
-/** „Przetargi”: the latest list as clickable cards, each rated twice; „Wygeneruj rekomendacje” asks for a new set.
- * `focus`: the card a link from the conversation names, opened, scrolled to and highlighted once. */
-export function Cards({ state, focus = null }: { state: PanelState; focus?: string | null }) {
+/** „Przetargi”: the latest list as an inbox (compact rows, one tender's details beside them), rated with the mouse or
+ * the keyboard; „Wygeneruj rekomendacje” asks for a new set. `card`: the tender the address names (`/panel/przetargi/<id>`),
+ * selected; `arrived`: the one the visit opened on (a link from Claude or a note), scrolled to and highlighted once. */
+export function Cards({ state, card = null, arrived = null }: { state: PanelState; card?: string | null; arrived?: string | null }) {
   const set = state.card_set;
-  const [filter, setFilter] = useState<Filter>("all");
   const queryClient = useQueryClient();
   const generate = useMutation({
     mutationFn: postRecommendations,
@@ -58,8 +51,6 @@ export function Cards({ state, focus = null }: { state: PanelState; focus?: stri
     },
     onError: (e) => toast.error("Nie udało się wygenerować rekomendacji.", { id: "generate", description: e.message }),
   });
-  const cards = set ? set.cards.filter(FILTERS[filter].keep) : [];
-  const rated = set ? set.cards.filter((c) => c.ocena).length : 0;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -67,14 +58,15 @@ export function Cards({ state, focus = null }: { state: PanelState; focus?: stri
           <h2 className="text-xl font-semibold">Przetargi dla Ciebie</h2>
           {set ? (
             <p className="text-sm text-muted-foreground">
-              Lista z {when(set.generated_at)} · dane BZP do {when(set.data_as_of)} · przetargów na liście: {set.cards.length}, z
-              Twoją opinią: {rated} · analiza AI gotowa: {set.judgements.assessed}, czeka: {set.judgements.awaiting}
+              Lista z {when(set.generated_at)} · dane BZP do {when(set.data_as_of)} · analiza AI gotowa: {set.judgements.assessed}, czeka:{" "}
+              {set.judgements.awaiting}
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">Nie ma jeszcze listy na dziś.</p>
           )}
         </div>
         <Button
+          className="min-h-11 px-4"
           disabled={!state.profile || generate.isPending}
           title={state.profile ? undefined : "Najpierw zapisz profil w rozmowie z Claude."}
           onClick={() => generate.mutate()}
@@ -83,7 +75,9 @@ export function Cards({ state, focus = null }: { state: PanelState; focus?: stri
           {generate.isPending ? "Generuję…" : "Wygeneruj rekomendacje"}
         </Button>
       </div>
-      {!set && (
+      {set ? (
+        <Inbox set={set} card={card} arrived={arrived} />
+      ) : (
         <Alert>
           <AlertTitle>{state.profile ? "Nie ma jeszcze listy na dziś" : "Najpierw profil"}</AlertTitle>
           <AlertDescription>
@@ -93,267 +87,626 @@ export function Cards({ state, focus = null }: { state: PanelState; focus?: stri
           </AlertDescription>
         </Alert>
       )}
-      {set && (
-        <>
-          <ToggleGroup
-            variant="outline"
-            size="sm"
-            value={[filter]}
-            onValueChange={(v) => v[0] && setFilter(v[0] as Filter)}
-            aria-label="Filtr przetargów"
-            className="flex-wrap"
-          >
-            {Object.entries(FILTERS).map(([k, f]) => (
-              <ToggleGroupItem key={k} value={k}>
-                {f.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {cards.length === 0 && <p className="text-sm text-muted-foreground">Brak przetargów w tym filtrze.</p>}
-          <ul className="grid gap-3">
-            {cards.map((c) => (
-              <li key={c.card_id}>
-                {/* one card the panel cannot draw (an older stored format) never blanks the whole list */}
-                <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś Claude o nowe przetargi.</p>}>
-                  <TenderCard card={c} focused={c.card_id === focus} />
-                </ErrorBoundary>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </div>
   );
 }
 
-const HIGHLIGHT_MS = 2500;
+/** Below lg, where a tender's details are their own view: focus and scroll follow them there. */
+const phone = (): "detail" | null => (window.matchMedia(WIDE).matches ? null : "detail");
 
-function TenderCard({ card, focused = false }: { card: PanelCard; focused?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [highlight, setHighlight] = useState(focused);
+/** A key typed into a field is text, never a shortcut. */
+const typing = (t: EventTarget | null) => t instanceof Element && t.closest("input, textarea, select, [contenteditable='true']") !== null;
+
+function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arrived: string | null }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const known = (id: string | null) => (id !== null && set.cards.some((c) => c.card_id === id) ? id : null);
+  const linked = known(arrived);
+  const selected = known(card); // the address is the selection: back and forward walk it, a note keeps it
+  const missing = card !== null && selected === null;
+  const detailOpen = selected !== null; // below lg: a tender in the address is its own view, the list is /przetargi
+  const [filter, setFilter] = useState<Filter>("all");
+  const [autoNext, setAutoNext] = useState(true);
+  const [highlight, setHighlight] = useState(linked);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const detail = useRef<HTMLHeadingElement>(null);
+  const comment = useRef<HTMLTextAreaElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const moved = useRef<"row" | "detail" | null>(null); // where focus goes after the selection changed
+  const last = useRef<string | null>(null); // the tender the phone's details were on, focused again in the list
+
+  const { todo, done } = groups(set.cards, filter);
+  const order = [...todo, ...done];
+  const current = order.find((c) => c.card_id === selected) ?? order[0] ?? null;
+  const draftOf = (c: PanelCard) => drafts[c.card_id] ?? c.ocena?.reason ?? "";
+
+  // one rating at a time (the server refuses a second call in flight); the list moves at once, a refusal undoes it
+  const save = useMutation({
+    mutationFn: postFeedback,
+    scope: { id: "feedback" },
+    onMutate: async (body) => {
+      await queryClient.cancelQueries({ queryKey: ["state"] });
+      const before = queryClient.getQueryData<PanelState>(["state"]);
+      if (before?.card_set) {
+        const cards = before.card_set.cards.map((c) =>
+          c.card_id !== body.card_id
+            ? c
+            : {
+                ...c,
+                ocena: {
+                  verdict: body.verdict ?? c.ocena?.verdict ?? null,
+                  can_bid: body.can_bid ?? c.ocena?.can_bid ?? null,
+                  reason: body.reason ?? c.ocena?.reason ?? "",
+                  at: new Date().toISOString(),
+                },
+              },
+        );
+        queryClient.setQueryData<PanelState>(["state"], { ...before, card_set: { ...before.card_set, cards } });
+      }
+      return { before };
+    },
+    onError: (e, _body, ctx) => {
+      if (ctx?.before) queryClient.setQueryData(["state"], ctx.before);
+      toast.error("Nie zapisano opinii.", { description: e.message });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["state"] }),
+  });
+
+  // a click is a step in the history; a key or the move after a rating replaces it, so back leaves the list in one step
+  const select = (id: string | null, then: "row" | "detail" | null = null, replace = true) => {
+    if (!id) return;
+    moved.current = then;
+    void navigate(cardPath(id), { replace });
+  };
+
+  const rate = (card: PanelCard, over: { verdict?: Verdict; can_bid?: CanBid }, from: "row" | "detail" | null) => {
+    const o = card.ocena;
+    save.mutate({
+      card_id: card.card_id,
+      ...(o?.verdict ? { verdict: o.verdict } : {}),
+      ...(o?.can_bid ? { can_bid: o.can_bid } : {}),
+      ...over,
+      reason: draftOf(card).trim(),
+    });
+    const said = opinionSummary({ verdict: over.verdict ?? o?.verdict ?? null, can_bid: over.can_bid ?? o?.can_bid ?? null, reason: "", at: "" });
+    if (over.verdict && autoNext) {
+      const next = nextUnrated(order, card.card_id);
+      toast.success(`Zapisano: ${said}.`, { description: next ? "Przechodzę do następnego przetargu bez opinii." : "To był ostatni przetarg bez Twojej opinii." });
+      if (next) select(next, from);
+    }
+  };
+
+  const saveComment = (card: PanelCard) =>
+    save.mutate({
+      card_id: card.card_id,
+      ...(card.ocena?.verdict ? { verdict: card.ocena.verdict } : {}),
+      ...(card.ocena?.can_bid ? { can_bid: card.ocena.can_bid } : {}),
+      reason: draftOf(card).trim(),
+    });
+
+  const open = (id: string) => select(id, window.matchMedia(WIDE).matches ? null : "detail", false);
+  const back = () => {
+    if (current) last.current = current.card_id;
+    moved.current = "row";
+    void navigate(TAB_PATH.karty);
+  };
+
+  // the keyboard (shown in the hint): never while typing, never with a modifier, never what a widget already handled
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !current) return;
+    const wide = window.matchMedia(WIDE).matches;
+    const key = e.key.toLowerCase();
+    if (key === "escape" && !wide && detailOpen) {
+      e.preventDefault();
+      back();
+      return;
+    }
+    const move = { arrowdown: 1, j: 1, arrowup: -1, k: -1 } as const;
+    if (key in move) {
+      e.preventDefault();
+      const to = step(order, current.card_id, move[key as keyof typeof move]);
+      select(to, wide || !detailOpen ? "row" : "detail");
+      return;
+    }
+    if (!wide && !detailOpen) return; // rating needs the tender in view
+    const verdict: Record<string, Verdict> = { i: "good", n: "bad" };
+    const canBid: Record<string, CanBid> = { "1": "tak", "2": "nie", "3": "nie_wiem" };
+    if (verdict[key] || canBid[key]) {
+      e.preventDefault();
+      rate(current, verdict[key] ? { verdict: verdict[key] } : { can_bid: canBid[key] }, wide ? "row" : "detail");
+    } else if (key === "c") {
+      e.preventDefault();
+      comment.current?.focus();
+    }
+  });
   useEffect(() => {
-    if (!focused || !ref.current) return;
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // focus follows the selection only when the person moved it (keys, the phone's back), never on a mouse click
+  const currentId = current?.card_id ?? null;
+  useEffect(() => {
+    const to = moved.current;
+    moved.current = null;
+    const row = to === "row" ? (detailOpen ? currentId : (last.current ?? currentId)) : null;
+    if (row) rows.current.get(row)?.focus();
+    if (to === "detail") {
+      top.current?.scrollIntoView({ block: "start" });
+      detail.current?.focus({ preventScroll: true });
+    }
+  }, [currentId, detailOpen]);
+
+  // a link from the conversation: its row scrolled to and ringed for a moment, its details focused for a screen reader
+  useEffect(() => {
+    if (!linked) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    ref.current.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
-    ref.current.focus({ preventScroll: true }); // a screen reader lands on the card the link named
-    const t = window.setTimeout(() => setHighlight(false), HIGHLIGHT_MS);
+    rows.current.get(linked)?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    top.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    detail.current?.focus({ preventScroll: true });
+    const t = window.setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
     return () => window.clearTimeout(t);
-  }, [focused]);
+  }, [linked]);
+
+  const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, set.cards.filter(f.keep).length]));
+  const rated = set.cards.filter(isRated).length;
+  const row = (c: PanelCard) => (
+    <li key={c.card_id}>
+      {/* one card the panel cannot draw (an older stored format) never blanks the whole list */}
+      <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś Claude o nowe przetargi.</p>}>
+        <Row
+          card={c}
+          selected={c.card_id === current?.card_id}
+          implicit={selected === null}
+          highlight={c.card_id === highlight}
+          arrived={c.card_id === linked}
+          onPick={() => open(c.card_id)}
+          ref={(el) => {
+            if (el) rows.current.set(c.card_id, el);
+            else rows.current.delete(c.card_id);
+          }}
+        />
+      </ErrorBoundary>
+    </li>
+  );
+
+  return (
+    <div className="grid gap-4">
+      {missing && (
+        <Alert>
+          <AlertTitle>Tego przetargu nie ma na obecnej liście</AlertTitle>
+          <AlertDescription>Link prowadzi do przetargu z wcześniejszej listy. Zapytaj o niego Claude albo wybierz przetarg z listy poniżej.</AlertDescription>
+        </Alert>
+      )}
+    <div ref={top} className="grid scroll-mt-4 items-start gap-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+      <section
+        aria-label="Lista przetargów"
+        className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 lg:sticky lg:top-4 lg:h-[calc(100svh-2rem)]", detailOpen && "max-lg:hidden")}
+      >
+        <div className="flex items-baseline justify-between gap-2 px-1">
+          <h3 className="font-semibold">Do przejrzenia</h3>
+          <span className="text-sm text-muted-foreground">
+            z Twoją opinią: {rated} z {set.cards.length}
+          </span>
+        </div>
+        <ToggleGroup
+          variant="outline"
+          value={[filter]}
+          onValueChange={(v) => v[0] && setFilter(v[0] as Filter)}
+          aria-label="Filtr przetargów"
+          className="w-full flex-wrap"
+        >
+          {Object.entries(FILTERS).map(([k, f]) => (
+            <ToggleGroupItem key={k} value={k} className={cn(CONTROL, "px-3", PRESSED)}>
+              {f.label} <span className="tabular-nums">{counts[k]}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <p className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground max-lg:hidden" aria-label="Skróty klawiszowe">
+          <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> przejdź</span>
+          <span><Kbd>I</Kbd> interesuje</span>
+          <span><Kbd>N</Kbd> nie interesuje</span>
+          <span><Kbd>1</Kbd> <Kbd>2</Kbd> <Kbd>3</Kbd> mogę startować: tak, nie, nie wiem</span>
+          <span><Kbd>C</Kbd> komentarz</span>
+        </p>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="grid gap-3 p-1">
+            {todo.length > 0 && (
+              <div className="grid gap-1">
+                <h4 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Do decyzji · {todo.length}</h4>
+                <ul className="grid gap-1">{todo.map(row)}</ul>
+              </div>
+            )}
+            {done.length > 0 && (
+              <div className="grid gap-1">
+                <h4 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Z Twoją opinią · {done.length}</h4>
+                <ul className="grid gap-1">{done.map(row)}</ul>
+              </div>
+            )}
+            {order.length === 0 && <p className="p-2 text-sm text-muted-foreground">Brak przetargów w tym filtrze.</p>}
+          </div>
+        </ScrollArea>
+      </section>
+      {current && (
+        <div className={cn(!detailOpen && "max-lg:hidden")}>
+          <ErrorBoundary
+            resetKeys={[current.card_id]}
+            fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{current.title}: nie udało się pokazać szczegółów tej karty. Poproś Claude o nowe przetargi.</p>}
+          >
+            <Detail
+              key={current.card_id}
+              card={current}
+              position={order.indexOf(current) + 1}
+              total={order.length}
+              highlight={current.card_id === highlight}
+              arrived={current.card_id === linked}
+              heading={detail}
+              comment={comment}
+              draft={draftOf(current)}
+              onDraft={(v) => setDrafts((d) => ({ ...d, [current.card_id]: v }))}
+              saving={save.isPending && save.variables?.card_id === current.card_id}
+              onRate={(over) => rate(current, over, phone())}
+              onSaveComment={() => saveComment(current)}
+              autoNext={autoNext}
+              onAutoNext={setAutoNext}
+              onPrev={() => select(step(order, current.card_id, -1), phone())}
+              onNext={() => select(step(order, current.card_id, 1), phone())}
+              onBack={back}
+            />
+          </ErrorBoundary>
+        </div>
+      )}
+    </div>
+    </div>
+  );
+}
+
+function Signal({ t, icon: Icon, children }: { t: Tone; icon: typeof CheckCircle2Icon; children: React.ReactNode }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1", TEXT[t])}>
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+function DayTile({ left, className }: { left: unknown; className?: string }) {
+  const d = deadlineTile(left);
+  return (
+    <span className={cn("flex w-14 shrink-0 flex-col items-center rounded-md py-1.5 leading-tight", d.urgent ? "bg-urgent-soft text-urgent" : "bg-muted text-foreground", className)}>
+      <span className="text-lg font-bold tabular-nums">{d.big}</span>
+      <span className="text-center text-[0.7rem] font-semibold">{d.small}</span>
+    </span>
+  );
+}
+
+function Row({ card, selected, implicit, highlight, arrived, onPick, ref }: {
+  card: PanelCard;
+  selected: boolean;
+  /** Selected only because nothing is in the address: shown beside the details (lg), not in the phone's bare list. */
+  implicit: boolean;
+  highlight: boolean;
+  arrived: boolean;
+  onPick: () => void;
+  ref: React.Ref<HTMLButtonElement>;
+}) {
+  const req = tone(ELIGIBILITY_TONE, card.kwalifikacja?.werdykt);
+  const ai = tone(DECISION_TONE, card.decision.value);
+  const opinion = opinionSummary(card.ocena);
+  const left = card.metrics.days_left?.value;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onPick}
+      aria-current={selected ? "true" : undefined}
+      className={cn(
+        "flex min-h-11 w-full scroll-my-2 gap-3 rounded-lg border border-transparent p-3 text-left outline-none transition-shadow hover:border-border hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring",
+        selected && !implicit && "border-opinion bg-opinion-soft hover:border-opinion hover:bg-opinion-soft",
+        selected && implicit && "lg:border-opinion lg:bg-opinion-soft lg:hover:border-opinion lg:hover:bg-opinion-soft",
+        highlight && "ring-3 ring-opinion ring-offset-2 ring-offset-card",
+      )}
+    >
+      <DayTile left={left} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="line-clamp-2 text-sm leading-snug font-semibold break-words">{card.title ?? card.bzp_number}</span>
+        <span className="truncate text-sm text-muted-foreground">{card.buyer.name ?? "—"}</span>
+        <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs font-semibold">
+          <Signal t={req} icon={ICON[req]}>{say(ELIGIBILITY, card.kwalifikacja?.werdykt ?? "niejasne")}</Signal>
+          <span className={cn("inline-flex items-center gap-1", TEXT[ai])}>
+            <SparklesIcon className="size-3.5 shrink-0 text-ai" aria-hidden />
+            <span className="sr-only">Analiza AI: </span>
+            {say(DECISION, card.decision.value)}
+          </span>
+          {opinion && (
+            <span className="inline-flex items-center gap-1 text-opinion">
+              <span className="size-2 rounded-full bg-current" aria-hidden />
+              <span className="sr-only">Twoja opinia: </span>
+              {opinion}
+            </span>
+          )}
+          {typeof card.zrodlo === "string" && <span className="text-muted-foreground">Baza Konkurencyjności</span>}
+          {arrived && <span className="text-opinion">z linku</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function wadiumText(w: PanelCard["wadium"]): string {
+  if (w.required === false) return "nie";
+  if (!w.required) return "brak informacji";
+  return w.amount ? num(w.amount) : (w.text ?? "wymagane");
+}
+
+type DetailProps = {
+  card: PanelCard;
+  position: number;
+  total: number;
+  highlight: boolean;
+  arrived: boolean;
+  heading: React.Ref<HTMLHeadingElement>;
+  comment: React.Ref<HTMLTextAreaElement>;
+  draft: string;
+  onDraft: (v: string) => void;
+  saving: boolean;
+  onRate: (over: { verdict?: Verdict; can_bid?: CanBid }) => void;
+  onSaveComment: () => void;
+  autoNext: boolean;
+  onAutoNext: (v: boolean) => void;
+  onPrev: () => void;
+  onNext: () => void;
+  onBack: () => void;
+};
+
+function Detail(p: DetailProps) {
+  const { card } = p;
   const m = card.metrics;
   const left = m.days_left?.value;
+  const tile = deadlineTile(left);
   const url = safeUrl(card.platform_url);
-  const wadium = card.wadium.required
-    ? card.wadium.amount
-      ? `${num(card.wadium.amount)} (${card.wadium.amount.src})`
-      : (card.wadium.text ?? "wymagane")
-    : card.wadium.required === false
-      ? "nie"
-      : "brak informacji";
+  const werdykt = card.kwalifikacja?.werdykt ?? "niejasne";
+  const req = tone(ELIGIBILITY_TONE, werdykt);
+  const ai = tone(DECISION_TONE, card.decision.value);
+  const ReqIcon = ICON[req];
+  const bk = typeof card.zrodlo === "string";
+  const copy = async () => {
+    const link = `${window.location.origin}/panel${cardPath(card.card_id)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Skopiowano link do tego przetargu.");
+    } catch {
+      toast.error("Nie udało się skopiować linku.", { description: link });
+    }
+  };
   return (
-    <Collapsible defaultOpen={focused}>
-      <Card
-        ref={ref}
-        tabIndex={focused ? -1 : undefined}
-        className={cn(card.ocena?.verdict === "bad" && "opacity-70", "scroll-mt-4 outline-none transition-shadow",
-          highlight && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
-      >
-        <CollapsibleTrigger
-          render={<CardHeader className="cursor-pointer gap-2 text-left" />}
-          nativeButton={false}
-          aria-label={`Szczegóły: ${card.title ?? card.bzp_number}`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="min-w-0 font-semibold leading-snug break-words">{card.title ?? card.bzp_number}</h3>
-            <ChevronDownIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform in-data-[panel-open]:rotate-180" aria-hidden />
+    <article
+      aria-labelledby="przetarg-tytul"
+      className={cn("overflow-hidden rounded-xl border bg-card transition-shadow", p.highlight && "ring-3 ring-opinion ring-offset-2 ring-offset-background")}
+    >
+      {p.arrived && (
+        <p className="bg-opinion-fill px-6 py-1.5 text-sm font-semibold text-opinion-fill-foreground">
+          {card.ocena ? "Otwarty z linku" : "Otwarty z linku: ten przetarg czeka na Twoją opinię"}
+        </p>
+      )}
+      <div className="grid gap-5 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className={cn(CONTROL, "lg:hidden")} onClick={p.onBack}>
+            <ArrowLeftIcon data-icon="inline-start" />
+            Wróć do listy
+          </Button>
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground max-lg:order-last max-lg:basis-full">
+            Przetarg {p.position} z {p.total} · {bk ? "Baza Konkurencyjności" : "BZP"} {card.bzp_number}
+          </span>
+          <Button variant="outline" className={CONTROL} onClick={p.onPrev} disabled={p.position <= 1} aria-keyshortcuts="ArrowUp K">
+            <ChevronUpIcon data-icon="inline-start" />
+            <span className="max-sm:sr-only">Poprzedni</span>
+          </Button>
+          <Button variant="outline" className={CONTROL} onClick={p.onNext} disabled={p.position >= p.total} aria-keyshortcuts="ArrowDown J">
+            <ChevronDownIcon data-icon="inline-start" />
+            <span className="max-sm:sr-only">Następny</span>
+          </Button>
+          <Button variant="outline" className={cn(CONTROL, "px-3")} onClick={() => void copy()} aria-label="Kopiuj link do tego przetargu">
+            <LinkIcon />
+          </Button>
+        </div>
+
+        <div className="grid gap-1.5">
+          <h3 id="przetarg-tytul" ref={p.heading} tabIndex={-1} className="text-xl leading-snug font-bold break-words outline-none sm:text-2xl">
+            {card.title ?? card.bzp_number}
+          </h3>
+          <p className="text-muted-foreground break-words">
+            {card.buyer.name ?? "—"}
+            {card.buyer.province ? `, woj. ${say(PROVINCE, card.buyer.province)}` : ""}
+          </p>
+          {bk && (
+            <p className="text-sm text-muted-foreground break-words">
+              <span className="font-semibold text-foreground">Źródło:</span> {card.zrodlo as string}
+            </p>
+          )}
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+            <span className={cn("inline-flex items-center gap-1.5", TEXT[ai])}>
+              <SparklesIcon className="size-4 text-ai" aria-hidden />
+              <span className="text-ai">Analiza AI:</span> {say(DECISION, card.decision.value)}
+            </span>
+            <Signal t={req} icon={ReqIcon}>{say(ELIGIBILITY, werdykt)}</Signal>
+          </p>
+        </div>
+
+        <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className={cn("rounded-lg px-4 py-3", tile.urgent ? "bg-urgent-soft text-urgent" : "bg-muted")}>
+            <dt className="text-xs font-semibold">Zostało</dt>
+            <dd className="text-2xl font-bold tabular-nums">{tile.big === "!" ? "po terminie" : `${tile.big} ${tile.small}`}</dd>
           </div>
-          <p className="text-sm text-muted-foreground break-words">{card.buyer.name ?? "—"}{card.buyer.province ? `, woj. ${say(PROVINCE, card.buyer.province)}` : ""}</p>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-xs text-muted-foreground">Termin ofert</dt>
-              <dd>{when(card.deadline_utc)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Zostało</dt>
-              <dd>{typeof left === "number" ? days(left) : "—"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Szacunek zamawiającego</dt>
-              <dd>{num(m.estimate)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Wadium</dt>
-              <dd className="break-words">{card.wadium.required ? (card.wadium.amount ? num(card.wadium.amount) : "wymagane") : card.wadium.required === false ? "nie" : "—"}</dd>
-            </div>
-          </dl>
-          <div className="flex flex-wrap gap-1.5">
-            <Badge variant={ELIGIBILITY_VARIANT[card.kwalifikacja.werdykt] ?? "outline"}>{say(ELIGIBILITY, card.kwalifikacja.werdykt)}</Badge>
-            <Badge variant={DECISION_VARIANT[card.decision.value] ?? "outline"}>{say(DECISION, card.decision.value)}</Badge>
-            <Badge variant="outline">{say(POOL, card.pool)}</Badge>
-            {card.order_type && <Badge variant="outline">{say(ORDER_TYPE, card.order_type)}</Badge>}
-            {card.ocena?.verdict && <Badge variant="secondary">{say(VERDICT, card.ocena.verdict)}</Badge>}
-            {card.ocena?.can_bid && <Badge variant="secondary">{say(CAN_BID, card.ocena.can_bid)}</Badge>}
+          <div className="rounded-lg bg-muted px-4 py-3">
+            <dt className="text-xs text-muted-foreground">Termin ofert</dt>
+            <dd className="mt-1 font-semibold">{when(card.deadline_utc)}</dd>
           </div>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <CardContent className="grid gap-4">
-            <Separator />
-            <Section title={`Wymagania: ${say(ELIGIBILITY, card.kwalifikacja.werdykt)}`}>
-              <p>{card.kwalifikacja.powod}</p>
-              <p className="text-muted-foreground">
-                Warunki udziału ({say(CONDITIONS, card.conditions.status)}):
+          <div className="rounded-lg bg-muted px-4 py-3">
+            <dt className="text-xs text-muted-foreground">Szacunek zamawiającego</dt>
+            <dd className="mt-1 font-semibold break-words">{num(m.estimate)}</dd>
+          </div>
+          <div className="rounded-lg bg-muted px-4 py-3">
+            <dt className="text-xs text-muted-foreground">Wadium</dt>
+            <dd className="mt-1 font-semibold break-words">{wadiumText(card.wadium)}</dd>
+          </div>
+        </dl>
+
+        <Opinion {...p} />
+
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <section aria-labelledby="sekcja-wymagania" className={cn("grid gap-2.5 rounded-lg p-4 text-sm", FILL[req])}>
+            <h4 id="sekcja-wymagania" className={cn("flex items-center gap-2 text-base font-semibold", TEXT[req])}>
+              <ReqIcon className="size-4.5 shrink-0" aria-hidden />
+              Wymagania: {say(ELIGIBILITY, werdykt)}
+            </h4>
+            <p>{card.kwalifikacja?.powod || "Ta lista powstała w starszej wersji: poproś Claude o nowe przetargi."}</p>
+            <p className="text-xs font-semibold text-muted-foreground">Warunki udziału ({say(CONDITIONS, card.conditions.status)})</p>
+            <blockquote className="rounded-md bg-card p-3 whitespace-pre-wrap break-words">
+              {card.kwalifikacja?.warunki || card.conditions.text || "—"}
+            </blockquote>
+          </section>
+          <section aria-labelledby="sekcja-ai" className="grid gap-2.5 rounded-lg bg-ai-soft p-4 text-sm">
+            <h4 id="sekcja-ai" className="flex items-center gap-2 text-base font-semibold text-ai">
+              <SparklesIcon className="size-4.5 shrink-0" aria-hidden />
+              <span>
+                Analiza AI: <span className={TEXT[ai]}>{say(DECISION, card.decision.value)}</span>
+              </span>
+            </h4>
+            {card.decision.reasons.length ? (
+              <ul className="list-disc space-y-1.5 pl-5">
+                {card.decision.reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>
+                {card.judgement === "awaiting_agent"
+                  ? "Napisz do Claude „przeanalizuj nowe przetargi”, a analiza pojawi się tutaj."
+                  : "Brak uzasadnienia."}
               </p>
-              <p className="rounded-md border bg-muted/50 p-3 whitespace-pre-wrap break-words">
-                {card.kwalifikacja.warunki || card.conditions.text || "—"}
-              </p>
-            </Section>
-            <Section title={card.decision.value === "do_oceny" ? "Analiza AI" : `Analiza AI: ${say(DECISION, card.decision.value)}`}>
-              {card.decision.reasons.length ? (
-                <ul className="list-disc space-y-1 pl-5">
-                  {card.decision.reasons.map((r) => (
-                    <li key={r}>{r}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground">
-                  {card.judgement === "awaiting_agent" ? "Czeka na analizę AI (poproś Claude o analizę przetargów)." : "—"}
-                </p>
-              )}
-            </Section>
-            <Section title="Wadium">
-              <p className="break-words">{wadium}</p>
-            </Section>
+            )}
+            <p className="text-xs text-muted-foreground">Ocena Twojego Claude na podstawie ogłoszenia i profilu Twojej firmy.</p>
+          </section>
+        </div>
+
+        {(card.description || card.risks.length > 0) && (
+          <div className="grid gap-4 text-sm">
             {card.description && (
-              <Section title="Opis zamówienia">
+              <section className="grid gap-1.5">
+                <h4 className="font-semibold">Opis zamówienia</h4>
                 <p className="whitespace-pre-wrap break-words">{card.description}</p>
-              </Section>
+              </section>
             )}
             {card.risks.length > 0 && (
-              <Section title="Ryzyka">
+              <section className="grid gap-1.5">
+                <h4 className="font-semibold">Ryzyka</h4>
                 <ul className="list-disc space-y-1 pl-5">
                   {card.risks.map((r) => (
                     <li key={r}>{r}</li>
                   ))}
                 </ul>
-              </Section>
+              </section>
             )}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              {url ? (
-                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4">
-                  Dokumenty i składanie ofert: {platformName(url)} <ExternalLinkIcon className="size-3.5" aria-hidden />
-                </a>
-              ) : (
-                <span>platforma: {card.platform_url ?? "brak linku"}</span>
-              )}
-              <span>{card.bzp_number}</span>
-              {typeof card.zrodlo === "string" && <span>{card.zrodlo}</span>}
-              {card.main_cpv && <span>CPV {card.main_cpv}</span>}
-              <span>{card.judgement === "agent" ? "Analiza AI gotowa" : "Czeka na analizę AI"}</span>
-            </div>
-            <Separator />
-            <RatingForm card={card} />
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+          </div>
+        )}
+
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          {url ? (
+            <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-medium text-opinion underline underline-offset-4">
+              Dokumenty i składanie ofert: {platformName(url)} <ExternalLinkIcon className="size-3.5" aria-hidden />
+            </a>
+          ) : (
+            <span>platforma: {card.platform_url ?? "brak linku"}</span>
+          )}
+          <span>{[card.order_type && say(ORDER_TYPE, card.order_type), say(POOL, card.pool)].filter(Boolean).join(" · ")}</span>
+          {card.main_cpv && <span>CPV {card.main_cpv}</span>}
+        </p>
+      </div>
+    </article>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-1.5 text-sm">
-      <h4 className="font-medium">{title}</h4>
-      {children}
-    </section>
-  );
-}
-
-/** The two ratings of a card and the comment. A click on a rating saves it at once (with the comment as typed);
- * „Zapisz komentarz” saves the comment with the ratings chosen. The server keeps the other rating of the card. */
-function RatingForm({ card }: { card: PanelCard }) {
-  const queryClient = useQueryClient();
-  const [reason, setReason] = useState(card.ocena?.reason ?? "");
-  const save = useMutation({
-    mutationFn: postFeedback,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["state"] });
-      toast.success("Zapisano opinię.");
-    },
-    onError: (e) => toast.error("Nie zapisano opinii.", { description: e.message }),
-  });
+/** „Twoja opinia”: the two ratings (a click saves at once, with the comment as typed) and the comment for Claude. */
+function Opinion(p: DetailProps) {
+  const { card } = p;
   const verdict = card.ocena?.verdict ?? null;
   const canBid = card.ocena?.can_bid ?? null;
-  const send = (over: { verdict?: Verdict; can_bid?: CanBid }) =>
-    save.mutate({
-      card_id: card.card_id,
-      ...(verdict ? { verdict } : {}),
-      ...(canBid ? { can_bid: canBid } : {}),
-      ...over,
-      reason: reason.trim(),
-    });
-  const id = `reason-${card.card_id}`;
+  const has = Boolean(verdict || canBid);
+  const dirty = p.draft.trim() !== (card.ocena?.reason ?? "");
+  const id = `komentarz-${card.card_id}`;
+  const pick = (over: { verdict?: Verdict; can_bid?: CanBid }) => (pressed: boolean) => pressed && p.onRate(over);
+  const item = (label: string, key: string, pressed: boolean, over: { verdict?: Verdict; can_bid?: CanBid }) => (
+    <Toggle variant="outline" pressed={pressed} onPressedChange={pick(over)} disabled={p.saving} aria-keyshortcuts={key} className={cn(CONTROL, PRESSED, "gap-2 font-semibold")}>
+      {label} <Kbd className="bg-transparent text-current ring-1 ring-current/40">{key}</Kbd>
+    </Toggle>
+  );
   return (
-    <form
-      className="grid gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send({});
-      }}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
+    <section aria-labelledby="sekcja-opinia" className="grid gap-4 rounded-lg border border-opinion bg-opinion-soft p-4 sm:p-5">
+      <h4 id="sekcja-opinia" className="text-base font-semibold text-opinion">Twoja opinia</h4>
+      <div className="flex flex-wrap gap-x-8 gap-y-4">
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">Czy ten przetarg Cię interesuje?</legend>
-          <ToggleGroup
-            variant="outline"
-            value={verdict ? [verdict] : []}
-            onValueChange={(v) => v[0] && send({ verdict: v[0] as Verdict })}
-            disabled={save.isPending}
-            className="flex-wrap"
-          >
-            <ToggleGroupItem value="good" className={PRESSED}>{VERDICT.good}</ToggleGroupItem>
-            <ToggleGroupItem value="bad" className={PRESSED}>{VERDICT.bad}</ToggleGroupItem>
-          </ToggleGroup>
-          <p className="text-xs text-muted-foreground">„Nie interesuje”: ten przetarg nie wróci na kolejne listy.</p>
+          <legend className="mb-2 text-sm font-semibold">Czy ten przetarg Cię interesuje?</legend>
+          <div className="flex flex-wrap gap-2">
+            {item("Interesuje mnie", "I", verdict === "good", { verdict: "good" })}
+            {item("Nie interesuje", "N", verdict === "bad", { verdict: "bad" })}
+          </div>
+          <span className="text-xs text-muted-foreground">„Nie interesuje”: ten przetarg nie wróci na kolejne listy.</span>
         </fieldset>
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">Czy możesz w nim startować?</legend>
-          <ToggleGroup
-            variant="outline"
-            value={canBid ? [canBid] : []}
-            onValueChange={(v) => v[0] && send({ can_bid: v[0] as CanBid })}
-            disabled={save.isPending}
-            className="flex-wrap"
-          >
-            <ToggleGroupItem value="tak" className={PRESSED}>{CAN_BID.tak}</ToggleGroupItem>
-            <ToggleGroupItem value="nie" className={PRESSED}>{CAN_BID.nie}</ToggleGroupItem>
-            <ToggleGroupItem value="nie_wiem" className={PRESSED}>{CAN_BID.nie_wiem}</ToggleGroupItem>
-          </ToggleGroup>
-          <p className="text-xs text-muted-foreground">Np. czy masz wymagane referencje; z tej odpowiedzi profil się nie uczy.</p>
+          <legend className="mb-2 text-sm font-semibold">Czy możesz w nim startować?</legend>
+          <div className="flex flex-wrap gap-2">
+            {item("Tak", "1", canBid === "tak", { can_bid: "tak" })}
+            {item("Nie", "2", canBid === "nie", { can_bid: "nie" })}
+            {item("Nie wiem", "3", canBid === "nie_wiem", { can_bid: "nie_wiem" })}
+          </div>
+          <span className="text-xs text-muted-foreground">Np. czy masz wymagane referencje; z tej odpowiedzi profil się nie uczy.</span>
         </fieldset>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor={id}>Komentarz (opcjonalnie)</Label>
+        <Label htmlFor={id} className="font-semibold">
+          Komentarz dla Claude <span className="font-normal text-muted-foreground">(opcjonalnie)</span>
+        </Label>
         <Textarea
           id={id}
-          value={reason}
+          ref={p.comment}
+          value={p.draft}
           maxLength={1000}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="np. to dostawa sprzętu, nie wdrożenie; za daleko; brak referencji na 200 tys. zł"
+          onChange={(e) => p.onDraft(e.target.value)}
+          aria-keyshortcuts="C"
+          className="min-h-20 border-control bg-card"
+          placeholder="np. za daleko; brak referencji na 200 tys. zł"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="secondary" disabled={save.isPending || (!verdict && !canBid) || reason.trim() === (card.ocena?.reason ?? "")}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button className={cn(CONTROL, "border-opinion-fill bg-opinion-fill text-opinion-fill-foreground hover:bg-opinion-fill/90")} disabled={p.saving || !has || !dirty} onClick={p.onSaveComment}>
           Zapisz komentarz
         </Button>
-        <span className="text-sm text-muted-foreground" aria-live="polite">
-          {save.isPending
-            ? "Zapisywanie…"
-            : card.ocena
-              ? `Zapisano ${when(card.ocena.at)}: ${[card.ocena.verdict && VERDICT[card.ocena.verdict], card.ocena.can_bid && CAN_BID[card.ocena.can_bid]].filter(Boolean).join(" · ")}`
-              : !verdict && !canBid
-                ? "Komentarz zapiszesz po wybraniu opinii."
-                : null}
+        <span className="text-sm" aria-live="polite">
+          {p.saving ? (
+            "Zapisywanie…"
+          ) : !has ? (
+            <span className="text-muted-foreground">Komentarz zapiszesz po wybraniu opinii.</span>
+          ) : dirty ? (
+            <span className="font-semibold text-warn">Komentarz nie jest jeszcze zapisany.</span>
+          ) : (
+            <span className="inline-flex items-start gap-1.5">
+              <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
+              <span>
+                <strong>
+                  Zapisano {when(card.ocena?.at)}: {opinionSummary(card.ocena)}.
+                </strong>{" "}
+                Claude zobaczy Twoją opinię w następnej rozmowie.
+              </span>
+            </span>
+          )}
         </span>
       </div>
-    </form>
+      <Label className="min-h-11 w-fit cursor-pointer gap-3 font-normal">
+        <Checkbox checked={p.autoNext} onCheckedChange={(v) => p.onAutoNext(v)} className="size-5 border-control" />
+        Po ocenie „interesuje” lub „nie interesuje” przejdź do następnego bez opinii
+      </Label>
+    </section>
   );
 }

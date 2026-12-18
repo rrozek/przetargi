@@ -211,13 +211,13 @@ test("Google is hidden and refused without its keys", { skip }, async () => {
 test("the sign-up page has the unchecked, required terms box with both documents, and no consent sentence", { skip }, async () => {
   const page = await (await fetch(`${publicUrl()}/sign-up`)).text();
   assert.ok(page.includes(`<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
-    `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
+    `<a href="/terms" target="_blank" rel="noopener">Regulamin</a> i ` +
     `<a href="/privacy" target="_blank" rel="noopener">Politykę prywatności</a></span></label>`), page);
   assert.doesNotMatch(page, /checked/);
   assert.doesNotMatch(page, /Korzystając z aplikacji/); // the sentence 2092b8f put there instead of the box
   assert.doesNotMatch(page, /name="recording"/);
   for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) { // every auth page's footer
-    assert.match(await (await fetch(`${publicUrl()}${path}`)).text(), /<footer><a href="\/regulamin">Regulamin<\/a><a href="\/privacy">Prywatność<\/a><\/footer>/);
+    assert.match(await (await fetch(`${publicUrl()}${path}`)).text(), /<footer><a href="\/terms">Regulamin<\/a><a href="\/privacy">Prywatność<\/a><\/footer>/);
   }
 });
 

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { Cards } from "@/components/cards.tsx";
 import { Connect } from "@/components/connect.tsx";
 import { Header } from "@/components/header.tsx";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getConnection, getState, type PanelState } from "@/lib/api.ts";
-import { deepLink } from "@/lib/deep-link.ts";
+import { TAB_PATH, legacyLink, viewOf, type Tab } from "@/lib/deep-link.ts";
 import { DISMISSED_KEY, START_PARAM, wizardOpens } from "@/lib/wizard.ts";
 
 // the connect step's live status: asked after 2 s, then twice as long each time up to 30 s, until Claude has called
@@ -19,8 +20,6 @@ const pollMs = (polls: number) => Math.min(2000 * 2 ** polls, 30_000);
 
 // the report's markdown renderer loads only when the tab opens
 const Report = lazy(() => import("@/components/report.tsx").then((m) => ({ default: m.Report })));
-
-type Tab = "polacz" | "karty" | "profil" | "raport" | "rozmowa";
 
 /** The tab a visit opens on: connecting Claude while the person has no profile or no connected agent. */
 const firstTab = (s: PanelState): Tab => (!s.profile || !s.connected ? "polacz" : "karty");
@@ -74,7 +73,7 @@ export function App() {
   return (
     <div className="min-h-svh bg-background">
       <Header account={state.data?.account} />
-      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6">
+      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6">
         {shown ? (
           <Panel state={shown} />
         ) : state.isError ? (
@@ -95,8 +94,8 @@ export function App() {
           </div>
         )}
       </main>
-      <footer className="mx-auto flex max-w-5xl gap-4 border-t px-4 py-4 text-sm text-muted-foreground">
-        <a href="/regulamin" className="underline underline-offset-4 hover:text-foreground">
+      <footer className="mx-auto flex max-w-7xl gap-4 border-t px-4 py-4 text-sm text-muted-foreground">
+        <a href="/terms" className="underline underline-offset-4 hover:text-foreground">
           Regulamin
         </a>
         <a href="/privacy" className="underline underline-offset-4 hover:text-foreground">
@@ -107,11 +106,17 @@ export function App() {
   );
 }
 
+/** The tabs, each at its own address (lib/deep-link.ts): the address is the state, so back, forward, a reload and a link
+ * pasted into notes all open the same view. */
 function Panel({ state }: { state: PanelState }) {
-  // a link from the conversation (`#karty`, `#card=<id>`) opens the list, read once on load
-  const [link] = useState(() => deepLink(window.location.hash));
-  const [tab, setTab] = useState<Tab>(() => link?.tab ?? firstTab(state));
+  const location = useLocation();
+  const navigate = useNavigate();
+  // the tender the visit opened on (a link from Claude, also the older `#card=<id>` form), highlighted once
+  const [arrived] = useState(() => viewOf(legacyLink(location.hash) ?? location.pathname).card);
   const [guide, setGuide] = useState(() => opensOnGuide(state));
+  const legacy = legacyLink(location.hash);
+  if (legacy) return <Navigate to={legacy} replace />;
+  const view = viewOf(location.pathname);
   if (guide) {
     return (
       <Wizard
@@ -119,13 +124,14 @@ function Panel({ state }: { state: PanelState }) {
         onClose={(finished) => {
           remember(true);
           setGuide(false);
-          setTab(finished ? "karty" : firstTab(state));
+          void navigate(TAB_PATH[finished ? "karty" : (view.tab ?? firstTab(state))]);
         }}
       />
     );
   }
+  if (!view.tab) return <Navigate to={TAB_PATH[firstTab(state)]} replace />;
   return (
-    <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+    <Tabs value={view.tab} onValueChange={(v) => void navigate(TAB_PATH[v as Tab])}>
       <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
         <TabsTrigger value="polacz">Połącz Claude</TabsTrigger>
         <TabsTrigger value="karty">Przetargi</TabsTrigger>
@@ -133,21 +139,21 @@ function Panel({ state }: { state: PanelState }) {
         <TabsTrigger value="raport">Rynek</TabsTrigger>
         <TabsTrigger value="rozmowa">Prześlij rozmowę</TabsTrigger>
       </TabsList>
-      <TabsContent value="polacz" className="pt-4">
+      <TabsContent value="polacz" className="max-w-5xl pt-4">
         <Connect state={state} onOpenGuide={() => setGuide(true)} />
       </TabsContent>
       <TabsContent value="karty" className="pt-4">
-        <Cards state={state} focus={link?.card ?? null} />
+        <Cards state={state} card={view.card} arrived={arrived} />
       </TabsContent>
-      <TabsContent value="profil" className="pt-4">
+      <TabsContent value="profil" className="max-w-5xl pt-4">
         <Profile profile={state.profile} />
       </TabsContent>
-      <TabsContent value="raport" className="pt-4">
+      <TabsContent value="raport" className="max-w-5xl pt-4">
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>
           <Report report={state.report} />
         </Suspense>
       </TabsContent>
-      <TabsContent value="rozmowa" className="pt-4">
+      <TabsContent value="rozmowa" className="max-w-5xl pt-4">
         <Share state={state} />
       </TabsContent>
     </Tabs>

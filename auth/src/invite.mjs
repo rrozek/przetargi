@@ -6,7 +6,7 @@ import TERMS from "./terms.json" with { type: "json" };
 // are app.sql's functions, the ones store.ts calls too (review M5): role `auth` has EXECUTE on them and no grant on
 // the tables.
 
-// The versions of /regulamin and /privacy a sign-up accepts (the documents' dates): one file, which the app server
+// The versions of /terms and /privacy a sign-up accepts (the documents' dates): one file, which the app server
 // also reads to print them on the pages (src/web.ts)
 export { TERMS };
 

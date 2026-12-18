@@ -3,6 +3,7 @@ import { ThemeProvider } from "next-themes";
 import { StrictMode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import { App } from "./App.tsx";
 import { Toaster } from "@/components/ui/sonner";
 import "./index.css";
@@ -28,7 +29,10 @@ createRoot(root).render(
             </main>
           }
         >
-          <App />
+          {/* every view has its own address under /panel (lib/deep-link.ts; the server serves each: server.PANEL_VIEW) */}
+          <BrowserRouter basename="/panel">
+            <App />
+          </BrowserRouter>
         </ErrorBoundary>
         <Toaster richColors position="top-center" />
       </QueryClientProvider>
