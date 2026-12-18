@@ -440,6 +440,8 @@ export type Documents = {
   extraction?: string | null;
   fields_at?: string | null;
   fields_current?: boolean;
+  /** doc.tender.checked_at as ISO: when the files were downloaded (a BK attachment's attribution date, ADR 0005 § 10) */
+  checked_at?: string | null;
 };
 
 // why a fetched set has no fields: the extraction's status (docs.forTender's `extraction`; null: not extracted yet)
@@ -493,6 +495,16 @@ export function documentsText(d: Documents | null): string {
         ? (NO_FIELDS[d.extraction ?? ""] ?? NOT_EXTRACTED)
         : `nie odczytano (${d.reason || d.status})`;
   return `${why}; strona postępowania: ${d.page_url || "brak"}` + (names ? `; pliki: ${names}` : "");
+}
+
+/** The BK terms' attribution (5.1–5.3) of text read from a BK notice's attachments: the day they were downloaded
+ * (ADR 0005 D-BK13). */
+const bkSource = (d: Documents) => bk.attribution(d.checked_at ?? d.fields_at ?? "");
+
+/** A BK notice's attachments in the brief: what was read from them under its attribution, else where they are. */
+function bkDocumentsText(n: Candidate, d: Documents | null): string {
+  if (d === null || d.status !== "fetched") return bk.documentsText(n);
+  return `${bkSource(d)}\n${documentsText(d)}`;
 }
 
 // --- card ---
@@ -930,7 +942,9 @@ export function summary(card: Card, documents: Documents | null = null) {
     decision: card.decision,
     metrics: _.pick(card.metrics, SUMMARY),
     ...(card.zrodlo ? { zrodlo: card.zrodlo } : {}),
-    ...(documents?.fields && !_.isEmpty(documents.fields) ? { dokumenty: fieldLines(documents.fields) } : {}),
+    ...(documents?.fields && !_.isEmpty(documents.fields)
+      ? { dokumenty: [...(bk.isBk(card.bzp_number) ? [bkSource(documents)] : []), ...fieldLines(documents.fields)] }
+      : {}),
   };
 }
 
@@ -998,7 +1012,7 @@ export function prompt(n: Candidate, profile: Folded, card: Card, comp: Comparab
       conditions: excerpt(n.conditions_text, 2000) || "brak",
       criteria: card.criteria.map((c) => `${c.part}; ${c.name}; ${c.weight.value ?? "brak"} ${c.weight.unit}`).join("\n") || "brak w ogłoszeniu",
       updates: updatesText || "brak",
-      documents: cut(bk.isBk(n.bzp_number) ? bk.documentsText(n) : documentsText(documents), 12000),
+      documents: cut(bk.isBk(n.bzp_number) ? bkDocumentsText(n, documents) : documentsText(documents), 12000),
     },
     (v) => fence(v ?? "brak"),
   );

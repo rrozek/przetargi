@@ -51,14 +51,13 @@ export const io = {
 export type Stats = Record<string, number>;
 const add = (s: Stats, k: string, n = 1) => (s[k] = (s[k] ?? 0) + n);
 
-/** D1: bzp numbers of the tenders on some stored profile's cards (cards.select, the same selection the card set
- * serves), newest first. */
+/** D1: bzp numbers (BK keys included, ADR 0005 § 10) of the tenders on some stored profile's cards (cards.select, the
+ * same selection the card set serves), newest first. */
 export async function matches(c: db.Conn, now: Temporal.Instant): Promise<string[]> {
   const seen = new Map<string, [string, string]>(); // tender_id -> [published_at, bzp_number]
   for (const [, p] of (await store.effectiveProfiles(c, now)).values()) {
     for (const [, n] of (await cards.select(c, p, now)).selected) {
-      // a Baza Konkurencyjności notice's attachments stay in BK (ADR 0005 D-BK8)
-      if (!seen.has(n.tender_id) && !bk.isBk(n.bzp_number)) seen.set(n.tender_id, [db.iso(n.published_at)!, n.bzp_number]);
+      if (!seen.has(n.tender_id)) seen.set(n.tender_id, [db.iso(n.published_at)!, n.bzp_number]);
     }
   }
   return _.orderBy([...seen.values()], [0, 1], ["desc", "desc"]).map(([, b]) => b);
@@ -89,6 +88,18 @@ export async function currentTender(c: db.Queryable, bzpNumber: string, now: Tem
       deadline: deadline ? cards.instant(deadline) : null,
     },
   ];
+}
+
+/** The tender of `key` with its raw link and its document source: a BK key's notice and bk.ATTACHMENTS (ADR 0005
+ * D-BK11), else the BZP notice and the adapter its link names (null: no adapter); null when it is not in the index. */
+async function tenderOf(c: db.Queryable, key: string, now: Temporal.Instant, adapters: readonly Adapter[]):
+  Promise<[string | null, Tender, Adapter | null] | null> {
+  if (bk.isBk(key)) {
+    const t = await bk.tender(c, key);
+    return t && [t.url, t, bk.ATTACHMENTS];
+  }
+  const got = await currentTender(c, key, now);
+  return got && [got[0], got[1], adapterFor(got[1].url, adapters)];
 }
 
 /** A row of `doc.tender.docs`: a listed document and whether it was downloaded. */
@@ -216,6 +227,8 @@ export interface FetchOptions {
   /** Users' fetch_documents: `on_demand` platforms are downloaded, a tender not fetched yet is read again. */
   requested?: boolean;
   adapters?: readonly Adapter[];
+  /** The BK attachments' network: an Http on bk.DOMAINS only (R7), never the platforms' `http`. */
+  bkHttp?: DocsHttp;
 }
 
 /** Lists and downloads the documents of each tender once (FINAL rows are skipped unless `force`). The adapter's MODE
@@ -228,15 +241,17 @@ export interface FetchOptions {
 export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptions): Promise<Stats> {
   const { root = ROOT, runS = RUN_S, force = false, now, requested = false, adapters = ADAPTERS } = o;
   const http = o.http ?? new Http(DOMAINS, { deadline: clock() + runS });
+  const bkHttp = o.bkHttp ?? new Http(bk.DOMAINS, { deadline: clock() + runS });
+  const httpOf = (a: Adapter) => (a === bk.ATTACHMENTS ? bkHttp : http);
   const stats: Stats = {};
   const todo: [Adapter, Tender][] = [];
   for (const b of bzpNumbers) {
-    const got = await currentTender(c, b, now);
+    const got = await tenderOf(c, b, now, adapters);
     if (!got) {
       add(stats, "unknown bzp number");
       continue;
     }
-    const [raw, t] = got;
+    const [raw, t, adapter] = got;
     const row = await db.one<{ status: string; attempts: number }>(
       c, "SELECT status, attempts FROM doc.tender WHERE tender_id = $1", [t.tenderId]);
     const again = force || (requested && row !== undefined && row.status !== "fetched");
@@ -244,7 +259,6 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
       add(stats, "skipped (done before)");
       continue;
     }
-    const adapter = adapterFor(t.url, adapters);
     if (!adapter) {
       await save(c, t, { status: "other_platform", reason: (raw ?? "").slice(0, 200) || "brak adresu platformy" }, now);
       add(stats, "other_platform");
@@ -265,7 +279,7 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
     // robots.txt first (one request per host): its Crawl-delay orders the work
     const key = adapter.DOMAINS[0];
     try {
-      gaps.set(key, Math.max(gaps.get(key) ?? GAP_S, await http.gapOf(t.url)));
+      gaps.set(key, Math.max(gaps.get(key) ?? GAP_S, await httpOf(adapter).gapOf(t.url)));
     } catch (e) {
       // whatever robots.txt answered, it never ends the run: that domain goes last
       if (!gaps.has(key)) gaps.set(key, Infinity);
@@ -276,8 +290,9 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
     const name = adapter.DOMAINS[0];
     let status: string;
     let reason: string | null = null;
+    const h = httpOf(adapter);
     try {
-      const found = await adapter.find(t, http, now);
+      const found = await adapter.find(t, h, now);
       const mode = adapter.MODE;
       if (mode === "list" || (mode === "on_demand" && !requested)) {
         const docs = found.docs.map((d) => ({ name: d.name, url: d.url, fetched: false, error: null }));
@@ -286,7 +301,7 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
         io.log(`docs-fetch: ${t.bzpNumber} ${name} listed ${mode}`);
         continue;
       }
-      const [docs, setSha] = await download(http, t, found, root, { pastRobots: mode === "on_demand", within: adapter.DOMAINS });
+      const [docs, setSha] = await download(h, t, found, root, { pastRobots: mode === "on_demand", within: adapter.DOMAINS });
       if (setSha) status = "fetched";
       else if (docs.some((d) => d.error === "robots")) [status, reason] = ["listed", "robots"];
       else [status, reason] = ["failed", _.sortBy(_.uniq(docs.map((d) => d.error ?? ""))).join("; ").slice(0, 200)];
@@ -314,7 +329,7 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
     add(stats, `${name} ${status}${reason ? " " + reason : ""}`);
     io.log(`docs-fetch: ${t.bzpNumber} ${name} ${status} ${reason ?? ""}`);
   }
-  stats.requests = http.requests;
+  stats.requests = http.requests + bkHttp.requests;
   return stats;
 }
 
@@ -329,8 +344,8 @@ export type RequestAnswer = "queued" | "already" | "list" | "link" | "other" | "
 export async function request(c: db.Queryable, bzpNumber: string, now: Temporal.Instant,
   { adapters = ADAPTERS, maxPerDay = MAX_REQUESTS_DAY }: { adapters?: readonly Adapter[]; maxPerDay?: number } = {}):
   Promise<RequestAnswer> {
-  const got = await currentTender(c, bzpNumber, now);
-  const adapter = got ? adapterFor(got[1].url, adapters) : null;
+  const got = await tenderOf(c, bzpNumber, now, adapters);
+  const adapter = got?.[2];
   if (!got || !adapter) return "other";
   if (adapter.MODE === "list" || adapter.MODE === "link") return adapter.MODE;
   const tenderId = got[1].tenderId;
@@ -368,7 +383,7 @@ export async function requestsDone(c: db.Queryable, bzpNumbers: string[], now: T
  * rows (status, document list, fields) stay. Returns the number of tenders pruned. */
 export async function prune(c: db.Queryable, now: Temporal.Instant, root = ROOT): Promise<number> {
   const dirs = (await fs.readdir(root, { withFileTypes: true }).catch(() => []))
-    .filter((d) => d.isDirectory() && d.name.startsWith("ocds-"))
+    .filter((d) => d.isDirectory() && (d.name.startsWith("ocds-") || bk.isBk(d.name)))
     .map((d) => ({ tender_id: d.name }));
   const open = await cards.isOpen(c, dirs, now);
   const gone = dirs.filter((_d, i) => !open[i]);
@@ -501,8 +516,8 @@ export async function forTenders(c: db.Queryable, tenderIds: string[], model = c
   Promise<Map<string, cards.Documents>> {
   const ids = [...new Set(tenderIds)];
   const rows = await db.rows<{ tender_id: string; platform: string | null; status: string; reason: string | null;
-    page_url: string | null; docs: DocRow[] | null }>(
-    c, "SELECT tender_id, platform, status, reason, page_url, docs FROM doc.tender WHERE tender_id = ANY($1)", [ids]);
+    page_url: string | null; docs: DocRow[] | null; checked_at: string }>(
+    c, "SELECT tender_id, platform, status, reason, page_url, docs, checked_at FROM doc.tender WHERE tender_id = ANY($1)", [ids]);
   if (!rows.length) return new Map();
   const fields = _.keyBy(await db.rows<{ tender_id: string; fields: cards.Documents["fields"]; at: string; current: boolean }>(
     c,
@@ -530,6 +545,7 @@ export async function forTenders(c: db.Queryable, tenderIds: string[], model = c
       extraction: (current[row.tender_id] as (typeof current)[string] | undefined)?.status ?? null,
       fields_at: f ? db.iso(f.at) : null,
       fields_current: !!f?.current,
+      checked_at: db.iso(row.checked_at),
     }];
   }));
 }

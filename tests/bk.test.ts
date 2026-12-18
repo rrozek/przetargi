@@ -192,13 +192,13 @@ test("a BK card carries no BZP history: no comparables, so no offers or price ba
   });
 });
 
-test("search_tenders lists a BK notice, fetch_documents leaves its files in BK, track_bid refuses it (D-BK9)", async () => {
+test("search_tenders lists a BK notice, fetch_documents queues its attachments, track_bid refuses it (D-BK9, § 10)", async () => {
   await withConn(async (c) => {
     await bk.save(c, bk.parse(SERVICES), NOW);
     const call = { conn: c, store: new store.UserStore(c, "user-a", NOW), client: "test", now: NOW };
     const found = await service.searchTenders(call, { province: "mazowieckie" });
     assert.deepEqual((found.untrusted as { card_id: string }[]).map((x) => x.card_id), [KEY]);
-    assert.match((await service.fetchDocuments(call, { bzp_number: KEY })).text, /z Bazy Konkurencyjności.*ogloszenia\/297392/s);
+    assert.equal((await service.fetchDocuments(call, { bzp_number: KEY })).text, service.FETCH_REPLY.queued);
     await assert.rejects(service.trackBid(call, { bzp_number: KEY, status: "rozwazana" }), /tylko dla przetargów z BZP/);
   });
 });

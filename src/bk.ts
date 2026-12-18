@@ -7,7 +7,7 @@ import _ from "lodash";
 import { z } from "zod";
 import type { CriterionRow, LotRow, NoticeRow } from "./cards.ts";
 import * as db from "./db.ts";
-import { https, type Getter, type Mode, type Tender } from "./platforms/core.ts";
+import { type Adapter, type Doc, Found, https, type Getter, type Mode, type Tender, Unsupported } from "./platforms/core.ts";
 import { MIN, minute, pick, score, WARSAW } from "./platforms/match.ts";
 import { PROVINCES } from "./report.ts";
 
@@ -328,6 +328,50 @@ export async function dedup(c: db.Queryable, bzp: BzpOpen[], now: Temporal.Insta
   return links.filter(Boolean).length;
 }
 
+// --- attachments (ADR 0005 § 10): docs.ts downloads them like a platform's documents ---
+
+const FILES = z.object({
+  data: z.object({
+    advertisement: z.object({
+      attachments: z.array(z.object({ file: z.object({ name: z.string(), uri: z.string() }).nullish() })).nullish(),
+    }),
+  }),
+});
+const FILE_PATH = /^\/api\/files\/\d+$/;
+
+/** A detail answer's attachments as documents (D-BK11): every `/api/files/<digits>` file on the BK host, named by its
+ * file name, in BK order, once; the uploader is never read. */
+export function files(json: unknown): Doc[] {
+  const all = (FILES.parse(json).data.advertisement.attachments ?? []).flatMap((a) =>
+    a.file && FILE_PATH.test(a.file.uri) ? [{ name: a.file.name.trim() || "plik", url: https(HOST, a.file.uri) }] : []);
+  return _.uniqBy(all, "url");
+}
+
+/** The BK notice of `key` (open or not) as docs.ts fetches it: the key as tender and BZP number, its page as the URL. */
+export async function tender(c: db.Queryable, key: string): Promise<Tender | null> {
+  if (!isBk(key)) return null;
+  const r = await db.one<{ id: string; title: string; published_at: string; deadline_utc: string }>(
+    c, "SELECT id, title, published_at, deadline_utc FROM bk.notice WHERE number = $1", [numberOf(key)]);
+  if (!r) return null;
+  const at = (t: string) => Temporal.Instant.from(db.iso(t)!);
+  return { tenderId: key, bzpNumber: key, url: pageUrl(r.id), title: r.title, publishedAt: at(r.published_at), deadline: at(r.deadline_utc) };
+}
+
+/** BK as a document source (D-BK11): mode `auto` (D-BK1), only `DOMAINS`; picked by the `bk:` key, never by a URL, so
+ * it is not in platforms.ADAPTERS. `find` re-reads the notice's detail: the attachments of its current version. */
+export const ATTACHMENTS: Adapter = {
+  DOMAINS,
+  MODE,
+  async find(t: Tender, http: Getter): Promise<Found> {
+    const id = /^\/ogloszenia\/(\d+)$/.exec(URL.parse(t.url)?.pathname ?? "")?.[1];
+    if (!id) throw new Unsupported("bad_url", t.url);
+    const r = await http.get(detailUrl(Number(id)));
+    if (r.status === 404) throw new Unsupported("not_found", t.url);
+    if (r.status !== 200) throw new Error(`BK /api/announcements/${id}: HTTP ${r.status}`);
+    return new Found(t.url, files(r.json()));
+  },
+};
+
 // --- what cards.ts reads (the notice rows of the BK keys) ---
 
 /** BK1: open ⇔ in the latest complete listing, before its deadline, not a BZP duplicate. `$2`: only these numbers. */
@@ -411,10 +455,12 @@ export async function known(c: db.Queryable, keys: string[]): Promise<{ tender_i
   return db.rows(c, "SELECT $2::text || number AS tender_id, buyer_id, title FROM bk.notice WHERE number = ANY($1)", [keys.map(numberOf), PREFIX]);
 }
 
-/** What the agent's brief says of a BK notice's documents: the attachments are in BK, never downloaded (D-BK8). */
+/** What the agent's brief says of a BK notice's attachments before anything was read from them (§ 10): where they
+ * are, that they are downloaded for card tenders or on request, and their names. */
 export function documentsText(n: Pick<NoticeRow, "platform_url"> & { zalaczniki?: unknown }): string {
   const names = Array.isArray(n.zalaczniki) ? (n.zalaczniki as string[]).slice(0, 30) : [];
-  return `Ogłoszenie z Bazy Konkurencyjności: załączniki (opis przedmiotu zamówienia, formularze) są w Bazie, na stronie ` +
-    `ogłoszenia ${n.platform_url ?? "brak"}; nie pobieramy ich, osoba otwiera je tam i może wkleić albo opisać, co w ` +
-    `nich ważne. Oferty składa się w Bazie Konkurencyjności.` + (names.length ? ` Załączniki: ${names.join(", ")}.` : "");
+  return `Ogłoszenie z Bazy Konkurencyjności: załączniki (zapytanie ofertowe, opis przedmiotu zamówienia, wzory) są w ` +
+    `Bazie, na stronie ogłoszenia ${n.platform_url ?? "brak"}; nic z nich jeszcze nie odczytaliśmy (pobieramy je w nocy ` +
+    `dla kart, na prośbę osoby przez fetch_documents). Oferty składa się w Bazie Konkurencyjności.` +
+    (names.length ? ` Załączniki: ${names.join(", ")}.` : "");
 }

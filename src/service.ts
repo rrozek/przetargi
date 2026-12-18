@@ -299,12 +299,6 @@ export const FETCH_REPLY: Record<docs.RequestAnswer, string> = {
   limit: "Dzienny limit pobrań na żądanie został wyczerpany; spróbuj jutro.",
 };
 
-/** fetch_documents for a Baza Konkurencyjności notice: its attachments stay in BK (ADR 0005 D-BK8). */
-const BK_DOCUMENTS =
-  "To ogłoszenie z Bazy Konkurencyjności: załączniki (opis przedmiotu zamówienia, formularze) są w Bazie i ich nie " +
-  "pobieramy; ich nazwy są w tender_details. Osoba otwiera je na stronie ogłoszenia i może wkleić albo opisać, co w nich " +
-  "ważne; ofertę też składa w Bazie. Strona ogłoszenia: ";
-
 /** Asks, only when the person asks for it, for one open tender's documents to be downloaded and extracted now
  * (platforms whose operator does not allow it are refused). */
 export async function fetchDocuments(c: Call, a: { bzp_number: string }): Promise<Reply> {
@@ -312,7 +306,6 @@ export async function fetchDocuments(c: Call, a: { bzp_number: string }): Promis
   const b = a.bzp_number.replace(/^bzp:/, "");
   const n = await cards.candidate(c.conn, b, c.now);
   if (!n) throw notOpen(a.bzp_number);
-  if (bk.isBk(b)) return { text: BK_DOCUMENTS + (n.platform_url ?? "brak") + "." };
   return { text: FETCH_REPLY[await docs.request(c.conn, b, c.now)] };
 }
 
