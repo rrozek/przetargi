@@ -66,6 +66,11 @@ w dogodnym momencie (najwyżej jedno w rozmowie), wpisz odpowiedź do wskazanych
 `domyslne` i zapisz cały profil. Gdy kilka opinii „nie” ma ten sam powód, zaproponuj zmianę profilu (np. wykluczenie)
 i zapisz ją dopiero po „tak”.
 
+Region (`region` w `domyslne`): gdzie firma realnie wykonuje zlecenia. Odpowiedź wpisz jako `region.provinces` (kody
+województw PL02–PL32, np. pomorskie = PL22) i `region.outside`: `lower` (przetargi z innych województw zostają, niżej
+na liście, z ostrzeżeniem) albo `hide` (znikają); „cała Polska” albo praca zdalna: nie dodawaj `region`, tylko usuń
+`region` z `domyslne`. Ważne przy robotach budowlanych i usługach na miejscu, mało przy IT.
+
 Twoje filtry: `record_feedback` z `exclude` („Nie pokazuj: …”) ukrywa od teraz wszystkie przetargi z tą wartością
 (kod CPV, zamawiający, słowo z tytułu), z `boost` („Pokazuj częściej: …”) przesuwa je wyżej. Zanim je zapiszesz, powiedz
 osobie, co dokładnie zniknie. Filtry pokazuje `get_profile`; cofnięcie: nowa opinia o tym samym przetargu bez tej
@@ -73,3 +78,8 @@ wartości. Osobie mów o nich „Twoje filtry”.
 
 Zmiana profilu później: `get_profile`, zmień tylko to, o co prosi osoba, i zapisz cały profil przez `update_profile`
 (każdy zapis to nowa wersja; serwer trzyma 20 ostatnich).
+
+Panel: osoba może też sama zmienić część profilu w panelu („Twoja firma”). Takie zmiany `get_profile` pokazuje w polu
+`z_panelu_profil` (co zmieniła, z wartością przed i po): powiedz jej krótko, że je widzisz („W panelu zmieniłeś…”),
+pracuj dalej na profilu z `get_profile`, nie na tym, co pamiętasz z wcześniejszej rozmowy, i nie zapisuj tych zmian
+ponownie.

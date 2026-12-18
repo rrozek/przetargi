@@ -94,12 +94,12 @@ behave as today").
   „poza regionem” in „Co odpadło” (screen order: after „poza profilem”, before the licence phrases). A notice without a
   province is never affected. *Alternative:* a hard filter only.
 - *Proposal:* the interview asks at the progressive-profile moment: question `region` in `profile.QUESTIONS`, due
-  after the first rating when a pool's CPV is an on-site trade (`profile.ON_SITE_CPV`: 45 construction, 50 repair and
-  maintenance, 51 installation, 71 architecture and engineering, 77 agriculture and green areas, 90 cleaning and
-  waste) or Works are not excluded, else after six ratings; and at once when a feedback reason says a tender is too far
-  (`when`: daleko, dojazd, odległ, inne województwo). The starter profile lists it in `domyslne`; a stored profile is
-  never edited by code, so existing profiles are not asked (owner: behave as today). *Alternative:* add `region` to
-  every stored profile's `domyslne` once.
+  after the first rating once the latest served list holds works (`order_type` Works: on-site by nature) or spans
+  `REGION_SPREAD` (3) provinces (tenders far away), else after six ratings, and at once when a feedback reason says a
+  tender is too far (`when`: daleko, dojazd, odległ, inne województwo). Trades are told apart by the list, not by a
+  list of CPV codes in code (R6: CPV codes live only in profiles). The starter profile lists it in `domyslne`; a stored
+  profile is never edited by code, so existing profiles are not asked (owner: behave as today). *Alternative:* add
+  `region` to every stored profile's `domyslne` once.
 
 ## 7. The market report as data (owner 3)
 
@@ -165,7 +165,7 @@ and the full tables (the markdown rendered from the doc) in a collapsed section.
 
 1. § 3: the keys the panel edits; refusing a save when the agent saved meanwhile; dropping an answered question.
 2. § 5: sources computed from the stored versions; undo without the last-lists limit; no „Przywróć” after a reload.
-3. § 6: provinces only (powiaty and a radius need geocoding); `lower` as the default; the on-site CPV list and the
-   rating counts that make the question due; existing profiles not asked.
+3. § 6: provinces only (powiaty and a radius need geocoding); `lower` as the default; what makes the question due
+   (works or 3 provinces on the list: after one rating, else six); existing profiles not asked.
 4. § 7: no retention limit on `app.market_report`; BZP only; windows of full calendar months; „Co z tego” computed by
    rules; a new tool `market_report` rather than a wider `niche_stats`.

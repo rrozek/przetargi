@@ -150,9 +150,10 @@ async function folded(c: Call): Promise<[Profile, Folded]> {
   return [row.doc, prof.foldFeedback(row.doc, await c.store.feedback())];
 }
 
-/** The one profile question now due (profile.nextQuestion), as an instruction to the agent; "" when none. */
-function ask(doc: Profile, rows: Feedback[]): string {
-  const q = prof.nextQuestion(doc, rows);
+/** The one profile question now due (profile.nextQuestion; `listed`: the latest served list), as an instruction to the
+ * agent; "" when none. */
+function ask(doc: Profile, rows: Feedback[], listed?: prof.Listed[]): string {
+  const q = prof.nextQuestion(doc, rows, listed);
   if (!q) return "";
   return (
     " Uzupełnij profil przy okazji (najwyżej jedno pytanie w tej rozmowie, gdy pasuje do jej toku): zapytaj osobę: " +
@@ -170,6 +171,10 @@ export function companySha(doc: Profile): string {
   const key = { ...doc.company, ...(open.length ? { domyslne: open } : {}) };
   return createHash("sha256").update(stableStringify(key)).digest("hex");
 }
+
+/** Where a served list's tenders are (profile.nextQuestion's `listed`). */
+const listedOf = (xs: { order_type: string | null; buyer: { province: string | null } }[]): prof.Listed[] =>
+  xs.map((x) => ({ order_type: x.order_type, province: x.buyer.province }));
 
 /** A card of a stored set as the service reads it (plain JSON). */
 type StoredCard = cards.Card & { [key: string]: unknown };
@@ -507,7 +512,7 @@ export async function recommendations(c: Call): Promise<Reply> {
       : "") +
     "Opinia osoby o przetargu (interesuje mnie: verdict good/bad; mogę startować: can_bid; powód, co wykluczyć): " +
     "record_feedback. " + PANEL_OFFER + panelLink() + " (przy jednym przetargu jego `panel_url`). Liczby mają źródło " +
-    "(src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback());
+    "(src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback(), listedOf(set.cards));
   const out: Reply = {
     text,
     untrusted: shown,
@@ -661,7 +666,7 @@ export async function recordFeedback(c: Call, a: FeedbackArgs): Promise<Reply> {
     checked.can_bid && `mogę startować: ${SAY_CAN_BID[checked.can_bid]}`].filter(Boolean).join(", ");
   return {
     text: `Zapisano opinię o przetargu ${a.card_id} (${what}); następne recommendations ją uwzględnią.` +
-      (row ? ask(row.doc, [...rest, stored]) : ""),
+      (row ? ask(row.doc, [...rest, stored], listedOf(((await c.store.cardSets(1))[0]?.doc as StoredSet | undefined)?.cards ?? [])) : ""),
   };
 }
 

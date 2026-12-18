@@ -14,6 +14,14 @@ hours_per_month = 160       # your capacity; more estimated hours than this per 
 min_days_left = 3           # fewer days to the offer deadline → no card (no time to prepare an offer)
 max_cards = 40              # cards per set, 1–40
 
+# Where the firm works (optional; asked later, `region` in `domyslne`). Leave it out = „cała Polska”: every province.
+# provinces = BZP's province codes PL02–PL32 (PL22 pomorskie, PL04 kujawsko-pomorskie, PL14 mazowieckie, …);
+# outside = "lower": notices from other provinces stay, after the others, with a warning; "hide": they are dropped
+# („poza regionem” in „Co odpadło”). Key for construction and on-site services; an IT firm working remotely leaves it out.
+# [region]
+# provinces = ["PL22", "PL04"]
+# outside = "lower"
+
 # Pools: what you look at. A notice is in a pool if its CPV starts with a pool prefix or a keyword hits its title;
 # core is checked first. Keywords are lower-case word beginnings matched in the TITLE only: each word matches a word
 # starting with it („stron internetow” hits „Stron internetowych”). main_cpv_only = only the notice's main CPV counts

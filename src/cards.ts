@@ -704,7 +704,9 @@ export function build(n: Candidate, pool: Pool, profile: Folded, answer: Assessm
     : num(null, "pts", "brak: wagi nie w procentach", false);
   const [offers, band, bandWarn] = metricsFromHistory(estimate, ctx.comparables, srcEst, cap, Math.max(ests.length, 1));
   const resale = prof.penaltyKeyword(n, profile);
-  const warn = [bandWarn, resale && `odsprzedaż/serwis cudzego produktu? (${resale})`].filter((w): w is string => Boolean(w));
+  const far = prof.outsideRegion(n, profile);
+  const warn = [bandWarn, resale && `odsprzedaż/serwis cudzego produktu? (${resale})`,
+    far && `poza Twoim regionem (${far})`].filter((w): w is string => Boolean(w));
   const titleWords = _.sortBy(_.uniq((n.title ?? "").toLowerCase().match(/[\p{L}\p{N}_]{6,}/gu) ?? []), (w) => -w.length);
   const kws = prof.matches(n, profile.pools[pool]).filter((t) => t.startsWith("kw:")).map((t) => t.slice(3));
   const status = n.conditions_status ?? "none";

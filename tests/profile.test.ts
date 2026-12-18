@@ -440,3 +440,57 @@ test("the agent's dossier schema carries the reference kinds, descriptions and u
   assert.equal(s.properties.podpis.uniqueItems, true);
   assert.deepEqual(s.required, ["firma"]);
 });
+
+// --- region of operation (ADR 0006 § 6) ---
+
+const inRegion = (provinces: string[], outside: "lower" | "hide" = "lower") => ({ ...prof, region: { provinces, outside } });
+
+test("a profile without a region screens and ranks as before (owner: existing profiles behave as today)", () => {
+  const far = { ...CN, province: "PL32" };
+  assert.deepEqual(profile.screen(far, prof), profile.screen(CN, prof));
+  assert.equal(profile.boost(far, prof), profile.boost(CN, prof));
+  assert.deepEqual(profile.screen(far, inRegion([])), profile.screen(CN, prof)); // empty = cała Polska
+  assert.equal(profile.boost(far, inRegion([])), 0);
+  assert.equal(profile.outsideRegion(far, prof), null);
+});
+
+test("outside the region: lower ranks it −1 and keeps it; hide drops it as „poza regionem”; no province is never outside", () => {
+  const far = { ...CN, province: "PL32" };
+  const near = { ...CN, province: "PL22" };
+  assert.equal(profile.boost(far, inRegion(["PL22", "PL04"])), -1);
+  assert.equal(profile.boost(near, inRegion(["PL22", "PL04"])), 0);
+  assert.deepEqual(profile.screen(far, inRegion(["PL22"])), ["core", null]);
+  assert.deepEqual(profile.screen(far, inRegion(["PL22"], "hide")), [null, "poza regionem: zachodniopomorskie"]);
+  assert.deepEqual(profile.screen(near, inRegion(["PL22"], "hide")), ["core", null]);
+  assert.deepEqual(profile.screen({ ...CN, province: null }, inRegion(["PL22"], "hide")), ["core", null]);
+  assert.equal(profile.outsideRegion(far, inRegion(["PL22"])), "zachodniopomorskie");
+  // an out-of-profile notice stays „poza profilem”: the region count holds only notices that would be shown
+  assert.deepEqual(profile.screen({ ...far, main_cpv: "33000000-0", cpvs: "33000000-0" }, inRegion(["PL22"], "hide")),
+    [null, "poza profilem"]);
+});
+
+test("region: known province codes, no repeats, outside lower|hide", () => {
+  profile.validate(inRegion(["PL22", "PL04"], "hide"));
+  profile.validate(inRegion([]));
+  assert.match(invalid({ ...prof, region: { provinces: ["PL99"], outside: "lower" } }), /region/);
+  assert.match(invalid({ ...prof, region: { provinces: ["PL22", "PL22"], outside: "lower" } }), /region/);
+  assert.match(invalid({ ...prof, region: { provinces: ["PL22"], outside: "zawsze" } }), /region/);
+  assert.match(invalid({ ...prof, region: "pomorskie" }), /region/);
+});
+
+test("the region question: in the starter, due after one rating when the list shows works or many provinces, at once on „daleko”", () => {
+  const s = profile.starter();
+  assert.ok(s.domyslne!.includes("region") && !("region" in s));
+  const only = { ...s, domyslne: ["region"] };
+  const ask = (rows: unknown[], listed?: { order_type: string | null; province: string | null }[]) =>
+    profile.nextQuestion(only, rows.map(profile.checkFeedback), listed)?.id ?? null;
+  const one = [verdict("bzp:1", "good")];
+  assert.equal(ask(one), null); // no list known: after six ratings
+  assert.equal(ask(one, [{ order_type: "Works", province: "PL14" }]), "region");
+  assert.equal(ask(one, ["PL14", "PL22", "PL32"].map((p) => ({ order_type: "Services", province: p }))), "region");
+  assert.equal(ask(one, [{ order_type: "Services", province: "PL14" }]), null);
+  assert.equal(ask([verdict("bzp:1", "bad", "za daleko, nie dojeżdżamy tam")]), "region");
+  const six = _.range(6).map((i) => verdict(`bzp:${i}`, "bad"));
+  assert.equal(ask(six), "region");
+  assert.equal(profile.nextQuestion({ ...only, domyslne: undefined }, six.map(profile.checkFeedback))?.id ?? null, null);
+});

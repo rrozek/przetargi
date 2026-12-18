@@ -3,7 +3,7 @@
 import _ from "lodash";
 import * as db from "./db.ts";
 import { logFailure } from "./log.ts";
-import { capOf, type Folded, matches, POOLS, type Pool, pyRegex, screen } from "./profile.ts";
+import { capOf, type Folded, matches, POOLS, type Pool, PROVINCES, pyRegex, screen } from "./profile.ts";
 import { counts, fixed, median, mostCommon, roundHalfEven } from "./stats.ts";
 
 export const MIN_N = 5; // below this a statistic is „za mało danych” (architecture.md decision 4)
@@ -15,12 +15,7 @@ const NO_OFFERS = pyRegex("żadn\\w* ofert|brak\\w*(?:\\s+(?!ważn)\\w+)?\\s+ofe
 const OVER_BUDGET = pyRegex("(?:przewyższa|przekracza)\\w*\\s+kwot", "i");
 export const CANCEL_KINDS = ["brak_ofert", "cena_ponad_budzet", "wszystkie_odrzucone", "inne"] as const;
 export type CancelKind = (typeof CANCEL_KINDS)[number];
-export const PROVINCES: Record<string, string> = {
-  PL02: "dolnośląskie", PL04: "kujawsko-pomorskie", PL06: "lubelskie", PL08: "lubuskie", PL10: "łódzkie",
-  PL12: "małopolskie", PL14: "mazowieckie", PL16: "opolskie", PL18: "podkarpackie", PL20: "podlaskie",
-  PL22: "pomorskie", PL24: "śląskie", PL26: "świętokrzyskie", PL28: "warmińsko-mazurskie", PL30: "wielkopolskie",
-  PL32: "zachodniopomorskie",
-};
+export { PROVINCES };
 export const TOO_FEW = "za mało danych";
 export const VAT = 1.23; // a winning price is usually brutto, the estimate and the cap netto
 export const MIN_NICHE_TIP = 10; // a niche named in „Wnioski” needs this many result lots

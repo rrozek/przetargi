@@ -907,3 +907,18 @@ test("recommendations as a whole runs a fixed number of statements whatever the 
     assert.equal(a, b, `${a} statements for 2 cards, ${b} for 8`);
   });
 });
+
+test("region (ADR 0006 § 6): outside ranks below with a warning; hide drops it under „poza regionem”", async () => {
+  await withConn(async (c) => {
+    const far = await cn(c, CORE, 1, { ...OPEN, organizationProvince: "PL32", orderObject: "Wdrożenie systemu w Szczecinie" });
+    const near = await cn(c, CORE, 2, { ...OPEN, organizationProvince: "PL22" });
+    const lower = { ...example(), region: { provinces: ["PL22"], outside: "lower" as const } };
+    const [doc] = await run(c, lower, null);
+    assert.deepEqual(ids(doc), [near, far]);
+    assert.ok(doc.cards[1].decision.reasons.includes("poza Twoim regionem (zachodniopomorskie)"));
+    assert.ok(!doc.cards[0].decision.reasons.some((r: string) => r.startsWith("poza Twoim regionem")));
+    const [hidden, reasons] = await run(c, { ...lower, region: { provinces: ["PL22"], outside: "hide" as const } }, null);
+    assert.deepEqual(ids(hidden), [near]);
+    assert.equal(reasons[far], "poza regionem: zachodniopomorskie");
+  });
+});

@@ -64,10 +64,16 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
 A notice enters a pool if its main or any CPV (main only for `main_cpv_only = true`) starts with a pool prefix or a pool
 keyword hits the title (lower-case word-beginning match; descriptions matched IT words in road maintenance, cleaning,
 social integration, so titles only); core is checked first. Screen order: `bad` verdict (`cards.select`) → order type
-(Delivery only without a pool main CPV) → excluded main CPV → feedback rules → no pool → „poza profilem” → licence
-phrase → „uprawnienia: <label>” (so that count holds only notices that would otherwise be shown).
+(Delivery only without a pool main CPV) → excluded main CPV → feedback rules → no pool → „poza profilem” → outside the
+region with `region.outside = "hide"` → „poza regionem: <województwo>” → licence phrase → „uprawnienia: <label>” (so
+those counts hold only notices that would otherwise be shown).
 Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1, `penalty_order_types` −1,
-`penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
+`penalty_title_keywords` title stem −1, outside the region with `region.outside = "lower"` −1 and the card warns „poza
+Twoim regionem”), then main CPV in the pool, then price weight < 100, then later deadline.
+`region` (ADR 0006 § 6) is optional: `provinces` (BZP's PL02–PL32) and `outside` (`lower`|`hide`); absent or empty is
+„cała Polska” and changes nothing; a notice without a province is never outside. Its question (`region` in
+`domyslne`) is due after one rating once the latest list holds works or spans 3 provinces, else after six, at once
+when a reason says a tender is too far.
 `limits.max_contract_pln` is optional: the largest contract the person says they can take on, never a minimum. A start
 profile has none (every size shown); it is asked later (`limit_kontraktu`, at once when a feedback reason says a tender
 is too big), and a stored profile keeps the value it has.

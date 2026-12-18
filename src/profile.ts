@@ -14,6 +14,15 @@ export const CHIPS = ["cpv", "buyer_id", "keyword"] as const;
 export type Chip = (typeof CHIPS)[number];
 export const REJECTED = "odrzucone przez Ciebie";
 export const OUT_OF_PROFILE = "poza profilem";
+export const OUTSIDE_REGION = "poza regionem"; // `region.outside = "hide"` (ADR 0006 § 6)
+// BZP's organizationProvince: PL + the TERYT voivodeship code (BK's province names map onto the same codes)
+export const PROVINCES: Record<string, string> = {
+  PL02: "dolnośląskie", PL04: "kujawsko-pomorskie", PL06: "lubelskie", PL08: "lubuskie", PL10: "łódzkie",
+  PL12: "małopolskie", PL14: "mazowieckie", PL16: "opolskie", PL18: "podkarpackie", PL20: "podlaskie",
+  PL22: "pomorskie", PL24: "śląskie", PL26: "świętokrzyskie", PL28: "warmińsko-mazurskie", PL30: "wielkopolskie",
+  PL32: "zachodniopomorskie",
+};
+export const REGION_OUTSIDE = ["lower", "hide"] as const; // a notice from outside the region: ranked lower, or hidden
 const NEGATION = /nie (stawia|wymaga)/i; // a licence phrase within 60 chars after this is not a requirement
 
 // Bounds that keep one profile from stalling the shared process (ADR 0001 S7, review 10 H1/M3): every list is screened
@@ -39,6 +48,12 @@ export const QUESTIONS = [
       "wymagają, a Ty ich nie masz, ukrywamy." },
   { id: "min_dni", after: 1, good: 0, klucze: ["limits.min_days_left"],
     pytanie: "Ile dni najmniej potrzebujesz na przygotowanie oferty?" },
+  // ADR 0006 § 6 (owner 2026-12-18: ask "when the first list shows tenders far away or for on-site trades"): after one
+  // rating once a served list holds works or spans REGION_SPREAD provinces (`listed`), else after `after`; at once when a
+  // feedback reason says a tender is too far
+  { id: "region", after: 6, listed: 1, good: 0, klucze: ["region"], when: /daleko|dojazd|dojeżdż|odległ|inn\p{L}* wojew/iu,
+    pytanie: "Gdzie realnie wykonujesz zlecenia: w jakich województwach (np. pomorskie i kujawsko-pomorskie), czy w " +
+      "całej Polsce? Przetargi spoza Twojego regionu pokażemy niżej albo ukryjemy, jak wolisz." },
   { id: "zainteresowania", after: 2, good: 0,
     klucze: ["company.interests", "rank.penalty_title_keywords", "rank.penalty_cpv", "rank.penalty_order_types"],
     pytanie: "Jakie zlecenia byłyby ciekawe, a jakie nudne, nawet jeśli dobrze płatne? Czego raczej nie chcesz " +
@@ -59,6 +74,7 @@ export const QUESTIONS = [
 ] as const;
 export type Question = (typeof QUESTIONS)[number];
 export const QUESTION_IDS = QUESTIONS.map((q) => q.id);
+export const REGION_SPREAD = 3; // provinces on one served list that make the region question due early
 
 /** The person's contract limit (netto), or null: no limit set. */
 export const capOf = (limits: Pick<Profile["limits"], "max_contract_pln">): number | null => limits.max_contract_pln ?? null;
@@ -280,6 +296,16 @@ const DOMYSLNE = z.array(z.enum(QUESTION_IDS)).refine((d) => new Set(d).size ===
 const pool = () =>
   section({ share: num(0, 1), main_cpv_only: z.boolean(typed("bool")), cpv: strs(), keywords: strs() });
 
+// where the company works (ADR 0006 § 6): absent, or no provinces, is „cała Polska”
+const REGION = z.unknown().superRefine((r, ctx) => {
+  const ok = z.strictObject({
+    provinces: z.array(z.enum(Object.keys(PROVINCES) as [string, ...string[]])).refine((xs) => new Set(xs).size === xs.length),
+    outside: z.enum(REGION_OUTSIDE),
+  });
+  if (r !== undefined && !ok.safeParse(r).success)
+    ctx.addIssue(raw(`region: {provinces: lista bez powtórzeń z ${Object.keys(PROVINCES).join(", ")}, outside: ${REGION_OUTSIDE.join("|")}}`));
+}).optional();
+
 /** Every key the code reads, with its type and bounds; other keys pass through untouched. */
 export const PROFILE = z
   .looseObject({
@@ -287,6 +313,7 @@ export const PROFILE = z
       if (d !== undefined && !DOMYSLNE.safeParse(d).success)
         ctx.addIssue(raw(`domyslne: lista bez powtórzeń z wartości ${QUESTION_IDS.join(", ")}`));
     }).optional(),
+    region: REGION,
     limits: section({
       // the largest contract the person can take on; absent (or null) = no limit: a start profile has none, because a
       // default read as a floor and hid that most BZP parts are won below 130 000 zł (owner feedback 2026-12-18)
@@ -329,9 +356,14 @@ export interface PoolConfig {
   cpv: string[];
   keywords: string[];
 }
+export interface Region {
+  provinces: string[];
+  outside: (typeof REGION_OUTSIDE)[number];
+}
 /** What `validate` guarantees; other keys pass through. */
 export interface Profile {
   domyslne?: string[];
+  region?: Region;
   limits: { max_contract_pln?: number | null; rate_pln_h: number; hours_per_month: number; min_days_left: number; max_cards: number };
   pools: Record<Pool, PoolConfig>;
   rank: { penalty_cpv: string[]; penalty_order_types: string[]; penalty_title_keywords: string[]; penalty_unless_title_keywords: string[] };
@@ -490,18 +522,24 @@ export function starter(): Profile {
   return p;
 }
 
+/** What a served list says about where its tenders are (the region question's `listed`). */
+export type Listed = { order_type: string | null; province: string | null };
+
 /** The first question of QUESTIONS the profile still lists in `domyslne` whose `when` a feedback reason matches, else
- * the first the person's ratings have made due, else null. `rows`: their feedback lines (a card rated twice counts once, by its latest verdict; a line without a verdict
+ * the first the person's ratings have made due (`listed`: the latest served list's cards), else null. `rows`: their feedback lines (a card rated twice counts once, by its latest verdict; a line without a verdict
  * counts for nothing, I15). */
-export function nextQuestion(p: { domyslne?: string[] }, rows: Feedback[]): Question | null {
+export function nextQuestion(p: { domyslne?: string[] }, rows: Feedback[], listed?: Listed[]): Question | null {
   const latest = latestBy(rows, (v) => v.verdict !== undefined);
   const rated = latest.size;
   const good = _.sumBy([...latest.values()], (v) => +(v.verdict === "good"));
   const open = new Set(p.domyslne ?? []);
   const said = (q: Question) => "when" in q && rows.some((v) => q.when.test(v.reason));
+  const spread = listed !== undefined &&
+    (listed.some((n) => n.order_type === "Works") || new Set(listed.map((n) => n.province).filter(Boolean)).size >= REGION_SPREAD);
+  const after = (q: Question) => ("listed" in q && spread ? q.listed : q.after);
   // a question the person's own words call for comes before the ones their count of ratings made due
   return QUESTIONS.find((q) => open.has(q.id) && said(q)) ??
-    QUESTIONS.find((q) => open.has(q.id) && rated >= q.after && good >= q.good) ?? null;
+    QUESTIONS.find((q) => open.has(q.id) && rated >= after(q) && good >= q.good) ?? null;
 }
 
 // --- screening ---
@@ -512,11 +550,20 @@ export interface Screened {
   main_cpv?: string | null;
   cpvs?: string | null;
   buyer_id?: string | null;
+  province?: string | null;
   title?: string | null;
   description?: string | null;
   conditions_text?: string | null;
 }
-type Screenable = Pick<Profile, "exclude" | "pools"> & { rules: Rule[] };
+type Screenable = Pick<Profile, "exclude" | "pools" | "region"> & { rules: Rule[] };
+
+/** The province's name when the notice is from outside the profile's region, else null (no region, an empty one, or a
+ * notice without a province: never outside). */
+export function outsideRegion(n: Pick<Screened, "province">, profile: Pick<Profile, "region">): string | null {
+  const r = profile.region;
+  if (!r?.provinces.length || !n.province || r.provinces.includes(n.province)) return null;
+  return PROVINCES[n.province] ?? n.province;
+}
 
 const stem = _.memoize((kw: string) => pyRegex("\\b" + kw.toLowerCase().split(/\s+/u).filter(Boolean).map(_.escapeRegExp).join("\\w*\\s+")));
 
@@ -551,6 +598,8 @@ export function screen(n: Screened, profile: Screenable): [Pool, null] | [null, 
   for (const r of profile.rules) if (hit(n, r.kind, r.value)) return [null, r.origin];
   const pool = POOLS.find((p) => matches(n, profile.pools[p]).length);
   if (pool === undefined) return [null, OUT_OF_PROFILE]; // before phrases: "uprawnienia" counts only notices we would show
+  const far = profile.region?.outside === "hide" ? outsideRegion(n, profile) : null;
+  if (far) return [null, `${OUTSIDE_REGION}: ${far}`];
   const text = [n.title, n.description, n.conditions_text].filter(Boolean).join(" ");
   for (const [label, ph] of Object.entries(ex.phrases)) {
     const rx = screening(ph);
@@ -570,8 +619,9 @@ export function penaltyKeyword(n: Screened, profile: Pick<Profile, "rank">): str
 }
 
 /** Rank score: +1 per matching boost chip from feedback, −1 if the main CPV starts with a [rank] penalty_cpv prefix,
- * −1 if the order type is in [rank] penalty_order_types, −1 if a penalty_title_keywords stem hits the title. */
-export function boost(n: Screened, profile: Pick<Folded, "rank" | "boost">): number {
+ * −1 if the order type is in [rank] penalty_order_types, −1 if a penalty_title_keywords stem hits the title, −1 from
+ * outside the region (`region.outside = "lower"`). */
+export function boost(n: Screened, profile: Pick<Folded, "rank" | "boost" | "region">): number {
   let score = 0;
   for (const [kind, values] of Object.entries(profile.boost))
     for (const [x, c] of Object.entries(values)) if (hit(n, kind, x)) score += c;
@@ -579,7 +629,8 @@ export function boost(n: Screened, profile: Pick<Folded, "rank" | "boost">): num
     score -
     +profile.rank.penalty_cpv.some((p) => hit(n, "cpv", p)) -
     +profile.rank.penalty_order_types.includes(n.order_type ?? "") -
-    +(penaltyKeyword(n, profile) !== null)
+    +(penaltyKeyword(n, profile) !== null) -
+    +(profile.region?.outside === "lower" && outsideRegion(n, profile) !== null)
   );
 }
 
