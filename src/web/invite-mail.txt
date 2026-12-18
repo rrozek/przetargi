@@ -22,7 +22,8 @@ Co dalej (około dziesięciu minut; wystarczy konto Claude, także darmowe):
 Na darmowym planie Claude możesz mieć jeden własny konektor.
 
 Jedno konto to jedna firma: jeden profil i jedna lista przetargów. Możesz połączyć z nim dowolnie wiele aplikacji
-Claude (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo.
+Claude (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo. Konto Claude może być na inny adres
+e-mail niż konto przetargi: to bez znaczenia.
 
 --
 Dostajesz tę wiadomość, bo zaproszono Cię do zamkniętej bety przetargi. Jeśli to pomyłka, zignoruj ją: bez

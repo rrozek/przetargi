@@ -93,8 +93,13 @@ export function AccountModel({ email }: { email: string | null }) {
           (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo.
         </p>
         <p>
-          Przy łączeniu zaloguj się tym samym kontem, na którym jesteś teraz:{" "}
-          <b className="text-foreground">{email ?? "to konto"}</b>. Inne konto to osobny profil i osobna lista.
+          Przy łączeniu zaloguj się tym samym kontem przetargi, na którym jesteś teraz:{" "}
+          <b className="text-foreground">{email ?? "to konto"}</b>. Inne konto przetargi to osobny profil i osobna
+          lista.
+        </p>
+        <p>
+          Konto Claude może być na inny adres e-mail: to bez znaczenia. Claude łączy się z kontem przetargi, którym
+          zalogujesz się w oknie otwartym po kliknięciu <b>Połącz</b>.
         </p>
       </AlertDescription>
     </Alert>
@@ -120,17 +125,18 @@ export function ConnectSteps({ state }: { state: PanelState }) {
           <b>Połącz</b>.
         </p>
       </Step>
-      <Step n={3} done={state.connected} title="Zaloguj się tym kontem i zezwól na dostęp">
+      <Step n={3} done={state.connected} title="Zaloguj się kontem przetargi i zezwól na dostęp">
         {/* an account made with Google has no password: the e-mail fields of the sign-in page are not its way in */}
         {state.account.google.linked ? (
           <p>
-            Kliknij przy konektorze <b>Połącz</b> (Connect). Na stronie logowania kliknij <b>Kontynuuj z Google</b> i
-            wybierz {email}, potem kliknij <b>Zezwól</b>.
+            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie do przetargi: kliknij{" "}
+            <b>Kontynuuj z Google</b> i wybierz {email}, potem kliknij <b>Zezwól</b>. Adres Twojego konta Claude nie
+            ma znaczenia.
           </p>
         ) : (
           <p>
-            Kliknij przy konektorze <b>Połącz</b> (Connect). Na stronie logowania użyj konta {email}, potem kliknij{" "}
-            <b>Zezwól</b>.
+            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie do przetargi: zaloguj się kontem{" "}
+            {email}, potem kliknij <b>Zezwól</b>. Adres Twojego konta Claude nie ma znaczenia.
           </p>
         )}
       </Step>
@@ -150,7 +156,7 @@ function NoConnectionHint({ email }: { email: string | null }) {
       <AlertDescription>
         <ol className="list-decimal pl-5">
           <li>
-            przy łączeniu wybrano inne konto niż <b className="text-foreground">{email ?? "to konto"}</b>: w Claude usuń
+            przy łączeniu zalogowano się innym kontem przetargi niż <b className="text-foreground">{email ?? "to konto"}</b>: w Claude usuń
             konektor i dodaj go ponownie;
           </li>
           <li>
