@@ -1,0 +1,100 @@
+# The site block for the host's existing nginx (ADR 0001 commit 11; deploy/README.md, Proxy). Copy it into the
+# proxy's config and replace every <…>:
+#   <host>       the public host name (BASE_URL without https://)
+#   <upstream>   where nginx reaches the compose ports: 127.0.0.1 for nginx on the host, the value of
+#                PRZETARGI_BIND_ADDR for nginx in a container (deploy/README.md)
+#   <PRZETARGI_AUTH_PORT>, <PRZETARGI_APP_PORT>   the ports from .env, written in, never a variable
+# Only the auth service's public side and the app are forwarded. Its internal listener (container port 3001) is never
+# published and never named here, and the proxy never joins the compose network (ADR 0001 risk 23).
+
+# /mcp per bearer token (one user's agent) and per client address (no token yet). This file sits in nginx's http
+# context, where limit_req_zone belongs. The app also refuses a third call of one user in flight (ADR 0001 review 10 H1)
+limit_req_zone $http_authorization zone=przetargi_mcp_token:10m rate=2r/s;
+limit_req_zone $binary_remote_addr zone=przetargi_mcp_addr:10m rate=10r/s;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name <host>;
+    # keep whatever the host's certbot setup serves here (webroot challenge), then redirect
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name <host>;
+    ssl_certificate     /etc/letsencrypt/live/<host>/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/<host>/privkey.pem;
+    # nginx < 1.23.4 (Ubuntu 22.04) still allows TLS 1.0 and 1.1 by default. Drop this line if the host's own include
+    # (certbot's options-ssl-nginx.conf) is added here: it sets the same directive
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # the site carries a password form, a session cookie and OAuth consent: browsers never try plain HTTP again
+    # (a stripped first redirect would serve a look-alike sign-in). Server level: no location below sets add_header,
+    # so every one inherits it
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Inherited by every location below (none sets its own proxy_set_header). X-Real-IP is the auth service's
+    # rate-limit key, so it is overwritten with the client address, never passed through; X-Forwarded-For likewise
+    # (not $proxy_add_x_forwarded_for). Behind another proxy or a CDN: set_real_ip_from <its range>;
+    # real_ip_header X-Forwarded-For; (ADR 0001 risk 29)
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_http_version 1.1;
+
+    # --- auth service, public side: sign-in (also Google), sign-up with an invite code, consent, password reset, OAuth ---
+    location /api/auth/ {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;                     # the service refuses larger bodies anyway (413)
+    }
+    location /.well-known/oauth-authorization-server {    # also …/api/auth (RFC 8414 path insertion)
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location /.well-known/openid-configuration {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /sign-in {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /sign-up {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /consent {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /forgot-password {                     # password reset (ADR 0004 § 3.1)
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /reset-password {
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+
+    # --- app: the MCP endpoint and its protected-resource metadata ---
+    location /mcp {
+        proxy_pass http://<upstream>:<PRZETARGI_APP_PORT>;
+        limit_req zone=przetargi_mcp_token burst=20 nodelay;
+        limit_req zone=przetargi_mcp_addr burst=40 nodelay;
+        limit_req_status 429;
+        client_max_body_size 256k;                    # a whole profile is at most 64 KB, an assessment less
+        proxy_read_timeout 300s;                      # answers are plain JSON; a call waits ≤ 60 s for a worker, then runs
+    }
+    location /.well-known/oauth-protected-resource {      # also …/mcp (RFC 9728 path insertion)
+        proxy_pass http://<upstream>:<PRZETARGI_APP_PORT>;
+    }
+
+    # --- app: everything else (landing, /privacy, /panel) ---
+    location / {
+        proxy_pass http://<upstream>:<PRZETARGI_APP_PORT>;
+    }
+}

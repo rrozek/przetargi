@@ -1,0 +1,269 @@
+// store.ts and the app.sql migrations on the compose Postgres. Each test name says the regression it catches.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import * as db from "../src/db.ts";
+import { SQL } from "../src/paths.ts";
+import * as store from "../src/store.ts";
+import * as telemetry from "../src/telemetry.ts";
+import { createDatabase, testDsn, withConn } from "./helpers/db.ts";
+import { VECTOR } from "./helpers/invite.ts";
+
+const BASIS = "2026-11-02 08:00:00+00";
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const NOW = "2026-12-17T10:00:00Z";
+const AT = Temporal.Instant.from(NOW);
+
+/** Everything one user can read back from the store. */
+async function written(s: store.UserStore) {
+  return [await s.profile(), await s.feedback(), await s.answers([["2026/BZP 1", "sha", BASIS]], "v1"), await s.cardSets(),
+    await s.report()];
+}
+const line = (card: string, rating: object, reason = "") => ({ card_id: card, run_id: "2026-11-07", reason, at: NOW, ...rating });
+
+test("two users never see each other's rows (H1)", async () => {
+  await withConn(async (c) => {
+    const [a, b] = [new store.UserStore(c, "user-a", AT), new store.UserStore(c, "user-b", AT)];
+    const empty = await written(b);
+    assert.deepEqual(empty, [undefined, [], {}, [], undefined]);
+    await a.saveProfile({ limits: { max_cards: 10 } });
+    await a.addFeedback(line("bzp:2026/BZP 1", { verdict: "bad" }));
+    await a.saveAssessment("2026/BZP 1", "sha", BASIS, { fit: 3 }, "claude-code", "v1");
+    await a.saveCardSet("2026-11-07", { cards: ["a"] }, { x: "y" });
+    await a.saveReport(1, "raport A");
+    assert.deepEqual(await written(b), empty);
+    const mine = await written(a);
+    assert.deepEqual((mine[0] as any).doc, { limits: { max_cards: 10 } });
+    assert.deepEqual((mine[2] as any)["2026/BZP 1"].answer, { fit: 3 });
+    await b.saveProfile({ limits: { max_cards: 20 } }); // same keys as A's rows, other user
+    await b.saveAssessment("2026/BZP 1", "sha", BASIS, { fit: 9 }, "claude-ai", "v1");
+    await b.saveCardSet("2026-11-07", { cards: ["b"] }, {});
+    await b.saveReport(1, "raport B");
+    assert.deepEqual(await written(a), mine);
+  });
+});
+
+test("I17: profile and dossier versions count per user from 1, without gaps, and only the newest stay", async () => {
+  await withConn(async (c) => {
+    const [a, b] = [new store.UserStore(c, "user-a", AT), new store.UserStore(c, "user-b", AT)];
+    assert.equal(await a.saveProfile({ n: 1 }), 1);
+    assert.equal(await b.saveProfile({ n: 1 }), 1); // a global sequence gave 2 („wersja 5” on a first profile)
+    for (let i = 2; i <= store.PROFILE_VERSIONS + 2; i++) assert.equal(await a.saveProfile({ n: i }), i);
+    const kept = await db.rows<any>(c, "SELECT version FROM app.profile WHERE user_id = 'user-a' ORDER BY version");
+    assert.deepEqual(kept.map((r) => r.version), Array.from({ length: store.PROFILE_VERSIONS }, (_x, i) => i + 3));
+    assert.deepEqual(await a.profile(), { version: store.PROFILE_VERSIONS + 2, doc: { n: store.PROFILE_VERSIONS + 2 } });
+    assert.equal(await b.saveDossier({ d: 1 }), 1);
+    assert.equal(await a.saveDossier({ d: 1 }), 1);
+    assert.equal(await a.saveDossier({ d: 2 }), 2);
+  });
+});
+
+test("I17: two saves of one user at once get two consecutive versions, not a duplicate key", async () => {
+  const dsn = await testDsn();
+  const [c1, c2] = [await db.connect(dsn), await db.connect(dsn)];
+  const user = `user-race-${process.pid}`;
+  try {
+    const versions: number[] = [];
+    for (let i = 0; i < 3; i++) // one save per connection at a time; the two connections race
+      versions.push(...(await Promise.all([c1, c2].map((c) => new store.UserStore(c, user, AT).saveProfile({ i })))));
+    assert.deepEqual(versions.sort(), [1, 2, 3, 4, 5, 6]);
+  } finally {
+    await c1.query("DELETE FROM app.profile WHERE user_id = $1", [user]);
+    await c1.end();
+    await c2.end();
+  }
+});
+
+test("a migration renumbers profile and dossier versions written by the global sequence and remaps reports", async () => {
+  const c = await db.connect(await createDatabase("_versions"));
+  try {
+    const appSql = readFileSync(SQL + "app.sql", "utf8");
+    const base = appSql.slice(0, appSql.indexOf("-- ADR 0004 § 3.11"));
+    assert.ok(base.length > 1000 && base.length < appSql.length);
+    await c.query("CREATE SCHEMA bzp");
+    await c.query(base); // schema app as the Python code left it
+    for (const u of ["a", "b", "a", "b", "a", "c"]) {
+      await c.query("INSERT INTO app.profile(user_id, doc, at) VALUES ($1, '{}', now())", [u]);
+      await c.query("INSERT INTO app.dossier(user_id, doc, at) VALUES ($1, '{}', now())", [u]);
+    }
+    await c.query("DELETE FROM app.profile WHERE user_id = 'c'"); // c's only profile was dropped: its report points nowhere
+    await c.query(
+      "INSERT INTO app.report(user_id, profile_version, md, at) VALUES ('a', 5, 'r', now()), ('b', 2, 'r', now()), ('c', 6, 'r', now())",
+    );
+    const state = async () => [
+      await db.rows(c, "SELECT user_id, version FROM app.profile ORDER BY 1, 2"),
+      await db.rows(c, "SELECT user_id, version FROM app.dossier ORDER BY 1, 2"),
+      await db.rows(c, "SELECT user_id, profile_version FROM app.report ORDER BY 1"),
+    ];
+    await db.applySchema(c);
+    const want = [
+      [{ user_id: "a", version: 1 }, { user_id: "a", version: 2 }, { user_id: "a", version: 3 },
+        { user_id: "b", version: 1 }, { user_id: "b", version: 2 }],
+      [{ user_id: "a", version: 1 }, { user_id: "a", version: 2 }, { user_id: "a", version: 3 },
+        { user_id: "b", version: 1 }, { user_id: "b", version: 2 }, { user_id: "c", version: 1 }],
+      [{ user_id: "a", profile_version: 3 }, { user_id: "b", profile_version: 1 }, { user_id: "c", profile_version: 0 }],
+    ];
+    assert.deepEqual(await state(), want);
+    await db.applySchema(c); // forward-only and idempotent: a second apply changes nothing
+    assert.deepEqual(await state(), want);
+    assert.equal(await new store.UserStore(c, "a", AT).saveProfile({}), 4);
+    assert.equal(await db.one<any>(c, "SELECT to_regclass('app.profile_version_seq') AS s").then((r) => r.s), null);
+  } finally {
+    await c.end();
+  }
+});
+
+test("a can_bid rating replaces the card's line but keeps its verdict and chips; a verdict keeps the can_bid", async () => {
+  await withConn(async (c) => {
+    const s = new store.UserStore(c, "user-a", AT);
+    await s.addFeedback(line("bzp:1", { verdict: "bad", exclude: { buyer_id: ["b1"] } }, "szpital"));
+    await s.addFeedback(line("bzp:2", { verdict: "good" }));
+    await s.addFeedback(line("bzp:1", { can_bid: "nie" }, "brak referencji"));
+    assert.deepEqual(await s.feedback(), [
+      line("bzp:2", { verdict: "good" }),
+      line("bzp:1", { can_bid: "nie", verdict: "bad", exclude: { buyer_id: ["b1"] } }, "brak referencji"),
+    ]);
+    await s.addFeedback(line("bzp:1", { verdict: "good" }));
+    assert.deepEqual((await s.feedback())[1], line("bzp:1", { verdict: "good", can_bid: "nie" }));
+  });
+});
+
+test("an invite stores only the hash and the normalised email", async () => {
+  await withConn(async (c) => {
+    const code = await store.invite(c, " Osoba@Example.com ");
+    assert.deepEqual(await db.rows(c, "SELECT code_hash, email, used_at FROM app.invite"),
+      [{ code_hash: sha(code), email: "osoba@example.com", used_at: null }]);
+  });
+});
+
+test("the invite rule has one implementation: app.sql's functions, as store.ts and the auth hook call them (M5)", async () => {
+  await withConn(async (c) => {
+    assert.deepEqual(await db.one(c, "SELECT app.invite_hash($1) AS hash, app.invite_email($2) AS email",
+      [VECTOR.typedCode, VECTOR.typedEmail]), { hash: VECTOR.hash, email: VECTOR.email });
+    assert.equal(VECTOR.hash, sha(VECTOR.code)); // the stored hash of a code store.invite returns is its sha256
+    // what the auth hook does with what the person typed: an unused code is found, used once, the address normalised
+    await c.query("SELECT app.add_invite($1, $2)", [VECTOR.code, "kto@example.com"]);
+    assert.equal((await db.one<any>(c, "SELECT app.invite_unused($1) AS u", [VECTOR.typedCode]))!.u, true);
+    assert.equal((await db.one<any>(c, "SELECT app.use_invite($1, $2) AS u", [VECTOR.typedCode, VECTOR.typedEmail]))!.u, true);
+    assert.equal((await db.one<any>(c, "SELECT app.use_invite($1, $2) AS u", [VECTOR.code, "inny@example.com"]))!.u, false);
+    assert.deepEqual(await db.rows(c, "SELECT code_hash, email, used_at IS NOT NULL AS used FROM app.invite"),
+      [{ code_hash: VECTOR.hash, email: VECTOR.email, used: true }]);
+    assert.equal(await store.revokeInvite(c, VECTOR.typedCode), false); // used: stays
+    await c.query("SELECT app.forget_invites($1)", [VECTOR.typedEmail]); // account deletion finds it by the address
+    assert.deepEqual(await db.rows(c, "SELECT 1 FROM app.invite"), []);
+  });
+});
+
+test("revoking an address's invites deletes only its unused codes", async () => {
+  await withConn(async (c) => {
+    await store.invite(c, "a@example.com");
+    await store.invite(c, "a@example.com");
+    const [used, other] = [await store.invite(c, "a@example.com"), await store.invite(c, "b@example.com")];
+    await c.query("UPDATE app.invite SET used_at = now() WHERE code_hash = $1", [sha(used)]);
+    assert.equal(await store.revokeInvitesOf(c, " A@Example.com "), 2);
+    const left = await db.rows<any>(c, "SELECT code_hash FROM app.invite ORDER BY 1");
+    assert.deepEqual(left.map((r) => r.code_hash), [sha(used), sha(other)].sort());
+  });
+});
+
+test("revoking an invite deletes only that unused code", async () => {
+  await withConn(async (c) => {
+    const [sent, failed] = [await store.invite(c, "a@example.com"), await store.invite(c, "a@example.com")];
+    const used = await store.invite(c, "b@example.com");
+    await c.query("UPDATE app.invite SET used_at = now() WHERE code_hash = $1", [sha(used)]);
+    assert.equal(await store.revokeInvite(c, failed), true);
+    assert.equal(await store.revokeInvite(c, failed), false);
+    assert.equal(await store.revokeInvite(c, used), false);
+    const left = await db.rows<any>(c, "SELECT code_hash FROM app.invite ORDER BY 1");
+    assert.deepEqual(left.map((r) => r.code_hash), [sha(sent), sha(used)].sort());
+  });
+});
+
+for (const userId of ["", null, 7]) {
+  test(`the store refuses an empty or non-string user id: ${JSON.stringify(userId)}`, async () => {
+    await withConn(async (c) => assert.throws(() => new store.UserStore(c, userId, AT), TypeError));
+  });
+}
+
+test("the mail outbox drain returns due mails oldest first, deletes them and drops expired ones unsent", async () => {
+  await withConn(async (c) => {
+    const add = (to: string, at: string) =>
+      c.query("INSERT INTO app.mail_outbox(address, subject, text, html, at) VALUES ($1, 's', 't', '<p>h</p>', $2)", [to, at]);
+    await add("b@example.com", "2026-12-17T09:30:00Z");
+    await add("old@example.com", "2026-12-17T08:59:59Z"); // past the hour: its reset link has expired
+    await add("a@example.com", "2026-12-17T09:59:00Z");
+    assert.deepEqual(await store.drainMailOutbox(c, NOW), [
+      { to: "b@example.com", subject: "s", text: "t", html: "<p>h</p>" },
+      { to: "a@example.com", subject: "s", text: "t", html: "<p>h</p>" },
+    ]);
+    assert.deepEqual(await db.rows(c, "SELECT * FROM app.mail_outbox"), []);
+    assert.deepEqual(await store.drainMailOutbox(c, NOW), []);
+  });
+});
+
+test("the sign-up consent writes only a first answer, never over the person's later one (review m2)", async () => {
+  await withConn(async (c) => {
+    const s = new store.UserStore(c, "user-a", AT);
+    await c.query("SELECT app.record_signup_consent('user-a', true)");
+    assert.equal(await s.recording(), true);
+    await s.setRecording(false);
+    await c.query("SELECT app.record_signup_consent('user-a', true)"); // a replayed or forged hook call
+    assert.equal(await s.recording(), false);
+    await s.setRecording(true); // set_recording still changes it
+    assert.equal(await s.recording(), true);
+  });
+});
+
+test("T23: delete-user leaves no app rows of the user, keeps the other's, writes the tombstone", async () => {
+  await withConn(async (c) => {
+    for (const u of ["user-a", "user-b"]) {
+      const s = new store.UserStore(c, u, AT);
+      await s.saveProfile({ p: 1 });
+      await s.addFeedback(line("bzp:X", { verdict: "bad" }));
+      await s.saveAssessment("X", "sha", BASIS, { fit: 1 }, "client", "v1");
+      await s.saveCardSet("2026-12-10", { cards: [] }, {});
+      await s.saveReport(1, "raport");
+      await s.saveDossier({ firma: { nazwa: "Firma", nip: "5270010985" } });
+      await s.addBidLine("ocds-x", { rodzaj: "status", status: "rozwazana" });
+      await telemetry.record(c, { user: u, at: NOW, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
+      await s.setRecording(true);
+    }
+    const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
+      "column_name = 'user_id'")).map((r) => r.table_name);
+    assert.equal(tables.length, 9);
+    const count = async (u: string) => {
+      let n = 0;
+      for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
+      return n;
+    };
+    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 9);
+    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 9]);
+    assert.deepEqual([await store.deleted(c, "user-a"), await store.deleted(c, "user-b")], [true, false]);
+    await assert.rejects(new store.UserStore(c, "user-a", AT).saveProfile({}), store.Deleted); // a token issued before
+  });
+});
+
+test("bid lines are capped per tender, oldest first", async () => {
+  await withConn(async (c) => {
+    const s = new store.UserStore(c, "user-a", AT);
+    for (let i = 0; i < store.MAX_BID_LINES; i++) await s.addBidLine("t1", { i });
+    await assert.rejects(s.addBidLine("t1", { i: -1 }), store.Capped);
+    await s.addBidLine("t2", [1]); // a JSON array stays one jsonb value
+    assert.deepEqual((await s.bidLines("t2")).map((r) => r.line), [[1]]);
+    assert.equal((await s.bidLines()).length, store.MAX_BID_LINES + 1);
+    assert.equal(await s.forgetBid("t1"), store.MAX_BID_LINES);
+  });
+});
+
+test("effective profiles fold each user's feedback into their latest profile", async () => {
+  await withConn(async (c) => {
+    const s = new store.UserStore(c, "user-a", AT);
+    await s.saveProfile({ v: 1 });
+    await s.saveProfile({ v: 2 });
+    await s.addFeedback(line("bzp:1", { verdict: "good", boost: { cpv: ["72"] } }));
+    const [version, folded] = (await store.effectiveProfiles(c, AT)).get("user-a")!;
+    assert.equal(version, 2);
+    assert.deepEqual([folded.v, folded.boost.cpv, folded.feedback.verdicts], [2, { "72": 1 }, { "bzp:1": "good" }]);
+  });
+});

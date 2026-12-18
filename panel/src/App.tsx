@@ -1,0 +1,94 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Cards } from "@/components/cards.tsx";
+import { Connect } from "@/components/connect.tsx";
+import { Header } from "@/components/header.tsx";
+import { Profile } from "@/components/profile.tsx";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getConnection, getState, type PanelState } from "@/lib/api.ts";
+
+// the connect step's live status: asked after 2 s, then twice as long each time up to 30 s, until Claude has called
+const pollMs = (polls: number) => Math.min(2000 * 2 ** polls, 30_000);
+
+// the report's markdown renderer loads only when the tab opens
+const Report = lazy(() => import("@/components/report.tsx").then((m) => ({ default: m.Report })));
+
+type Tab = "polacz" | "karty" | "profil" | "raport";
+
+/** The tab a visit opens on: connecting Claude while the person has no profile or no connected agent. */
+const firstTab = (s: PanelState): Tab => (!s.profile || !s.connected ? "polacz" : "karty");
+
+export function App() {
+  const queryClient = useQueryClient();
+  // the whole state on load, on focus and after a change; never polled
+  const state = useQuery({ queryKey: ["state"], queryFn: getState });
+  // until this account's agent made its first call: only the light connection status, with a growing interval
+  const connection = useQuery({
+    queryKey: ["connection"],
+    queryFn: getConnection,
+    enabled: state.data !== undefined && !state.data.connected,
+    refetchInterval: (q) => (q.state.data?.connected ? false : pollMs(q.state.dataUpdateCount)),
+  });
+  const connected = connection.data?.connected === true;
+  useEffect(() => {
+    if (connected) void queryClient.invalidateQueries({ queryKey: ["state"] }); // the first call: the rest of the state
+  }, [connected, queryClient]);
+  const shown = state.data && connection.data && !state.data.connected ? { ...state.data, ...connection.data } : state.data;
+  return (
+    <div className="min-h-svh bg-background">
+      <Header account={state.data?.account} />
+      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6">
+        {shown ? (
+          <Panel state={shown} />
+        ) : state.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>Nie udało się wczytać panelu</AlertTitle>
+            <AlertDescription>
+              <p>{state.error.message}</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => void state.refetch()}>
+                Spróbuj ponownie
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <div className="grid gap-3" aria-busy>
+            <Skeleton className="h-8 w-80" />
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Panel({ state }: { state: PanelState }) {
+  const [tab, setTab] = useState<Tab>(() => firstTab(state));
+  return (
+    <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+      <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
+        <TabsTrigger value="polacz">Połącz Claude</TabsTrigger>
+        <TabsTrigger value="karty">Karty</TabsTrigger>
+        <TabsTrigger value="profil">Profil</TabsTrigger>
+        <TabsTrigger value="raport">Raport niszy</TabsTrigger>
+      </TabsList>
+      <TabsContent value="polacz" className="pt-4">
+        <Connect state={state} />
+      </TabsContent>
+      <TabsContent value="karty" className="pt-4">
+        <Cards state={state} />
+      </TabsContent>
+      <TabsContent value="profil" className="pt-4">
+        <Profile profile={state.profile} />
+      </TabsContent>
+      <TabsContent value="raport" className="pt-4">
+        <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+          <Report report={state.report} />
+        </Suspense>
+      </TabsContent>
+    </Tabs>
+  );
+}

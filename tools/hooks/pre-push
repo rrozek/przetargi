@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Refuses a push when any pushed commit's tree, message or author/committer line holds private data, or when gitleaks
+# finds a secret in the pushed range. Catches what pre-commit cannot see: --no-verify, rebase, cherry-pick, merge, and a
+# word added in one commit and removed in the next. Active only where private/denylist.txt exists (owner's checkout).
+set -euo pipefail
+top="$(git rev-parse --show-toplevel)"
+# The denylist lives in the main worktree; a linked worktree (git worktree add) has no private/ of its own.
+deny="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/private/denylist.txt"
+[[ -f "$deny" ]] || exit 0
+# Node 26 runs the scan (.ts, built-ins only): `node` on PATH, else nvm's 26 (git GUIs start hooks without nvm).
+node26() { "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 26 ? 0 : 1)' 2>/dev/null; }
+node="${PRZETARGI_NODE:-node}"
+node26 "$node" || node="$(bash -c '. "$HOME/.nvm/nvm.sh" && nvm which 26' 2>/dev/null)" || true
+node26 "$node" || { echo "pre-push: Node 26 missing (the privacy scan needs it); ./setup.sh installs it" >&2; exit 1; }
+gl="${GITLEAKS:-gitleaks}"
+command -v "$gl" >/dev/null || { echo "pre-push: gitleaks missing; ./setup.sh installs it" >&2; exit 1; }
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+zero="$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')"
+# A new branch is scanned down to what this remote ($1) already has: a commit on another remote (an archive) is not public.
+while read -r _ lsha _ rsha; do
+  [[ "$lsha" == "$zero" ]] && continue                    # branch delete
+  if [[ "$rsha" == "$zero" ]]; then range=("$lsha" --not --remotes="$1"); else range=("$rsha..$lsha"); fi
+  for c in $(git rev-list "${range[@]}"); do
+    rm -rf "$tmp/tree"; mkdir "$tmp/tree"
+    git archive "$c" | tar -x -C "$tmp/tree"
+    "$node" "$top/tools/privacy-scan.ts" "$deny" "$tmp/tree" </dev/null || { echo "pre-push: push refused, commit $c (see above)" >&2; exit 1; }
+  done
+  rm -rf "$tmp/log"; mkdir "$tmp/log"
+  git log --format='%an <%ae>%n%cn <%ce>%n%B' "${range[@]}" > "$tmp/log/messages"
+  "$node" "$top/tools/privacy-scan.ts" "$deny" "$tmp/log" </dev/null || { echo "pre-push: push refused, a commit message or identity (see above)" >&2; exit 1; }
+  "$gl" git --log-opts="${range[*]}" --redact --no-banner "$top" </dev/null || { echo "pre-push: push refused, secret found (gitleaks)" >&2; exit 1; }
+done
+exit 0

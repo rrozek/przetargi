@@ -1,0 +1,52 @@
+// ADR 0004 § 3.2 with Google on: a second auth container of the test stack started with placeholder Google keys, at
+// PRZETARGI_TEST_AUTH_GOOGLE_URL (deploy/README.md, the auth test block). Google itself is never reached: the tests
+// stop at the redirect to its consent screen. Skipped, with the reason, when that container is not configured.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { email, invite, ownerConnection, postForm, publicUrl, sha256, skip as noService } from "./helpers.ts";
+
+const base = process.env.PRZETARGI_TEST_AUTH_GOOGLE_URL?.replace(/\/+$/, "");
+const skip = noService || (!base && "PRZETARGI_TEST_AUTH_GOOGLE_URL is not set (deploy/README.md, the auth test block)");
+const owner = ownerConnection();
+
+test("with Google's keys the pages show the Google buttons", { skip }, async () => {
+  assert.match(await (await fetch(`${base}/sign-in`)).text(), /<button class="alt" name="via" value="google" formnovalidate>Zaloguj przez Google<\/button>/);
+  assert.match(await (await fetch(`${base}/sign-up`)).text(), /Załóż konto przez Google/);
+});
+
+test("Google sign-in goes to Google with this service's callback and no sign-up", { skip }, async () => {
+  const res = await postForm("/sign-in", { via: "google" }, {}, base);
+  assert.equal(res.status, 303);
+  const to = new URL(res.headers.get("location")!);
+  assert.equal(to.origin, "https://accounts.google.com");
+  assert.equal(to.searchParams.get("redirect_uri"), `${publicUrl()}/api/auth/callback/google`);
+  assert.ok(!res.headers.getSetCookie().some((c) => c.startsWith("przetargi_invite=")));
+});
+
+test("Google sign-up checks the code, keeps it in a short HttpOnly cookie and does not use it", { skip }, async () => {
+  const conn = owner.conn();
+  const a = email("g-up");
+  owner.emails.push(a);
+  const code = await invite(conn, a);
+  const res = await postForm("/sign-up", { invite: code, via: "google", recording: "tak" }, {}, base);
+  assert.equal(res.status, 303, await res.text());
+  assert.equal(new URL(res.headers.get("location")!).origin, "https://accounts.google.com");
+  const cookies = res.headers.getSetCookie();
+  const attrs = "Path=/api/auth/callback/; Max-Age=600; HttpOnly; SameSite=Lax";
+  assert.ok(cookies.includes(`przetargi_invite=${code}; ${attrs}`), cookies.join("\n"));
+  assert.ok(cookies.includes(`przetargi_recording=tak; ${attrs}`), cookies.join("\n"));
+  assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
+
+  const bad = await postForm("/sign-up", { invite: "not-a-code", via: "google" }, {}, base);
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /kod zaproszenia jest nieważny/);
+  assert.ok(!bad.headers.getSetCookie().some((c) => c.startsWith("przetargi_invite=")));
+});
+
+test("Google's error code comes back as a Polish message, the signed query kept", { skip }, async () => {
+  const res = await fetch(`${base}/sign-in?client_id=x&sig=y&error=signup_disabled&error_description=x`);
+  const html = await res.text();
+  assert.equal(res.status, 400);
+  assert.match(html, /nie ma konta z tym adresem Google/);
+  assert.match(html, /name="oauth_query" value="client_id=x&amp;sig=y"/);
+});

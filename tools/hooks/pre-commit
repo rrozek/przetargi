@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Blocks a commit whose tree holds private data (tools/privacy-scan.ts) or a secret (gitleaks). Active only where
+# private/denylist.txt exists, i.e. in the owner's checkout; enabled by setup.sh (git config core.hooksPath tools/hooks).
+set -euo pipefail
+top="$(git rev-parse --show-toplevel)"
+# The denylist lives in the main worktree; a linked worktree (git worktree add) has no private/ of its own.
+deny="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/private/denylist.txt"
+[[ -f "$deny" ]] || exit 0
+# Node 26 runs the scan (.ts, built-ins only): `node` on PATH, else nvm's 26 (git GUIs start hooks without nvm).
+node26() { "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 26 ? 0 : 1)' 2>/dev/null; }
+node="${PRZETARGI_NODE:-node}"
+node26 "$node" || node="$(bash -c '. "$HOME/.nvm/nvm.sh" && nvm which 26' 2>/dev/null)" || true
+node26 "$node" || { echo "pre-commit: Node 26 missing (the privacy scan needs it); ./setup.sh installs it" >&2; exit 1; }
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+git archive "$(git write-tree)" | tar -x -C "$tmp"      # exactly what this commit will contain
+"$node" "$top/tools/privacy-scan.ts" "$deny" "$tmp" || { echo "pre-commit: commit blocked (see above)" >&2; exit 1; }
+gl="${GITLEAKS:-gitleaks}"
+command -v "$gl" >/dev/null || { echo "pre-commit: gitleaks missing; ./setup.sh installs it" >&2; exit 1; }
+"$gl" git --pre-commit --staged --redact --no-banner "$top" || { echo "pre-commit: secret found (gitleaks)" >&2; exit 1; }

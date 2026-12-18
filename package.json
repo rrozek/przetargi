@@ -1,0 +1,62 @@
+{
+  "name": "przetargi",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.15.0"
+  },
+  "bin": {
+    "przetargi": "src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "lint": "eslint .",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=4 'tests/*.test.ts'",
+    "check": "npm run typecheck && npm run lint && npm run panel && npm test",
+    "panel": "npm --prefix panel run build && npm --prefix panel run lint",
+    "test:auth": "node --env-file-if-exists=.env --test --test-concurrency=2 'tests/auth/*.test.ts'",
+    "test:convert": "node --test 'tests/convert/*.test.ts'",
+    "test:s3": "node --env-file-if-exists=.env --test 'tests/s3/*.test.ts'"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "commander": "15.1.0",
+    "content-type": "3.1.1",
+    "css-select": "7.0.0",
+    "difflib": "0.2.4",
+    "domhandler": "6.0.1",
+    "domutils": "4.1.2",
+    "entities": "9.0.0",
+    "express": "5.3.0",
+    "fast-json-stable-stringify": "2.1.0",
+    "helmet": "9.0.0",
+    "htmlparser2": "12.0.0",
+    "jose": "6.3.1",
+    "lodash": "4.18.1",
+    "p-limit": "7.3.3",
+    "pg": "8.23.1",
+    "re2js": "2.11.0",
+    "robots-parser": "3.1.2",
+    "smol-toml": "1.9.1",
+    "tough-cookie": "6.1.1",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/difflib": "0.2.7",
+    "@types/express": "5.0.6",
+    "@types/lodash": "4.17.28",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "@types/tar-stream": "3.1.5",
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
+    "eslint": "10.17.0",
+    "tar-stream": "3.3.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "yazl": "3.3.1"
+  }
+}

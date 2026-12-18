@@ -1,0 +1,36 @@
+[
+ {
+  "url": "https://platformazakupowa.pl/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain; charset=UTF-8"
+  },
+  "body": "robots.txt"
+ },
+ {
+  "url": "https://platformazakupowa.pl/pn/zoz.chelmno/proceedings/ajax?status=active&page=1&query=Sukcesywna+dostawa+%C5%9Brodk%C3%B3w+czysto%C5%9Bci&sort-field=&sort-type=",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly; SameSite=Lax"
+  },
+  "body": "search_active.json"
+ },
+ {
+  "url": "https://platformazakupowa.pl/pn/zoz.chelmno/proceedings/ajax?status=ended&page=1&query=Sukcesywna+dostawa+%C5%9Brodk%C3%B3w+czysto%C5%9Bci&sort-field=&sort-type=",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly; SameSite=Lax"
+  },
+  "body": "search_ended.json"
+ },
+ {
+  "url": "https://platformazakupowa.pl/transakcja/1416453",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "transakcja.html"
+ }
+]

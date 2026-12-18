@@ -1,0 +1,36 @@
+[
+ {
+  "url": "https://ur-edu.logintrade.net/robots.txt",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://ur-edu.logintrade.net/rejestracja/ustawowe.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:41 GMT; Max-Age=63158400; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:41 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "01.html"
+ },
+ {
+  "url": "https://ur-edu.logintrade.net/rejestracja/ustawowe.html?szukaj=wraz+z+dostarczeniem+sprz%C4%99tu",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "set-cookie": "LOGINTRADE_LANG=x; expires=Sun, 10 Dec 2028 22:56:44 GMT; Max-Age=63158400; path=/; secure; HttpOnly, LOGINTRADE_LANG=pl; expires=Sun, 10 Dec 2028 22:56:44 GMT; Max-Age=63158400; path=/; secure; HttpOnly"
+  },
+  "body": "02.html"
+ },
+ {
+  "url": "https://ur-edu.logintrade.net/zapytania_email,246766,1bb3d6cea6a6bca93a23e53fd0c2338c.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "03.html"
+ }
+]

@@ -1,0 +1,305 @@
+#!/usr/bin/env node
+// The `przetargi` command line: the daily job's steps, invites, account deletion, the app server and the owner's
+// reports on tool calls. The one place besides server.ts that reads the clock: every step gets `now` from here.
+import { Command, InvalidArgumentError } from "commander";
+import stringify from "fast-json-stable-stringify";
+import { ConfigError } from "./config.ts";
+import * as config from "./config.ts";
+import * as convert from "./convert.ts";
+import * as db from "./db.ts";
+import * as docs from "./docs.ts";
+import * as fetchBzp from "./fetch.ts";
+import * as profile from "./profile.ts";
+import * as report from "./report.ts";
+import * as store from "./store.ts";
+import * as telemetry from "./telemetry.ts";
+
+/** A refusal of the command: its message on stderr, exit 1 (Python's `sys.exit(msg)`). */
+export class Exit extends Error {
+  override name = "Exit";
+}
+
+/** What the commands reach outside this module; tests replace entries (`mock.method(io, "connect", …)`). */
+export const io = {
+  connect: (): Promise<db.Conn> => db.connect(),
+  close: (c: db.Conn): Promise<void> => ("release" in c ? Promise.resolve(c.release()) : c.end()),
+  out: (line: string): void => {
+    process.stdout.write(line + "\n");
+  },
+  stdin: async (): Promise<string> => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks).toString("utf8");
+  },
+  now: (): Temporal.Instant => Temporal.Now.instant(),
+  docsPrune: docs.prune,
+  docsFetch: docs.fetch,
+  docsExtract: docs.extract,
+};
+
+const seconds = (t0: number) => ((performance.now() - t0) / 1000).toFixed(0);
+
+/** One connection for the command, closed when it ends. */
+async function withConn<T>(fn: (c: db.Conn) => Promise<T>): Promise<T> {
+  const c = await io.connect();
+  try {
+    return await fn(c);
+  } finally {
+    await io.close(c);
+  }
+}
+
+/** The invite code, read from stdin so it never appears in a process list or a log (deploy/invite.sh). */
+async function stdinCode(): Promise<string> {
+  const code = (await io.stdin()).trim();
+  if (!code) throw new Exit("przetargi: expected the invite code on stdin");
+  return code;
+}
+
+function day(v: string): Temporal.PlainDate {
+  try {
+    return Temporal.PlainDate.from(v, { overflow: "reject" });
+  } catch {
+    throw new InvalidArgumentError("not a date (YYYY-MM-DD)");
+  }
+}
+
+function count(v: string): number {
+  if (!/^\d+$/u.test(v)) throw new InvalidArgumentError("not a whole number");
+  return Number(v);
+}
+
+async function ingest(o: { root?: string; rebuild?: boolean }): Promise<void> {
+  const t0 = performance.now();
+  await withConn(async (c) => {
+    const s = await db.ingest(c, o.root ?? fetchBzp.ROOT, { rebuildAll: !!o.rebuild });
+    io.out(
+      `ingest${s.rebuild ? " (full rebuild)" : ""}: ${s.files} pages read, ${s.skipped} undecodable pages skipped ` +
+        `(non-done days), records ${JSON.stringify(s.rows)}, result_lot refresh: ${s.refresh}, ${seconds(t0)} s`,
+    );
+    const types = await db.rows<{ t: string; n: number; parsed: number; foreign: number }>(
+      c,
+      "SELECT notice_type AS t, count(*)::int AS n, sum(parsed)::int AS parsed, sum(non_pln)::int AS foreign " +
+        "FROM notice GROUP BY 1 ORDER BY 1",
+    );
+    for (const r of types) io.out(`  ${r.t}: ${r.n} notices, ${r.parsed} parsed, ${r.foreign} non-PLN amounts`);
+    for (const t of ["lot", "criterion", "result_lot"]) {
+      io.out(`  ${t}: ${(await db.one<{ n: number }>(c, `SELECT count(*)::int AS n FROM ${t}`))!.n}`);
+    }
+  });
+}
+
+/** The niche report of every user with a profile, into app.report, one pass over the index per report.CHUNK users
+ * (ADR 0001 S5, risk 2). */
+async function reports(): Promise<void> {
+  const t0 = performance.now();
+  await withConn(async (c) => {
+    const now = io.now();
+    const pruned = await telemetry.prune(c, now.toString());
+    io.out(`reports: ${pruned} tool calls older than ${telemetry.RETENTION_DAYS} days deleted`);
+    const effective = await store.effectiveProfiles(c, now);
+    let saved = 0;
+    const rendered = await report.render(c, Object.fromEntries([...effective].map(([u, [, p]]) => [u, p])));
+    for (const [u, md] of Object.entries(rendered)) {
+      try {
+        await new store.UserStore(c, u, now).saveReport(effective.get(u)![0], md);
+        saved += 1;
+      } catch (e) {
+        if (!(e instanceof store.Deleted)) throw e; // `delete-user` during the render: only that user loses the report
+      }
+    }
+    const failed = effective.size - Object.keys(rendered).length;
+    io.out(`reports: ${saved} of ${effective.size} users${failed ? `, ${failed} failed (stderr)` : ""}, ${seconds(t0)} s`);
+  });
+}
+
+/** Every stored exclude phrase RE2 refuses (saved before validate checked RE2): screening skips them, so the owner
+ * runs this before a deploy and asks the person to fix them. Exit 1 when there is one. */
+async function checkPhrases(): Promise<void> {
+  const bad = await withConn((c) => store.phrases(c));
+  let n = 0;
+  for (const { user, phrases } of bad) {
+    for (const [label, rx] of Object.entries(phrases)) {
+      const why = profile.phraseError(rx);
+      if (why === null) continue;
+      n += 1;
+      io.out(`${user}\t${label}\t${why}`);
+    }
+  }
+  if (n) throw new Exit(`check-phrases: ${n} stored phrases RE2 refuses (skipped in screening)`);
+  io.out("check-phrases: every stored phrase compiles");
+}
+
+async function docsFetch(o: { bzp?: string[]; requested?: boolean; force?: boolean }): Promise<void> {
+  await withConn(async (c) => {
+    const now = io.now();
+    io.out(`docs-fetch: ${await io.docsPrune(c, now)} closed tenders' files deleted`);
+    const todo = o.requested ? await docs.requested(c, now) : (o.bzp ?? (await docs.matches(c, now)));
+    io.out(`docs-fetch: ${todo.length} tenders`);
+    const stats = await io.docsFetch(c, todo, {
+      force: !!o.force,
+      now,
+      requested: !!o.requested,
+      ...(o.requested ? { runS: docs.REQUESTED_RUN_S } : {}),
+    });
+    if (o.requested) await docs.requestsDone(c, todo, now);
+    io.out("docs-fetch: " + stringify(stats));
+  });
+}
+
+async function docsExtract(o: { bzp?: string[]; model?: string }): Promise<void> {
+  const model = o.model || config.extractModel();
+  const budget = config.extractBudgetUsd();
+  await withConn(async (c) => {
+    let stats: docs.Stats;
+    try {
+      stats = await io.docsExtract(c, { model, budget, bzpNumbers: o.bzp ?? null, now: io.now() });
+    } catch (e) {
+      if (e instanceof docs.BudgetReached) throw new Exit(`docs-extract: budget reached, nothing more sent this month: ${e.message}`);
+      if (e instanceof docs.Stopped) throw new Exit(`docs-extract: stopped, nothing more sent: ${e.message}`);
+      throw e;
+    }
+    io.out("docs-extract: " + stringify(stats));
+  });
+}
+
+/** The invite e-mail for `email` with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with
+ * `--text` the subject and the plain text (deploy/invite.sh --dry-run). */
+async function inviteMail(email: string, o: { text?: boolean }): Promise<void> {
+  const web = await import("./web.ts");
+  const s = config.settings();
+  const contact = process.env.PRZETARGI_CONTACT;
+  if (!contact) throw new Exit("przetargi: missing environment: PRZETARGI_CONTACT (see .env.example)");
+  const content = web.inviteMail(await stdinCode(), email, s.BASE_URL, s.MCP_RESOURCE_URL, contact);
+  const mail = content.Simple;
+  if (o.text) process.stdout.write(`Subject: ${mail.Subject.Data}\n\n${mail.Body.Text.Data}`);
+  else io.out(JSON.stringify(content));
+}
+
+async function inviteRevoke(arg: string | undefined): Promise<void> {
+  if (arg && !arg.includes("@")) {
+    // a code typed as an argument would sit in the process list and history
+    throw new Exit("przetargi invite-revoke: give an email address, or the code on stdin");
+  }
+  if (arg) {
+    // by the address it was sent to: the owner never sees a code (deploy/invite.sh)
+    const n = await withConn((c) => store.revokeInvitesOf(c, arg));
+    io.out(`invite-revoke: ${n} unused code(s) of this address revoked`);
+    return;
+  }
+  const code = await stdinCode();
+  const revoked = await withConn((c) => store.revokeInvite(c, code));
+  io.out(`invite-revoke: ${revoked ? "revoked" : "no unused invite with this code"}`);
+}
+
+/** The account (sessions, tokens and consents cascade) first, so no new token is issued, then every app row with the
+ * tombstone that refuses a token issued before (review 10 M4). */
+async function deleteUser(id: string): Promise<void> {
+  const auth = await import("./auth.ts");
+  const account = await auth.deleteUser(id);
+  const rows = await withConn((c) => new store.UserStore(c, id, io.now()).delete());
+  io.out(`delete-user: account ${account ? "deleted" : "not found"}, ${rows} app rows deleted`);
+}
+
+/** The auth service's queued mails (contract in deploy/mail-outbox.sh): one JSON object per line on stdout, each
+ * row deleted as it is read; nothing when nothing is due. */
+async function mailOutbox(): Promise<void> {
+  const mails = await withConn((c) => store.drainMailOutbox(c, io.now().toString()));
+  for (const m of mails) io.out(JSON.stringify({ to: m.to, subject: m.subject, text: m.text, html: m.html }));
+}
+
+export function program(): Command {
+  const p = new Command("przetargi").description("Polish public tenders (BZP): index, cards and the hosted service");
+  p.command("fetch")
+    .description("download BZP notices into the raw store, newest day first")
+    .option("--since <day>", "oldest day, remembered for later runs (default: the remembered day, else 2021-01-01)", day)
+    .option("--root <dir>", "raw store root (default data/raw/bzp)")
+    .action((o: { since?: Temporal.PlainDate; root?: string }) =>
+      fetchBzp.fetch({ since: o.since, root: o.root ?? fetchBzp.ROOT, now: io.now }));
+  p.command("migrate")
+    .description("apply the schemas the auth service and the app server need, without reading pages (before a new auth image)")
+    .action(async () => {
+      const { rebuildPending } = await withConn((c) => db.migrate(c));
+      io.out(`migrate: schemas app and doc applied${rebuildPending ? "; schema.sql changed: the next ingest rebuilds the index" : ""}`);
+    });
+  p.command("ingest")
+    .description("read the raw store's new pages into the index")
+    .option("--root <dir>", "raw store root (default data/raw/bzp)")
+    .option("--rebuild", "re-read every page into a new schema, then swap it in")
+    .action(ingest);
+  p.command("reports").description("the niche report of every user with a profile").action(reports);
+  p.command("check-phrases")
+    .description("list the stored exclude phrases RE2 refuses (run before a deploy)")
+    .action(checkPhrases);
+  p.command("invite")
+    .description("issue an invite code for the person's email (printed once: only its hash is stored)")
+    .argument("<email>", "the person's email")
+    .action(async (email: string) => io.out(await withConn((c) => store.invite(c, email))));
+  p.command("invite-mail")
+    .description("render the invite e-mail with the code from stdin (deploy/invite.sh)")
+    .argument("<email>", "the person's email")
+    .option("--text", "print the subject and the plain text, not the SES content")
+    .action(inviteMail);
+  p.command("invite-revoke")
+    .description("revoke unused invite codes")
+    .argument("[email]", "the email its unused codes were sent to (else the code on stdin)")
+    .action(inviteRevoke);
+  p.command("delete-user")
+    .description("delete an account and all its data (only through deploy/delete-user.sh)")
+    .argument("<id>", "the user id (the token's sub)")
+    .action(deleteUser);
+  p.command("mail-outbox")
+    .description("print the auth service's due mails as JSON lines and delete them (deploy/mail-outbox.sh)")
+    .action(mailOutbox);
+  p.command("serve")
+    .description("the app server: /mcp, /panel, /privacy")
+    .option("--host <address>", "address to listen on", "127.0.0.1")
+    .option("--port <port>", "port to listen on", count, 8000)
+    .action(async (o: { host: string; port: number }) => {
+      const server = await import("./server.ts");
+      await server.serve(o.host, o.port);
+    });
+  p.command("docs-fetch")
+    .description("list and download the documents of the tenders on users' cards")
+    .option("--bzp <numbers...>", "only these BZP numbers (the owner's request; default: the tenders on some profile's cards)")
+    .option("--requested", "the tenders users asked for (fetch_documents)")
+    .option("--force", "list and download again tenders done before")
+    .action(docsFetch);
+  p.command("docs-convert")
+    .description("convert the downloaded documents to page text (in the convert container)")
+    .action(async () => {
+      await convert.run(convert.ROOT);
+    });
+  p.command("docs-extract")
+    .description("extract the fields of the converted documents through the Claude API")
+    .option("--bzp <numbers...>", "only these BZP numbers")
+    .option("--model <id>", "the model (default PRZETARGI_EXTRACT_MODEL, else config.EXTRACT_MODEL)")
+    .action(docsExtract);
+  p.command("usage")
+    .description("the owner's summary of the tool calls")
+    .option("--days <n>", "the last N days of tool calls", count, 7)
+    .action(async (o: { days: number }) => io.out(await withConn((c) => telemetry.usage(c, io.now().toString(), o.days))));
+  p.command("transcript")
+    .description("the recorded tool calls, one JSON object per line")
+    .argument("[user]", "only this user id")
+    .option("--days <n>", "the last N days of tool calls", count, 7)
+    .action(async (user: string | undefined, o: { days: number }) => {
+      for (const line of await withConn((c) => telemetry.transcript(c, io.now().toString(), o.days, user ?? null))) io.out(line);
+    });
+  return p;
+}
+
+/** Runs one command; `argv` without the node and script entries. A refusal throws Exit (or ConfigError). */
+export async function main(argv: string[]): Promise<void> {
+  await program().parseAsync(argv, { from: "user" });
+}
+
+if (import.meta.main) {
+  try {
+    await main(process.argv.slice(2));
+  } catch (e) {
+    if (!(e instanceof Exit || e instanceof ConfigError || e instanceof fetchBzp.FetchError)) throw e;
+    console.error(e.message);
+    process.exitCode = 1;
+  }
+}

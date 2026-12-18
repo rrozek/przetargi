@@ -1,0 +1,30 @@
+{
+  "client_id": "https://claude.ai/oauth/mcp-oauth-client-metadata",
+  "token_response": {
+    "token_type": "Bearer",
+    "expires_in": 900,
+    "scope": "openid offline_access",
+    "has_refresh_token": true,
+    "has_id_token": true
+  },
+  "header": {
+    "typ": "at+jwt",
+    "alg": "EdDSA",
+    "kid": "<kid>"
+  },
+  "claims": {
+    "sub": "<sub>",
+    "aud": [
+      "https://auth.example.test/mcp",
+      "https://auth.example.test/api/auth/oauth2/userinfo"
+    ],
+    "client_id": "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    "azp": "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    "scope": "openid offline_access",
+    "sid": "<sid>",
+    "iss": "https://auth.example.test/api/auth",
+    "iat": 1796858806,
+    "exp": 1796859706,
+    "jti": "<jti>"
+  }
+}

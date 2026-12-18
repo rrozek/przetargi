@@ -1,0 +1,19 @@
+[
+ {
+  "url": "https://osir-bemowo.eb2b.com.pl/robots.txt",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://osir-bemowo.eb2b.com.pl/auction/auction/list?page=1&start=0&limit=50&filter=%5B%7B%22property%22%3A+%22name%22%2C+%22value%22%3A+%22Kompleksowa+obs%C5%82uga+ratownicza+na+P%C5%82ywalni%22%7D%5D",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json",
+   "set-cookie": "PHPSESSID=x; path=/; secure; HttpOnly"
+  },
+  "body": "01.json"
+ }
+]

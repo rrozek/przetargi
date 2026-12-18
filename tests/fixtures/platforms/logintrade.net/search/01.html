@@ -1,0 +1,1094 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pl" lang="pl">
+<head> 
+	<title>Logintrade.NET</title>    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="KeyWords" content="" />
+    <meta name="Description" content="" />
+    <meta name="robots" content="all" />
+    <meta name="revisit-after" content="1 day" />
+    <meta name="Language" content="pl" />
+
+       <!-- style -->
+	<link rel="stylesheet" type="text/css" href="./css/reset.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_oswiadczenia.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style_listy.css" />
+	<link rel="stylesheet" type="text/css" href="./css/style.css" />
+	<link rel="stylesheet" type="text/css" href="../css/wcag-lt.css" />
+    
+	<script type="text/javascript">
+	    var SRM_CURRENT_LOCALE = "pl";
+	    var globalJezykAplikacji = "pl";
+    </script>
+	<script src="../js/integr.js?version=9.1" type="text/javascript"></script>
+
+	<script type="text/javascript" src="../js/jquery-1.6.4.min.js"></script>
+	<script src="../js/jquery.validate.js" type="text/javascript"></script>
+
+
+	<script src="js/jqModal.js" type="text/javascript"></script>
+	<script src="js/jquery.maskedinput.js" type="text/javascript"></script>
+	<script src="js/mintAjax.js" type="text/javascript"></script>
+	<script src="js/skrypt.js" type="text/javascript"></script>
+	<script src="js/hack.js" type="text/javascript"></script>
+	<script src="js/placeholders.min.js" type="text/javascript"></script>
+	<script type="text/javascript" src="js/oswiadczenia.js"></script>
+	<script src="../js/wcag/wcag-lt.js" type="text/javascript"></script>
+        
+	
+	
+	</head>
+
+						
+			<body class="">
+<div class="skipnav"><a href="#container">Przenieś do treści</a></div>
+<div id="globalBodyContainer">
+
+<div id="top" class="top">
+    <div class="header">
+        <div class="logo sss" style="background-image: url(data:image/png;base64,)"></div>
+        <div class="napis-centrowany">
+            <span class="napis-paragraf">Platforma przetargowa</span>
+        </div>
+        <div class="prawy-top">
+                <a href="lang,pl,0.html" class="uppercase plFlag plFlagActive" >pl</a>
+    <a href="lang,en,0.html" class="uppercase enFlag " >en</a>
+            <div class="logowanie-div">
+                <a href="https://ur-edu.logintrade.net" class="logowanie">Zaloguj się</a>
+            </div>
+        </div>
+        <div class="nav" role="navigation">
+            <ul class="menu">
+            <li><a href="./oplatformie.html"  class="oplatformie">O Platformie</a></li>
+            <li><a href="https://platformazakupowa.pzp24.pl/sso/register?lang=pl"  class="rejestracja">Rejestracja</a></li>
+                            <li><a href="./przetargi.html" class="active sub-menu-title">Postępowania</a></li>
+                        <li><a href="informacje_dla_wykonawcow.html" >Informacje dla wykonawców</a></li>
+            <li><a href="./regulamin.html" class="regulamin">Regulamin</a></li>
+            <li><a href="./instrukcje.html" class="instrukcje">Instrukcje</a></li>
+        <li><a href="./kontakt.html" class="kontakt">Kontakt</a></li>
+    </ul>
+        <div id="menu_ogloszenia" class="nav inner-nav">
+        <ul class="menu inner-menu">
+                                        <li><a href="przetargi.html" >Postępowania z wyłączeniem ustawy</a></li>
+                                    <li><a href="ustawowe.html" class="active przetargi_active">Zamówienia publiczne</a></li>
+                                                        <li><a href="./aktualneaukcje.html" class="przetargi">Aukcje</a></li>
+                                                    <li><a href="konkursy.html" >Konkursy</a></li>
+                    </ul>
+    </div>
+        </div>
+        <div class="banner" style="background-image: url(data:image/jpeg;base64,)"></div>
+    </div>
+</div>
+<div id="container">
+    <script type="text/javascript">
+        function submitform()
+        {
+            document.filtryForm.submit();
+        }
+    </script>
+
+<div id="content_top"></div>
+<div id="content" class="podstronaPrzetargi">
+    
+
+    <style>
+        .notify_info, .notify_success, .notify_warning, .notify_error, .notify_validation {border: 1px solid; margin: 10px 0; padding:15px 10px 15px 50px; background-repeat: no-repeat; background-position: 5px 4px; }
+        .notify_info {color: #00529B; background-color: #BDE5F8;  background-image: url('../gfx/info/info.png');}
+        .notify_success {color: #4F8A10; background-color: #DFF2BF; font-weight:bold; background-image:url('../gfx/info/success.png'); }
+        .notify_warning {color: #9F6000; background-color: #FEEFB3; background-image: url('../gfx/info/warning.png');}
+        .notify_error {color: #D8000C; background-color: #FFBABA; background-image: url('../gfx/info/error.png');}
+        .notify_validation {color: #D63301; background-color: #FFCCBA; background-image: url('../gfx/info/validation.png');} 
+    </style>
+
+     <div class="insideContent">
+        <h1 class="nag zapytaniaOfertoweH1">Postępowania</h1>
+        <form class="filtry" action="/rejestracja/ustawowe.html" name="filtryForm" method="get">
+             <div class="filtr">
+                 <p>Status:</p>
+                 <select name="status" class="select" onchange="submitform()">
+                     <option value="">Wszystkie</option>
+                     <option value="aktualne" >Aktualne</option>
+                     <option value="archiwalne" >Archiwalne</option>
+                 </select>
+             </div>
+                              <div class="filtr">
+                     <p>Tryb postępowania:</p>
+                     <select name="tryb_postepowania" class="select trybPostepowania" onchange="submitform()">
+                         <option value="">Wszystkie</option>
+                                                      <option value="ZAPYTANIE_O_CENE" >Zapytanie o cenę</option>
+                                                      <option value="ZAMOWIENIA_Z_WOLNEJ_REKI" >Zamówienie z wolnej ręki</option>
+                                                      <option value="PRZETARG_OGRANICZONY" >Przetarg ograniczony</option>
+                                                      <option value="NEGOCJACJE_BEZ_OGLOSZENIA" >Negocjacje bez ogłoszenia</option>
+                                                      <option value="DIALOG_KONKURENCYJNY" >Dialog konkurencyjny</option>
+                                                      <option value="NEGOCJACJE_Z_OGLOSZENIEM" >Negocjacje z ogłoszeniem</option>
+                                                      <option value="PRZETARG_NIEOGRANICZONY" >Przetarg nieograniczony</option>
+                                                      <option value="PARTNERSTWO_INNOWACYJNE" >Partnerstwo innowacyjne</option>
+                                                      <option value="LICYTACJA_ELEKTRONICZNA" >Licytacja elektroniczna</option>
+                                                      <option value="PODSTAWOWY_BEZ_NEGOCJACJI" >Podstawowy bez negocjacji</option>
+                                                      <option value="PODSTAWOWY_NEGOCJACJE" >Podstawowy z negocjacjami</option>
+                                                      <option value="PODSTAWOWY_MOZLIWOSC_NEGOCJACJI" >Podstawowy z możliwością negocjacji</option>
+                                              </select>
+                 </div>
+                          <div class="filtr">
+                 <p>Wyszukaj po znaku sprawy lub nazwie:</p>
+                 <fieldset>
+                     <input type="text" name="szukaj" class="search" value=""/>
+                     <input type="submit" class="submit" value="" />
+                 </fieldset>
+             </div>
+                    </form>
+        <div class="contentPodstrona">
+            <table class="przetargi">
+                <thead>
+                <tr>
+                    <th colspan="2">Nazwa postępowania</th>
+                    <th>Znak sprawy</th>
+                    <th>Data założenia postępowania</th>
+                    <th>Termin składania</th>
+                                                                <th>Status</th>
+                                    </tr>
+                </thead>
+                <tbody>
+                                            <tr>
+                            <td class="lp first ">1.</td>
+                            <td class="przetarg first " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247761,ed2c1d4432dd218042f511f699d8deee.html">DZP.UR.261.552.2026 Sprzedaż wraz z dostarczeniem dygestorium </a></td>
+                            <td class="przetarg_znak first " style="width:130px;">DZP.UR.261.552.2026</td>
+                            <td class="data first " style="width:200px;">
+                                2026-12-08 14:48                            </td>
+                            <td class="data first " style="width:200px;">2027-01-11 10:00</td>
+                                                                                        <td class="data first ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">2.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245811,62e80475278e0851aec1a54d34cc0ce5.html">DZP.UR.261.523.2026 Sprzedaż i dostawa fabrycznie nowego, nieużywanego sprzętu komputerowego dla jednostek organizacyjnych Uniwersytetu Rzeszowskiego.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.523.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-19 06:56                            </td>
+                            <td class="data  " style="width:200px;">2026-12-21 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">3.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,248028,0ceaafb847bf91c9f38ec4b1eda8c7a1.html">DZP.UR.261.561.2026 Sprzedaż i dostawa kuchenki mikrofalowej dla Centrum Polonijnego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.561.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-10 13:30                            </td>
+                            <td class="data  " style="width:200px;">2026-12-18 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">4.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245765,4a8bfe792b57a80c449b960aa84da211.html">DZP.UR.261.522.2026 Sprzedaż wraz z dostarczeniem kolorymetru</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.522.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-18 13:42                            </td>
+                            <td class="data  " style="width:200px;">2026-12-18 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">5.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247890,40e45a6bab335c7c2141c0bca0d8b0e2.html">DZP.UR.261.558.2026 Sprzedaż wraz z dostarczeniem ekspresu do kawy </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.558.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-09 14:44                            </td>
+                            <td class="data  " style="width:200px;">2026-12-17 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">6.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245005,26ad3ee95e8dbec9df4588f69ec25c1f.html">DZP.UR.261.504.2026 „Usługa sprzątania  budynków Uniwersytetu Rzeszowskiego”</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.504.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-12 10:55                            </td>
+                            <td class="data  " style="width:200px;">2026-12-17 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">7.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247803,2fc4aff9c7566d5fdfab1a20c0233739.html">DZP.UR.261.556.2026  Dostawa odczynników chemicznych</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.556.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-09 11:31                            </td>
+                            <td class="data  " style="width:200px;">2026-12-16 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">8.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247718,00df16cd6a87fdbb0d4dddd1a725fe9e.html">DZP.UR.261.557.2026 Sprzedaż i dostawa subskrypcji licencji oprogramowania komputerowego dla Wydziału Nauk Ścisłych i Technicznych Uniwersytetu Rzeszowskiego.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.557.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-08 12:09                            </td>
+                            <td class="data  " style="width:200px;">2026-12-16 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">9.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247742,6ec5b8c241bf9a0a4a3a2dd16b45dfa9.html">DZP.UR.261.553.2026 Świadczenie usługi noclegowej i wyżywienia dla uczestników wizyty studyjnej organizowanej w dn. 11.01-15.01.2027 w Rzeszowie  </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.553.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-08 13:56                            </td>
+                            <td class="data  " style="width:200px;">2026-12-16 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">10.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247532,3a1ccd5bee0fcb0864229a282ea3c3f1.html">DZP.UR.261.551.2026  Dostawa automatycznego licznika komórek</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.551.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-07 11:39                            </td>
+                            <td class="data  " style="width:200px;">2026-12-15 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">11.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245314,f5076e3d3c037deb594bcdc00f9f2abc.html">DZP.UR.261.512.2026 Sprzedaż wraz z dostarczeniem krzeseł, foteli biurowych oraz szafy metalowej</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.512.2026 </td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-13 11:22                            </td>
+                            <td class="data  " style="width:200px;">2026-12-15 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">12.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245025,c2346e8c2d8127ed78921b5041a385d2.html">DZP.UR.261.507.2026  Zakup mikroskopów do obrazowania bioobiektów w skali nano dla Wydziału Biotechnologii</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.507.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-12 11:14                            </td>
+                            <td class="data  " style="width:200px;">2026-12-14 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">13.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245150,4e40cf69757b67b2a1f2f814d678ee12.html">DZP.UR.261.506.2026 Sprzedaż i dostawa foteli biurowych i taboretów laboratoryjnych do pracowni kryminalistycznej</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.506.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-12 14:53                            </td>
+                            <td class="data  " style="width:200px;">2026-12-14 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">14.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,245143,dbc6e29d76af685b12dddadbfe8b5d2f.html">DZP.UR.261.505.2026 Sprzedaż i dostawa fabrycznie nowego, nieużywanego sprzętu komputerowego wraz ze specjalistycznym oprogramowaniem w ramach projektu RID MIGRANCI Z UKRAINY W WOJEWÓDZTWIE PODKARPACKIM dla Uniwersytetu Rzeszowskiego.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.505.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-12 07:49                            </td>
+                            <td class="data  " style="width:200px;">2026-12-14 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">15.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247299,29b9d600f7ce7888bca6037958a1c3b8.html">DZP.UR.261.549.2026 Sprzedaż i dostawa drobnego sprzętu laboratoryjnego dla Wydziału Nauk Ścisłych i Technicznych  </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.549.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-03 12:19                            </td>
+                            <td class="data  " style="width:200px;">2026-12-11 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign active"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">16.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,246851,143a275c72f2f39e0a3a3f3cd0ab1c05.html">DZP.UR.261.541.2026 Sprzedaż i dostawa oprogramowania lub aktualizacja posiadanego oprogramowania dla Uniwersyteckiego Centrum Informatyzacji Uniwersytetu Rzeszowskiego.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.541.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-30 09:16                            </td>
+                            <td class="data  " style="width:200px;">2026-12-10 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">17.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247196,08be19162ad9382871b059780b967fd9.html">DZP.UR.261.548.2026 Sprzedaż i dostawa odczynników dla Wydziału Medycznego </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.548.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-02 13:57                            </td>
+                            <td class="data  " style="width:200px;">2026-12-10 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">18.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247216,d0448e3599bd5438f90abe896b45ae34.html">DZP.UR.261.546.2026 Sprzedaż wraz z dostarczeniem drobnego sprzętu laboratoryjnego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.546.2026 </td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-02 13:41                            </td>
+                            <td class="data  " style="width:200px;">2026-12-10 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">19.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,246967,c0367ee020f2f34f8b03a7a7c90bbf6f.html">DZP.UR.261.540.2026 Sprzedaż wraz z dostarczeniem czasopism polskich i zagranicznych w 2027r. dla Uniwersytetu Rzeszowskiego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.540.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-30 14:54                            </td>
+                            <td class="data  " style="width:200px;">2026-12-10 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">20.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247043,11a375db782fb9a34b4caae74363dd17.html">DZP.UR.261.545.2026 Sprzedaż i dostawa drobnego sprzętu laboratoryjnego (oftalmoskopy, retinoskopy oraz ładowarki biurkowe )dla Wydziału Nauk Ścisłych i Technicznych </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.545.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-01 12:43                            </td>
+                            <td class="data  " style="width:200px;">2026-12-09 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">21.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,247084,a215c55240630dab4a8671a1fcc15038.html">DZP.UR.261.547.2026 Sprzedaż wraz z dostarczeniem kuchenki mikrofalowej oraz lodówki</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.547.2026 </td>
+                            <td class="data  " style="width:200px;">
+                                2026-12-01 14:48                            </td>
+                            <td class="data  " style="width:200px;">2026-12-09 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">22.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,246852,f37bebeab76a5508dffbc7f1b0ad755b.html">DZP.UR.261.542.2026 Sprzedaż i dostawa subskrypcji licencji oprogramowania komputerowego dla Wydziału Sztuk Pięknych Uniwersytetu Rzeszowskiego.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.542.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-30 09:19                            </td>
+                            <td class="data  " style="width:200px;">2026-12-08 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">23.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,244623,8cb2968a4fe12e9cdcfa2732698676e3.html">DZP.UR.261.488.2026 Sprzedaż wraz z dostarczeniem krzeseł konferencyjnych oraz krzesła obrotowego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.488.2026 </td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-05 11:38                            </td>
+                            <td class="data  " style="width:200px;">2026-12-08 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">24.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,244632,b1aad2cc376f62313ec738ff722a730a.html">DZP.UR.261.491.2026 Sprzedaż i dostawa fabrycznie nowego, nieużywanego sprzętu komputerowego dla jednostek organizacyjnych Uniwersytetu Rzeszowskiego</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.491.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-05 12:17                            </td>
+                            <td class="data  " style="width:200px;">2026-12-08 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">25.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,244112,8dff39cc06a6ea6fa293270b84f3f08f.html">DZP.UR.261.481.2026 Dostawa wytrząsarki laboratoryjnej z funkcją inkubacji</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.481.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-02 11:10                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">26.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,246712,bceb2ad27b1ecfc33f4084de7af40931.html">DZP.UR.261.537.2026 Dostawa szaf laboratoryjnych wentylowanych</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.537.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-30 10:48                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 12:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">27.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,246686,2c37878a0cede85dbbd1081bb9b4a2f8.html">DZP.UR.261.534.2026 Sprzedaż i dostawa subskrypcji licencji oprogramowania komputerowego dla Wydziału Pedagogiki i Filozofii Uniwersytetu Rzeszowskiego.</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.534.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-27 06:58                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 11:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">28.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,246729,b22e94e3dbb9111f73b8b83cd3de06a4.html">DZP.UR.261.538.2026 Sprzedaż i dostawa chłodziarko-zamrażarki dla Wydziału Medycznego </a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.538.2026</td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-27 10:46                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  ">29.</td>
+                            <td class="przetarg  " style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,244634,397862017656f9f7e714fb553dba721b.html">DZP.UR.261.495.2026 Sprzedaż wraz z dostarczeniem krzeseł konferencyjnych z pulpitem</a></td>
+                            <td class="przetarg_znak  " style="width:130px;">DZP.UR.261.495.2026 </td>
+                            <td class="data  " style="width:200px;">
+                                2026-11-05 12:18                            </td>
+                            <td class="data  " style="width:200px;">2026-12-07 10:00</td>
+                                                                                        <td class="data  ">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                            <tr>
+                            <td class="lp  last">30.</td>
+                            <td class="przetarg  last" style="width:370px;"><a href="https://ur-edu.logintrade.net/zapytania_email,244424,f1f020a584871718a06e3b64f7bf1b81.html">DZP.UR.261.490.2026 Sprzedaż i dostawa używanego urządzenia wielofunkcyjnego dla Dziekanatu Wydziału Prawa  i Administracji Uniwersytetu Rzeszowskiego.v</a></td>
+                            <td class="przetarg_znak  last" style="width:130px;">DZP.UR.261.490.2026</td>
+                            <td class="data  last" style="width:200px;">
+                                2026-11-04 09:07                            </td>
+                            <td class="data  last" style="width:200px;">2026-12-07 10:00</td>
+                                                                                        <td class="data  last">
+                                    <span class="icon-sign inactive"></span>
+                                </td>
+                                                    </tr>
+                                    </tbody>
+            </table>
+        </div>
+        <div class="clear"></div>
+        <div class="pagination" style="text-align:center; padding-right:20px; padding-top: 10px;">
+              
+  	 		<a href="/rejestracja/ustawowe.html?page=1">&laquo;</a>
+ 		<a href="">&lsaquo;</a>
+ 	 	
+ 		
+		 
+			 
+			
+					
+				 
+									<b id="pagination_current_page" class="active">1</b>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=2">2</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=3">3</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=4">4</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=5">5</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=6">6</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=7">7</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=8">8</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=9">9</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=10">10</a>
+							
+								<a href="/rejestracja/ustawowe.html#navig" class="m">&hellip;</a>
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=11">11</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=12">12</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=13">13</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=14">14</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=15">15</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=16">16</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=17">17</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=18">18</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=19">19</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=20">20</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=21">21</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=22">22</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=23">23</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=24">24</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=25">25</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=26">26</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=27">27</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=28">28</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=29">29</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=30">30</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=31">31</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=32">32</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=33">33</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=34">34</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=35">35</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=36">36</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=37">37</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=38">38</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=39">39</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=40">40</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=41">41</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=42">42</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=43">43</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=44">44</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=45">45</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=46">46</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=47">47</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=48">48</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=49">49</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=50">50</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=51">51</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=52">52</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=53">53</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=54">54</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=55">55</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=56">56</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=57">57</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=58">58</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=59">59</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=60">60</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=61">61</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=62">62</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=63">63</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=64">64</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=65">65</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=66">66</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=67">67</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=68">68</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=69">69</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=70">70</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=71">71</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=72">72</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=73">73</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=74">74</a>
+							
+				 
+			 
+			
+														
+				 
+									<a href="/rejestracja/ustawowe.html?page=75">75</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=76">76</a>
+							
+				 
+			 
+			
+					
+				 
+									<a href="/rejestracja/ustawowe.html?page=77">77</a>
+							
+				 
+						
+		 
+		
+			<a href="/rejestracja/ustawowe.html?page=2">&rsaquo;</a>
+		<a href="/rejestracja/ustawowe.html?page=77">&raquo;</a>
+		         </div>
+                    <table style="border:0px solid; margin-top:20px;">
+                <thead>
+                <tr>
+                    <th style="text-align:left; border:0px solid; color:#000; padding-bottom:10px;" colspan="2">Legenda</th>
+                </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign active"></span></td>
+
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Aktualne</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0px solid;"><span class="icon-sign inactive"></span></td>
+                        <td style="text-align:left; border:0px solid; color:#000; vertical-align:middle;">- Archiwalne</td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+</div>
+
+<div id="stopka2">
+    <div class="logintrade1">
+                    <p>
+                <a href="http://www.logintrade.pl" style="margin-left: 10%;">Powered by Logintrade</a>
+                <a href="/rejestracja/deklaracja_dostepnosci.html"
+                   style="text-decoration: underline; float: right; margin-right: 20px;">Deklaracja dostępności</a>
+            </p>
+            </div>
+</div>
+
+
+    
+    
+
+<div class="contentBottom"></div>
+</div>
+ 
+</div>
+
+<script>
+    
+    if($('.sub-menu-title').hasClass('active')) {
+        $('#top').css('height', '405px');
+        $('#top .banner').css('margin-top', '60px');
+    };
+    
+</script>
+
+    <script>
+        $('body').wcagLt();
+    </script>
+
+
+</body>
+</html>
+

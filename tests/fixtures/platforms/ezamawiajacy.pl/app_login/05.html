@@ -1,0 +1,731 @@
+
+<!DOCTYPE html>
+<html lang="pl" >
+    <head>
+	    <title>
+					Platforma Marketplanet
+        </title>
+    </head>
+<body data-szafirsdk-ready="yes">
+<div id="basic-color-light"></div>
+<div id="basic-color-dark"></div>
+<div id="loadingOverlay">
+	<div class="loadersmall"></div>
+	<div class="loaderbig"></div>
+</div>
+<div id="grayOverlay" class="hidden">
+	<div id="grayOverlayHeader"><span class="ico_close big_icon_plus"></span></div>
+	<div id="grayOverlayContent"></div>
+</div>
+<div class="ie-fix-wrapper">
+<main>
+ <section id="big-header">
+	<h2 class="hidden">Platforma Marketplanet</h2>
+ 	  <header id="header">
+		    <div class="platformLogo"><a title="Powrót do strony głównej" href="https://namyslow.ezamawiajacy.pl/app/namyslow/dashboard"></a></div>
+						<span id="checkBrowser" class="browserNotRecommended hide">
+				Przeglądarka z której korzystasz nie jest wspierana przez System.
+			</span>
+		    <ul id="flags-user-menu">
+				<li class="infolinia">Zgłoszenia można kierować pod numerami infolinii
+Zamawiający: 000 000 000 Wykonawcy: 000 000 000</li>
+			<li class="langs">
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=pl&amp;country=PL')"></a>
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=en&amp;country=EN')"></a>
+			</li>
+				<li>
+	<a title="Zaloguj" href="https://namyslow.ezamawiajacy.pl/app/login"     class="btn1line ico_signin"  data-scroll-to="Zaloguj">Zaloguj</a>
+			</li>
+			</ul>
+	  </header>
+	 	 <nav id="navi">
+	 			<a href="#" onclick="switchLeftMenu();" title="Zwiń menu" class="ico_menu opened anchor" id="zwina"></a>
+	 		<span id="turnOffTheLight" class="anchor ico_bulb ro"></span>
+      		<span id="scaleFont" class="anchor ico_textheight ro"></span>
+				<a href="#" onclick="switchTopMenu();" title="Zwiń nagłówek" class="ro orange_tarr" id="zwinb"></a>
+		 </nav>
+	</section>
+<div id="content">
+		<div id="sidebar" class="opened">
+			<ul id="menuItemsVisible">
+				<li id="mp_eAA_010_publicpzp" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań PZP</span></h3><ul>
+<li>
+<a href="/pn/namyslow/demand/notice/publicpzp/current/list?USER_MENU_HOVER=publicpzpCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpCurrentNoticePublicList')" >Aktualne</a><a href="/pn/namyslow/demand/notice/publicpzp/during/list?USER_MENU_HOVER=publicpzpDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpDuringNoticePublicList')" >W toku</a><a href="/pn/namyslow/demand/notice/publicpzp/expired/list?USER_MENU_HOVER=publicpzpExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_015_lowcost" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań wyłączonych z PZP</span></h3><ul>
+<li>
+<a href="/pn/namyslow/demand/notice/lowcost/current/list?USER_MENU_HOVER=lowcostCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostCurrentNoticePublicList')" >Aktualne</a><a href="/pn/namyslow/demand/notice/lowcost/during/list?USER_MENU_HOVER=lowcostDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostDuringNoticePublicList')" >W toku</a><a href="/pn/namyslow/demand/notice/lowcost/expired/list?USER_MENU_HOVER=lowcostExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_020_research" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista Wstępnych konsultacji rynkowych i Badań rynku</span></h3><ul>
+<li>
+<a href="/pn/namyslow/demand/notice/research/current/list?USER_MENU_HOVER=researchCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('researchCurrentNoticePublicList')" >Aktualne</a><a href="/pn/namyslow/demand/notice/research/expired/list?USER_MENU_HOVER=researchExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('researchExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAB_auctionResult010" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/auction/result/public/list?USER_MENU_HOVER=auctionResultPublicList" onclick="mpFrm3.sendMenuHover('auctionResultPublicList')" >Informacje o wynikach aukcji/licytacji</a>
+</span></h4>
+</li>
+<li id="mp_eAR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/demand/resultNotice/public/list?USER_MENU_HOVER=resultNoticePublicList" onclick="mpFrm3.sendMenuHover('resultNoticePublicList')" >Lista ogłoszeń o udzieleniu zamówienia</a>
+</span></h4>
+</li>
+<li id="mp_eBR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_info menu-span">
+<a href="/pn/namyslow/demand/result/public/list?USER_MENU_HOVER=resultPublicList" onclick="mpFrm3.sendMenuHover('resultPublicList')" >Informacje o wynikach</a>
+</span></h4>
+</li>
+<li id="mp_eBRR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/demand/withoutNotice/public/list?USER_MENU_HOVER=withoutNoticePublicList" onclick="mpFrm3.sendMenuHover('withoutNoticePublicList')" >Wolna ręka / negocjacje bez ogłoszenia</a>
+</span></h4>
+</li>
+<li id="mp_eBX_erfx" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HomeServlet?MP_module=outErfx&amp;MP_action=erfxRepoOut&amp;clientName=namyslow&amp;USER_MENU_HOVER=erfx_repo_out" onclick="mpFrm3.sendMenuHover('erfx_repo_out')" >Zapytanie ofertowe</a>
+</span></h4>
+</li>
+<li id="mp_eCP_publicPlan" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/planItem/public/list?USER_MENU_HOVER=planItemPublicList" onclick="mpFrm3.sendMenuHover('planItemPublicList')" >Plan postępowań</a>
+</span></h4>
+</li>
+<li id="mp_eDC_intranet" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_folder menu-span">
+<a href="/servlet/HomeServlet?MP_module=main&amp;MP_action=publicFilesList&amp;clientName=namyslow&amp;USER_MENU_HOVER=publicFilesList" onclick="mpFrm3.sendMenuHover('publicFilesList')" >Baza Wiedzy</a>
+</span></h4>
+</li>
+			</ul>
+		</div>
+		<div id="innerContent" class="subpage ">
+<div class="mp_box active">
+	<div class="box-header">
+		<h2>Opracowanie miejscowych planów zagospodarowania przestrzennego: 1) wsi Mikowice; 2) wsi Niwki; 3) wsi Żaba.</h2>
+	</div>
+	<div class="main-wrapper">
+		<div class="main">
+			<ul class="mp_infolist">
+				<li class="colset">
+					<span class="col col-4">Numer postępowania</span>
+					<strong class="col col-8">IiZP.271.142.2026.AD</strong>
+				</li>
+				<li class="colset">
+					<span class="col col-4">Typ postępowania</span>
+					<span class="col col-8">
+						Postępowanie krajowe
+					</span>
+				</li>
+				<li class="colset">
+					<span class="col col-4">Tryb udzielania zamówienia</span>
+					<span class="col col-8">Tryb podstawowy</span>
+				</li>
+			</ul>
+		</div>
+		<div class="main-buttons">
+	<a title="Przyst&#261;p do post&#281;powania" href="javascript:void(0);"   onclick="login2Join('https://oneplace.marketplanet.pl/web/panel/redirect?p_p_id=1op&p_p_lifecycle=1&p_p_state=normal&p_p_mode=view&_1op_javax.portlet.action=rtp&_1op_supplier=NAMYSLOW&supplier=NAMYSLOW&_1op_redirect=https%3A%2F%2Fnamyslow.ezamawiajacy.pl%2Fservlet%2FHomeServlet%3FMP_module%3Derfx%26MP_action%3DsupplierJoinRfx%26iRfxRound%3D573293%26postRedirect%3Dtrue')"  class="btn1line ico_entry"  data-scroll-to="Przyst&#261;pdopost&#281;powania">Przystąp do postępowania</a>
+	<a title="Zadaj pytanie" href="javascript:void(0);"   onclick="openQuestionDialog()"  class="btn1line ico_new"  data-scroll-to="Zadajpytanie">Zadaj pytanie</a>
+		</div>
+	</div>
+	<ul class="mp_tabs"></ul>
+</div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-4"><h2>Uwagi  </h2></div><div class="col col-8"></div></div><div class="mp_inner scrollable null">
+	<div class="actions-grid">
+			<p class="message warning"><span>Termin na zadawanie pytań w postępowaniu, na które Zamawiający musi udzielić odpowiedzi, upływa: 2026-12-11</span></p>
+    </div>
+</div><div class="frame-data"></div></div>
+	<div class="mp_box null active"><div class="header colset"><div class="col col-4"><h2>Ogłoszenie  </h2></div><div class="col col-8"></div></div><div class="mp_inner scrollable null">
+	<fieldset class="mp_common_field">
+		<span class="h4span">Rodzaj zamówienia:</span>
+		<section>Usługi</section>
+	</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Informacja:</span>
+		<section>Tak</section>
+	</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Data składania ofert/opracowań studialnych:</span>
+		<section>
+			2026-12-15 09:00
+				(Pozostało: 4 Dni 8 Godzin 36 Minut)
+		</section>
+	</fieldset>
+		<fieldset class="mp_common_field">
+			<span class="h4span">Data otwarcia ofert/opracowań studialnych:</span>
+			<section>
+				2026-12-15 11:00
+			</section>
+		</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Publikacja w strefie publicznej:</span>
+		<section>2026-12-04 10:31</section>
+	</fieldset>
+	<fieldset class="mp_common_field">
+		<span class="h4span">Termin zakończenia postępowania:</span>
+		<section>--</section>
+	</fieldset>
+</div><div class="frame-data"></div></div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-6"><h2>Pierwotne dokumenty zamówienia  </h2></div><div class="col col-6"><div class="frame-data"><div class="buttons-wrapper">
+	<a title="Pobierz" href="javascript:void(0);"   onclick="downloadZipByUrl('[name=odselectedFile]', '/app/demand/notice/public/247122/downloadsiwz/register/zip?requestParamName=requestParamNameToReplace&CSRFToken=');"  class="btn1line  ico_download"  data-scroll-to="Pobierz">Pobierz</a>
+    </div></div></div></div><div class="mp_inner scrollable null">
+        <table class="mp_gridTable">
+            <tr>
+                    <th class="checkbox"><input type="checkbox" data-select-all-field-name="odselectedFile" /></th>
+                <th></th>
+                <th>Nazwa</th>
+                    <th>Opis</th>
+                <th>Data publikacji</th>
+                <th>Rozmiar pliku</th>
+            </tr>
+                <tr class="fileDataRow" id="_-2">
+                                <td></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Dane kontaktowe
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">-</td>
+                    <script>
+                            $("#_-2").data({
+                                    downloadUrl: '/pn/namyslow/demand/notice/public/247122/preview?iRfxRound=-1',
+                                    printUrl: '/pn/namyslow/demand/notice/public/247122/print',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444678">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032532X8sL8xf7qFzjKhRtRGA"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Ogłoszenie 2026/BZP 00577869/01.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">151 KB</td>
+                    <script>
+                            $("#_2444678").data({
+                                    downloadPostUrl: '/repository/download/1796945032532X8sL8xf7qFzjKhRtRGA',
+                                    previewUrl: '/repository/download/1796945032532X8sL8xf7qFzjKhRtRGA?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444687">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032533I1M5reOPChj7RcVZQz3"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Część 1_Projekt umowy.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">354 KB</td>
+                    <script>
+                            $("#_2444687").data({
+                                    downloadPostUrl: '/repository/download/1796945032533I1M5reOPChj7RcVZQz3',
+                                    previewUrl: '/repository/download/1796945032533I1M5reOPChj7RcVZQz3?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444688">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032534kfcQyYO8pjQPPjWjhNU"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Część 2_Projekt umowy.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">354 KB</td>
+                    <script>
+                            $("#_2444688").data({
+                                    downloadPostUrl: '/repository/download/1796945032534kfcQyYO8pjQPPjWjhNU',
+                                    previewUrl: '/repository/download/1796945032534kfcQyYO8pjQPPjWjhNU?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444689">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032535RDPkvd4OSsoZOxps7qO"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Część 3_Projekt umowy.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">355 KB</td>
+                    <script>
+                            $("#_2444689").data({
+                                    downloadPostUrl: '/repository/download/1796945032535RDPkvd4OSsoZOxps7qO',
+                                    previewUrl: '/repository/download/1796945032535RDPkvd4OSsoZOxps7qO?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444690">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032536cH8Oh6SuHZCAP62Kng4"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Formularz oferty.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">75 KB</td>
+                    <script>
+                            $("#_2444690").data({
+                                    downloadPostUrl: '/repository/download/1796945032536cH8Oh6SuHZCAP62Kng4',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444691">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032537ZtaycJqAYqMpS3qjvSk"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Formularz oferty.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">270 KB</td>
+                    <script>
+                            $("#_2444691").data({
+                                    downloadPostUrl: '/repository/download/1796945032537ZtaycJqAYqMpS3qjvSk',
+                                    previewUrl: '/repository/download/1796945032537ZtaycJqAYqMpS3qjvSk?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444692">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032538FMJz4pQ7xjDa0oMAzUz"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Oświadczenie - przesłanki wykluczenia z postępowania.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">73 KB</td>
+                    <script>
+                            $("#_2444692").data({
+                                    downloadPostUrl: '/repository/download/1796945032538FMJz4pQ7xjDa0oMAzUz',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444693">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032539bzfToCkK9wILJd4xr7z"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Oświadczenie - spełnienie warunków udziału w postępowaniu.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">70 KB</td>
+                    <script>
+                            $("#_2444693").data({
+                                    downloadPostUrl: '/repository/download/1796945032539bzfToCkK9wILJd4xr7z',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444694">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032540sOfNmLYjwNa4WBx4DCc"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Oświadczenie o aktualności.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">72 KB</td>
+                    <script>
+                            $("#_2444694").data({
+                                    downloadPostUrl: '/repository/download/1796945032540sOfNmLYjwNa4WBx4DCc',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444695">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032541n32WncBt1DZLQ8NE2SR"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Oświadczenie podmiotu udostępniajacego zasoby.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">70 KB</td>
+                    <script>
+                            $("#_2444695").data({
+                                    downloadPostUrl: '/repository/download/1796945032541n32WncBt1DZLQ8NE2SR',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444696">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032542sxT7PFmO0Gp44paH64A"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Oświadczenie wykonawców wspólnie ubiegajacych się o zamówienie.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">69 KB</td>
+                    <script>
+                            $("#_2444696").data({
+                                    downloadPostUrl: '/repository/download/1796945032542sxT7PFmO0Gp44paH64A',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444697">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="17969450325436NSGZlViQVbiUYf3ICE"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                SWZ.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">488 KB</td>
+                    <script>
+                            $("#_2444697").data({
+                                    downloadPostUrl: '/repository/download/17969450325436NSGZlViQVbiUYf3ICE',
+                                    previewUrl: '/repository/download/17969450325436NSGZlViQVbiUYf3ICE?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444698">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032544v7MmRpxXUX23fAm58Bp"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Wykaz doświadczenia głównego projektanta.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">21 KB</td>
+                    <script>
+                            $("#_2444698").data({
+                                    downloadPostUrl: '/repository/download/1796945032544v7MmRpxXUX23fAm58Bp',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444699">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032545CnMhJdiXZJR4DypX33k"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Wykaz osób.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">24 KB</td>
+                    <script>
+                            $("#_2444699").data({
+                                    downloadPostUrl: '/repository/download/1796945032545CnMhJdiXZJR4DypX33k',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444700">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032546dFVoJ3erTez38D86x64"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Wykaz uslug.docx
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">69 KB</td>
+                    <script>
+                            $("#_2444700").data({
+                                    downloadPostUrl: '/repository/download/1796945032546dFVoJ3erTez38D86x64',
+                            });
+                    </script>
+                </tr>
+                <tr class="fileDataRow" id="_2444701">
+                                <td class="checkbox"><input type="checkbox" name="odselectedFile" value="1796945032547mr6gSXy5QFCANZHHKqu"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Załącznik nr 3 - opis przedmiotu zamówienia.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-04 10:31</td>
+                    <td class="text medium">268 KB</td>
+                    <script>
+                            $("#_2444701").data({
+                                    downloadPostUrl: '/repository/download/1796945032547mr6gSXy5QFCANZHHKqu',
+                                    previewUrl: '/repository/download/1796945032547mr6gSXy5QFCANZHHKqu?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+        </table>
+</div><div class="frame-data"><div class="buttons-wrapper">
+	<a title="Pobierz" href="javascript:void(0);"   onclick="downloadZipByUrl('[name=odselectedFile]', '/app/demand/notice/public/247122/downloadsiwz/register/zip?requestParamName=requestParamNameToReplace&CSRFToken=');"  class="btn1line  ico_download"  data-scroll-to="Pobierz">Pobierz</a>
+    </div></div></div>
+<div class="mp_box null active"><div class="header colset"><div class="col col-6"><h2>Zmiana dokumentów zamówienia  </h2></div><div class="col col-6"><div class="frame-data"><div class="buttons-wrapper">
+	<a title="Pobierz" href="javascript:void(0);"   onclick="downloadZipByUrl('[name=mdselectedFile]', '/app/demand/notice/public/247122/downloadsiwz/register/zip?requestParamName=requestParamNameToReplace&CSRFToken=');"  class="btn1line  ico_download"  data-scroll-to="Pobierz">Pobierz</a>
+    </div></div></div></div><div class="mp_inner scrollable null">
+        <table class="mp_gridTable">
+            <tr>
+                    <th class="checkbox"><input type="checkbox" data-select-all-field-name="mdselectedFile" /></th>
+                <th></th>
+                <th>Nazwa</th>
+                    <th>Opis</th>
+                <th>Data publikacji</th>
+                <th>Rozmiar pliku</th>
+            </tr>
+                <tr class="fileDataRow" id="_2451392">
+                                <td class="checkbox"><input type="checkbox" name="mdselectedFile" value="17969450325486nCXBtzsjliCH7T8y5Z"/></td>
+                    <td class="icon">
+                    </td>
+                    <td class="text long">
+                                Odpowiedzi na zapytania.pdf
+                    </td>
+                        <td class="text long"></td>
+                    <td class="date-time">2026-12-09 14:32</td>
+                    <td class="text medium">242 KB</td>
+                    <script>
+                            $("#_2451392").data({
+                                    downloadPostUrl: '/repository/download/17969450325486nCXBtzsjliCH7T8y5Z',
+                                    previewUrl: '/repository/download/17969450325486nCXBtzsjliCH7T8y5Z?openInBrowser=true',
+                            });
+                    </script>
+                </tr>
+        </table>
+</div><div class="frame-data"><div class="buttons-wrapper">
+	<a title="Pobierz" href="javascript:void(0);"   onclick="downloadZipByUrl('[name=mdselectedFile]', '/app/demand/notice/public/247122/downloadsiwz/register/zip?requestParamName=requestParamNameToReplace&CSRFToken=');"  class="btn1line  ico_download"  data-scroll-to="Pobierz">Pobierz</a>
+    </div></div></div>
+<div class="hide" id="QuestionFormContainer">
+<input type="hidden" name="formId" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('formId')">
+<div id="rfxMessagePublicQuestionMpForm" style="display: none;" data-bind="visible: true">
+		<div class="form-section-wrapper" id="question"><div class="header colset"><div class="col col-12" ><ul class="mp_controls"><li><a class="min-max-control ico_mini" href="javascript:void(0);" title="innerInfo" onClick="mpFrm3.sendRollSection(this, 'question');mpFrm3.rollSection(this);"></a></li></ul><h3>Pytanie do postępowania</h3></div></div><div class="form-section-wrapper-inner scrollable ">
+			<span data-scroll-to="externalContractorName" ></span>
+			        <fieldset class="mp_common_field" id="rowexternalContractorName" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('externalContractorName')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('externalContractorName')}">
+						<span class="h4span" >Nazwa podmiotu zadającego pytanie:</span> <span data-bind="visible: $root.isEditable('externalContractorName')"><sup class="error-asterisk"><span>*</span></sup></span>
+						<section>
+								<span data-bind="text: viewModelQuestionFormContainer.model.getFormValue('externalContractorName', true, ''), css: {mp_field_blank: viewModelQuestionFormContainer.model.isEmptyValue('externalContractorName')}"></span>
+								<input type="text" class="mp_field text long mpform-maxlength-mask" maxlength="1000" name="externalContractorName" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('externalContractorName'), css: {mp_field_error: viewModelQuestionFormContainer.model.hasErrors('externalContractorName')}">
+						</section>
+					</fieldset>
+			<span data-scroll-to="externalContractorVatin" ></span>
+    <fieldset id="externalContractorVatinField" class="mp_common_field" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('externalContractorVatin')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('externalContractorVatin')}">
+    <span class="h4span">Numer NIP/PESEL:</span>
+    <span class="asteriskSpan" data-bind="visible: $root.isEditable('externalContractorVatin')">
+    </span>
+<section>
+		<span data-bind="text: viewModelQuestionFormContainer.model.getFormValue('externalContractorVatin.prefix', true), css: {mp_field_blank: viewModelQuestionFormContainer.model.isEmptyValue('externalContractorVatin.prefix')}"></span>
+		<span data-bind="text: viewModelQuestionFormContainer.model.getFormValue('externalContractorVatin.number')"></span>
+    	<input type="text" class="mp_field text short" name="externalContractorVatin.number" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('externalContractorVatin.number'), css: {mp_field_error: viewModelQuestionFormContainer.model.hasErrors('externalContractorVatin')}">
+</section>
+</fieldset>
+			<span data-scroll-to="externalContractorEmail" ></span>
+			        <fieldset class="mp_common_field" id="rowexternalContractorEmail" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('externalContractorEmail')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('externalContractorEmail')}">
+						<span class="h4span" >Adres email:</span> <span data-bind="visible: $root.isEditable('externalContractorEmail')"><sup class="error-asterisk"><span>*</span></sup></span>
+						<section>
+								<span data-bind="text: viewModelQuestionFormContainer.model.getFormValue('externalContractorEmail', true, ''), css: {mp_field_blank: viewModelQuestionFormContainer.model.isEmptyValue('externalContractorEmail')}"></span>
+								<input type="text" class="mp_field text medium mpform-maxlength-mask" maxlength="250" name="externalContractorEmail" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('externalContractorEmail'), css: {mp_field_error: viewModelQuestionFormContainer.model.hasErrors('externalContractorEmail')}">
+						</section>
+					</fieldset>
+			<span data-scroll-to="title" ></span>
+			        <fieldset class="mp_common_field" id="rowtitle" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('title')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('title')}">
+						<span class="h4span" >Temat:</span> <span data-bind="visible: $root.isEditable('title')"><sup class="error-asterisk"><span>*</span></sup></span>
+						<section>
+								<span data-bind="text: viewModelQuestionFormContainer.model.getFormValue('title', true, ''), css: {mp_field_blank: viewModelQuestionFormContainer.model.isEmptyValue('title')}"></span>
+								<input type="text" class="mp_field text medium mpform-maxlength-mask" maxlength="250" name="title" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('title'), css: {mp_field_error: viewModelQuestionFormContainer.model.hasErrors('title')}">
+						</section>
+					</fieldset>
+			<span data-scroll-to="contents" ></span>
+			    	<fieldset class="mp_common_field" id="rowcontents" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('contents')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('contents')}">
+						<span class="h4span" >Treść:</span> <span data-bind="visible: $root.isEditable('contents')"><sup class="error-asterisk"><span>*</span></sup></span>
+						<section>
+								<span style="white-space: pre-wrap;" data-bind="text: viewModelQuestionFormContainer.model.isEmptyValue('contents') ? mpFrm3.getTranslation('jsp.formValue.blank') : viewModelQuestionFormContainer.model.getFormValue('contents', true)(), css: {mp_field_blank: viewModelQuestionFormContainer.model.isEmptyValue('contents')}"></span>
+						    	<textarea class="mp_field text large  "  name="contents" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('contents'), css: {mp_field_error: viewModelQuestionFormContainer.model.hasErrors('contents')}"></textarea>
+						</section>
+					</fieldset>
+			<span data-scroll-to="attachments" ></span>
+    <fieldset id="attachmentsField" class="mp_common_field" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('attachments')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('attachments')}">
+    <span class="h4span">Załączniki:</span>
+    <span class="asteriskSpan" data-bind="visible: $root.isEditable('attachments')">
+    </span>
+	<span id="attachmentsContainer"></span>
+</fieldset>
+		</div></div>
+		<div class="form-section-wrapper" id="other"><div class="header colset"><div class="col col-12" ><ul class="mp_controls"><li><a class="min-max-control ico_mini" href="javascript:void(0);" title="innerInfo" onClick="mpFrm3.sendRollSection(this, 'other');mpFrm3.rollSection(this);"></a></li></ul><h3>Inne</h3></div></div><div class="form-section-wrapper-inner scrollable ">
+			<span data-scroll-to="captcha" ></span>
+    <fieldset id="captchaField" class="mp_common_field" data-bind="attr: {title: viewModelQuestionFormContainer.model.getErrorsFormatted('captcha')}, css: {mp_error: viewModelQuestionFormContainer.model.hasErrors('captcha')}">
+    <span class="h4span">Wpisz kod z obrazka:</span>
+    <span class="asteriskSpan" data-bind="visible: $root.isEditable('captcha')">
+            <sup class="error-asterisk"><span>*</span></sup>
+    </span>
+	<div data-bind="visible: $root.isEditable('captcha')">
+		<div></div>
+		<div class="pt10">
+			<input type="text" class="mp_field text short" name="captcha" data-bind="value: viewModelQuestionFormContainer.model.getFormValue('captcha'), css: {mp_field_error: viewModelQuestionFormContainer.model.hasErrors('captcha')}" >
+			<span class="anchor big_icon_button ico_reset" title="jsp.captcha.reload" onclick="function() { refreshCaptcha(); }"></span>
+		</div>
+	</div>
+</fieldset>
+		</div></div>
+</div>
+</div>
+<div class="back-button-wrapper">
+	<a title="Powrót" class="back-button" href="/pn/namyslow/demand/notice/public/current/list" ><span>Powrót</span></a>
+</div>
+<div id="htmlOutAppenderDiv" class="hide">
+</div>
+	</div>
+</div>
+</main>
+<div id="searchHelper" title="Pomoc" class="hide">
+</div>
+<div id="adminHelpDialog" title="Zarządzanie tooltipami" class="hide">
+	<form id="adminHelpDialogForm" method="POST" enctype="application/x-www-form-urlencoded" action="/app/help/save">
+		<div><input name="CSRFToken" type="hidden" value="" /></div>
+		<fieldset class="mp_common_field">
+			<h4>Klucz tooltipa: </h4>
+			<div id="adminHelpDialog_key_div"></div><input id="adminHelpDialog_key_input" type="hidden" name="key" value="" />
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;PL: </h4>
+			<div id="adminHelpDialog_msg_div_pl_PL"></div>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;EN: </h4>
+			<div id="adminHelpDialog_msg_div_en_EN"></div>
+		</fieldset>
+	</form>
+</div>
+<form id="mpPostForm" method="post" enctype="application/x-www-form-urlencoded" class="hide">
+	<div>
+		<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796945032549o8qkLxz0raR45Xv6ZjI" />
+	</div>
+</form>
+<div id="categoryPopupDialog" title="Słownik kategorii asortmentowych" class="subpage hide">
+	<div class="mp_box active"  id="categoryPopupDialogTab" >
+		<ul class="mp_tabs">
+			<li><a id="categoryPopupBasicTab" href="#">Wszystkie</a></li>
+			<li><a href="#" id="categoryPopupFavouritesTab" >Ulubione</a></li>
+		</ul>
+	</div>
+	<div class="clearfix">
+	<div id="PickCategorySearchNoAction">
+			<div id="PickCategorySearchNoActionWrapper" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+		<div id="PickCategorySearchWithAction">
+				<div id="PickCategorySearchWithActionWrapper" class="main mp_search_form"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka kodów</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+	<div id="PickCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"     class="btn1line ico_save btn-PickCategory"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	<div id="PickFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="jsp.categorypopup.pickfavouritecategory" href="javascript:void(0);"     class="btn1line ico_save btn-PickFavouriteCategory"  data-scroll-to="jsp.categorypopup.pickfavouritecategory">jsp.categorypopup.pickfavouritecategory</a>
+		</div></div></div>
+	</div>
+	<div id="PickOneFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"   onclick="MPCategory.prototype.pickButtonFavouriteCategory();"  class="btn1line ico_save"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	</div>
+	<div id="categoryTree" style="text-align: left; float: left; width: 100%;" class="mp_box active"></div>
+	<div id="favouriteCategory" style="text-align: left; width: 100%;" class="mp_box active">
+		<div class="mp_inner scrollable">
+			<table id="favouriteCategoryTbl" class="mp_gridTable">
+			    <tr>
+			     	<th id="favouriteCategoryTblCheckbox">&nbsp;</th>
+		            <th>Numer</th>
+		            <th>Nazwa</th>
+			 	</tr>
+			</table>
+		</div>
+	</div>
+</div>
+<div id="calendarLayer" style="display: none; position:absolute; width:300px; height:215px; z-index:2000; visibility: hidden"></div>
+<div id="vatCalLayer" style="display: none; position:absolute; width:150px; z-index:3; visibility: hidden">
+	<div class="CalculatorTab">
+		<table style="border: 0; width: 110px;">
+			<tr>
+				<td style="text-align: right"><a href="#" onclick="javascript:closeLayer('vatCalLayer'); return false;">x</a></td>
+			</tr>
+		</table>
+	</div>
+	<div class="CalculatorFrame">
+	<table style="border: 0; width: 100%;">
+		<tr>
+			<td class="CalculatorName" style="text-align: left;">Kalkulator VAT</td>
+		</tr>
+		<tr>
+			<td><div class="calculatorUnderline"></div></td>
+		</tr>
+	</table>
+	</div>
+</div>
+<div id="paperLayer" style="width: 300px; display: none; position:absolute; z-index:4; visibility: hidden; border: 1px solid #CCC; padding:15px; margin: 3px 3px 3px 3px; text-align: left; background-color:#FFFCF0; border: 1px solid #CCC;"></div>
+	 <div class="footer-logos">
+	 </div>
+	<div id="ticketFormPanel" class="no-padding" title="support.ticket.reportform.title"></div>
+	 <footer id="footer">
+		<div class="topFooterWrapper">
+			<div class="quick-help">
+			</div>
+		</div>
+		 <div class="footerWrapper">
+			 <div class="fl">
+		    <p>
+		    	© Copyright by <a href="http://www.marketplanet.pl/">Marketplanet</a> | Wersja 3.9.11-EZAM
+				<span class="platformVersion">Zgłoszenia można również kierować pod numerem infolinii: 000 000 000 – dla zamawiających, 000 000 000 – dla wykonawców.</span>
+			</p>
+		    </div>
+		    <div class="fr">
+		    	<a href="http://www.marketplanet.pl/"></a>
+			</div>
+		</div>
+	</footer>
+</div>
+	<div id="supportChatDiv" class="support-chat-outer">
+		<div class="support-chat-inner">
+			<a class="support-chat-link ico_comment_dots" onclick="loadThuliumChat();" ></a>
+		</div>
+	</div>
+<div id="salesNotificationDialogDiv" class="hide">
+	<div class="sales-notification-info">
+		<a class="sales-notification-info-link" name="salesNotificationLink" style="cursor: pointer;" ></a>
+	</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[Unit]
+Description=przetargi: docker compose stack at boot (db, the one-shots migrate and ingest, auth and app)
+OnFailure=przetargi-alert@%n.service
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# the checkout's owner, in the docker group
+User=przetargi
+WorkingDirectory=/opt/przetargi
+# profile auth: the auth service and the app server, which the tests' `docker compose up -d db` leaves out
+ExecStart=/usr/bin/docker compose --profile auth up -d
+# fail unless the one-shot ingest exited 0 (`docker compose wait` cannot see a container that already exited)
+ExecStartPost=/bin/sh -c 'test "$$(/usr/bin/docker wait "$$(/usr/bin/docker compose ps -aq ingest)")" = 0'
+# then fail unless `app` (started beside the ingest) turns healthy within 5 min (its healthcheck, compose.yaml)
+ExecStartPost=/usr/bin/timeout 300 /bin/sh -c 'until test "$$(/usr/bin/docker inspect -f "{{.State.Health.Status}}" "$$(/usr/bin/docker compose ps -aq app)")" = healthy; do sleep 2; done'
+ExecStop=/usr/bin/docker compose --profile auth stop
+# a bootstrap or a schema.sql rebuild takes ~40 min (ADR 0001 risk 14)
+TimeoutStartSec=2h
+
+[Install]
+WantedBy=multi-user.target

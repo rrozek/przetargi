@@ -1,0 +1,56 @@
+[
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/robots.txt",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "00.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/servlet/HomeServlet",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "JSESSIONID=x; Path=/; Secure; HttpOnly, Secure; HttpOnly; SameSite=Strict"
+  },
+  "body": "01.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/publicpzp/current/list?GD_pagesize=100&GD_pagestart=0",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "02.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/publicpzp/during/list?GD_pagesize=100&GD_pagestart=0",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "03.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/publicpzp/expired/list?GD_pagesize=100&GD_pagestart=0",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "04.html"
+ },
+ {
+  "url": "https://namyslow.ezamawiajacy.pl/pn/namyslow/demand/notice/public/247122/details",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=UTF-8",
+   "set-cookie": "Secure; HttpOnly; SameSite=x"
+  },
+  "body": "05.html"
+ }
+]

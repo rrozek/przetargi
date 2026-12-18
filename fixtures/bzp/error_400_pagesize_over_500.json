@@ -1,0 +1,1 @@
+{"errors":{"PageSize":["Wartość pola 'Page Size' musi być równa lub mniejsza niż '500'."]},"type":"https://tools.ietf.org/html/rfc7231#section-6.5.1","title":"One or more validation errors occurred.","status":400,"traceId":"00-c7e51eb4ae581457d2237131cd198aa0-48cd6934f9e7ca11-00"}

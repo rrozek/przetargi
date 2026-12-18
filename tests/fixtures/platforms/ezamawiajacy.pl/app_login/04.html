@@ -1,0 +1,1206 @@
+
+<!DOCTYPE html>
+<html lang="pl" >
+    <head>
+	    <title>
+					Platforma Marketplanet
+        </title>
+    </head>
+<body data-szafirsdk-ready="yes">
+<div id="basic-color-light"></div>
+<div id="basic-color-dark"></div>
+<div id="loadingOverlay">
+	<div class="loadersmall"></div>
+	<div class="loaderbig"></div>
+</div>
+<div id="grayOverlay" class="hidden">
+	<div id="grayOverlayHeader"><span class="ico_close big_icon_plus"></span></div>
+	<div id="grayOverlayContent"></div>
+</div>
+<div class="ie-fix-wrapper">
+<main>
+ <section id="big-header">
+	<h2 class="hidden">Platforma Marketplanet</h2>
+ 	  <header id="header">
+		    <div class="platformLogo"><a title="Powrót do strony głównej" href="https://namyslow.ezamawiajacy.pl/app/namyslow/dashboard"></a></div>
+						<span id="checkBrowser" class="browserNotRecommended hide">
+				Przeglądarka z której korzystasz nie jest wspierana przez System.
+			</span>
+		    <ul id="flags-user-menu">
+				<li class="infolinia">Zgłoszenia można kierować pod numerami infolinii
+Zamawiający: 000 000 000 Wykonawcy: 000 000 000</li>
+			<li class="langs">
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=pl&amp;country=PL')"></a>
+			<a href="#" onclick="mpFrm3.sendPost('/servlet/HomeServlet?MP_module=common&amp;MP_action=changeLocale&amp;language=en&amp;country=EN')"></a>
+			</li>
+				<li>
+	<a title="Zaloguj" href="https://namyslow.ezamawiajacy.pl/app/login"     class="btn1line ico_signin"  data-scroll-to="Zaloguj">Zaloguj</a>
+			</li>
+			</ul>
+	  </header>
+	 	 <nav id="navi">
+	 			<a href="#" onclick="switchLeftMenu();" title="Zwiń menu" class="ico_menu opened anchor" id="zwina"></a>
+	 		<span id="turnOffTheLight" class="anchor ico_bulb ro"></span>
+      		<span id="scaleFont" class="anchor ico_textheight ro"></span>
+				<a href="#" onclick="switchTopMenu();" title="Zwiń nagłówek" class="ro orange_tarr" id="zwinb"></a>
+		 </nav>
+	</section>
+<div id="content">
+		<div id="sidebar" class="opened">
+			<ul id="menuItemsVisible">
+				<li id="mp_eAA_010_publicpzp" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań PZP</span></h3><ul>
+<li>
+<a href="/pn/namyslow/demand/notice/publicpzp/current/list?USER_MENU_HOVER=publicpzpCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpCurrentNoticePublicList')" >Aktualne</a><a href="/pn/namyslow/demand/notice/publicpzp/during/list?USER_MENU_HOVER=publicpzpDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpDuringNoticePublicList')" >W toku</a><a href="/pn/namyslow/demand/notice/publicpzp/expired/list?USER_MENU_HOVER=publicpzpExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('publicpzpExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_015_lowcost" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista postępowań wyłączonych z PZP</span></h3><ul>
+<li>
+<a href="/pn/namyslow/demand/notice/lowcost/current/list?USER_MENU_HOVER=lowcostCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostCurrentNoticePublicList')" >Aktualne</a><a href="/pn/namyslow/demand/notice/lowcost/during/list?USER_MENU_HOVER=lowcostDuringNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostDuringNoticePublicList')" >W toku</a><a href="/pn/namyslow/demand/notice/lowcost/expired/list?USER_MENU_HOVER=lowcostExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('lowcostExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAA_020_research" class="mp_lmenu_item">
+<h3 class="arr menu-icon">
+<span class="null menu-span">
+Lista Wstępnych konsultacji rynkowych i Badań rynku</span></h3><ul>
+<li>
+<a href="/pn/namyslow/demand/notice/research/current/list?USER_MENU_HOVER=researchCurrentNoticePublicList" onclick="mpFrm3.sendMenuHover('researchCurrentNoticePublicList')" >Aktualne</a><a href="/pn/namyslow/demand/notice/research/expired/list?USER_MENU_HOVER=researchExpiredNoticePublicList" onclick="mpFrm3.sendMenuHover('researchExpiredNoticePublicList')" >Archiwalne</a></li>
+</ul>
+</li>
+<li id="mp_eAB_auctionResult010" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/auction/result/public/list?USER_MENU_HOVER=auctionResultPublicList" onclick="mpFrm3.sendMenuHover('auctionResultPublicList')" >Informacje o wynikach aukcji/licytacji</a>
+</span></h4>
+</li>
+<li id="mp_eAR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/demand/resultNotice/public/list?USER_MENU_HOVER=resultNoticePublicList" onclick="mpFrm3.sendMenuHover('resultNoticePublicList')" >Lista ogłoszeń o udzieleniu zamówienia</a>
+</span></h4>
+</li>
+<li id="mp_eBR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_info menu-span">
+<a href="/pn/namyslow/demand/result/public/list?USER_MENU_HOVER=resultPublicList" onclick="mpFrm3.sendMenuHover('resultPublicList')" >Informacje o wynikach</a>
+</span></h4>
+</li>
+<li id="mp_eBRR_public" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/demand/withoutNotice/public/list?USER_MENU_HOVER=withoutNoticePublicList" onclick="mpFrm3.sendMenuHover('withoutNoticePublicList')" >Wolna ręka / negocjacje bez ogłoszenia</a>
+</span></h4>
+</li>
+<li id="mp_eBX_erfx" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/HomeServlet?MP_module=outErfx&amp;MP_action=erfxRepoOut&amp;clientName=namyslow&amp;USER_MENU_HOVER=erfx_repo_out" onclick="mpFrm3.sendMenuHover('erfx_repo_out')" >Zapytanie ofertowe</a>
+</span></h4>
+</li>
+<li id="mp_eCP_publicPlan" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="null menu-span">
+<a href="/pn/namyslow/planItem/public/list?USER_MENU_HOVER=planItemPublicList" onclick="mpFrm3.sendMenuHover('planItemPublicList')" >Plan postępowań</a>
+</span></h4>
+</li>
+<li id="mp_eDC_intranet" class="mp_lmenu_item">
+<h4 class="aff menu-icon"><span class="ico_folder menu-span">
+<a href="/servlet/HomeServlet?MP_module=main&amp;MP_action=publicFilesList&amp;clientName=namyslow&amp;USER_MENU_HOVER=publicFilesList" onclick="mpFrm3.sendMenuHover('publicFilesList')" >Baza Wiedzy</a>
+</span></h4>
+</li>
+			</ul>
+		</div>
+		<div id="innerContent" class="subpage ">
+<form id="searchform" name="searchform" action="/pn/namyslow/demand/notice/publicpzp/expired/list?GD_pagesize=100&amp;GD_pagestart=0" method="post">
+	<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="17969450305320RZk5Pnsynes1UcmUWp" />
+	<input type="hidden" name="GD_sortOrder" value="desc" /><input type="hidden" name="GD_sortCol" value="5" />
+		<input type="hidden" class="no-clear" name="isFiredBySearchButton" value="false"/><div id="null" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><h2>Lista postępowań PZP</h2></div><fieldset class="mp_search_fieldset colset" id="mpSearchRow0"><div data-mpsearch-id="demandName" class="mp_search_col col col-6"><label for="demandName">Przedmiot postępowania</label><div class="search-field"><input type="text" maxlength="100" name="demandName" id="demandName"  value="" /></div></div><div data-mpsearch-id="demandNumber" class="mp_search_col col col-6"><label for="demandNumber">Numer postępowania</label><div class="search-field"><input type="text" maxlength="100" name="demandNumber" id="demandNumber"  value="" /></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow1"><div data-mpsearch-id="offerDeadline" class="mp_search_col col col-6"><label for="offerDeadline">Termin składania ofert</label><div class="search-field"><div class="search-field-with-label"><label title="od">od</label> <div class="datepicker-container"><input type="text" maxlength="20" class="datetime-picker datetime-mask date labeledField" name="offerDeadlineFrom" id="offerDeadlineFrom" /><span class="ico_calendar"></span></div></div><div class="search-field-with-label"><label title="do">do</label> <div class="datepicker-container"><input type="text" maxlength="20" class="datetime-picker datetime-mask date labeledField labeledField" name="offerDeadlineTo" id="offerDeadlineTo" /><span class="ico_calendar"></span></div></div></div></div><div data-mpsearch-id="demandOrderType" class="mp_search_col col col-6"><label for="demandOrderType">Rodzaj zamówienia</label><div class="search-field"></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow2"><div data-mpsearch-id="demandProcedureType" class="mp_search_col col col-6"><label for="demandProcedureType">Typ postępowania</label><div class="search-field"></div></div><div data-mpsearch-id="demandRealizationType" class="mp_search_col col col-6"><label for="demandRealizationType">Tryb postępowania</label><div class="search-field"></div></div></fieldset><fieldset class="mp_search_fieldset colset  mp_aditionalOptions" id="mpSearchRow3"><div data-mpsearch-id="demandOrganization" class="mp_search_col col col-6"><label for="demandOrganization">Jednostka organizacyjna</label><div class="search-field">
+<input type="hidden" name="demandOrganization_orgName" id="demandOrganization_orgName" value="" /><a class="anchor ico_select big_icon_button" title="Dodaj" href="javascript:selectPortalOrg('demandOrganization_orgName','all_orgs','')"></a><br/><label>z komórkami podrzędnymi</label>&nbsp;<input type="checkbox" name="demandOrganization_withSuborgs" id="demandOrganization_withSuborgs" value="true" checked /></div></div></fieldset><fieldset class="mp_search_fieldset colset" id="mpSearchRow4"></fieldset><fieldset class="mp_search_aditionalOptionsControls"><div class="options"><input type="hidden" class="no-clear" name="ta_jsp.searchform.header.demand.notice.publicpzp" value="0" /><a href="#" class="orange_barr toggle-advanced" data-input="ta_jsp.searchform.header.demand.notice.publicpzp" data-open="Pomiń dodatkowe opcje" data-close="Pokaż dodatkowe opcje" title="Pokaż dodatkowe opcje">Pokaż dodatkowe opcje</a><a href="#" class="btn1line secondary ico_cancel clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" data-callback="submitSearchForm()" title="Szukaj">Szukaj</a></div></fieldset></div></div>
+<input type="hidden" name="clearGridSearchTagSearchFormScript" value="" data-clear-callback="clearGridSearchTagSearchForm()" />
+		<div class="mp_box cb"><div class="header colset"><div class="col col-6"></div><div class="col col-6 box-controls"><p class="mp_controls"><strong>Pozycje&nbsp;1-100&nbsp;z&nbsp;329</strong>&nbsp;&nbsp;pokazuj&nbsp;&nbsp;pozycji<p class="mp_controls"></p></div></div><div class="mp_inner scrollable">
+			<table id="publicList" class="mp_gridTable mp_gridable">
+				<tr>
+					<th data-mpgrid-id="number">
+						<div><a href="javascript:sort('searchform', '', '1');">Numer postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="name">
+						<div><a href="javascript:sort('searchform', '', '2');">Przedmiot postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="organization">
+						<div><a href="javascript:sort('searchform', '', '14');">Jednostka organizacyjna</a></div>
+					</th>
+					<th data-mpgrid-id="realizationType">
+						<div><a href="javascript:sort('searchform', '', '13');">Tryb postępowania</a></div>
+					</th>
+					<th data-mpgrid-id="type">
+						<div><a href="javascript:sort('searchform', '', '11');">Rodzaj zamówienia</a></div>
+					</th>
+						<th data-mpgrid-id="publicationDate">
+							<div><a href="javascript:sort('searchform', '', '5');"><span class="tri_bottom">Termin publikacji</span></a></div>
+						</th>
+						<th data-mpgrid-id="stageEndDate">
+							<div><a href="javascript:sort('searchform', '', '12');">Termin składania ofert/wniosków</a></div>
+						</th>
+				</tr>
+		        	<tr class="dataRow" id="241776">
+		        		<td class="short">IiZP.271.137.2026.AD</td>
+		        		<td class="long ">Oczyszczanie miasta Namys&#322;&oacute;w oraz zimowe utrzymanie dr&oacute;g gminnych na terenie Gminy Namys&#322;&oacute;w w roku 2027.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-11-03 11:52</td>
+		        			<td class="date-time">2026-11-16 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="239246">
+		        		<td class="short">IiZP.271.134.2026.AD</td>
+		        		<td class="long ">Monta&#380; pionowego podno&#347;nika dla os&oacute;b niepe&#322;nosprawnych w budynku Urz&#281;du Miejskiego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-10-20 08:10</td>
+		        			<td class="date-time">2026-11-10 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="237010">
+		        		<td class="short">IiZP.271.129.2026.AD</td>
+		        		<td class="long ">Budowa lodowiska wraz z zadaszeniem i zapleczem szatniowo-sanitarnym.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-10-06 11:24</td>
+		        			<td class="date-time">2026-11-04 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="229719">
+		        		<td class="short">IiZP.271.118.2026.AD</td>
+		        		<td class="long ">Remont ul. G&#322;&oacute;wnej w Kamiennej w ramach zadania: &bdquo;Modernizacja ul. G&#322;&oacute;wnej w Kamiennej&rdquo;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-08-17 11:55</td>
+		        			<td class="date-time">2026-09-02 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="229415">
+		        		<td class="short">IiZP.271.111.2026.AD</td>
+		        		<td class="long ">Rozbi&oacute;rka i budowa przepustu na ul. Maria&#324;skiej w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-08-13 11:20</td>
+		        			<td class="date-time">2026-08-28 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="226367">
+		        		<td class="short">IiZP.271.107.2026.AD</td>
+		        		<td class="long ">Zapewnienie uczniom niepe&#322;nosprawnym bezp&#322;atnego transportu i opieki w czasie przewozu do plac&oacute;wek o&#347;wiatowych w roku szkolnym 2026/2027</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-07-23 14:36</td>
+		        			<td class="date-time">2026-07-31 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="224532">
+		        		<td class="short">IiZP.271.105.2026.AD</td>
+		        		<td class="long ">Wdro&#380;enie Miejskiego Transportu Publicznego na terenie Gminy Namys&#322;&oacute;w z wykorzystaniem zeroemisyjnego taboru autobusowego</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-07-10 12:49</td>
+		        			<td class="date-time">2026-07-31 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="223266">
+		        		<td class="short">IiZP.271.102.2026.AD</td>
+		        		<td class="long ">Opracowanie dokumentacji projektowej dla zadania &quot;Budowa dr&oacute;g na osiedlu mieszkaniowym przy ul. Staromiejskiej w Namys&#322;owie&rdquo;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-07-03 10:31</td>
+		        			<td class="date-time">2026-07-15 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="221990">
+		        		<td class="short">IiZP.271.103.2026.AD</td>
+		        		<td class="long ">Budowa magazynu OLiOC z funkcj&#261; schronienia dla os&oacute;b ewakuowanych w Ligotce &ndash; etap III.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-06-25 11:59</td>
+		        			<td class="date-time">2026-07-16 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="219466">
+		        		<td class="short">IiZP.271.100.2026.AD</td>
+		        		<td class="long ">Wznoszenie ogrodze&#324; na terenie Gminy Namys&#322;&oacute;w w ramach zada&#324;:
+Cz&#281;&#347;&#263; 1 - Przebudowa ogrodzenia cmentarza komunalnego przy ul. Jana Paw&#322;a II w Namys&#322;owie.
+Cz&#281;&#347;&#263; 2 - Monta&#380; ogrodzenia placu zabaw w parku im. Kopernika w Namys&#322;owie.
+Cz&#281;&#347;&#263; 3 - Ogrodzenie placu zabaw przy ul. Modrzewiowej w Namys&#322;owie
+</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-06-09 11:29</td>
+		        			<td class="date-time">2026-06-30 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="218884">
+		        		<td class="short">IiZP.271.99.2026.KK</td>
+		        		<td class="long ">Budowa magazynu OLiOC z funkcj&#261; schronienia dla os&oacute;b ewakuowanych w Ligotce &ndash; etap III</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-06-03 09:31</td>
+		        			<td class="date-time">2026-06-18 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="217101">
+		        		<td class="short">IiZP.271.96.2026.AD</td>
+		        		<td class="long ">Wdro&#380;enie Miejskiego Transportu Publicznego na terenie Gminy Namys&#322;&oacute;w z wykorzystaniem zeroemisyjnego taboru autobusowego</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-05-22 09:32</td>
+		        			<td class="date-time">2026-06-11 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="215345">
+		        		<td class="short">IiZP.271.95.2026.AD</td>
+		        		<td class="long ">Budowa dr&oacute;g na osiedlu przy ul. 1 Maja w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-05-12 09:33</td>
+		        			<td class="date-time">2026-05-28 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="214730">
+		        		<td class="short">IiZP.271.93.2026.KK</td>
+		        		<td class="long ">&quot;Budowa magazynu OLiOC z funkcj&#261; schronienia dla os&oacute;b ewakuowanych w Ligotce &ndash; etap III&rdquo; </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-05-07 10:19</td>
+		        			<td class="date-time">2026-05-25 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="212932">
+		        		<td class="short">IiZP.271.92.2026.AD</td>
+		        		<td class="long ">Bie&#380;&#261;ce utrzymanie porz&#261;dku na gminnych terenach zielonych w so&#322;ectwie Woskowice Ma&#322;e w ramach zadania pn. &bdquo;Utrzymanie porz&#261;dku na terenach gminnych&rdquo;
+</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-04-24 09:33</td>
+		        			<td class="date-time">2026-05-05 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="212161">
+		        		<td class="short">IiZP.271.88.2026.AD</td>
+		        		<td class="long ">Budowa Centrum Us&#322;ug Spo&#322;ecznych w Namys&#322;owie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-04-20 13:44</td>
+		        			<td class="date-time">2026-05-08 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="211877">
+		        		<td class="short">IiZP.271.87.2026.KK</td>
+		        		<td class="long ">Przebudowa dr&oacute;g w &#346;r&oacute;dmie&#347;ciu Namys&#322;owa - opracowanie dokumentacji projektowej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-04-17 09:31</td>
+		        			<td class="date-time">2026-04-28 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="210121">
+		        		<td class="short">IiZP.271.84.2026.AD</td>
+		        		<td class="long ">Bie&#380;&#261;ce utrzymanie porz&#261;dku na gminnych terenach zielonych w so&#322;ectwie cz&#281;&#347;&#263; 1) Jastrz&#281;bie cz&#281;&#347;&#263; 2) Woskowice Ma&#322;e w ramach zadania pn. &bdquo;Utrzymanie porz&#261;dku na terenach gminnych&rdquo;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-04-03 08:54</td>
+		        			<td class="date-time">2026-04-16 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="209960">
+		        		<td class="short">IiZP.271.82.2026.KK</td>
+		        		<td class="long ">Budowa kompleksu sportowego Orlik w Kamiennej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-04-02 11:40</td>
+		        			<td class="date-time">2026-04-29 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="208400">
+		        		<td class="short">IiZP.271.80.2026.AD</td>
+		        		<td class="long ">&#346;wiadczenie us&#322;ug transportowych na terenie kraju</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-03-24 13:00</td>
+		        			<td class="date-time">2026-04-02 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="205822">
+		        		<td class="short">IiZP.271.77.2026.KK</td>
+		        		<td class="long ">Zakup i dostawa trzech fabrycznie nowych samochod&oacute;w elektrycznych, w tym jednego dostawczego i jednego osobowego na potrzeby Stra&#380;y Miejskiej w Namys&#322;owie oraz jednego osobowego na potrzeby Urz&#281;du Miejskiego w Namys&#322;owie, w ramach zadania pn. &bdquo;Rozw&oacute;j Elektromobilno&#347;ci w Gminie Namys&#322;&oacute;w&rdquo;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2026-03-06 10:35</td>
+		        			<td class="date-time">2026-03-18 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="204777">
+		        		<td class="short">IiZP.271.72.2026.AD</td>
+		        		<td class="long ">Grupowe ubezpieczenie pracownik&oacute;w, wsp&oacute;&#322;ma&#322;&#380;onk&oacute;w lub partner&oacute;w &#380;yciowych i pe&#322;noletnich dzieci pracownik&oacute;w Urz&#281;du Miejskiego w Namys&#322;owie oraz jednostek organizacyjnych Gminy Namys&#322;&oacute;w </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-02-27 10:07</td>
+		        			<td class="date-time">2026-04-17 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="204481">
+		        		<td class="short">IiZP.271.75.2026.KK</td>
+		        		<td class="long ">Utwardzenia terenu gminnego w Smarchowicach &#346;l&#261;skich w ramach zadania: Budowa parkingu na terenie gminnym w Smarchowicach &#346;l&#261;skich</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-02-25 14:03</td>
+		        			<td class="date-time">2026-03-17 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="201678">
+		        		<td class="short">IiZP.271.68.2026.AD</td>
+		        		<td class="long ">Budowa o&#347;wietlenia ulicznego w Woskowicach Ma&#322;ych.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-02-03 13:08</td>
+		        			<td class="date-time">2026-02-20 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="201553">
+		        		<td class="short">IiZP.271.67.2026.AD</td>
+		        		<td class="long ">Utwardzenie terenu gminnego przy ulicy Sejmowej w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2026-02-02 14:37</td>
+		        			<td class="date-time">2026-02-19 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="201322">
+		        		<td class="short">IiZP.271.65.2026.AD</td>
+		        		<td class="long ">Usuni&#281;cie 103 sztuk drzew, 118 m2 krzew&oacute;w, 0,5 ha samosiew&oacute;w drzew oraz piel&#281;gnacja 157 sztuk drzew na terenie gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-01-30 11:00</td>
+		        			<td class="date-time">2026-02-10 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="200811">
+		        		<td class="short">IiZP.271.61.2026.KK</td>
+		        		<td class="long ">Przebudowa ul. Broniewskiego i Sienkiewicza w Namys&#322;owie - opracowanie dokumentacji projektowej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-01-27 09:19</td>
+		        			<td class="date-time">2026-02-16 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="200721">
+		        		<td class="short">IiZP.271.63.2026.KK</td>
+		        		<td class="long ">Budowa i przebudowa dr&oacute;g w Woskowicach Ma&#322;ych - opracowanie dokumentacji projektowej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2026-01-26 12:53</td>
+		        			<td class="date-time">2026-02-11 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="195617">
+		        		<td class="short">IiZP.271.43.2025.AD</td>
+		        		<td class="long ">Zaj&#281;cia reedukacyjne, warsztaty terapeutyczne. </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-12-02 09:30</td>
+		        			<td class="date-time">2025-12-11 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="195480">
+		        		<td class="short">IiZP.271.40.2025.KK</td>
+		        		<td class="long ">Us&#322;ugi transportowe w zakresie lokalnego transportu zbiorowego na terenie Gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-12-01 13:44</td>
+		        			<td class="date-time">2025-12-09 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="194881">
+		        		<td class="short">IiZP.271.42.2025.KK</td>
+		        		<td class="long ">Przebudowa skrzy&#380;owania drogi wojew&oacute;dzkiej DW 451 u zbiegu ulic: W&#322;adys&#322;awa Sikorskiego, Armii Krajowej oraz Marii Konopnickiej w Namys&#322;owie &ndash; opracowanie dokumentacji projektowej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-27 11:17</td>
+		        			<td class="date-time">2025-12-05 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="194569">
+		        		<td class="short">IiZP.271.38.2025.AD</td>
+		        		<td class="long ">Przygotowanie i wydawanie ciep&#322;ych posi&#322;k&oacute;w dla uczni&oacute;w Szko&#322;y Podstawowej nr 5 im. &#347;w. Jana Paw&#322;a II w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-26 08:05</td>
+		        			<td class="date-time">2025-12-08 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="192980">
+		        		<td class="short">IiZP.271.35.2025.AD</td>
+		        		<td class="long ">Us&#322;ugi pocztowe dla Urz&#281;du Miejskiego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-17 13:24</td>
+		        			<td class="date-time">2025-12-01 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="192597">
+		        		<td class="short">IiZP.271.37.2025.AD</td>
+		        		<td class="long ">Zaj&#281;cia reedukacyjne, warsztaty terapeutyczne.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-14 09:02</td>
+		        			<td class="date-time">2025-11-26 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="192367">
+		        		<td class="short">IiZP.271.36.2025.AD</td>
+		        		<td class="long ">Przebudowa ul. Pami&#281;ci Sybirak&oacute;w w Namys&#322;owie </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-11-13 10:38</td>
+		        			<td class="date-time">2025-11-28 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="192238">
+		        		<td class="short">IiZP.271.33.2025.KK</td>
+		        		<td class="long ">Oczyszczanie miasta Namys&#322;&oacute;w oraz zimowe utrzymanie dr&oacute;g gminnych na terenie gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-12 13:44</td>
+		        			<td class="date-time">2025-11-21 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="190849">
+		        		<td class="short">IiZP.271.11.2025.KK</td>
+		        		<td class="long ">Warsztaty kompetencji wychowawczych - stacjonarne oraz warsztaty kompetencji wychowawczych - wyjazdowe</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-11-03 13:34</td>
+		        			<td class="date-time">2025-11-19 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="190301">
+		        		<td class="short">IiZP.271.34.2025.AD</td>
+		        		<td class="long ">Zakup i dostawa trzech fabrycznie nowych samochod&oacute;w elektrycznych, w tym jednego dostawczego i jednego osobowego na potrzeby Stra&#380;y Miejskiej w Namys&#322;owie oraz jednego osobowego na potrzeby Urz&#281;du Miejskiego                  w Namys&#322;owie, w ramach zadania pn. &bdquo;Rozw&oacute;j Elektromobilno&#347;ci w Gminie Namys&#322;&oacute;w&rdquo;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-10-30 11:12</td>
+		        			<td class="date-time">2025-11-07 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="190034">
+		        		<td class="short">IiZP.271.30.2025.KK</td>
+		        		<td class="long ">Bie&#380;&#261;ce utrzymanie i konserwacja teren&oacute;w zieleni oraz utrzymanie teren&oacute;w niezabudowanych po&#322;o&#380;onych w gminie Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-10-29 11:36</td>
+		        			<td class="date-time">2025-11-07 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="189643">
+		        		<td class="short">IiZP.271.32.2025.KK</td>
+		        		<td class="long ">Budowa magazynu ochrony ludno&#347;ci i obrony cywilnej przy &#347;wietlicy w Ligotce</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-10-27 14:06</td>
+		        			<td class="date-time">2025-11-12 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="189129">
+		        		<td class="short">IiZP.271.31.2025.AD</td>
+		        		<td class="long ">Gospodarowanie odpadami komunalnymi - odbi&oacute;r i zagospodarowanie odpad&oacute;w komunalnych z nieruchomo&#347;ci zamieszka&#322;ych i niezamieszka&#322;ych z terenu Gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-10-23 12:13</td>
+		        			<td class="date-time">2025-11-27 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="187294">
+		        		<td class="short">IiZP.271.29.2025.AD</td>
+		        		<td class="long ">Utwardzenie podw&oacute;rka szkolnego przy Szkole Podstawowej nr 3 w Namys&#322;owie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-10-13 13:46</td>
+		        			<td class="date-time">2025-10-30 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="187273">
+		        		<td class="short">IiZP.271.28.2025.KK</td>
+		        		<td class="long ">Zorganizowanie i administrowanie strefa p&#322;atnego parkowania w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-10-13 13:06</td>
+		        			<td class="date-time">2025-10-23 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="186800">
+		        		<td class="short">IiZP.271.27.2025.AD</td>
+		        		<td class="long ">Bie&#380;&#261;ce utrzymanie dr&oacute;g na terenie Gminy Namys&#322;&oacute;w  w roku 2026 </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-10-09 12:40</td>
+		        			<td class="date-time">2025-10-24 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="186711">
+		        		<td class="short">IiZP.271.26.2025.KK</td>
+		        		<td class="long ">Przebudowa skrzy&#380;owania drogi wojew&oacute;dzkiej DW 451 u zbiegu ulic: W&#322;adys&#322;awa Sikorskiego, Armii Krajowej oraz Marii Konopnickiej w Namys&#322;owie - opracowanie dokumentacji projektowej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-10-09 09:47</td>
+		        			<td class="date-time">2025-10-21 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="184250">
+		        		<td class="short">IiZP.271.21.2025.AD</td>
+		        		<td class="long ">Administrowanie obiektami: Ratusz, Plac Targowy, Dworzec kolejowy, lokale u&#380;ytkowe (budynek magazynowy, pawilon z dwoma lokalami handlowymi, by&#322;e szalety z budynkiem gospodarczym, pawilon po lokalu gastronomicznym, pomieszczenie kas towarowych i ekspedytora, by&#322;y sklep meblowy, by&#322;a olejarnia).</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-09-23 15:36</td>
+		        			<td class="date-time">2025-10-02 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="183649">
+		        		<td class="short">IiZP.271.22.2025.KK</td>
+		        		<td class="long ">Przebudowa Parku im. W&#322;adys&#322;awa Bartoszewskiego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-09-18 14:44</td>
+		        			<td class="date-time">2025-10-09 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="182399">
+		        		<td class="short">IiZP.271.24.2025.AD</td>
+		        		<td class="long ">Remont Urz&#281;du Miejskiego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-09-10 12:37</td>
+		        			<td class="date-time">2025-09-25 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="182134">
+		        		<td class="short">IiZP.271.20.2025.AD</td>
+		        		<td class="long ">Opracowanie miejscowego planu zagospodarowania przestrzennego dla lokalizacji elektrowni wiatrowych w po&#322;udniowej cz&#281;&#347;ci gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-09-09 08:58</td>
+		        			<td class="date-time">2025-09-19 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="180927">
+		        		<td class="short">IiZP.271.18.2025.KK</td>
+		        		<td class="long ">Zakup i dostawa program&oacute;w multimedialnych oraz pomocy dydaktycznych w ramach projektu wsp&oacute;&#322;finansowanego ze &#347;rodk&oacute;w Europejskiego Funduszu Spo&#322;ecznego PLUS w ramach Funduszy Europejskich dla Opolskiego 2021-2027
+Tytu&#322; projektu: Rozwijamy kompetencje najm&#322;odszych</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-08-29 09:54</td>
+		        			<td class="date-time">2025-09-10 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="180914">
+		        		<td class="short">IiZP.271.19.2025.AD</td>
+		        		<td class="long ">Budowa toru pumptrack oraz skateparku w Namys&#322;owie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-08-29 09:29</td>
+		        			<td class="date-time">2025-09-18 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="180582">
+		        		<td class="short">IiZP.271.16.2025.KK</td>
+		        		<td class="long ">Zakup i dostawa monitor&oacute;w interaktywnych (z monta&#380;em), pod&#322;&oacute;g interaktywnych, program&oacute;w multimedialnych oraz pomocy dydaktycznych w ramach projektu wsp&oacute;&#322;finansowanego ze &#347;rodk&oacute;w Europejskiego Funduszu Spo&#322;ecznego PLUS w ramach Funduszy Europejskich dla Opolskiego 2021-2027</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-08-27 12:13</td>
+		        			<td class="date-time">2025-09-08 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="180435">
+		        		<td class="short">IiZP.271.17.2025.AD</td>
+		        		<td class="long ">Dostawa i monta&#380; powietrznych pomp ciep&#322;a oraz instalacji fotowoltaicznych na basenie w Namys&#322;owie w ramach zadania: &quot;Utworzenie Centrum Rekreacji i Rehabilitacji po COVID-19 w Namys&#322;owie &ndash; etap II&quot;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-08-26 14:42</td>
+		        			<td class="date-time">2025-09-11 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="180009">
+		        		<td class="short">IiZP.271.15.2025.KK</td>
+		        		<td class="long ">Zakup i dostawa pomocy dydaktycznych w ramach projektu wsp&oacute;&#322;finansowanego ze &#347;rodk&oacute;w EFS PLUS w ramach Funduszy Europejskich dla Opolskiego 2021-2027 Wspieramy kompetencje przedszkolak&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-08-22 09:40</td>
+		        			<td class="date-time">2025-09-04 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="179881">
+		        		<td class="short">IiZP.271.13.2025.KK</td>
+		        		<td class="long ">Monta&#380; instalacji fotowoltaicznych na obiektach u&#380;yteczno&#347;ci publicznych na terenie Gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Przetarg nieograniczony</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-08-21 11:36</td>
+		        			<td class="date-time">2025-09-26 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="179441">
+		        		<td class="short">IiZP.271.14.2025.KK</td>
+		        		<td class="long ">Dostawa i monta&#380; lamp solarnych na terenie gminy Namys&#322;&oacute;w w ramach zada&#324;: Budowa o&#347;wietlenia placu zabaw w Paw&#322;owicach Namys&#322;owskich, Budowa o&#347;wietlenia na terenie placu zabaw w Niwkach, Budowa o&#347;wietlenia ulicznego w Krasowicach, Budowa o&#347;wietlenia ulicznego w Kowalowicach, Budowa o&#347;wietlenia ulicznego w &#379;abie, Wykonanie o&#347;wietlenia &#347;cie&#380;ki pieszo &ndash; rowerowej do Rychnowa</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-08-18 15:00</td>
+		        			<td class="date-time">2025-08-26 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="178731">
+		        		<td class="short">IiZP.271.7.2025.KK</td>
+		        		<td class="long ">Przebudowa skrzy&#380;owania drogi wojew&oacute;dzkiej DW 451 u zbiegu ulic: W&#322;adys&#322;awa Sikorskiego, Armii Krajowej oraz Marii Konopnickiej w Namys&#322;owie - opracowanie dokumentacji projektowej</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-08-12 08:58</td>
+		        			<td class="date-time">2025-08-20 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="178347">
+		        		<td class="short">IiZP.271.12.2025.AD</td>
+		        		<td class="long ">Przebudowa placu zabaw przy &#379;&#322;obku w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-08-08 09:18</td>
+		        			<td class="date-time">2025-08-27 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="177033">
+		        		<td class="short">IiZP.271.10.2025.AD</td>
+		        		<td class="long ">Zakup i dostawa &#322;awek w ramach zadania: Budowa kolumbarium na cmentarzu przy ul. O&#322;awskiej w Namys&#322;owie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-07-30 09:27</td>
+		        			<td class="date-time">2025-08-08 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="175889">
+		        		<td class="short">IiZP.271.8.2025.KB</td>
+		        		<td class="long ">Przebudowa ogrodzenia cmentarza komunalnego przy ul. Jana Paw&#322;a II w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-07-21 15:04</td>
+		        			<td class="date-time">2025-08-11 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="174944">
+		        		<td class="short">IiZP.271.6.2025.KK</td>
+		        		<td class="long ">1. Utwardzenie poboczy przy drodze w Kamiennej, 2. Odbudowa row&oacute;w przy drogach gminnych w Minkowskiem</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-07-15 10:22</td>
+		        			<td class="date-time">2025-07-31 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="174359">
+		        		<td class="short">IiZP.271.5.2025.KK</td>
+		        		<td class="long ">Zapewnienie uczniom niepe&#322;nosprawnym bezp&#322;atnego transportu i opieki w czasie przewozu do plac&oacute;wek o&#347;wiatowych w roku szkolnym 2025/2026</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-07-10 11:50</td>
+		        			<td class="date-time">2025-07-23 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="174097">
+		        		<td class="short">IiZP.271.4.2025.AD</td>
+		        		<td class="long ">1.	Modernizacja drogi w Woskowicach Ma&#322;ych.  2. Modernizacja drogi gminnej w Baldwinowicach. 3. Modernizacja drogi gminnej w Rychnowie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-07-09 09:39</td>
+		        			<td class="date-time">2025-07-28 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="173335">
+		        		<td class="short">IiZP.271.3.2025.KK</td>
+		        		<td class="long ">Opracowanie dokumentacji projektowej budowy dr&oacute;g w Namys&#322;owie w ramach zadania &quot;Budowa drogi wewn&#281;trznej przy ul. Reymonta w Namys&#322;owie&quot;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-07-03 09:53</td>
+		        			<td class="date-time">2025-07-15 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="173193">
+		        		<td class="short">IiZP.271.2.2025.AD</td>
+		        		<td class="long ">Przygotowanie i wydawanie ciep&#322;ych posi&#322;k&oacute;w dla uczni&oacute;w Szko&#322;y Podstawowej nr 5 im. &#347;w. Jana Paw&#322;a II w Namys&#322;owie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-07-02 11:29</td>
+		        			<td class="date-time">2025-07-14 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171915">
+		        		<td class="short">IiZP.271.1.2025.AD</td>
+		        		<td class="long ">Zakup trzech lekkich pojazd&oacute;w rozpoznawczo-ratowniczych dla Ochotniczych Stra&#380;y Po&#380;arnych w Brzozowcu, G&#322;uszynie, Ligocie Ksi&#261;&#380;&#281;cej. </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-06-23 13:43</td>
+		        			<td class="date-time">2025-07-15 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171756">
+		        		<td class="short">ZP.271.106.2025.AD</td>
+		        		<td class="long ">Budowa teren&oacute;w rekreacyjnych na terenie Gminy Namys&#322;&oacute;w - etap 2 w ramach zada&#324;: cz&#281;&#347;&#263; 1: Budowa placu zabaw w Brzozowcu, cz&#281;&#347;&#263; 2: Rozbudowa placu zabaw w Michalicach - etap II.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-06-20 08:47</td>
+		        			<td class="date-time">2025-07-10 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171752">
+		        		<td class="short">ZP.271.104.2025.AD</td>
+		        		<td class="long ">1. Rozbudowa o&#347;wietlenia ulicznego w Ziemie&#322;owicach.
+2. Rozbudowa o&#347;wietlenia na boisku sportowym w Smarchowicach &#346;l&#261;skich.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-06-20 08:08</td>
+		        			<td class="date-time">2025-07-07 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171654">
+		        		<td class="short">ZP.271.107.2025.KK</td>
+		        		<td class="long ">Rozbudowa cmentarza komunalnego przy ul. O&#322;awskiej w Namys&#322;owie.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-06-18 13:32</td>
+		        			<td class="date-time">2025-07-09 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171306">
+		        		<td class="short">ZP.271.105.2025.AD</td>
+		        		<td class="long ">Budowa teren&oacute;w rekreacyjnych na terenie gminy Namys&#322;&oacute;w - etap I w ramach zada&#324;: cz&#281;&#347;&#263; 1: Budowa si&#322;owni zewn&#281;trznej w G&#322;uszynie - etap II, cz&#281;&#347;&#263; 2: Rozbudowa si&#322;owni zewn&#281;trznej w Ig&#322;owicach - etap II. </td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-06-17 10:14</td>
+		        			<td class="date-time">2025-07-03 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="171290">
+		        		<td class="short">ZP.271.103.2025.KK</td>
+		        		<td class="long ">1. Modernizacja budynku gminnego w Jastrz&#281;biu - etap II, 2. Utwardzenie poboczy przy drodze gminnej w Kamiennej, 3. Odbudowa row&oacute;w przy drogach gminnych w Minkowskiem</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-06-17 09:45</td>
+		        			<td class="date-time">2025-07-04 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="170851">
+		        		<td class="short">ZP.271.102.2025.KK</td>
+		        		<td class="long ">Wykonanie zadania pn. &quot;Opracowanie projektu zagospodarowania Parku P&oacute;&#322;nocnego w Namys&#322;owie&quot; w ramach zadania Opracowanie koncepcji zagospodarowania Parku P&oacute;&#322;nocnego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-06-13 08:29</td>
+		        			<td class="date-time">2025-07-02 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="170723">
+		        		<td class="short">ZP.271.101.2025.KK</td>
+		        		<td class="long ">Opracowanie dokumentacji projektowej budowy dr&oacute;g w Namys&#322;owie w ramach zadania &quot;Budowa drogi wewn&#281;trznej przy ul. Reymonta w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-06-12 11:31</td>
+		        			<td class="date-time">2025-07-01 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="170117">
+		        		<td class="short">ZP.271.99.2025.AD</td>
+		        		<td class="long ">Zapewnienie dzieciom i uczniom bezp&#322;atnego transportu do jednostek o&#347;wiatowych, dla kt&oacute;rych organem prowadz&#261;cym jest Gmina Namys&#322;&oacute;w w roku szkolnym 2025/2026.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-06-09 11:11</td>
+		        			<td class="date-time">2025-06-18 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="169848">
+		        		<td class="short">ZP.271.100.2025.KK</td>
+		        		<td class="long ">Termomodernizacja &#347;wietlicy wiejskiej w G&#322;uszynie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-06-06 09:48</td>
+		        			<td class="date-time">2025-06-27 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="167544">
+		        		<td class="short">ZP.271.98.2025.KK</td>
+		        		<td class="long ">Wykonanie zadania pn. &bdquo;Opracowanie projektu zagospodarowania Parku P&oacute;&#322;nocnego w Namys&#322;owie&rdquo; w ramach zadania Opracowanie koncepcji zagospodarowania Parku P&oacute;&#322;nocnego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-05-20 10:05</td>
+		        			<td class="date-time">2025-06-02 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="166228">
+		        		<td class="short">ZP.271.97.2025.KK</td>
+		        		<td class="long ">Modernizacja toalet w Zespole Szkolno - Przedszkolnym w Smarchowicach Wielkich</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-05-09 09:16</td>
+		        			<td class="date-time">2025-05-29 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="166103">
+		        		<td class="short">ZP.271.96.2025.KK</td>
+		        		<td class="long ">Modernizacja &#347;wietlicy wiejskiej w Ligotce</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-05-08 11:40</td>
+		        			<td class="date-time">2025-05-27 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="165760">
+		        		<td class="short">ZP.271.94.2025.KK</td>
+		        		<td class="long ">Termomodernizacja &#347;wietlicy wiejskiej w G&#322;uszynie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-05-06 11:00</td>
+		        			<td class="date-time">2025-05-22 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="164075">
+		        		<td class="short">ZP.271.95.2025.KK</td>
+		        		<td class="long ">&bdquo;Bie&#380;&#261;ce utrzymanie porz&#261;dku na gminnych terenach zielonych w so&#322;ectwie cz&#281;&#347;&#263; 1) Jastrz&#281;bie cz&#281;&#347;&#263; 2) Woskowice Ma&#322;e w ramach zadania pn. &bdquo;Utrzymanie porz&#261;dku na terenach gminnych&rdquo;</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-04-18 09:30</td>
+		        			<td class="date-time">2025-05-05 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="164074">
+		        		<td class="short">ZP.271.93.2025.AD</td>
+		        		<td class="long ">Budowa teren&oacute;w rekreacyjnych na terenie Gminy Namys&#322;&oacute;w - etap 2 w ramach zada&#324;: cz&#281;&#347;&#263; 1: Budowa placu zabaw w Brzozowcu, cz&#281;&#347;&#263; 2: Rozbudowa placu zabaw w Michalicach - etap II</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-04-18 09:28</td>
+		        			<td class="date-time">2025-05-12 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="163459">
+		        		<td class="short">ZP.271.90.2025.AD</td>
+		        		<td class="long ">Zakup i dostawa monitor&oacute;w interaktywnych (z monta&#380;em), pod&#322;&oacute;g interaktywnych, pomocy dydaktycznych oraz materia&#322;&oacute;w plastycznych w ramach projektu wsp&oacute;&#322;finansowanego ze &#347;rodk&oacute;w Europejskiego Funduszu Spo&#322;ecznego PLUS w ramach Funduszy Europejskich dla Opolskiego 2021-2027 Tytu&#322; projektu: Kompetencje dzieci krokiem ku nowoczesnej edukacji.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-04-15 09:56</td>
+		        			<td class="date-time">2025-05-08 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="163378">
+		        		<td class="short">ZP.271.92.2025.KK</td>
+		        		<td class="long ">Koncepcja zagospodarowania zbiornika retencyjnego Michalice</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-04-14 14:11</td>
+		        			<td class="date-time">2025-04-28 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="163358">
+		        		<td class="short">ZP.271.73.2025.AD</td>
+		        		<td class="long ">Budowa teren&oacute;w rekreacyjnych na terenie gminy Namys&#322;&oacute;w - etap I w ramach zada&#324;: cz&#281;&#347;&#263; 1: Budowa si&#322;owni zewn&#281;trznej w G&#322;uszynie - etap II, cz&#281;&#347;&#263; 2: Rozbudowa si&#322;owni zewn&#281;trznej w Ig&#322;owicach - etap II</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-04-14 13:34</td>
+		        			<td class="date-time">2025-05-07 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="162982">
+		        		<td class="short">ZP.271.91.2025.KK</td>
+		        		<td class="long ">Wykonanie zadania pn. &bdquo;Opracowanie projektu zagospodarowania Parku P&oacute;&#322;nocnego w Namys&#322;owie&rdquo; w ramach zadania Opracowanie koncepcji zagospodarowania Parku P&oacute;&#322;nocnego w Namys&#322;owie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-04-10 13:31</td>
+		        			<td class="date-time">2025-04-24 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="162775">
+		        		<td class="short">ZP.271.89.2025.AD</td>
+		        		<td class="long ">Zakup i dostawa monitor&oacute;w interaktywnych (z monta&#380;em), pod&#322;&oacute;g interaktywnych, pomocy dydaktycznych oraz materia&#322;&oacute;w plastycznych w ramach projektu wsp&oacute;&#322;finansowanego ze &#347;rodk&oacute;w Europejskiego Funduszu Spo&#322;ecznego PLUS w ramach Funduszy Europejskich  dla Opolskiego 2021-2027 Tytu&#322; projektu: Rozwijamy kompetencje najm&#322;odszych</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-04-09 12:25</td>
+		        			<td class="date-time">2025-04-22 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="162574">
+		        		<td class="short">ZP.271.87.2025.KK</td>
+		        		<td class="long ">Modernizacja toalet w Zespole Szkolno - Przedszkolnym w Smarchowicach Wielkich</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-04-08 12:23</td>
+		        			<td class="date-time">2025-04-23 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="162528">
+		        		<td class="short">ZP.271.85.2025.AD</td>
+		        		<td class="long ">&#346;wiadczenie us&#322;ug transportowych na terenie kraju</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-04-08 10:23</td>
+		        			<td class="date-time">2025-04-17 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="162373">
+		        		<td class="short">ZP.271.88.2025.AD</td>
+		        		<td class="long ">Zakup i dostawa monitor&oacute;w interaktywnych (z monta&#380;em), pod&#322;&oacute;g interaktywnych, pomocy dydaktycznych oraz materia&#322;&oacute;w plastycznych w ramach projektu wsp&oacute;&#322;finansowanego ze &#347;rodk&oacute;w Europejskiego Funduszu Spo&#322;ecznego PLUS w ramach Funduszy Europejskich  dla Opolskiego 2021-2027 Tytu&#322; projektu: Wspieramy kompetencje przedszkolak&oacute;w
+</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-04-07 11:46</td>
+		        			<td class="date-time">2025-05-06 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="162020">
+		        		<td class="short">ZP.271.86.2025.KK</td>
+		        		<td class="long ">Opracowanie zmiany miejscowego planu zagospodarowania przestrzennego dzia&#322;ek po&#322;o&#380;onych w miejscowo&#347;ci G&#322;uszyna</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-04-03 11:18</td>
+		        			<td class="date-time">2025-04-15 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="161806">
+		        		<td class="short">ZP.271.81.2025.AD</td>
+		        		<td class="long ">Zakup i dostawa do Urz&#281;du Miejskiego w Namys&#322;owie urz&#261;dze&#324; sieciowych, licencji oraz dysk&oacute;w.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Dostawy</td>
+		        			<td class="date-time">2025-04-02 09:33</td>
+		        			<td class="date-time">2025-04-17 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="161723">
+		        		<td class="short">ZP.271.83.2025.KK</td>
+		        		<td class="long ">Budowa ogrodze&#324; na terenach gminnych &ndash; etap I: Cz&#281;&#347;&#263; 1:budowa ogrodzenia placu zabaw w Ligocie Ksi&#261;&#380;&#281;cej Cze&#347;&#263; 2:wykonanie ogrodzenia terenu gminnego w Smarchowicach Ma&#322;ych</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-04-01 14:03</td>
+		        			<td class="date-time">2025-04-17 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="161439">
+		        		<td class="short">ZP.271.82.2025.KK</td>
+		        		<td class="long ">Rozw&oacute;j infrastruktury transportowej na terenie gminy Namys&#322;&oacute;w - opracowanie koncepcji</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-03-31 09:27</td>
+		        			<td class="date-time">2025-04-09 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="160683">
+		        		<td class="short">ZP.271.78.2025.AD</td>
+		        		<td class="long ">1. Opracowanie i wdro&#380;enie planu ci&#261;g&#322;o&#347;ci dzia&#322;ania w zakresie system&oacute;w teleinformatycznych.
+2. Przeprowadzenie szkolenia dla pracownik&oacute;w z zakresu cyberbezpiecze&#324;stwa i ochrony danych osobowych w zakresie m.in. integralno&#347;ci, dost&#281;pno&#347;ci i poufno&#347;ci informacji oraz wiedzy dot. post&#281;powania w przypadku wyst&#261;pienia
+takich zagro&#380;e&#324; w ramach zadania &bdquo;Cyberbezpieczny Samorz&#261;d&rdquo;.
+</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-03-24 13:19</td>
+		        			<td class="date-time">2025-04-02 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="160438">
+		        		<td class="short">ZP.271.80.2025.AD</td>
+		        		<td class="long ">Opracowanie miejscowego planu zagospodarowania przestrzennego dla lokalizacji elektrowni wiatrowych w po&#322;udniowej cz&#281;&#347;ci gminy Namys&#322;&oacute;w.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-03-21 09:53</td>
+		        			<td class="date-time">2025-03-31 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="159612">
+		        		<td class="short">ZP.271.79.2025.KK</td>
+		        		<td class="long ">Termomodernizacja &#347;wietlicy wiejskiej w G&#322;uszynie</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-03-14 10:12</td>
+		        			<td class="date-time">2025-03-31 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="158626">
+		        		<td class="short">ZP.271.77.2025.AD</td>
+		        		<td class="long ">Opracowanie miejscowego planu zagospodarowania przestrzennego dla lokalizacji elektrowni wiatrowych: 1) w p&oacute;&#322;nocnej cz&#281;&#347;ci gminy Namys&#322;&oacute;w, 2) w po&#322;udniowej cz&#281;&#347;ci gminy Namys&#322;&oacute;w.</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-03-06 11:14</td>
+		        			<td class="date-time">2025-03-14 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="157734">
+		        		<td class="short">ZP.271.76.2025.KK</td>
+		        		<td class="long ">&#346;wiadczenie specjalistycznych us&#322;ug opieku&#324;czych dla os&oacute;b z zaburzeniami psychicznymi, z tym dla dzieci z autyzmem i innymi zaburzeniami rozwoju, w miejscu zamieszkania na terenie Gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-02-26 09:39</td>
+		        			<td class="date-time">2025-03-10 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="157548">
+		        		<td class="short">ZP.271.74.2025.KK</td>
+		        		<td class="long ">Budowa ogrodze&#324; na terenach gminnych - etap I: Cz&#281;&#347;&#263; 1: Budowa ogrodzenia placu zabaw w Ligocie Ksi&#261;&#380;&#281;cej, Cz&#281;&#347;&#263; 2: wykonanie ogrodzenia terenu gminnego w Smarchowicach Ma&#322;ych</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Roboty budowlane</td>
+		        			<td class="date-time">2025-02-24 15:00</td>
+		        			<td class="date-time">2025-03-11 09:00</td>
+		        	</tr>
+		        	<tr class="dataRow" id="157362">
+		        		<td class="short">ZP.271.72.2025.AD</td>
+		        		<td class="long ">Opracowanie miejscowego planu zagospodarowania przestrzennego dla lokalizacji elektrowni wiatrowych: 1) w p&oacute;&#322;nocnej cz&#281;&#347;ci gminy Namys&#322;&oacute;w, 2) w po&#322;udniowej cz&#281;&#347;ci gminy Namys&#322;&oacute;w</td>
+		        		<td class="medium">Gmina Namys&#322;&oacute;w</td>
+		        		<td class="short">Tryb podstawowy</td>
+		        		<td class="short">Us&#322;ugi</td>
+		        			<td class="date-time">2025-02-21 12:47</td>
+		        			<td class="date-time">2025-03-04 09:00</td>
+		        	</tr>
+			</table>
+		</div><ul class="mp_paginator"><li><a title="Poprzedni" href="#" onclick="document.searchform.GD_pagestart.value = 1; document.searchform.submit(); return false;"></a></li><li class="current"><a href="#">1</a></li><li><a href="#" onclick="document.searchform.GD_pagestart.value = 100; document.searchform.submit(); return false;">2</a></li><li><a href="#" onclick="document.searchform.GD_pagestart.value = 200; document.searchform.submit(); return false;">3</a></li><li><a href="#" onclick="document.searchform.GD_pagestart.value = 300; document.searchform.submit(); return false;">4</a></li><li><a title="Następny" href="#" onclick="document.searchform.GD_pagestart.value = 100; document.searchform.submit(); return false;"></a></li></ul><input type="hidden" name="GD_pagestart" value="0"/></div>
+</form>
+<div id="popupDiv" class="hide"></div>
+<div id="htmlOutAppenderDiv" class="hide">
+</div>
+	</div>
+</div>
+</main>
+<div id="searchHelper" title="Pomoc" class="hide">
+</div>
+<div id="adminHelpDialog" title="Zarządzanie tooltipami" class="hide">
+	<form id="adminHelpDialogForm" method="POST" enctype="application/x-www-form-urlencoded" action="/app/help/save">
+		<div><input name="CSRFToken" type="hidden" value="" /></div>
+		<fieldset class="mp_common_field">
+			<h4>Klucz tooltipa: </h4>
+			<div id="adminHelpDialog_key_div"></div><input id="adminHelpDialog_key_input" type="hidden" name="key" value="" />
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;PL: </h4>
+			<div id="adminHelpDialog_msg_div_pl_PL"></div>
+		</fieldset>
+		<fieldset class="mp_common_field">
+			<h4>&nbsp;EN: </h4>
+			<div id="adminHelpDialog_msg_div_en_EN"></div>
+		</fieldset>
+	</form>
+</div>
+<form id="mpPostForm" method="post" enctype="application/x-www-form-urlencoded" class="hide">
+	<div>
+		<div><input name="CSRFToken" type="hidden" value="" /></div><input type="hidden" name="UNIQUE_ID" value="1796945030542Q6huVF0FlvFmoHLYJJL" />
+	</div>
+</form>
+<div id="categoryPopupDialog" title="Słownik kategorii asortmentowych" class="subpage hide">
+	<div class="mp_box active"  id="categoryPopupDialogTab" >
+		<ul class="mp_tabs">
+			<li><a id="categoryPopupBasicTab" href="#">Wszystkie</a></li>
+			<li><a href="#" id="categoryPopupFavouritesTab" >Ulubione</a></li>
+		</ul>
+	</div>
+	<div class="clearfix">
+	<div id="PickCategorySearchNoAction">
+			<div id="PickCategorySearchNoActionWrapper" class="main mp_search_form wide"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+		<div id="PickCategorySearchWithAction">
+				<div id="PickCategorySearchWithActionWrapper" class="main mp_search_form"><div class="mp_box active"><div class="box-header"><ul class="mp_controls"><li><a href="javascript:void(0)" class="ico_mini" onclick="mpFrm3.sendRollFrame(this, 'null', 'searchform');mpFrm3.rollFrame(this)"></a></li></ul><h2>Wyszukiwarka kodów</h2></div><div class="mp_inner">
+				<fieldset class="mp_search_fieldset colset">
+					<div data-mpsearch-id="jsp.categoryPopup.search.name" class="mp_search_col col col-6"><label>Nazwa kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryPopup" value="" />
+					</div></div>
+					<div data-mpsearch-id="jsp.categoryPopup.search.description" class="mp_search_col col col-6"><label>Opis kategorii</label><div class="search-field">
+						<input class="SearchCategoryInput" type="text" name="searchCategoryDescriptionPopup" value="" />
+					</div></div>
+					<input type="hidden" name="searchHidden" value="searchHidden" data-submit-callback="MPCategory.prototype.searchCategoryPopup();" />
+					<input type="hidden" name="clearFields" value="clearFields" data-clear-callback="MPCategory.prototype.clearCategoryPopup();" />
+				</fieldset>
+			<fieldset class="mp_search_aditionalOptionsControls"><div class="options"><a href="#" class="btn1line ico_clear ico_cancel secondary clear-form" title="Wyczyść">Wyczyść</a><a href="#" class="btn1line ico_search submit-form" title="Szukaj" >Szukaj</a></div></fieldset></div></div></div>
+		</div>
+	<div id="PickCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"     class="btn1line ico_save btn-PickCategory"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	<div id="PickFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="jsp.categorypopup.pickfavouritecategory" href="javascript:void(0);"     class="btn1line ico_save btn-PickFavouriteCategory"  data-scroll-to="jsp.categorypopup.pickfavouritecategory">jsp.categorypopup.pickfavouritecategory</a>
+		</div></div></div>
+	</div>
+	<div id="PickOneFavouriteCategoryButton">
+		<div class="column"><div class="mp_box"><div class="box-header"><h2>Akcje</h2></div><div class="mp_inner">
+	<a title="Zapisz wyb&oacute;r" href="javascript:void(0);"   onclick="MPCategory.prototype.pickButtonFavouriteCategory();"  class="btn1line ico_save"  data-scroll-to="Zapiszwyb&oacute;r">Zapisz wybór</a>
+		</div></div></div>
+	</div>
+	</div>
+	<div id="categoryTree" style="text-align: left; float: left; width: 100%;" class="mp_box active"></div>
+	<div id="favouriteCategory" style="text-align: left; width: 100%;" class="mp_box active">
+		<div class="mp_inner scrollable">
+			<table id="favouriteCategoryTbl" class="mp_gridTable">
+			    <tr>
+			     	<th id="favouriteCategoryTblCheckbox">&nbsp;</th>
+		            <th>Numer</th>
+		            <th>Nazwa</th>
+			 	</tr>
+			</table>
+		</div>
+	</div>
+</div>
+<div id="calendarLayer" style="display: none; position:absolute; width:300px; height:215px; z-index:2000; visibility: hidden"></div>
+<div id="vatCalLayer" style="display: none; position:absolute; width:150px; z-index:3; visibility: hidden">
+	<div class="CalculatorTab">
+		<table style="border: 0; width: 110px;">
+			<tr>
+				<td style="text-align: right"><a href="#" onclick="javascript:closeLayer('vatCalLayer'); return false;">x</a></td>
+			</tr>
+		</table>
+	</div>
+	<div class="CalculatorFrame">
+	<table style="border: 0; width: 100%;">
+		<tr>
+			<td class="CalculatorName" style="text-align: left;">Kalkulator VAT</td>
+		</tr>
+		<tr>
+			<td><div class="calculatorUnderline"></div></td>
+		</tr>
+	</table>
+	</div>
+</div>
+<div id="paperLayer" style="width: 300px; display: none; position:absolute; z-index:4; visibility: hidden; border: 1px solid #CCC; padding:15px; margin: 3px 3px 3px 3px; text-align: left; background-color:#FFFCF0; border: 1px solid #CCC;"></div>
+	 <div class="footer-logos">
+	 </div>
+	<div id="ticketFormPanel" class="no-padding" title="support.ticket.reportform.title"></div>
+	 <footer id="footer">
+		<div class="topFooterWrapper">
+			<div class="quick-help">
+			</div>
+		</div>
+		 <div class="footerWrapper">
+			 <div class="fl">
+		    <p>
+		    	© Copyright by <a href="http://www.marketplanet.pl/">Marketplanet</a> | Wersja 3.9.11-EZAM
+				<span class="platformVersion">Zgłoszenia można również kierować pod numerem infolinii: 000 000 000 – dla zamawiających, 000 000 000 – dla wykonawców.</span>
+			</p>
+		    </div>
+		    <div class="fr">
+		    	<a href="http://www.marketplanet.pl/"></a>
+			</div>
+		</div>
+	</footer>
+</div>
+	<div id="supportChatDiv" class="support-chat-outer">
+		<div class="support-chat-inner">
+			<a class="support-chat-link ico_comment_dots" onclick="loadThuliumChat();" ></a>
+		</div>
+	</div>
+<div id="salesNotificationDialogDiv" class="hide">
+	<div class="sales-notification-info">
+		<a class="sales-notification-info-link" name="salesNotificationLink" style="cursor: pointer;" ></a>
+	</div>
+</div>
+</body>
+</html>

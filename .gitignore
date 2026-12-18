@@ -1,0 +1,8 @@
+data/
+out/
+profile.toml
+private/
+.DS_Store
+.env
+node_modules/
+panel/dist/

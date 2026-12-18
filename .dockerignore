@@ -1,0 +1,13 @@
+# the build context is code only: never the raw store, the index, secrets or the owner's profile
+*
+!package.json
+!package-lock.json
+!src/
+!profile.example.toml
+!panel/
+!tests/
+!tsconfig.json
+# every local build or install
+**/node_modules
+panel/dist
+panel/karty/dist

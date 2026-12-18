@@ -1,0 +1,1068 @@
+{
+ "status": "OK",
+ "data": {
+  "advertisement": {
+   "id": 394475,
+   "title": "\"Cyberbezpieczne Wodociągi\" – Gmina Bulkowo",
+   "partial_offer_allowed": true,
+   "publication_date": "2026-11-07",
+   "submission_deadline": "2026-11-23 10:00:00",
+   "planned_sign_date": null,
+   "supplementary_orders": null,
+   "terms_of_contract_change": "Niedopuszczalne jest dokonywanie istotnych zmian postanowień zawartej umowy w stosunku do treści oferty, na podstawie której dokonano wyboru Wykonawcy, z wyjątkiem zmian dopuszczonych na zasadach określonych w sekcji II pkt 21 Załącznika nr 1 „Zamówienia udzielane w Przedsięwzięciach realizowanych w ramach inwestycji C3.1.1.” oraz zmian jednoznacznie przewidzianych we wzorze umowy.",
+   "created_at": "2026-11-07 00:06:35",
+   "modified_at": "2026-11-07 00:27:44",
+   "contact_persons": [
+    {
+     "id": 125988,
+     "forename": "Jan",
+     "surname": "Przykładowy",
+     "phone_number": "000000000",
+     "email": "kontakt@example.test",
+     "created_by": null,
+     "created_at": "2026-09-08 09:05:30",
+     "modified_at": "2026-09-08 09:05:30",
+     "modified_by": null
+    }
+   ],
+   "orders": [
+    {
+     "id": 639253,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 718734,
+       "description": "Przedmiotem zamówienia jest realizacja dostaw i usług, jak również wdrożenie kompleksowych rozwiązań organizacyjnych, kompetencyjnych oraz technicznych w zakresie cyberbezpieczeństwa dla Gminy Bulkowo w ramach projektu „Cyberbezpieczne Wodociągi”, mających na celu zwiększenie poziomu bezpieczeństwa cyfrowego przedsiębiorstwa wodociągowego oraz dostosowaniu do wymagań wynikających z przepisów o krajowym systemie cyberbezpieczeństwa – w celu zapewnienia bezpiecznego, prawidłowego i nieprzerwanego wykonywania działalności polegającej na produkcji, transporcie i dystrybucji wody pitnej. Całość przedmiotu zamówienia została podzielona na cztery części.\n1.\tCzęść I – Obszar organizacyjny, obejmujący w szczególności opracowanie i wdrożenie rozwiązań z zakresu zarządzania bezpieczeństwem informacji, ciągłością działania, w tym zarządzanie ryzykiem oraz przeprowadzenie procesu analizy ryzyka.",
+       "warranty_period": null,
+       "cpv_items": [
+        {
+         "id": 8418,
+         "code": "72224200-3",
+         "name": "Usługi w zakresie planowania zapewniania jakości systemu"
+        },
+        {
+         "id": 8419,
+         "code": "72225000-8",
+         "name": "Usługi w zakresie oceny i analizy gwarancji jakości systemu"
+        },
+        {
+         "id": 8791,
+         "code": "79417000-0",
+         "name": "Usługi doradcze w zakresie bezpieczeństwa"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "mazowieckie",
+         "poviat": "płocki",
+         "commune": "Bulkowo",
+         "locality": "Bulkowo",
+         "created_by": null,
+         "created_at": "2026-11-07 00:06:34",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "id": 819611,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "912d0770-2ba8-4049-80d9-9fdc1a8550d4"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2057670,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca:\na)\tPrzedstawi aktualny certyfikat zgodności z normą PN-EN ISO 9001 (lub równoważną) w zakresie obejmującym świadczenie usług szkoleniowych i/lub doradczych w obszarze systemów zarządzania.\nb)\tPrzedstawi aktualny certyfikat zgodności z normą PN-EN ISO/IEC 27001 (lub równoważną) w zakresie bezpieczeństwa informacji.\nc)\tWykaże, że w okresie ostatnich 3 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, wykonał należycie, a w przypadku świadczeń powtarzających się lub ciągłych również należycie wykonuje co najmniej jedno zamówienie, zrealizowane na podstawie jednej umowy, obejmujące opracowanie i wdrożenie dokumentacji Systemu Zarządzania Bezpieczeństwem Informacji wraz z dokumentacją dotyczącą ciągłości działania, o wartości nie mniejszej niż 40.000,00 zł brutto.",
+         "type": {
+          "id": 3,
+          "name": "Potencjał techniczny"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:15:07",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "4a7b8318-cbda-4af8-9096-5645aaf1c737"
+        },
+        {
+         "id": 2057671,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca:\nd)\tWykaże, że dysponuje albo będzie dysponował zespołem obejmującym co najmniej:\n    i.\tJedną osobę – eksperta ds. SZBI – posiadającą certyfikat ISO/IEC 27001 lub certyfikat równoważny oraz doświadczenie w opracowaniu i wdrożeniu dokumentacji SZBI dla co najmniej trzech podmiotów.\n   ii.\tJedną osobę – eksperta ds. ciągłości działania – posiadającą certyfikat ISO 22301 lub certyfikat równoważny oraz doświadczenie w opracowaniu dokumentacji ciągłości działania dla co najmniej trzech podmiotów.\nZamawiający dopuszcza wskazanie tej samej osoby do pełnienia więcej niż jednej funkcji, jeżeli osoba ta spełnia wszystkie wymagania przewidziane dla łączonych funkcji. Za certyfikat równoważny Zamawiający uzna certyfikat potwierdzający wiedzę i kompetencje w zakresie odpowiedniego systemu zarządzania, oparty na normie równoważnej do PN-EN ISO/IEC 27001 albo ISO 22301 i wydany przez niezależny podmiot certyfikujący; Wykonawca jest zobowiązany wykazać równoważność.",
+         "type": {
+          "id": 4,
+          "name": "Osoby zdolne do wykonania zamówienia"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:15:07",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "4e9812c8-2aba-4c1f-8bfb-b7133f74dca2"
+        }
+       ],
+       "category": {
+        "id": 1,
+        "name": "Usługa"
+       },
+       "subcategory": {
+        "id": 5,
+        "name": "Usługi IT"
+       },
+       "created_by": null,
+       "created_at": "2026-11-07 00:06:34",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "cac51719-4e9f-4459-808a-66211f72d3e2"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1153404,
+       "price_criterion": true,
+       "description": "„Cena” (C) – waga 100% – maksymalnie 100 punktów",
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:23",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "f62e240f-e75c-4493-ba1e-b6243459d2e6"
+      }
+     ],
+     "is_variant": false,
+     "title": "Część I: Obszar organizacyjny",
+     "order_node": {
+      "id": 481300
+     },
+     "created_by": null,
+     "created_at": "2026-11-07 00:06:35",
+     "modified_at": "2026-11-07 00:27:11",
+     "modified_by": null
+    },
+    {
+     "id": 639254,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 718738,
+       "description": "Przedmiotem zamówienia jest realizacja dostaw i usług, jak również wdrożenie kompleksowych rozwiązań organizacyjnych, kompetencyjnych oraz technicznych w zakresie cyberbezpieczeństwa dla Gminy Bulkowo w ramach projektu „Cyberbezpieczne Wodociągi”, mających na celu zwiększenie poziomu bezpieczeństwa cyfrowego przedsiębiorstwa wodociągowego oraz dostosowaniu do wymagań wynikających z przepisów o krajowym systemie cyberbezpieczeństwa – w celu zapewnienia bezpiecznego, prawidłowego i nieprzerwanego wykonywania działalności polegającej na produkcji, transporcie i dystrybucji wody pitnej. Całość przedmiotu zamówienia została podzielona na cztery części.\n2.\tCzęść II – Obszar kompetencyjny, obejmujący w szczególności podniesienie wiedzy i świadomości pracowników oraz kadry zarządzającej w zakresie cyberbezpieczeństwa poprzez szkolenia podstawowe i specjalistyczne, a także zapewnienie dostępu do platformy szkoleniowej.",
+       "warranty_period": null,
+       "cpv_items": [
+        {
+         "id": 8940,
+         "code": "80510000-2",
+         "name": "Usługi szkolenia specjalistycznego"
+        },
+        {
+         "id": 8953,
+         "code": "80533100-0",
+         "name": "Usługi szkolenia komputerowego"
+        },
+        {
+         "id": 8956,
+         "code": "80550000-4",
+         "name": "Usługi szkolenia w dziedzinie bezpieczeństwa"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "mazowieckie",
+         "poviat": "płocki",
+         "commune": "Bulkowo",
+         "locality": "Bulkowo",
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:23",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "id": 819615,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "f6602d62-6df0-42b9-bc40-9bab3d6dc08f"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2057677,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca wykaże, że dysponuje lub będzie dysponował 1 (jedną) osobą prowadzącą szkolenia z zakresu cyberbezpieczeństwa, która w okresie ostatnich 3 lat przed upływem terminu składania ofert przeprowadziła co najmniej 8 (osiem) szkoleń z zakresu cyberbezpieczeństwa.",
+         "type": {
+          "id": 4,
+          "name": "Osoby zdolne do wykonania zamówienia"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:23",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "a416ac0d-e98f-4bfe-b0e4-70edb09db91c"
+        }
+       ],
+       "category": {
+        "id": 1,
+        "name": "Usługa"
+       },
+       "subcategory": {
+        "id": 1,
+        "name": "Usługi szkoleniowe"
+       },
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:23",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "2bf95ff2-f27c-4852-9e4d-ba26eb262be8"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1153405,
+       "price_criterion": true,
+       "description": "„Cena” (C) – waga 80% – maksymalnie 80 punktów",
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:23",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "f87963cb-b86e-4399-a345-684e927ba857"
+      },
+      {
+       "id": 1153406,
+       "price_criterion": false,
+       "description": "„Doświadczenie osoby wyznaczonej do prowadzenia szkoleń” (D) – waga 20% – maksymalnie 20 punktów",
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:23",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "89950e12-f383-4128-bf68-6cdcd5be2f73"
+      }
+     ],
+     "is_variant": false,
+     "title": "Część II: Obszar kompetencyjny",
+     "order_node": {
+      "id": 481301
+     },
+     "created_by": null,
+     "created_at": "2026-11-07 00:19:23",
+     "modified_at": "2026-11-07 00:27:11",
+     "modified_by": null
+    },
+    {
+     "id": 639255,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 718739,
+       "description": "Przedmiotem zamówienia jest realizacja dostaw i usług, jak również wdrożenie kompleksowych rozwiązań organizacyjnych, kompetencyjnych oraz technicznych w zakresie cyberbezpieczeństwa dla Gminy Bulkowo w ramach projektu „Cyberbezpieczne Wodociągi”, mających na celu zwiększenie poziomu bezpieczeństwa cyfrowego przedsiębiorstwa wodociągowego oraz dostosowaniu do wymagań wynikających z przepisów o krajowym systemie cyberbezpieczeństwa – w celu zapewnienia bezpiecznego, prawidłowego i nieprzerwanego wykonywania działalności polegającej na produkcji, transporcie i dystrybucji wody pitnej. Całość przedmiotu zamówienia została podzielona na cztery części.\n3.\tCzęść III – Obszar techniczny IT/OT, obejmujący w szczególności dostawę, instalację i wdrożenie sprzętu oraz oprogramowania służącego zabezpieczeniu infrastruktury informatycznej, zarządzaniu dostępem, ochronie danych, wykonywaniu kopii zapasowych i zapewnieniu ciągłości działania.",
+       "warranty_period": "serwery: min. 36 miesięcy / pozostałe: min. 24 miesiące",
+       "cpv_items": [
+        {
+         "id": 1959,
+         "code": "30211400-5",
+         "name": "Konfiguracje komputerowe"
+        },
+        {
+         "id": 2581,
+         "code": "32420000-3",
+         "name": "Urządzenia sieciowe"
+        },
+        {
+         "id": 2583,
+         "code": "32422000-7",
+         "name": "Elementy składowe sieci"
+        },
+        {
+         "id": 7296,
+         "code": "48710000-8",
+         "name": "Pakiety oprogramowania do kopii zapasowych i odzyskiwania"
+        },
+        {
+         "id": 7298,
+         "code": "48730000-4",
+         "name": "Pakiety oprogramowania zabezpieczającego"
+        },
+        {
+         "id": 7304,
+         "code": "48761000-0",
+         "name": "Pakiety oprogramowania antywirusowego"
+        },
+        {
+         "id": 7328,
+         "code": "48820000-2",
+         "name": "Serwery"
+        },
+        {
+         "id": 8444,
+         "code": "72263000-6",
+         "name": "Usługi wdrażania oprogramowania"
+        },
+        {
+         "id": 8451,
+         "code": "72268000-1",
+         "name": "Usługi dostawy oprogramowania"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "mazowieckie",
+         "poviat": "płocki",
+         "commune": "Bulkowo",
+         "locality": "Bulkowo",
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:24",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "id": 819616,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "43feae2d-6e13-4a40-aa92-3080b322dcd8"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2057678,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca wykaże, że:\na)\tw okresie ostatnich 3 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, wykonał należycie, a w przypadku świadczeń powtarzających się lub ciągłych – również wykonuje należycie minimum 1 (jedno) zamówienie obejmujące dostawę wraz z instalacją i konfiguracją sprzętu lub oprogramowania z zakresu bezpieczeństwa teleinformatycznego o wartości nie mniejszej niż 250.000,00 zł brutto (słownie: dwieście pięćdziesiąt tysięcy złotych 00/100) wraz z podaniem ich rodzaju, wartości, daty, miejsca wykonania i podmiotów, na rzecz których usługi te zostały wykonane.",
+         "type": {
+          "id": 3,
+          "name": "Potencjał techniczny"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:24",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "b95e885e-8d9a-434b-9a5c-75f772718979"
+        },
+        {
+         "id": 2057679,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca wykaże, że:\nb)\tdysponuje lub będzie dysponował zespołem obejmującym co najmniej 1 (jedną) osobę posiadającą doświadczenie we wdrożeniach systemów informatycznych lub administracji systemami serwerowymi, dla co najmniej jednego podmiotu.",
+         "type": {
+          "id": 4,
+          "name": "Osoby zdolne do wykonania zamówienia"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:24",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "7c68174c-4b9c-4582-b0dc-9f13ae1a9448"
+        }
+       ],
+       "category": {
+        "id": 3,
+        "name": "Dostawa"
+       },
+       "subcategory": {
+        "id": 14,
+        "name": "Sprzęt IT"
+       },
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:24",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "bfae4aca-eb3e-4ff5-88b1-6d69f9ff72f7"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1153407,
+       "price_criterion": true,
+       "description": "„Cena” (C) – waga 100% – maksymalnie 100 punktów",
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:24",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "05026129-1170-4453-b5cc-68d4076e1163"
+      }
+     ],
+     "is_variant": false,
+     "title": "Część III: Obszar techniczny IT/OT",
+     "order_node": {
+      "id": 481302
+     },
+     "created_by": null,
+     "created_at": "2026-11-07 00:19:24",
+     "modified_at": "2026-11-07 00:27:11",
+     "modified_by": null
+    },
+    {
+     "id": 639256,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 718740,
+       "description": "Przedmiotem zamówienia jest realizacja dostaw i usług, jak również wdrożenie kompleksowych rozwiązań organizacyjnych, kompetencyjnych oraz technicznych w zakresie cyberbezpieczeństwa dla Gminy Bulkowo w ramach projektu „Cyberbezpieczne Wodociągi”, mających na celu zwiększenie poziomu bezpieczeństwa cyfrowego przedsiębiorstwa wodociągowego oraz dostosowaniu do wymagań wynikających z przepisów o krajowym systemie cyberbezpieczeństwa – w celu zapewnienia bezpiecznego, prawidłowego i nieprzerwanego wykonywania działalności polegającej na produkcji, transporcie i dystrybucji wody pitnej. Całość przedmiotu zamówienia została podzielona na cztery części.\n4.\tCzęść IV – Dostawa i wdrożenie agregatu prądotwórczego, obejmująca w szczególności dostawę i wdrożenie agregatu prądotwórczego w celu zapewnienia ciągłości działania systemów IT/OT w przypadku przerw w dostawie energii elektrycznej.",
+       "warranty_period": "min. 24 miesiące",
+       "cpv_items": [
+        {
+         "id": 2103,
+         "code": "31122000-7",
+         "name": "Jednostki prądotwórcze"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "mazowieckie",
+         "poviat": "płocki",
+         "commune": "Bulkowo",
+         "locality": "Bulkowo",
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:24",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "id": 819617,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "9c6b4516-0262-43cd-b282-fde89946701c"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2057680,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca wykaże, że:\na)\tw okresie ostatnich 3 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, wykonał należycie minimum 1 (jedno) zamówienie obejmujące dostawę wraz z instalacją i uruchomieniem agregatu prądotwórczego o wartości nie mniejszej niż 100.000,00 zł brutto (słownie: sto tysięcy złotych 00/100) wraz z podaniem ich wartości, daty, miejsca wykonania i podmiotów, na rzecz których usługi te zostały wykonane.",
+         "type": {
+          "id": 3,
+          "name": "Potencjał techniczny"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:24",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "a32cb7f5-c3a8-4303-9a21-4d5c3a880096"
+        },
+        {
+         "id": 2057681,
+         "description": "Zamawiający uzna warunek za spełniony, jeżeli Wykonawca wykaże, że:\nb)\tdysponuje lub będzie dysponował i skieruje do realizacji przedmiotowego zamówienia co najmniej 1 (jedną) osobę posiadającą ważne aktualne świadectwa grupy G1 w zakresie eksploatacji (E) i dozoru (D), obejmujące urządzenia, instalacje i sieci elektroenergetyczne oraz zespoły prądotwórcze w zakresie niezbędnym do wykonania zamówienia.",
+         "type": {
+          "id": 4,
+          "name": "Osoby zdolne do wykonania zamówienia"
+         },
+         "created_by": null,
+         "created_at": "2026-11-07 00:19:24",
+         "modified_at": "2026-11-07 00:27:11",
+         "modified_by": null,
+         "group_uuid": "7f8c43d0-b423-4e73-b111-04eb35905940"
+        }
+       ],
+       "category": {
+        "id": 3,
+        "name": "Dostawa"
+       },
+       "subcategory": {
+        "id": 15,
+        "name": "Dostawy inne"
+       },
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:24",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "5772b6be-d53b-4c0f-9e9c-b0a38358601e"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1153408,
+       "price_criterion": true,
+       "description": "„Cena” (C) – waga 100% – maksymalnie 100 punktów",
+       "created_by": null,
+       "created_at": "2026-11-07 00:19:24",
+       "modified_at": "2026-11-07 00:27:11",
+       "modified_by": null,
+       "group_uuid": "5ecf64cd-a84c-4a12-8f61-7e94ac985a65"
+      }
+     ],
+     "is_variant": false,
+     "title": "Część IV: Dostawa i wdrożenie agregatu prądotwórczego",
+     "order_node": {
+      "id": 481303
+     },
+     "created_by": null,
+     "created_at": "2026-11-07 00:19:24",
+     "modified_at": "2026-11-07 00:27:11",
+     "modified_by": null
+    }
+   ],
+   "created_by": {
+    "modified_by": null,
+    "id": 128181,
+    "contact_persons": []
+   },
+   "modified_by": {
+    "modified_by": null,
+    "id": 128181,
+    "contact_persons": []
+   },
+   "status": {
+    "id": 2,
+    "label": "PUBLISHED",
+    "name": "Opublikowane"
+   },
+   "advertiser_address_details": {
+    "name": "Gmina Bulkowo",
+    "identification_number_type": "nip",
+    "identification_number": "7743138099",
+    "address": {
+     "country": "Polska",
+     "voivodeship": "mazowieckie",
+     "poviat": "płocki",
+     "commune": "Bulkowo",
+     "locality": "Bulkowo-Kolonia",
+     "created_by": null,
+     "created_at": null,
+     "modified_at": null,
+     "modified_by": null,
+     "id": 1122559,
+     "street": "Szkolna",
+     "number_description": "1",
+     "postcode": "09-454"
+    },
+    "created_by": {
+     "modified_by": null,
+     "id": 128181,
+     "contact_persons": []
+    },
+    "created_at": "2026-11-07 00:06:33",
+    "modified_at": "2026-11-07 00:06:33",
+    "modified_by": {
+     "modified_by": null,
+     "id": 128181,
+     "contact_persons": []
+    },
+    "id": 395558
+   },
+   "advertisement": {
+    "id": 297392,
+    "number": "2026-128181-297392",
+    "publication_date": "2026-11-07",
+    "created_by": {
+     "modified_by": null,
+     "id": 128181,
+     "contact_persons": []
+    },
+    "created_at": "2026-11-07 00:06:33",
+    "modified_at": "2026-11-07 00:27:44",
+    "modified_by": {
+     "modified_by": null,
+     "id": 128181,
+     "contact_persons": []
+    },
+    "status": {
+     "id": 2,
+     "label": "PUBLISHED",
+     "name": "Opublikowane"
+    },
+    "all_available_version_ids": [
+     394475
+    ],
+    "enrollment": null,
+    "projects": [
+     {
+      "id": 74648,
+      "name": "Cyberbezpieczne Wodociągi",
+      "number": "0001/25",
+      "activity": {
+       "created_by": {
+        "id": 114,
+        "contact_persons": [
+         {
+          "id": 43,
+          "forename": "Jan",
+          "surname": "Przykładowy",
+          "phone_number": "000000000",
+          "email": "kontakt@example.test",
+          "created_at": "2026-08-26 10:58:57",
+          "modified_at": "2026-08-26 10:58:57"
+         }
+        ]
+       },
+       "created_at": "2025-02-21 06:54:15",
+       "modified_at": "2025-02-21 06:54:15",
+       "modified_by": {
+        "id": 114,
+        "contact_persons": [
+         {
+          "id": 43,
+          "forename": "Jan",
+          "surname": "Przykładowy",
+          "phone_number": "000000000",
+          "email": "kontakt@example.test",
+          "created_at": "2026-08-26 10:58:57",
+          "modified_at": "2026-08-26 10:58:57"
+         }
+        ]
+       }
+      },
+      "region": null,
+      "institution": {
+       "created_by": {
+        "modified_by": null,
+        "id": 69944,
+        "contact_persons": [
+         {
+          "id": 96861,
+          "forename": "Jan",
+          "surname": "Przykładowy",
+          "phone_number": "000000000",
+          "email": "kontakt@example.test",
+          "created_at": "2025-06-11 13:13:03",
+          "modified_at": "2025-06-11 13:13:03"
+         }
+        ]
+       },
+       "created_at": "2026-03-27 07:04:27",
+       "modified_at": "2026-03-27 07:04:27",
+       "modified_by": {
+        "modified_by": null,
+        "id": 69944,
+        "contact_persons": [
+         {
+          "id": 96861,
+          "forename": "Jan",
+          "surname": "Przykładowy",
+          "phone_number": "000000000",
+          "email": "kontakt@example.test",
+          "created_at": "2025-06-11 13:13:03",
+          "modified_at": "2025-06-11 13:13:03"
+         }
+        ]
+       }
+      },
+      "full_number": "KPOD.05.10-CW.01-0001/25",
+      "perspective": {},
+      "programme": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-05-25 08:16:12",
+       "modified_at": "2023-05-25 08:16:12",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "priority": {
+       "created_by": {
+        "id": 114,
+        "contact_persons": [
+         {
+          "id": 43,
+          "forename": "Jan",
+          "surname": "Przykładowy",
+          "phone_number": "000000000",
+          "email": "kontakt@example.test",
+          "created_at": "2026-08-26 10:58:57",
+          "modified_at": "2026-08-26 10:58:57"
+         }
+        ]
+       },
+       "created_at": "2025-02-20 10:09:42",
+       "modified_at": "2025-02-20 10:09:42",
+       "modified_by": {
+        "id": 114,
+        "contact_persons": [
+         {
+          "id": 43,
+          "forename": "Jan",
+          "surname": "Przykładowy",
+          "phone_number": "000000000",
+          "email": "kontakt@example.test",
+          "created_at": "2026-08-26 10:58:57",
+          "modified_at": "2026-08-26 10:58:57"
+         }
+        ]
+       }
+      },
+      "type": "project",
+      "created_by": {
+       "modified_by": null,
+       "id": 128181,
+       "contact_persons": []
+      },
+      "created_at": "2026-08-28 13:28:41",
+      "modified_at": "2026-08-28 13:28:41",
+      "modified_by": {
+       "modified_by": null,
+       "id": 128181,
+       "contact_persons": []
+      }
+     }
+    ],
+    "is_author": false,
+    "is_admin": false
+   },
+   "attachments": [
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876191,
+     "name": "Załącznik nr 1 – Opis przedmiotu zamówienia (OPZ).docx",
+     "file": {
+      "id": 3192204,
+      "name": "Załącznik nr 1 – Opis przedmiotu zamówienia (OPZ).docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192204"
+     },
+     "group_uuid": "60fedf4d-3b4d-4a18-8a66-76ca66e7a704"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876192,
+     "name": "Załącznik nr 2 – Formularz ofertowy.docx",
+     "file": {
+      "id": 3192213,
+      "name": "Załącznik nr 2 – Formularz ofertowy.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192213"
+     },
+     "group_uuid": "16a0cf48-b82d-4475-a2fe-b024a393277f"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876193,
+     "name": "Załącznik nr 2a – Formularz parametrów technicznych.docx",
+     "file": {
+      "id": 3192206,
+      "name": "Załącznik nr 2a – Formularz parametrów technicznych.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192206"
+     },
+     "group_uuid": "0ea60d02-c8ca-4250-a764-c2391c99b6f9"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876194,
+     "name": "Załącznik nr 2b – Wykaz doświadczenia osoby wyznaczonej do prowadzenia szkoleń.docx",
+     "file": {
+      "id": 3192208,
+      "name": "Załącznik nr 2b – Wykaz doświadczenia osoby wyznaczonej do prowadzenia szkoleń.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192208"
+     },
+     "group_uuid": "d6af623e-3c07-4b89-a27c-5f1ea498db1d"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876195,
+     "name": "Załącznik nr 3 – Oświadczenie o braku podstaw do wykluczenia oraz o spełnianiu warunków udziału.docx",
+     "file": {
+      "id": 3192212,
+      "name": "Załącznik nr 3 – Oświadczenie o braku podstaw do wykluczenia oraz o spełnianiu warunków udziału.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192212"
+     },
+     "group_uuid": "5a491ad0-f6f4-4b5e-9664-ca2c8c8ca775"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876196,
+     "name": "Załącznik nr 4 – Oświadczenie Wykonawców wspólnie ubiegających się o udzielenie zamówienia.docx",
+     "file": {
+      "id": 3192209,
+      "name": "Załącznik nr 4 – Oświadczenie Wykonawców wspólnie ubiegających się o udzielenie zamówienia.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192209"
+     },
+     "group_uuid": "a448dec8-2078-45c3-9062-45aba9984921"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876197,
+     "name": "Załącznik nr 5 – Zobowiązanie podmiotu udostępniającego zasoby.docx",
+     "file": {
+      "id": 3192214,
+      "name": "Załącznik nr 5 – Zobowiązanie podmiotu udostępniającego zasoby.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192214"
+     },
+     "group_uuid": "0e5c4f21-71ee-413a-abcd-b0f027638792"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876198,
+     "name": "Załącznik nr 6 – Oświadczenie dotyczące grupy kapitałowej.docx",
+     "file": {
+      "id": 3192217,
+      "name": "Załącznik nr 6 – Oświadczenie dotyczące grupy kapitałowej.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192217"
+     },
+     "group_uuid": "294ad521-ca60-45d6-9d27-9b78cec43077"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876199,
+     "name": "Załącznik nr 7 – Oświadczenie o aktualności informacji.docx",
+     "file": {
+      "id": 3192205,
+      "name": "Załącznik nr 7 – Oświadczenie o aktualności informacji.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192205"
+     },
+     "group_uuid": "902c8250-51b2-4fc9-b373-4f2ead419f33"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876200,
+     "name": "Załącznik nr 8 – Wykaz dostaw, usług.docx",
+     "file": {
+      "id": 3192215,
+      "name": "Załącznik nr 8 – Wykaz dostaw, usług.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192215"
+     },
+     "group_uuid": "ccd5be58-51bc-4b31-8f91-4092747c4bf8"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876201,
+     "name": "Załącznik nr 9 – Wykaz osób.docx",
+     "file": {
+      "id": 3192220,
+      "name": "Załącznik nr 9 – Wykaz osób.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192220"
+     },
+     "group_uuid": "738599cd-e43e-4ab0-a099-b7b5a60fbef7"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876202,
+     "name": "Załącznik nr 10a – Projekt umowy (Część I).docx",
+     "file": {
+      "id": 3192211,
+      "name": "Załącznik nr 10a – Projekt umowy (Część I).docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192211"
+     },
+     "group_uuid": "bdeac429-a255-4f68-8f21-a5b940bfee32"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876203,
+     "name": "Załącznik nr 10b – Projekt umowy (Część II).docx",
+     "file": {
+      "id": 3192216,
+      "name": "Załącznik nr 10b – Projekt umowy (Część II).docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192216"
+     },
+     "group_uuid": "23ddfe0a-e01b-42cc-b942-d38a17d943e3"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876204,
+     "name": "Załącznik nr 10c – Projekt umowy (Część III).docx",
+     "file": {
+      "id": 3192210,
+      "name": "Załącznik nr 10c – Projekt umowy (Część III).docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192210"
+     },
+     "group_uuid": "9e87cfb1-9cb8-4e5c-bb99-22dca7a313df"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876205,
+     "name": "Załącznik nr 10d – Projekt umowy (Część IV).docx",
+     "file": {
+      "id": 3192207,
+      "name": "Załącznik nr 10d – Projekt umowy (Część IV).docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192207"
+     },
+     "group_uuid": "32125a20-4496-4f95-b90b-0bfa9df53f30"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876206,
+     "name": "Załącznik nr 11 – Klauzula_informacyjna_KPO.pdf",
+     "file": {
+      "id": 3192219,
+      "name": "Załącznik nr 11 – Klauzula_informacyjna_KPO.pdf",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192219"
+     },
+     "group_uuid": "2b4e7c7b-f3f3-4a56-992d-6d928f0b821e"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876207,
+     "name": "Załącznik nr 12 – Protokół z wizji lokalnej.docx",
+     "file": {
+      "id": 3192218,
+      "name": "Załącznik nr 12 – Protokół z wizji lokalnej.docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192218"
+     },
+     "group_uuid": "efd1cbb9-e09e-41a3-b2c8-812aa0f62b62"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876208,
+     "name": "Załącznik nr 13 – Harmonogram realizacji zamówienia.xlsx",
+     "file": {
+      "id": 3192203,
+      "name": "Załącznik nr 13 – Harmonogram realizacji zamówienia.xlsx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192203"
+     },
+     "group_uuid": "e8a55d5e-2b61-4120-8e87-246d6aac9437"
+    },
+    {
+     "origin": {
+      "id": 394475,
+      "publication_date": "2026-11-07"
+     },
+     "id": 2876209,
+     "name": "Zapytanie ofertowe (SWZ).docx",
+     "file": {
+      "id": 3192221,
+      "name": "Zapytanie ofertowe (SWZ).docx",
+      "created_at": "2026-11-07 00:26:00",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3192221"
+     },
+     "group_uuid": "df96afc5-cb10-42ca-9c08-37b73d1e69eb"
+    }
+   ]
+  },
+  "dictionaries": [],
+  "favorite": null,
+  "badge": null,
+  "offer_set_badge_count": null,
+  "question_badge_count": null
+ }
+}
