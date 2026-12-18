@@ -46,6 +46,32 @@ test("regulated phrase in conditions excludes with the phrase, also inflected wi
   assert.deepEqual(profile.screen({ ...CN, conditions_text: "posiadanie uprawnień budowlanych" }, prof), want);
 });
 
+test("a stored phrase runs in linear time: a polynomial pattern on a long description never holds the process (B1)", () => {
+  const p = { ...prof, exclude: { ...prof.exclude, phrases: { wolna: "\\w*\\w*\\w*\\w*!", grupa: "(a|aa)*b" } } };
+  const t0 = performance.now();
+  for (const description of ["a".repeat(3000), "ą".repeat(3000), ("słowo ".repeat(500) + "a".repeat(500))])
+    assert.deepEqual(profile.screen({ ...CN, description }, p), ["core", null]);
+  assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`); // a backtracking engine takes minutes
+});
+
+test("phrase word boundaries are Unicode, as in Python: \\b next to a Polish letter (RE2's own \\b is ASCII)", () => {
+  const hit = (rx: string, text: string) => profile.phraseRegex(rx).matcher(text).find();
+  assert.ok(hit("\\bSEP\\b", "uprawnienia SEP do 1 kV") && !hit("\\bSEP\\b", "SEPą") && !hit("\\bSEP\\b", "ŁSEP"));
+  assert.ok(hit("\\bradcą\\b", "z radcą prawnym") && !hit("radcą\\b", "radcąż"));
+  assert.ok(hit("\\b(SEP|UDT)\\b", "a UDT.") && !hit("\\b(SEP|UDT)\\b", "aUDT.")); // moved into the group
+  assert.ok(hit("SEP\\b uprawn", "SEP uprawnienia") && hit("(SEP\\b) x", "SEP x")); // a boundary before a space
+  assert.ok(hit("\\Bść", "cześć") && !hit("\\Bść", "x ść"));
+  assert.ok(hit("uprawnie\\w* budowlan", "UPRAWNIEŃ BUDOWLANYCH") && hit("a{,2}b", "aab") && hit("\\u0105", "Ą"));
+  assert.ok(hit("\\s", "\u00a0") && hit("\\d", "\u0663")); // Python's \s and \d are Unicode too
+});
+
+test("a phrase RE2 cannot run (lookahead, backreference, atomic group) is refused when the profile is saved", () => {
+  const p = raw();
+  p.exclude.phrases = { ahead: "SEP(?=\\s)", back: "(a)\\1", atomic: "(?>a)b" };
+  const msg = invalid(p);
+  for (const label of ["'ahead': zły regex", "'back': zły regex", "'atomic': zły regex"]) assert.ok(msg.includes(label), msg);
+});
+
 test("phrase on an out-of-profile notice counts as poza profilem, not uprawnienia", () => {
   const n = { ...CN, main_cpv: "79710000-4", cpvs: "79710000-4", title: "Ochrona mienia", conditions_text: "koncesja MSWiA" };
   assert.deepEqual(profile.screen(n, prof), [null, "poza profilem"]);
@@ -286,9 +312,9 @@ test("lists: too many entries and an empty entry both named", () => {
     assert.ok(msg.includes(part), `${part} not in ${msg}`);
 });
 
-test("a phrase only JS cannot compile is refused, not left to throw while screening", () => {
+test("a phrase only RE2 cannot compile is refused, not left to throw while screening", () => {
   const p = raw();
-  p.exclude.phrases = { scoped_off: "(?-x:a)b" }; // Python accepts it; JS has no x modifier
+  p.exclude.phrases = { scoped_off: "(?-x:a)b" }; // Python accepts it; RE2 has no x flag
   assert.match(invalid(p), /'scoped_off': zły regex/);
 });
 

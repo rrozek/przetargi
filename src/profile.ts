@@ -2,6 +2,7 @@
 // screening, the company dossier's schema (docs/architecture.md § Profile, § Feedback line; ADR 0004 § 3.6, § 3.7).
 import { readFileSync } from "node:fs";
 import _ from "lodash";
+import { RE2JS } from "re2js";
 import { parse as parseToml } from "smol-toml";
 import { z } from "zod";
 import { PROFILE_EXAMPLE } from "./paths.ts";
@@ -81,7 +82,104 @@ export const pyRegex = _.memoize(
   (src, flags = "") => `${flags}\u0000${src}`,
 );
 
-// an unescaped `)` followed by *, + or {n}: backtracking blow-up
+// --- the phrases a person stores: RE2, linear time ---
+//
+// A stored phrase is matched against open notices in the shared process, so it runs on RE2JS, whose time is linear in
+// the text whatever the pattern (review B1: `\w*\w*\w*\w*!` on a 3000-character description held a backtracking engine,
+// and every user's calls with it, for minutes). The phrase keeps Python `re` syntax; `re2Source` gives RE2 the meaning
+// Python gives it, as far as RE2 (with RE2JS's linear lookbehinds, and no lookahead) can say it:
+// - \w \W \d \D \s \S are Unicode as in Python (RE2's are ASCII); \uXXXX, \UXXXXXXXX and {,n} are spelled for RE2.
+// - \b \B: RE2's are ASCII, and Python's Unicode ones need a lookahead. Before a token that always consumes a word
+//   character (a letter, a digit, _, \w, \d) or a non-word one (a space, punctuation, \s, \W) the boundary is a
+//   lookbehind; at the end of the pattern or of an alternative it consumes the next character (a match is only found and
+//   located, never returned); before a group it moves into each alternative of the group. Anywhere else (before `.`, a
+//   class, an optional token, a quantified group) it stays RE2's ASCII one, which differs from Python's only next to a
+//   non-ASCII letter or digit.
+// - Not in RE2, so refused as „zły regex”: lookahead (?= (?!, backreferences, possessive and atomic groups, \N{…}, the
+//   (?a) (?L) (?u) flags.
+const WORD = "\\p{L}\\p{N}_";
+const SPACE = "\\t-\\r\\x{1c}-\\x{20}\\x{85}\\p{Z}"; // str.isspace()
+const RE2_OUTSIDE: Record<string, string> = {
+  "\\w": `[${WORD}]`, "\\W": `[^${WORD}]`, "\\d": "\\p{Nd}", "\\D": "\\P{Nd}", "\\s": `[${SPACE}]`, "\\S": `[^${SPACE}]`,
+  "\\Z": "\\z",
+};
+const RE2_INSIDE: Record<string, string> = { "\\w": WORD, "\\d": "\\p{Nd}", "\\D": "\\P{Nd}", "\\s": SPACE };
+const BEFORE = { word: `(?<![${WORD}])`, other: `(?<=[${WORD}])` }; // \b right before a word / a non-word character
+const NOT_BEFORE = { word: `(?<=[${WORD}])`, other: `(?<![${WORD}])` }; // \B there
+const AT_END = `(?:(?<=[${WORD}])(?:[^${WORD}]|\\z)|(?<![${WORD}])[${WORD}])`; // \b consuming the next character
+// one token of a Python pattern: \p{…}, \x{…}, \u…, an escape, a class, a group opener, `)`, `|`, a quantifier, a char
+const TOKEN =
+  /\\[pP]\{[^}]*\}|\\x\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\.|\[\^?\]?(?:\\.|[^\]])*\]|\((?:\?(?:P<[^>]*>|<[=!]|[=!#>]|[aiLmsux-]*[:)]))?|\)|\||\{\d*(?:,\d*)?\}\??|[*+?]\??|./gsu;
+const QUANTIFIER = /^(?:[*+?]|\{\d*,?\d*\}\??$)/u;
+const OPTIONAL = /^(?:[*?]|\{0?(?:,|\}))/u; // a quantifier that allows zero repetitions
+const isGroup = (t: string) => t.startsWith("(") && !t.endsWith(")") && t !== "(?<=" && t !== "(?<!";
+
+/** What a token always consumes: a word character, a non-word one, or either (null). */
+function consumes(t: string | undefined): "word" | "other" | null {
+  if (t === undefined) return null;
+  if (t === "\\w" || t === "\\d") return "word";
+  if (t === "\\W" || t === "\\s") return "other";
+  if (/^\\[^\p{L}\p{N}_]$/u.test(t)) return "other"; // an escaped punctuation character
+  if ([...t].length !== 1 || "()|.^$*+?{[".includes(t)) return null;
+  return /^[\p{L}\p{N}_]$/u.test(t) ? "word" : "other";
+}
+
+const unicodeEscape = (t: string) => (/^\\[uU]/u.test(t) ? `\\x{${t.slice(2)}}` : t);
+
+/** A Python `re` pattern in RE2 syntax, with Python's meaning as far as RE2 says it (above). `loose`: without the word
+ * boundaries, a pattern matching wherever the exact one does (and more), which RE2 runs on its DFA. */
+export function re2Source(src: string, loose = false): string {
+  const tokens = src.match(TOKEN) ?? [];
+  // a \b before a group (not quantified) moves to the start of each of its alternatives: `\b(SEP|UDT)` = `(\bSEP|\bUDT)`
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] !== "\\b" || !isGroup(tokens[i + 1] ?? "")) continue;
+    let depth = 0;
+    let close = i + 1;
+    for (; close < tokens.length; close++) {
+      if (isGroup(tokens[close]) || tokens[close] === "(?<=" || tokens[close] === "(?<!") depth++;
+      else if (tokens[close] === ")" && --depth === 0) break;
+    }
+    if (QUANTIFIER.test(tokens[close + 1] ?? "")) continue;
+    const starts = [i + 2];
+    depth = 0;
+    for (let j = i + 2; j < close; j++) {
+      if (isGroup(tokens[j]) || tokens[j] === "(?<=" || tokens[j] === "(?<!") depth++;
+      else if (tokens[j] === ")") depth--;
+      else if (tokens[j] === "|" && depth === 0) starts.push(j + 1);
+    }
+    for (const at of starts.reverse()) tokens.splice(at, 0, "\\b");
+    tokens.splice(i, 1);
+    i--;
+  }
+  return tokens
+    .map((t, i) => {
+      if (t === "\\b" || t === "\\B") {
+        if (loose) return "";
+        let j = i + 1;
+        while (tokens[j] === ")") j++; // a group's end consumes nothing
+        const quantified = j > i + 1 && QUANTIFIER.test(tokens[j] ?? "");
+        if (t === "\\b" && !quantified && (j === tokens.length || tokens[j] === "|")) return AT_END;
+        const next = quantified || OPTIONAL.test(tokens[j + 1] ?? "") ? null : consumes(tokens[j]);
+        if (next) return (t === "\\b" ? BEFORE : NOT_BEFORE)[next];
+        return t;
+      }
+      if (t.startsWith("[")) return t.replace(/\\[pPx]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\./gsu, (e) => RE2_INSIDE[e] ?? unicodeEscape(e));
+      if (t === "{}" || t === "{,}") return t.replace(/[{}]/gu, "\\$&"); // no quantifier: literal braces, as in Python
+      if (/^\{,\d/u.test(t)) return "{0" + t.slice(1);
+      return RE2_OUTSIDE[t] ?? unicodeEscape(t);
+    })
+    .join("");
+}
+
+/** A stored phrase compiled for RE2JS: case-insensitive, Python's meaning (re2Source). Memoized: compiled once per
+ * process. Throws on what RE2 cannot compile (validate refuses such a phrase). */
+export const phraseRegex = _.memoize((src: string): RE2JS => RE2JS.compile(re2Source(src), RE2JS.CASE_INSENSITIVE | RE2JS.LOOKBEHINDS));
+// The boundaries' lookbehinds put RE2JS on its NFA, several times slower than its DFA: a text the loose pattern misses
+// (most notices) is ruled out on the DFA first
+const phraseFilter = _.memoize((src: string): RE2JS => RE2JS.compile(re2Source(src, true), RE2JS.CASE_INSENSITIVE | RE2JS.LOOKBEHINDS));
+
+// an unescaped `)` followed by *, + or {n}: a backtracking engine's blow-up (ADR 0001 S7); kept as the profile's rule
+// although RE2 runs such a group in linear time
 const QUANTIFIED_GROUP = /(?<!\\)(?:\\\\)*\)[*+{]/;
 // (?x) / (?x:…) drop whitespace and comments in Python, so `(a+) +b` is `(a+)+b` and slips past QUANTIFIED_GROUP
 const VERBOSE = /(?<!\\)(?:\\\\)*\(\?[aiLmsu]*x/;
@@ -123,7 +221,7 @@ const PHRASES = z.record(z.string(), z.unknown(), typed("dict")).superRefine((ph
       continue;
     }
     try {
-      pyRegex(rx, "i");
+      phraseRegex(rx);
     } catch (e) {
       ctx.addIssue(raw(`${at}: zły regex (${(e as Error).message})`));
       continue;
@@ -327,7 +425,7 @@ export function foldFeedback<P extends object>(profile: P, rows: Feedback[]): P 
 
 /** profile.example.toml as parsed (the template the agent is shown; the tests' base profile). */
 export function example(): Profile {
-  return parseToml(readFileSync(PROFILE_EXAMPLE, "utf8")) as unknown as Profile;
+  return validate(parseToml(readFileSync(PROFILE_EXAMPLE, "utf8")), "profile.example.toml");
 }
 
 /** The profile the short onboarding completes: the example's limits and licence phrases, everything person-specific
@@ -338,7 +436,7 @@ export function starter(): Profile {
   const blank = { share: 0, main_cpv_only: true, cpv: [], keywords: [] };
   p.limits.max_cards = STARTER_CARDS;
   p.pools = { ...p.pools, core: { ...blank, share: 1 }, explore: { ...blank } };
-  p.rank = _.mapValues(p.rank, () => []) as unknown as Profile["rank"];
+  for (const k of Object.keys(p.rank) as (keyof Profile["rank"])[]) p.rank[k] = [];
   p.exclude = { order_types: [], order_types_unless_main_cpv_in_pool: [], main_cpv: [], phrases: p.exclude.phrases };
   p.company = { executor: "", competences: "", interests: "", references: [] };
   p.domyslne = [...QUESTION_IDS];
@@ -404,9 +502,11 @@ export function screen(n: Screened, profile: Screenable): [Pool, null] | [null, 
   const pool = POOLS.find((p) => matches(n, profile.pools[p]).length);
   if (pool === undefined) return [null, OUT_OF_PROFILE]; // before phrases: "uprawnienia" counts only notices we would show
   const text = [n.title, n.description, n.conditions_text].filter(Boolean).join(" ");
-  for (const [label, ph] of Object.entries(ex.phrases))
-    for (const m of text.matchAll(pyRegex(ph, "gi")))
-      if (!NEGATION.test(text.slice(Math.max(0, m.index - 60), m.index))) return [null, `uprawnienia: ${label}`];
+  for (const [label, ph] of Object.entries(ex.phrases)) {
+    if (!phraseFilter(ph).test(text)) continue;
+    const m = phraseRegex(ph).matcher(text);
+    while (m.find()) if (!NEGATION.test(text.slice(Math.max(0, m.start() - 60), m.start()))) return [null, `uprawnienia: ${label}`];
+  }
   return [pool, null];
 }
 
