@@ -173,7 +173,7 @@
         z profilem Twojej firmy. Każdą propozycję analizuje Twój własny Claude, z liczbami i ich źródłem. Ty decydujesz,
         czy warto złożyć ofertę.</p>
       <p class="need">Serwis działa przez <strong>Twojego własnego Claude</strong> (claude.ai albo aplikacja Claude na
-        komputer): podłączasz go jako konektor, a Claude czyta przetargi, zadaje kilka pytań na start o firmę i analizuje
+        komputer): podłączasz go jako konektor, a Claude czyta przetargi, zadaje dwa pytania na start o firmę i analizuje
         przetargi na Twoim koncie. Potrzebujesz konta Claude; własny konektor da się dodać na każdym planie, także
         darmowym (tam najwyżej jeden).</p>
       <div class="actions">
@@ -228,16 +228,16 @@
           (Connectors) → <kbd>Dodaj własny konektor</kbd> (Add custom connector). Nazwa: <code>przetargi</code>,
           adres serwera:</p>
         <div class="copyrow"><pre>$mcp_url</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj adres</button></div>
-        <p>Na planie Team lub Enterprise konektor dodaje właściciel organizacji, w ustawieniach organizacji.</p></div></li>
+        <p>Na planie Team lub Enterprise: poproś administratora o dodanie konektora przetargi z tym adresem, potem kliknij <kbd>Połącz</kbd>.</p></div></li>
       <li><span class="n" aria-hidden="true">3</span><div><h3>Załóż konto z kodem</h3><p>Kliknij przy konektorze
-        <kbd>Połącz</kbd> (Connect): Claude otworzy stronę logowania tego serwisu. Wybierz „Załóż je z kodem zaproszenia”, wpisz kod, swój adres
+        <kbd>Połącz</kbd> (Connect): Claude otworzy stronę logowania tego serwisu. Wybierz „Załóż konto”, wpisz kod, swój adres
         e-mail i hasło, a potem zgódź się na dostęp Claude do Twojego konta.</p></div></li>
       <li><span class="n" aria-hidden="true">4</span><div><h3>Pierwsza rozmowa</h3><p>Otwórz nowy czat i włącz
         w nim konektor <code>przetargi</code> (przycisk <kbd>+</kbd> albo menu narzędzi pod polem wiadomości). Potem
         wklej po kolei:</p>
         <ol class="prompts">
           <li><div class="copyrow"><pre>Skonfiguruj mój profil przetargów</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
-            <p>Claude zada kilka pytań o firmę (branża, region, skala zleceń, czego unikać) i zapisze profil.</p></li>
+            <p>Claude zada dwa pytania o Twoją firmę (czym się zajmujesz, czego nie chcesz), zapisze profil i od razu pokaże pierwsze przetargi.</p></li>
           <li><div class="copyrow"><pre>Pokaż mi rekomendacje przetargów na ten tydzień</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
             <p>Claude pobierze listę na dziś i przeanalizuje każdy przetarg; to trwa do minuty.</p></li>
           <li><div class="copyrow"><pre>Ten przetarg mi nie pasuje, bo [powód]</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>

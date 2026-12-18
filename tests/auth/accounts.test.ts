@@ -261,14 +261,74 @@ test("the invite link fills the code and checks it without using it; the signed 
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("referrer-policy"), "strict-origin"); // the code in the URL never leaves as a referrer
   const page = await res.text();
-  assert.ok(page.includes(`value="${code}"`) && page.includes("Kod przyjęty."), page);
+  assert.ok(page.includes(`value="${code}"`) && page.includes("Zaproszenie od ") && page.includes(": przyjęte."), page);
   assert.match(page, /name="oauth_query" value="">/); // the code is not carried on as an OAuth query
   assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
   const kept = await (await fetch(`${publicUrl()}/sign-up?client_id=x&code=${encodeURIComponent(code)}&sig=y`)).text();
   assert.match(kept, /name="oauth_query" value="client_id=x&amp;sig=y">/);
   const spent = await (await fetch(`${publicUrl()}/sign-up?code=not-a-code`)).text();
   assert.match(spent, /<p class="field-err" id="invite-err" role="alert">kod zaproszenia jest nieważny albo został już użyty<\/p>/);
-  assert.ok(!spent.includes("Kod przyjęty."));
+  assert.ok(!spent.includes(": przyjęte."));
+});
+
+test("a sign-up Google refused reopens with the invite code, the error at its field, not from scratch", { skip }, async () => {
+  const conn = owner.conn();
+  const address = email("g-back");
+  owner.emails.push(address);
+  const code = await invite(conn, address);
+  // Better Auth sends Google's refusal to the errorCallbackURL, which carries the code (server.mjs errorReturn)
+  const res = await fetch(`${publicUrl()}/sign-up?code=${encodeURIComponent(code)}&error=TERMS_REQUIRED&error_description=x`);
+  assert.equal(res.status, 400);
+  const page = await res.text();
+  assert.ok(page.includes(`value="${code}"`) && page.includes(": przyjęte."), page);
+  assert.match(page, /aria-invalid="true" aria-describedby="terms-err">[^]*<p class="field-err" id="terms-err" role="alert">zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google\.<\/p>/);
+  assert.doesNotMatch(page, /zacznij od nowa|class="err"/);
+  assert.match(page, /name="oauth_query" value="">/);
+  const spent = await (await fetch(`${publicUrl()}/sign-up?code=not-a-code&error=INVITE_INVALID`)).text();
+  assert.match(spent, /id="invite-err" role="alert">kod zaproszenia jest nieważny/);
+});
+
+test("consent names the app and the signed-in account; „Nie to konto?” signs out and asks again", { skip }, async () => {
+  const conn = owner.conn();
+  const a = email("consent");
+  owner.emails.push(a);
+  const cookie = cookieOf(await signUp(a, await invite(conn, a)));
+  const clientId = `test-client-${randomBytes(4).toString("hex")}`;
+  const redirect = "http://localhost:9/cb";
+  await conn.query(`INSERT INTO auth."oauthClient"(id, "clientId", name, "redirectUris", "tokenEndpointAuthMethod",
+                      "grantTypes", "responseTypes", "createdAt", "updatedAt")
+                    VALUES ($1, $1, 'Claude', $2, 'none', '["authorization_code","refresh_token"]', '["code"]', now(), now())`,
+    [clientId, JSON.stringify([redirect])]);
+  try {
+    const query = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, state: "s",
+      scope: "openid", code_challenge_method: "S256", code_challenge: createHash("sha256").update("v".repeat(43)).digest("base64url") });
+    const authorized = await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`, { headers: { cookie, ...client() }, redirect: "manual" });
+    const consentUrl = new URL(((await authorized.json()) as { url: string }).url, publicUrl());
+    assert.equal(consentUrl.pathname, "/consent");
+    const page = await (await fetch(consentUrl, { headers: { cookie } })).text();
+    assert.ok(page.includes(`<p><b>Claude</b> prosi o dostęp do Twojego konta przetargi: <b>${a}</b>.`), page);
+    assert.ok(page.includes(`<p class="hint consent-to">Po zgodzie wrócisz do localhost:9.</p>`), page);
+    assert.match(page, /<button class="link" name="switch" value="tak">Wyloguj się i zaloguj innym<\/button>/);
+    const other = await postForm("/consent", { switch: "tak", oauth_query: consentUrl.search.slice(1) }, { cookie });
+    assert.equal(other.status, 303, await other.text());
+    const again = new URL(other.headers.get("location")!, publicUrl());
+    // the same authorization request, without Better Auth's signature, and the session is over
+    assert.equal(again.pathname, "/api/auth/oauth2/authorize");
+    for (const [k, v] of query) assert.equal(again.searchParams.get(k), v, k);
+    for (const k of ["sig", "exp", "ba_iat", "ba_param"]) assert.ok(!again.searchParams.has(k), k);
+    assert.equal(await sessionUser(cookie), null);
+    // it asks to sign in, with a freshly signed request
+    const signIn = await fetch(again, { headers: client(), redirect: "manual" });
+    // Better Auth answers a fetch with JSON {url} (a browser gets the redirect)
+    const to = new URL(((await signIn.json()) as { url: string }).url, publicUrl());
+    assert.equal(to.pathname, "/sign-in");
+    assert.ok(to.searchParams.has("sig"));
+    // a forged request signs no one out
+    const forged = await postForm("/consent", { switch: "tak", oauth_query: "client_id=x&sig=y" });
+    assert.equal(forged.status, 400);
+  } finally {
+    await conn.query(`DELETE FROM auth."oauthClient" WHERE "clientId" = $1`, [clientId]);
+  }
 });
 
 test("sign-up errors are Polish and at their field: different passwords, a short one, a spent code, a taken e-mail", { skip }, async () => {
@@ -280,7 +340,9 @@ test("sign-up errors are Polish and at their field: different passwords, a short
     password2: PASSWORD, terms: "tak", ...o });
   const differ = await form({ password2: "something-else-entirely" });
   assert.equal(differ.status, 400);
-  assert.match(await differ.text(), /id="password2-err" role="alert">hasła się różnią/);
+  const differs = await differ.text();
+  assert.match(differs, /id="password2-err" role="alert">hasła się różnią/);
+  assert.ok(differs.includes(": przyjęte.") && differs.includes(`value="${code}"`), differs); // the unused code shown accepted again
   const short = await form({ password: "krotkie", password2: "krotkie" });
   assert.match(await short.text(), /id="password-err" role="alert">hasło jest za krótkie: co najmniej 8 znaków/);
   assert.equal(await users(conn, address), 0);

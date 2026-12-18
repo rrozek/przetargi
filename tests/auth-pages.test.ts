@@ -4,6 +4,7 @@
 // Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import _ from "lodash";
 import * as web from "../src/web.ts";
 
 // auth/src/config.mjs exits without these; placeholder values, no Google
@@ -21,6 +22,7 @@ delete process.env.GOOGLE_CLIENT_SECRET;
 const pages: any = await import(new URL("../auth/src/pages.mjs", import.meta.url).href);
 const invite: any = await import(new URL("../auth/src/invite.mjs", import.meta.url).href);
 const { config }: any = await import(new URL("../auth/src/config.mjs", import.meta.url).href);
+const { makeSignature }: any = await import(new URL("../auth/node_modules/better-auth/dist/crypto/index.mjs", import.meta.url).href);
 const html = async (path: string, o: Record<string, unknown> = {}) => (await pages.page(path, o)).text() as Promise<string>;
 
 const BOX = `<label class="check"><input type="checkbox" name="terms" value="tak" required> <span>Akceptuję ` +
@@ -42,18 +44,30 @@ test("the sign-up page keeps the unchecked, required terms box with both documen
   }
 });
 
-test("the invite link's code is filled in and shown accepted, a spent one at its field, none says the service is invite-only", async () => {
+test("the invite link's code is folded as accepted from who invites, a spent one at its field, none says the service is invite-only", async () => {
   const ok = await html("/sign-up", { invite: { code: "Zx9_k-Q2", valid: true } });
-  assert.match(ok, /<input id="invite" name="invite" type="text" autocomplete="off" required spellcheck="false" autocapitalize="off" value="Zx9_k-Q2" aria-describedby="invite-hint">/);
-  assert.match(ok, /<p class="hint ok" id="invite-hint">Kod przyjęty\. Jest jednorazowy; konto możesz założyć na dowolny adres e-mail\.<\/p>/);
+  // who invites is the invite mail's (PRZETARGI_INVITER, else the same default)
+  assert.equal(config.INVITER, web.DEFAULT_INVITER);
+  assert.ok(ok.includes(`<p class="hint ok"><span aria-hidden="true">✓</span> Zaproszenie od ${web.DEFAULT_INVITER}: przyjęte. ` +
+    `Kod jest jednorazowy, konto założysz na dowolny e-mail.</p><details><summary>zmień kod</summary>`), ok);
+  // the code still goes with the form, under „zmień kod”
+  assert.match(ok, /<details><summary>zmień kod<\/summary><div class="field">[^]*<input id="invite" name="invite" type="text" autocomplete="off" required spellcheck="false" autocapitalize="off" value="Zx9_k-Q2">/);
   assert.ok(!ok.includes("działa na zaproszenia")); // the invite-only note is for a visit without a code
   // the field stays editable: a person may paste another code
   assert.ok(!/name="invite"[^>]*(readonly|disabled)/.test(ok));
+  // who invites is escaped
+  const inviter = config.INVITER;
+  config.INVITER = 'Ola <b>&"K';
+  try {
+    assert.ok((await html("/sign-up", { invite: { code: "c", valid: true } })).includes("Zaproszenie od Ola &lt;b&gt;&amp;&quot;K: przyjęte"));
+  } finally {
+    config.INVITER = inviter;
+  }
   const spent = await html("/sign-up", { invite: { code: "used", valid: false },
     error: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty" } });
   assert.match(spent, /value="used" aria-describedby="invite-err invite-hint" aria-invalid="true">/);
   assert.match(spent, /<p class="field-err" id="invite-err" role="alert">kod zaproszenia jest nieważny albo został już użyty<\/p>/);
-  assert.ok(!spent.includes("Kod przyjęty"));
+  assert.ok(!spent.includes("Zaproszenie od") && !spent.includes("<details>")); // a spent code is not folded
   const none = await html("/sign-up");
   assert.match(none, /przetargi działa na zaproszenia: konto założysz z kodem z e-maila z zaproszeniem/);
   assert.match(none, /<a href="\/sign-in">Zaloguj się<\/a>/);
@@ -72,7 +86,12 @@ test("sign-up shows the password rule and a confirmation field; errors sit at th
   assert.ok(!/name="password"[^>]*value=/.test(taken));
   assert.ok(!taken.includes(`class="err"`)); // shown once, at the field
   const terms = await html("/sign-up", { error: { field: "terms", text: "zaznacz akceptację Regulaminu i Polityki prywatności" } });
-  assert.ok(terms.includes(`${BOX}<p class="field-err" role="alert">zaznacz akceptację Regulaminu i Polityki prywatności</p>`));
+  // the refused box is tied to its error: the same box (unchecked, required, both links) marked invalid
+  assert.ok(terms.includes(BOX.replace(" required>", ` required aria-invalid="true" aria-describedby="terms-err">`) +
+    `<p class="field-err" id="terms-err" role="alert">zaznacz akceptację Regulaminu i Polityki prywatności</p>`), terms);
+  assert.ok(!/checked/.test(terms));
+  // a field error of a field the page does not have goes above the form, never lost
+  assert.match(await html("/sign-in", { error: { field: "terms", text: "x" } }), /<p class="err" role="alert">Nie udało się: x<\/p>/);
   // an error of no field (Google's, a rate limit) goes above the form
   assert.match(await html("/sign-in", { error: "nieprawidłowy e-mail lub hasło" }), /<p class="err" role="alert">Nie udało się: nieprawidłowy e-mail lub hasło<\/p>/);
 });
@@ -102,7 +121,7 @@ test("with Google's keys „Kontynuuj z Google” comes first, after the code an
     // the code and the box gate both paths, so both sit before Google's button, in the same form
     assert.ok(up.indexOf('name="invite"') < up.indexOf(BOX) && up.indexOf(BOX) < up.indexOf(GOOGLE));
     assert.equal(up.split("<form").length, 2);
-    assert.match(up, /Kod przyjęty\. Jest jednorazowy; konto możesz założyć na dowolny adres e-mail lub kontem Google\./);
+    assert.match(up, /przyjęte\. Kod jest jednorazowy, konto założysz na dowolny e-mail lub kontem Google\./);
   } finally {
     config.GOOGLE = null;
   }
@@ -119,6 +138,50 @@ test("the auth pages send only the origin as referrer and load nothing from anot
     assert.ok(href.startsWith("/"), href);
     assert.ok(!href.includes("secret-code"), href);
   }
+});
+
+test("sign-in says the same account connects Claude", async () => {
+  assert.match(await html("/sign-in"), /<p class="lead">Zaloguj się do przetargi\. Tym samym kontem łączysz Claude\.<\/p>/);
+});
+
+test("Google's refusals of a sign-up come back at their field, saying to click Google again", () => {
+  assert.deepEqual(pages.GOOGLE_ERRORS.TERMS_REQUIRED,
+    { field: "terms", text: "zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google." });
+  assert.equal(pages.GOOGLE_ERRORS.INVITE_INVALID.field, "invite");
+  assert.equal(pages.GOOGLE_ERRORS.INVITE_REQUIRED.field, "invite");
+  for (const e of Object.values(pages.GOOGLE_ERRORS)) assert.doesNotMatch(JSON.stringify(e), /zacznij od nowa/);
+});
+
+/** An authorization request as Better Auth signs it for the consent page (@better-auth/oauth-provider signParams). */
+async function signed(params: Record<string, string>): Promise<string> {
+  const p = new URLSearchParams({ ...params, exp: String(Math.floor(Date.now() / 1000) + 600) });
+  const canonical = new URLSearchParams([...p.entries()].sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1)));
+  p.set("sig", await makeSignature(canonical.toString(), config.BETTER_AUTH_SECRET));
+  return p.toString();
+}
+
+test("consent names the app, the account it gets, what it may do, and offers another account", async () => {
+  const q = await signed({ client_id: "https://claude.ai/oauth/claude-client-metadata", scope: "openid offline_access",
+    redirect_uri: "https://claude.ai/api/mcp/auth_callback", response_type: "code", state: "s" });
+  const page = await html("/consent", { q, consent: { email: "ola@example.test", name: "Claude" } });
+  assert.ok(page.includes("<p><b>Claude</b> prosi o dostęp do Twojego konta przetargi: <b>ola@example.test</b>. Będzie mógł" +
+    " czytać przetargi oraz zapisywać profil Twojej firmy i Twoje oceny.</p>" +
+    `<p class="hint consent-to">Po zgodzie wrócisz do claude.ai.</p>`), page);
+  // no raw client_id URL, no raw scopes in what the page says (the signed request rides in hidden fields)
+  const said = page.slice(page.indexOf("<main"), page.indexOf("<form"));
+  assert.ok(!said.includes("claude-client-metadata") && !said.includes("offline_access") && !said.includes("zakres"), said);
+  assert.match(page, /<button class="primary" name="accept" value="tak">Zezwól<\/button>/);
+  // „Nie to konto?”: its own form to the consent page, with the signed request, outside the consent's form
+  const other = page.slice(page.indexOf(`<form class="switch"`));
+  assert.ok(other.startsWith(`<form class="switch" method="post" action="/consent"><input type="hidden" name="oauth_query" value="${_.escape(q)}">` +
+    `Nie to konto? <button class="link" name="switch" value="tak">Wyloguj się i zaloguj innym</button></form>`), other);
+  assert.equal(page.split("<form").length, 3);
+  // without a registered name: the client's host; the e-mail escaped; a forged query: no client shown at all
+  const bare = await html("/consent", { q, consent: { email: "<b>x@example.test", name: null } });
+  assert.ok(bare.includes("<p><b>claude.ai</b> prosi o dostęp do Twojego konta przetargi: <b>&lt;b&gt;x@example.test</b>."), bare);
+  const forged = await pages.page("/consent", { q: q.replace("state=s", "state=t"), consent: { email: "a@example.test", name: "Claude" } });
+  assert.equal(forged.status, 400);
+  assert.ok(!(await forged.text()).includes("Claude</b>"));
 });
 
 /** A stand-in pool: answers use_invite with `used`, records every statement. */

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, InfoIcon, LoaderCircleIcon, UnplugIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { postRevoke, type Client, type PanelState } from "@/lib/api.ts";
 import { when } from "@/lib/format.ts";
+import { lastUsed } from "@/lib/last-used.ts";
 
 /** The first message to send once Claude is connected (the start guide's step 2 and the invite e-mail's). */
 export const FIRST_PROMPT = "Skonfiguruj mój profil przetargów";
+
+/** How long the connect step waits for the first call before it lists the usual reasons (review 2026-12-18). */
+export const NO_CONNECTION_HINT_MS = 2 * 60 * 1000;
 
 // the first conversation (the landing page's prompts): what to paste into Claude once connected
 const PROMPTS: [string, string][] = [
@@ -32,10 +36,14 @@ function CopyButton({ text, label = "Kopiuj" }: { text: string; label?: string }
       () => toast.error("Nie udało się skopiować. Zaznacz tekst i skopiuj go ręcznie."),
     );
   return (
-    <Button variant="outline" size="sm" onClick={copy} aria-live="polite">
-      {done ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-      {done ? "Skopiowano" : label}
-    </Button>
+    <>
+      <Button variant="outline" size="sm" onClick={copy}>
+        {done ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
+        {done ? "Skopiowano" : label}
+      </Button>
+      {/* its own live region: only the confirmation is announced, not every label of the button */}
+      <output className="sr-only">{done ? "Skopiowano do schowka." : ""}</output>
+    </>
   );
 }
 
@@ -82,7 +90,7 @@ export function AccountModel({ email }: { email: string | null }) {
       <AlertDescription>
         <p>
           Jeden profil, jedna lista przetargów, dane Twojej firmy. Możesz połączyć z nim dowolnie wiele aplikacji Claude
-          (claude.ai, aplikacja na komputer, Claude Code): wszystkie widzą to samo.
+          (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo.
         </p>
         <p>
           Przy łączeniu zaloguj się tym samym kontem, na którym jesteś teraz:{" "}
@@ -95,67 +103,115 @@ export function AccountModel({ email }: { email: string | null }) {
 
 /** Where to click: copy the address, add the custom connector, sign in with this account and allow access. */
 export function ConnectSteps({ state }: { state: PanelState }) {
-  const email = state.account.email ?? "tym samym kontem";
+  const email = <b className="text-foreground">{state.account.email ?? "to samo konto"}</b>;
   return (
     <ol className="grid">
-      <Step n={1} done={state.connected} title="Skopiuj adres serwera">
+      <Step n={1} done={state.connected} title="Skopiuj adres do wklejenia w Claude">
         <CopyRow text={state.mcp_url} label="Kopiuj adres" />
       </Step>
       <Step n={2} done={state.connected} title="Dodaj konektor w Claude">
         <p>
           W claude.ai albo w aplikacji Claude na komputer otwórz <b>Ustawienia</b> → <b>Konektory</b> →{" "}
           <b>Dodaj własny konektor</b> (Settings → Connectors → Add custom connector). Nazwa: <code>przetargi</code>,
-          adres: wklej skopiowany. W Claude Code: <code>claude mcp add --transport http przetargi {state.mcp_url}</code>.
+          adres: wklej skopiowany. Na darmowym planie Claude możesz mieć jeden własny konektor.
         </p>
-        <p>Na planie Team lub Enterprise konektor dodaje właściciel organizacji, w ustawieniach organizacji.</p>
+        <p>
+          Na planie Team lub Enterprise: poproś administratora o dodanie konektora przetargi z tym adresem, potem kliknij{" "}
+          <b>Połącz</b>.
+        </p>
       </Step>
       <Step n={3} done={state.connected} title="Zaloguj się tym kontem i zezwól na dostęp">
-        <p>
-          Kliknij przy konektorze <b>Połącz</b> (Connect). Na stronie logowania użyj konta{" "}
-          <b className="text-foreground">{email}</b>, potem kliknij <b>Zezwól</b>.
-        </p>
+        {/* an account made with Google has no password: the e-mail fields of the sign-in page are not its way in */}
+        {state.account.google.linked ? (
+          <p>
+            Kliknij przy konektorze <b>Połącz</b> (Connect). Na stronie logowania kliknij <b>Kontynuuj z Google</b> i
+            wybierz {email}, potem kliknij <b>Zezwól</b>.
+          </p>
+        ) : (
+          <p>
+            Kliknij przy konektorze <b>Połącz</b> (Connect). Na stronie logowania użyj konta {email}, potem kliknij{" "}
+            <b>Zezwól</b>.
+          </p>
+        )}
       </Step>
-      <Step n={4} done={state.connected} title="Status połączenia">
+      <Step n={4} done={state.connected} title="Czy Claude jest połączony">
         <Status state={state} />
       </Step>
     </ol>
   );
 }
 
-/** The live status: waiting for the first call of this account's Claude, then which app called and when. */
-export function Status({ state }: { state: PanelState }) {
-  const called = state.clients.filter((c) => c.last_call);
-  if (!state.connected) {
-    return (
-      <div className="grid gap-3">
-        <output className="flex items-center gap-2">
-          <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
-          Czekam na pierwsze wywołanie Twojego Claude… Sprawdzam co chwilę.
-        </output>
-        {state.clients.length > 0 && (
-          <p>
-            Zgoda jest już udzielona ({state.clients.map((c) => c.name ?? c.client_id).join(", ")}); wyślij teraz wiadomość
-            w czacie z włączonym konektorem <code>przetargi</code>.
-          </p>
-        )}
-      </div>
-    );
-  }
+/** The usual reasons a connection does not show up, after NO_CONNECTION_HINT_MS of waiting. */
+function NoConnectionHint({ email }: { email: string | null }) {
   return (
-    <Alert className="border-green-600/40 text-green-800 dark:text-green-300">
-      <CheckIcon />
-      <AlertTitle>Połączono z kontem {state.account.email}</AlertTitle>
+    <Alert role="note">
+      <InfoIcon />
+      <AlertTitle>Nadal nic? Najczęstsze powody:</AlertTitle>
       <AlertDescription>
-        {called.length > 0
-          ? called.map((c) => (
-              <span key={c.client_id} className="block">
-                <span className="font-medium text-foreground">{c.name ?? "Aplikacja bez nazwy"}</span>: ostatnie wywołanie{" "}
-                {c.last_call ? `${c.last_call.tool}, ${when(c.last_call.at)}` : "—"}
-              </span>
-            ))
-          : "Twój Claude już korzysta z przetargów."}
+        <ol className="list-decimal pl-5">
+          <li>
+            przy łączeniu wybrano inne konto niż <b className="text-foreground">{email ?? "to konto"}</b>: w Claude usuń
+            konektor i dodaj go ponownie;
+          </li>
+          <li>
+            konektor nie jest włączony w czacie: przycisk <b>+</b> pod polem wiadomości.
+          </li>
+        </ol>
       </AlertDescription>
     </Alert>
+  );
+}
+
+/** The live status: waiting for the first call of this account's Claude (after a while, the usual reasons), then
+ * which app was used and when. Screen readers hear only its changes (one live region that stays mounted), not the
+ * polling. */
+export function Status({ state }: { state: PanelState }) {
+  const called = state.clients.filter((c) => c.last_call);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (state.connected) return;
+    const t = window.setTimeout(() => setLate(true), NO_CONNECTION_HINT_MS);
+    return () => window.clearTimeout(t);
+  }, [state.connected]);
+  const announce = state.connected
+    ? `Claude jest połączony z kontem ${state.account.email ?? ""}.`
+    : late
+      ? "Nadal brak połączenia. Poniżej najczęstsze powody."
+      : "";
+  return (
+    <div className="grid gap-3">
+      <output className="sr-only">{announce}</output>
+      {state.connected ? (
+        <Alert className="border-green-600/40 text-green-800 dark:text-green-300">
+          <CheckIcon />
+          <AlertTitle>Połączono z kontem {state.account.email}</AlertTitle>
+          <AlertDescription>
+            {called.length > 0
+              ? called.map((c) => (
+                  <span key={c.client_id} className="block">
+                    <span className="font-medium text-foreground">{c.name ?? "Aplikacja bez nazwy"}</span>: Ostatnio użyty{" "}
+                    {lastUsed(c.last_call?.at)}
+                  </span>
+                ))
+              : "Twój Claude już korzysta z przetargów."}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          <p className="flex items-center gap-2">
+            <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
+            Czekam, aż Twój Claude pierwszy raz użyje przetargów… Sprawdzam co chwilę.
+          </p>
+          {state.clients.length > 0 && (
+            <p>
+              Zgoda jest już udzielona ({state.clients.map((c) => c.name ?? c.client_id).join(", ")}); wyślij teraz
+              wiadomość w czacie z włączonym konektorem <code>przetargi</code>.
+            </p>
+          )}
+          {late && <NoConnectionHint email={state.account.email} />}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -182,11 +238,11 @@ function ConnectedApp({ client }: { client: Client }) {
           <Badge variant="secondary">{client.last_call ? "połączona" : "zgoda udzielona"}</Badge>
         </span>
         <span className="text-muted-foreground">
-          zgoda: {when(client.consented_at)} · ostatnie wywołanie:{" "}
-          {client.last_call ? `${client.last_call.tool}, ${when(client.last_call.at)}` : "jeszcze żadnego"}
+          zgoda: {when(client.consented_at)} · Ostatnio użyty: {lastUsed(client.last_call?.at)}
         </span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {confirm && <span className="text-sm text-muted-foreground">Claude w tej aplikacji przestanie widzieć Twoje przetargi.</span>}
         {confirm && (
           <Button variant="ghost" size="sm" onClick={() => setConfirm(false)} disabled={revoke.isPending}>
             Anuluj
@@ -214,8 +270,8 @@ function ConnectedApps({ clients }: { clients: Client[] }) {
       <CardHeader>
         <CardTitle>Połączone aplikacje</CardTitle>
         <CardDescription>
-          Aplikacje Claude, którym dałeś dostęp do tego konta. Odłączona aplikacja traci dostęp najpóźniej po 15
-          minutach; połączysz ją ponownie, dodając konektor jeszcze raz.
+          Aplikacje Claude, którym dałeś dostęp do tego konta. Odłączona aplikacja traci dostęp w ciągu 15 minut. Żeby
+          połączyć ją znowu, kliknij w Claude <b>Połącz</b> przy konektorze przetargi.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -241,7 +297,7 @@ export function Connect({ state, onOpenGuide }: { state: PanelState; onOpenGuide
         <CardHeader>
           <CardTitle>Połącz Claude z tym kontem</CardTitle>
           <CardDescription>
-            Claude łączy się z przetargami przez konektor (MCP): czyta przetargi, pyta Cię na start o firmę i robi analizę
+            Claude łączy się z przetargami przez konektor: czyta przetargi, pyta Cię na start o firmę i robi analizę
             AI przetargów na Twoim koncie. Ten panel pokazuje wyniki.
           </CardDescription>
         </CardHeader>

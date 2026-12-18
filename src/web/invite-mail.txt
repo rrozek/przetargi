@@ -14,14 +14,15 @@ Gdyby link nie zadziałał, otwórz $base_url/sign-up i wpisz kod:
 
 Co dalej (około dziesięciu minut; wystarczy konto Claude, także darmowe):
 
-1. Załóż konto z linku powyżej.
-2. Panel przeprowadzi Cię przez połączenie Claude z kontem: dodasz w Claude konektor przetargi z adresem
-   $mcp_url
-3. W pierwszej rozmowie napiszesz Claude: Skonfiguruj mój profil przetargów
-   Claude zada kilka pytań o Twoją firmę i pokaże pierwsze przetargi.
+1. Załóż konto: z linku powyżej, e-mailem i hasłem albo kontem Google.
+2. Połącz Claude: panel przeprowadzi Cię krok po kroku i poda adres konektora przetargi.
+3. Pierwsza rozmowa: napisz Claude „Skonfiguruj mój profil przetargów”. Claude zada dwa pytania o Twoją firmę
+   i pokaże pierwsze przetargi.
+
+Na darmowym planie Claude możesz mieć jeden własny konektor.
 
 Jedno konto to jedna firma: jeden profil i jedna lista przetargów. Możesz połączyć z nim dowolnie wiele aplikacji
-Claude (claude.ai, aplikacja na komputer, Claude Code): wszystkie widzą to samo.
+Claude (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo.
 
 --
 Dostajesz tę wiadomość, bo zaproszono Cię do zamkniętej bety przetargi. Jeśli to pomyłka, zignoruj ją: bez

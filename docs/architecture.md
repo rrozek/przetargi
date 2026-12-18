@@ -465,14 +465,25 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   encrypts the signing key in `auth.jwks`).
 - **Accounts (`auth/`, ADR 0004 § 3.1–3.5)**: server-rendered pages without script, system font stack, the panel's
   colour tokens (light and dark), one centred card. `/sign-up`: the invite code field (filled from `?code=`, which
-  `show` checks with `app.invite_unused` without using it: „Kod przyjęty.” or the spent-code error at the field; the
-  parameter is taken out of the query the form carries on, a signed OAuth query has no `code`), the terms box, then
+  `show` checks with `app.invite_unused` without using it: an unused code folds into „✓ Zaproszenie od <who invites>:
+  przyjęte.” (`PRZETARGI_INVITER` in the auth service too, the invite mail's default without it) with the field under
+  „zmień kod”, a spent one is an error at the field; the parameter is taken out of the query the form carries on, a
+  signed OAuth query has no `code`; a form refused for another reason shows the code folded again while it is
+  unused), the terms box (a refusal at it is tied to it with `aria-invalid` and `aria-describedby`), then
   „Kontynuuj z Google” (only with Google's keys) and „lub e-mailem”: e-mail, password (≥ 8, the rule shown) and its
   repetition, „Załóż konto”; without a code it says the service is invite-only. An invisible e-mail submit button
   comes first in each form with Google, so Enter in a field never starts Google. `/sign-in`: Google, e-mail and
   password, „Nie pamiętasz hasła?”, „Masz zaproszenie? Załóż konto”. Errors are Polish and sit at their field
   (`server.mjs` `ERRORS` by Better Auth's code; a taken e-mail links to `/sign-in`; different passwords are refused
-  before Better Auth); what was typed comes back, never a password. A person who signs up on their own (no OAuth
+  before Better Auth); what was typed comes back, never a password. „Kontynuuj z Google” without the ticked box is
+  refused before anything goes to Google, at the box („…potem kliknij ponownie Kontynuuj z Google”): the pages run no
+  script, so this is one round trip. Google's errors come back to the page they started on (`errorCallbackURL`) with
+  the signed query and, on the sign-up, the invite code as `code`: the hook's refusals (`TERMS_REQUIRED`,
+  `INVITE_*`) reopen the sign-up filled, the error at its field. `/consent` names the app (its registered name, a
+  CIMD client's `client_name`; else the client_id's host), the signed-in account's e-mail, what it may do, and the
+  redirect host in small type; „Nie to konto? Wyloguj się i zaloguj innym” posts `switch` to `/consent`, which signs
+  out and sends the browser to the same authorization request without Better Auth's signature parameters (`sig`,
+  `exp`, `ba_iat`, `ba_pl`, `ba_param`), so it asks to sign in and comes back to the consent. A person who signs up on their own (no OAuth
   query; e-mail or Google) lands on `/panel?start`, the panel's start guide. The pages send `Referrer-Policy:
   strict-origin` and load nothing from another site, so the invite code in `/sign-up?code=` reaches no third party
   (not `no-referrer`: the form posts would carry `Origin: null`, which Better Auth refuses). Password reset: Better Auth's
@@ -531,9 +542,11 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   e-mail in the job container (`przetargi invite-mail`, code on stdin: `web.inviteMail` fills
   `src/web/invite-mail.txt` and `.html` with the code, its sign-up link `<BASE_URL>/sign-up?code=<code>` (the main
   button „Załóż konto”; the code printed too, as the fallback), who invites (`PRZETARGI_INVITER`, else „Właściciel
-  serwisu przetargi”), `BASE_URL`, `MCP_RESOURCE_URL` and `PRZETARGI_CONTACT`; only the HTML part escaped). The mail
-  names no address: the code is one-time and works under any e-mail or Google account, and the mail says so, with the
-  account model (one account = one company, any number of Claude apps) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
+  serwisu przetargi”), `BASE_URL` and `PRZETARGI_CONTACT`; only the HTML part escaped; not the connector's address,
+  which the panel's start guide gives). The mail names no address: the code is one-time and works under any e-mail or
+  Google account, and the mail says so, with the steps named as the guide names them (1 Załóż konto, 2 Połącz Claude,
+  3 Pierwsza rozmowa: two questions), that the free Claude plan allows one custom connector, and the account model
+  (one account = one company, any number of Claude apps: claude.ai and the desktop app) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
   not reach IMDS), From `PRZETARGI_MAIL_FROM`. The code is never printed; a failed send revokes it
   (`store.revokeInvite`, by its hash, unused rows only) rather than show it, so no valid code exists that nobody
   received.
@@ -552,9 +565,14 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `lib/wizard.ts`, tests in `tests/panel-wizard.test.ts`) right after sign-up (`?start`, then dropped from the address)
   and later while Claude is not connected or there is no profile, unless skipped („Pomiń przewodnik”, kept in the
   browser's localStorage): 1 „Połącz Claude” (the account model: one account = one company, one profile, any number
-  of Claude apps, sign in with this account's e-mail; the address to copy; where to click; the live status naming the
-  app that called), 2 „Pierwsza rozmowa” (the message to paste, the profile's arrival), 3 „Gotowe” → the tenders. The
-  „Połącz Claude” tab says the same account model, reopens the guide and lists the connected apps with „Odłącz”.
+  of Claude apps, sign in with this account's e-mail, or „Kontynuuj z Google” for an account linked to Google; the
+  address to paste in Claude; where to click; „Czy Claude jest połączony”, naming the app and when it was last used,
+  never a tool's name, announced to screen readers only when it changes; after 2 minutes without a call the usual
+  reasons: another account chosen when connecting, the connector not enabled in the chat), 2 „Pierwsza rozmowa” (the message to paste, the profile's arrival), 3 „Gotowe” → the tenders. The
+  „Połącz Claude” tab says the same account model, reopens the guide and lists the connected apps with „Odłącz” (the
+  confirmation says Claude in that app stops seeing the tenders; access ends within 15 minutes, „Połącz” in Claude
+  connects it again). Step 3 offers „Zobacz przetargi” and „Otwórz Claude” (a new chat in claude.ai). On a phone the
+  step indicator shows the numbers and only the current step's label.
   `GET /panel/api/state` → the account's e-mail and Google state, the OAuth clients it
   authorised with each client's latest tool call, `connected` (any agent of this account made a call: the connect
   step's live status), `mcp_url`, the profile (read-only), the latest card set with the person's latest rating per

@@ -2,10 +2,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { toNodeHandler } from "better-auth/node";
 import { getMigrations } from "better-auth/db/migration";
-import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
+import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata, verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { config } from "./config.mjs";
 import { auth, pool, revokeOAuthGrants } from "./auth.mjs";
-import { GOOGLE_ERRORS, PASSWORD_MAX, PASSWORD_MIN, page } from "./pages.mjs";
+import { GOOGLE_ERRORS, PASSWORD_MAX, PASSWORD_MIN, TERMS_FOR_GOOGLE, page } from "./pages.mjs";
 import { INVITE_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, TERMS_COOKIE, inviteIsUnused } from "./invite.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
@@ -23,9 +23,16 @@ const WELL_KNOWN = {
 const social = (path, f, extra = {}) => ["/api/auth/sign-in/social", {
   provider: "google",
   callbackURL: path === "/sign-up" ? WELCOME : "/panel",
-  errorCallbackURL: f.oauth_query ? `${path}?${f.oauth_query}` : path,
+  errorCallbackURL: errorReturn(path, f),
   ...extra,
 }];
+/** Where Google's error sends the person: the same page with the signed query and, on the sign-up, the invite code
+ * (`code`, as in the invite link), so a refusal (the box, the code) reopens the form filled, not from scratch. */
+function errorReturn(path, f) {
+  const back = new URLSearchParams(f.oauth_query || "");
+  if (path === "/sign-up" && f.invite?.trim()) back.set("code", f.invite.trim());
+  return back.size ? `${path}?${back}` : path;
+}
 // where a person who signed up on their own lands: the panel's start guide (connect Claude, the first conversation)
 const WELCOME = "/panel?start";
 const FORMS = {
@@ -80,11 +87,17 @@ async function submit(request, path) {
   const q = form.oauth_query || "";
   // what the person typed comes back with the error (never a password)
   const values = { email: form.email, invite: form.invite };
-  const again = (error, status = 400) => page(path, { q, error, status, token: form.token, values });
+  if (path === "/consent" && form.switch === "tak") return signOut(request, q);
+  // the sign-up's code shown again as it was: accepted (folded, who invites) while it is unused
+  const again = async (error, status = 400) => page(path, { q, error, status, token: form.token, values,
+    invite: path === "/sign-up" && form.invite?.trim() && error?.field !== "invite"
+      ? { code: form.invite.trim(), valid: await inviteIsUnused(pool, form.invite.trim()) } : undefined });
   if (form.via === "google" && !config.GOOGLE) return again("logowanie przez Google jest wyłączone");
   // the box is required for both buttons (Google's skips the browser's check: formnovalidate); for e-mail the
   // user-create hook refuses it too, for Google nothing goes to Google without it, so no cookie says yes
-  if (path === "/sign-up" && form.terms !== "tak") return again(ERRORS.TERMS_REQUIRED);
+  if (path === "/sign-up" && form.terms !== "tak") {
+    return again(form.via === "google" ? { field: "terms", text: TERMS_FOR_GOOGLE } : ERRORS.TERMS_REQUIRED);
+  }
   if (path === "/sign-up" && form.via !== "google" && form.password !== form.password2) {
     return again({ field: "password2", text: "hasła się różnią; wpisz to samo hasło dwa razy" });
   }
@@ -115,7 +128,7 @@ async function submit(request, path) {
 
 /** A page opened by a link: the reset token, the invite link's code (`/sign-up?code=`), or Google's error appended
  * to the signed query by Better Auth. */
-async function show(path, search) {
+async function show(path, search, request) {
   const params = new URLSearchParams(search);
   if (path === "/reset-password") {
     const token = params.get("token") ?? "";
@@ -133,21 +146,50 @@ async function show(path, search) {
   }
   const code = params.get("error");
   if (!code) {
-    return page(path, { q: search.slice(1), invite,
+    const consent = path === "/consent" ? await consentFor(request, params.get("client_id")) : undefined;
+    return page(path, { q: search.slice(1), invite, consent,
       error: invite && !invite.valid ? ERRORS.INVITE_INVALID : undefined });
   }
   // Better Auth appends error (and error_description) to the errorCallbackURL; the rest is the signed query as it was
+  // (and on the sign-up the code, taken out above)
   params.delete("error");
   params.delete("error_description");
   const q = params.toString();
-  return page(path, { q, error: GOOGLE_ERRORS[code] ?? `logowanie przez Google (${code})`, status: 400 });
+  const error = GOOGLE_ERRORS[code] ?? `logowanie przez Google (${code})`;
+  return page(path, { q, invite, error: invite && !invite.valid ? ERRORS.INVITE_INVALID : error, status: 400 });
 }
+
+/** What the consent page names: the signed-in account's e-mail and the client's registered name (a CIMD client's
+ * `client_name`, stored by Better Auth); either may be missing. */
+async function consentFor(request, clientId) {
+  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
+  const { rows } = clientId
+    ? await pool.query(`SELECT name FROM "oauthClient" WHERE "clientId" = $1`, [clientId])
+    : { rows: [] };
+  return { email: session?.user?.email ?? null, name: rows[0]?.name ?? null };
+}
+
+/** „Nie to konto?” on the consent page: sign out, then the same authorization request again (without the signature
+ * Better Auth added), so the authorize endpoint asks to sign in and comes back to the consent. */
+async function signOut(request, q) {
+  if (!(await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET))) return page("/consent", { q });
+  const headers = new Headers({ "content-type": "application/json", accept: "application/json" });
+  for (const h of FORWARDED) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
+  const res = await auth.handler(new Request(new URL("/api/auth/sign-out", config.BASE_URL), { method: "POST", headers, body: "{}" }));
+  const params = new URLSearchParams(q);
+  for (const k of SIGNATURE) params.delete(k);
+  const next = new Headers({ location: `/api/auth/oauth2/authorize?${params}` });
+  for (const c of res.headers.getSetCookie()) next.append("set-cookie", c);
+  return new Response(null, { status: 303, headers: next });
+}
+// what Better Auth adds when it signs an authorization request (@better-auth/oauth-provider's signParams)
+const SIGNATURE = ["sig", "exp", "ba_iat", "ba_pl", "ba_param"];
 
 async function handle(request) {
   const { pathname, search } = new URL(request.url);
   if (WELL_KNOWN[pathname]) return WELL_KNOWN[pathname](request);
   if (pathname.startsWith("/api/auth/")) return auth.handler(request);
-  if (FORMS[pathname] && request.method === "GET") return show(pathname, search);
+  if (FORMS[pathname] && request.method === "GET") return show(pathname, search, request);
   if (FORMS[pathname] && request.method === "POST") return submit(request, pathname);
   return new Response("Not found", { status: 404 });
 }

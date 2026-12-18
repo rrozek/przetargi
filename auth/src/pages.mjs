@@ -5,7 +5,8 @@ import { config } from "./config.mjs";
 // The pages of the auth service as plain server-rendered HTML: the three Better Auth's authorize endpoint redirects to
 // (sign-in, sign-up, consent) and the password reset (ADR 0004 § 3.1). `q` is the signed authorization request the
 // page was opened with; it goes back unchanged in a hidden field. No script runs in them (CSP below): everything a
-// person needs to see (the invite code's state, an error at its field) is rendered by the server.
+// person needs to see (the invite code's state, an error at its field) is rendered by the server, also the refusal of
+// „Kontynuuj z Google” without the ticked box (one round trip, before anything goes to Google).
 
 /** The password bounds Better Auth enforces (its defaults), shown at the field and set on the input. */
 export const PASSWORD_MIN = 8;
@@ -95,6 +96,12 @@ button.implicit{position:absolute;left:-9999px;width:1px;min-height:0;height:1px
 .note{background:var(--accent);border-radius:calc(var(--radius) * .8);padding:10px 12px;font-size:14px}
 .switch{text-align:center;margin:20px 0 0;font-size:14px;color:var(--muted)}
 .switch a{font-weight:500}
+button.link{display:inline;width:auto;min-height:0;padding:0;border:0;background:none;color:var(--fg);font:500 14px var(--sans);
+text-decoration:underline;text-underline-offset:3px}
+.invite-ok{margin:0 0 16px}.invite-ok .hint{margin:0 0 6px}
+details summary{font-size:13px;color:var(--muted);cursor:pointer;width:fit-content}
+details[open] summary{margin-bottom:8px}
+.hint.consent-to{margin:0 0 20px}
 footer{display:flex;justify-content:center;gap:16px;margin-top:24px;font-size:13px}
 footer a{color:var(--muted)}
 @media (max-width:480px){.wrap{padding-top:24px}.card{padding:22px 18px}}`;
@@ -106,28 +113,53 @@ export const TERMS_CHECKBOX = `<label class="check"><input type="checkbox" name=
   `<a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i ` +
   `<a href="/privacy" target="_blank" rel="noopener">Politykę prywatności</a></span></label>`;
 
-// what the person sees when Better Auth sends them back from Google with an error (`?error=<code>`)
+/** The sign-up's box refused with „Kontynuuj z Google”: the person ticks it and clicks the same button again. */
+export const TERMS_FOR_GOOGLE = "zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google.";
+
+// what the person sees when Better Auth sends them back from Google with an error (`?error=<code>`): the sign-up's own
+// refusals at their field, on the sign-up page reopened with the invite code (server.mjs carries it through Google)
 export const GOOGLE_ERRORS = {
   signup_disabled: "nie ma konta z tym adresem Google. Załóż je z kodem zaproszenia albo zaloguj się e-mailem i hasłem.",
   account_not_linked: "konto z tym adresem nie może zostać połączone z Google. Zaloguj się e-mailem i hasłem.",
-  INVITE_REQUIRED: "rejestracja przez Google wymaga kodu zaproszenia; zacznij od nowa na stronie rejestracji.",
-  INVITE_INVALID: "kod zaproszenia jest nieważny albo został już użyty.",
-  TERMS_REQUIRED: "rejestracja wymaga akceptacji Regulaminu i Polityki prywatności; zacznij od nowa na stronie rejestracji.",
+  INVITE_REQUIRED: { field: "invite", text: "wpisz kod zaproszenia z e-maila, potem kliknij ponownie Kontynuuj z Google." },
+  INVITE_INVALID: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty." },
+  TERMS_REQUIRED: { field: "terms", text: TERMS_FOR_GOOGLE },
 };
 
-/** The invite field's hint: the code from the invite link was checked (`invite.valid`), or where to find one. */
-function inviteHint(invite) {
-  if (invite?.valid) {
-    return { ok: true, html: "Kod przyjęty. Jest jednorazowy; konto możesz założyć na dowolny adres e-mail" +
-      (config.GOOGLE ? " lub kontem Google." : ".") };
-  }
-  return { html: "Jest w e-mailu z zaproszeniem." };
+/** The invite code: from the invite link and unused (`invite.valid`), a line saying who invites with the field folded
+ * under „zmień kod” (it still goes with the form); else the field with where to find a code. */
+function inviteField({ values, err, invite }) {
+  const code = values.invite ?? invite?.code;
+  const field = (hint) => input({ name: "invite", label: "Kod zaproszenia", autocomplete: "off", value: code, err, hint,
+    attrs: ` spellcheck="false" autocapitalize="off"` });
+  if (!invite?.valid || err?.field === "invite") return field({ html: "Jest w e-mailu z zaproszeniem." });
+  return `<div class="invite-ok"><p class="hint ok"><span aria-hidden="true">✓</span> Zaproszenie od ` +
+    `${escape(config.INVITER)}: przyjęte. Kod jest jednorazowy, konto założysz na dowolny e-mail` +
+    `${config.GOOGLE ? " lub kontem Google" : ""}.</p><details><summary>zmień kod</summary>${field()}</details></div>`;
+}
+
+/** The sign-up's terms box, and when it was refused its error, tied to it (aria-invalid, aria-describedby). */
+function termsField(err) {
+  if (err?.field !== "terms") return `<div class="terms">${TERMS_CHECKBOX}</div>`;
+  return `<div class="terms">${TERMS_CHECKBOX.replace(" required>", ` required aria-invalid="true" aria-describedby="terms-err">`)}` +
+    `<p class="field-err" id="terms-err" role="alert">${errorHtml(err)}</p></div>`;
+}
+
+/** The consent's question: who asks (the client's registered name, from its CIMD `client_name`), for which account,
+ * what it may do, and where the answer goes (small). */
+function consentText(p, consent) {
+  const host = (s) => { try { return new URL(s).host; } catch { return s; } };
+  const app = consent?.name || host(p.get("client_id") ?? "");
+  const account = consent?.email ? `: <b>${escape(consent.email)}</b>` : "";
+  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta przetargi${account}. Będzie mógł czytać przetargi` +
+    ` oraz zapisywać profil Twojej firmy i Twoje oceny.</p>` +
+    `<p class="hint consent-to">Po zgodzie wrócisz do ${escape(host(p.get("redirect_uri") ?? ""))}.</p>`;
 }
 
 const BODIES = {
   "/sign-in": {
     title: "Zaloguj się",
-    lead: "Do panelu przetargów i przy łączeniu Claude z kontem.",
+    lead: "Zaloguj się do przetargi. Tym samym kontem łączysz Claude.",
     form: ({ values, err }) => google() +
       input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err }) +
       input({ name: "password", label: "Hasło", type: "password", autocomplete: "current-password", err,
@@ -142,12 +174,7 @@ const BODIES = {
     before: async (_q, { values, invite }) => invite || values.invite ? "" :
       `<p class="note">przetargi działa na zaproszenia: konto założysz z kodem z e-maila z zaproszeniem. Nie masz go?` +
       ` Poproś o zaproszenie osobę, która poleciła Ci serwis.</p>`,
-    form: ({ values, err, invite }) =>
-      input({ name: "invite", label: "Kod zaproszenia", autocomplete: "off", value: values.invite ?? invite?.code, err,
-        hint: inviteHint(invite), attrs: ` spellcheck="false" autocapitalize="off"` }) +
-      `<div class="terms">${TERMS_CHECKBOX}` +
-      (err?.field === "terms" ? `<p class="field-err" role="alert">${errorHtml(err)}</p>` : "") + `</div>` +
-      google() +
+    form: ({ values, err, invite }) => inviteField({ values, err, invite }) + termsField(err) + google() +
       input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err,
         hint: { html: "Dowolny adres; będzie Twoim loginem." } }) +
       input({ name: "password", label: "Hasło", type: "password", autocomplete: "new-password", err,
@@ -162,14 +189,17 @@ const BODIES = {
     form: () => `<div class="actions"><button class="primary" name="accept" value="tak">Zezwól</button>` +
       `<button class="secondary" name="accept" value="nie">Odmów</button></div>`,
     // only a query Better Auth signed is shown: one parameter added to the link and the page shows no client at all
-    // (review M2). The redirect host is where the code goes, so the user sees it next to the client
-    before: async (q) => {
+    // (review M2). The redirect host is where the code goes, so the user sees it next to the client. `consent` is the
+    // signed-in account's e-mail and the client's name (server.mjs)
+    before: async (q, { consent }) => {
       if (!(await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET))) return null;
-      const p = new URLSearchParams(q);
-      return `<p>Aplikacja <b>${escape(p.get("client_id"))}</b> prosi o dostęp do Twojego konta w przetargach` +
-        ` (zakres: ${escape(p.get("scope") || "domyślny")}). Po zgodzie wrócisz do <b>${escape(new URL(p.get("redirect_uri")).host)}</b>.` +
-        ` Zgoda pozwoli jej czytać i zapisywać Twój profil i Twoje opinie o przetargach.</p>`;
+      return consentText(new URLSearchParams(q), consent);
     },
+    // another account: sign out, then the same authorization again (server.mjs, signOut), which asks to sign in. Its
+    // own form, posted to this page (the proxy routes only the pages' paths to the auth service)
+    after: (q) => `<form class="switch" method="post" action="/consent">` +
+      `<input type="hidden" name="oauth_query" value="${escape(q)}">Nie to konto? ` +
+      `<button class="link" name="switch" value="tak">Wyloguj się i zaloguj innym</button></form>`,
   },
   "/forgot-password": {
     title: "Nowe hasło",
@@ -204,9 +234,9 @@ export const HEADERS = {
 /** One page. `notice` replaces the form (a request done, e.g. "link sent"); `token` is the reset token; `values` the
  * form's fields to show again after an error (never a password); `invite` the code of the invite link on /sign-up
  * and whether it is unused (`{code, valid}`). */
-export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite } = {}) {
+export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite, consent } = {}) {
   const err = asError(error);
-  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite }) : "";
+  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite, consent }) : "";
   const b = intro === null
     ? { title: "Nieważny link", form: null, after: () => "<p>Wróć do aplikacji i połącz się jeszcze raz.</p>" }
     : BODIES[path];
@@ -215,8 +245,8 @@ export async function page(path, { q = "", error, status = 200, notice, token = 
     ? `<form method="post" action="${path}"><input type="hidden" name="oauth_query" value="${escape(q)}">` +
       `${b.form({ token, values, err, invite })}</form>`
     : "";
-  // an error of a field is shown at the field; any other above the form
-  const top = err && !(form && err.field) ? `<p class="err" role="alert">Nie udało się: ${errorHtml(err)}</p>` : "";
+  // an error of a field is shown at the field (when the page has that field); any other above the form
+  const top = err && !(err.field && form.includes(`id="${err.field}-err"`)) ? `<p class="err" role="alert">Nie udało się: ${errorHtml(err)}</p>` : "";
   const html = `<!doctype html><html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${b.title} · przetargi</title>
 <style>${STYLE}</style></head><body><div class="wrap">

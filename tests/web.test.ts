@@ -19,7 +19,7 @@ test("every placeholder is filled in both parts of the invite", () => {
   // a placeholder renamed in one template but not in the code reaches the person as `$mcp_url`
   for (const part of parts()) {
     assert.doesNotMatch(part, /\$\{?[a-z_]/);
-    for (const s of ["https://przetargi.example.test/mcp", "kontakt@example.test", "https://przetargi.example.test/privacy",
+    for (const s of ["kontakt@example.test", "https://przetargi.example.test/privacy",
       "https://przetargi.example.test/sign-up", web.DEFAULT_INVITER])
       assert.ok(part.includes(s), s);
     assert.ok(!part.includes("//sign-up") && !part.includes("//privacy")); // BASE_URL's trailing slash dropped
@@ -51,6 +51,20 @@ test("the invite names no address and says the code is one-time and works under 
     assert.ok(part.replace(/\s+/g, " ").includes("jednorazowy i działa do pierwszego użycia"));
     assert.ok(part.replace(/\s+/g, " ").includes("Konto możesz założyć na dowolny adres e-mail lub kontem Google"));
     assert.ok(part.replace(/\s+/g, " ").includes("Jedno konto to jedna firma"));
+  }
+});
+
+test("the invite names the guide's steps, two start questions, the free plan's one connector, and only the clients that connected", () => {
+  for (const part of parts()) {
+    const flat = part.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    // the connector's address is the guide's (next to where to paste it), not the mail's
+    assert.ok(!part.includes("/mcp"), part);
+    for (const step of ["Załóż konto", "Połącz Claude", "Pierwsza rozmowa"]) assert.ok(flat.includes(step), step);
+    assert.ok(flat.indexOf("Załóż konto") < flat.indexOf("Połącz Claude") && flat.indexOf("Połącz Claude") < flat.indexOf("Pierwsza rozmowa"));
+    assert.ok(flat.includes("Claude zada dwa pytania o Twoją firmę") && !flat.includes("kilka pytań"));
+    assert.ok(flat.includes("Na darmowym planie Claude możesz mieć jeden własny konektor."));
+    // Claude Code never connected for real (docs/todo.md): the mail names claude.ai and the desktop app only
+    assert.ok(flat.includes("claude.ai i aplikacja Claude na komputer") && !part.includes("Claude Code"));
   }
 });
 

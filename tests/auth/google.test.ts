@@ -40,7 +40,11 @@ test("Google sign-up checks the box and the code, keeps both in short HttpOnly c
   // without the ticked box (Google's button skips the browser's `required`): refused here, nothing goes to Google
   const unticked = await postForm("/sign-up", { invite: code, via: "google" }, {}, base);
   assert.equal(unticked.status, 400);
-  assert.match(await unticked.text(), /zaznacz akceptację Regulaminu i Polityki prywatności/);
+  const untickedPage = await unticked.text();
+  assert.match(untickedPage, /zaznacz akceptację Regulaminu i Polityki prywatności/);
+  // at the box, saying what to do next, with the code kept (folded as accepted)
+  assert.match(untickedPage, /id="terms-err" role="alert">zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google\./);
+  assert.ok(untickedPage.includes(`value="${code}"`) && untickedPage.includes(": przyjęte."), untickedPage);
   assert.equal(unticked.headers.getSetCookie().filter((c) => /^przetargi_(invite|terms)=/.test(c)).length, 0);
 
   const res = await postForm("/sign-up", { invite: code, via: "google", terms: "tak" }, {}, base);

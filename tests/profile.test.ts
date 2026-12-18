@@ -370,7 +370,7 @@ test("onboarding asks no contract value; the limit is a later question, asked at
   const start = md.slice(md.indexOf("| pytanie |"), md.indexOf("## 2."));
   assert.doesNotMatch(start, /max_contract_pln \||wartości netto|startować\?/);
   assert.equal([...start.matchAll(/^\| (?!pytanie|---)/gmu)].length, 2);
-  assert.match(md, /co najmniej 130 000 zł/); // the agent is told never to say it
+  assert.match(md, /co najmniej 170 000 zł/); // the agent is told never to say it
   const s = profile.starter();
   profile.validate(s);
   assert.ok(!("max_contract_pln" in s.limits));

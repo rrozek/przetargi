@@ -1,20 +1,23 @@
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, LoaderCircleIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ExternalLinkIcon, LoaderCircleIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AccountModel, ConnectSteps, CopyRow, FIRST_PROMPT } from "@/components/connect.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { PanelState } from "@/lib/api.ts";
 import { firstStep, type WizardStep } from "@/lib/wizard.ts";
 
 const STEPS = ["Połącz Claude", "Pierwsza rozmowa", "Gotowe"] as const;
+/** A new chat in claude.ai, the guide's last step: the person goes on there. */
+const NEW_CHAT = "https://claude.ai/new";
 
-/** The step indicator: done steps ticked, the current one marked for screen readers (aria-current). */
+/** The step indicator: done steps ticked, the current one marked for screen readers (aria-current). On a phone only
+ * the current step's label shows next to the numbers (the others stay for screen readers): three would be clipped. */
 function Stepper({ step, done }: { step: WizardStep; done: boolean[] }) {
   return (
     <ol className="flex items-center gap-2 text-sm" aria-label="Kroki przewodnika">
       {STEPS.map((label, i) => (
-        <li key={label} className="flex min-w-0 flex-1 items-center gap-2" aria-current={i === step ? "step" : undefined}>
+        <li key={label} className={"flex min-w-0 items-center gap-2 " + (i === step ? "flex-1" : "sm:flex-1")} aria-current={i === step ? "step" : undefined}>
           <span
             aria-hidden
             className={
@@ -24,7 +27,7 @@ function Stepper({ step, done }: { step: WizardStep; done: boolean[] }) {
           >
             {done[i] ? <CheckIcon className="size-3.5" /> : i + 1}
           </span>
-          <span className={"truncate " + (i === step ? "font-medium" : "text-muted-foreground")}>
+          <span className={"truncate " + (i === step ? "font-medium" : "sr-only text-muted-foreground sm:not-sr-only")}>
             {label}
             {done[i] && <span className="sr-only"> (zrobione)</span>}
           </span>
@@ -133,10 +136,17 @@ export function Wizard({ state, onClose }: { state: PanelState; onClose: (finish
             <ArrowRightIcon data-icon="inline-end" />
           </Button>
         ) : (
-          <Button onClick={() => onClose(true)}>
-            Pokaż przetargi
-            <ArrowRightIcon data-icon="inline-end" />
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <a className={buttonVariants({ variant: "outline" })} href={NEW_CHAT} target="_blank" rel="noopener noreferrer">
+              Otwórz Claude
+              <ExternalLinkIcon data-icon="inline-end" />
+              <span className="sr-only"> (nowa karta)</span>
+            </a>
+            <Button onClick={() => onClose(true)}>
+              Zobacz przetargi
+              <ArrowRightIcon data-icon="inline-end" />
+            </Button>
+          </div>
         )}
       </CardFooter>
     </Card>

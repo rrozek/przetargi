@@ -169,6 +169,7 @@ services:
       # Google sign-in (ADR 0004 § 3.2): on only when both are set (auth/src/config.mjs)
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      PRZETARGI_INVITER: ${PRZETARGI_INVITER:-}  # the sign-up's „Zaproszenie od …”, as the invite e-mail says
     # host address from .env (127.0.0.1 unless the host's proxy is a container: deploy/README.md, Proxy)
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"

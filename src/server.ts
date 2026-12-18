@@ -39,8 +39,8 @@ export const SLOT_WAIT_S = 60; // seconds a call waits for a connection before i
 export const BUSY_USER = `Masz już ${PER_USER} wywołania w toku: poczekaj na ich wynik i wywołuj narzędzia po kolei.`;
 /** The panel's „Odłącz” done: the app's refresh tokens and consent are gone, an access token it holds lives out its
  * 15 minutes (auth.revokeClient). */
-export const REVOKED = "Odłączono. Ta aplikacja straci dostęp do Twojego konta najpóźniej w ciągu 15 minut. Usuń też" +
-  " konektor przetargi w jej ustawieniach; połączysz ją ponownie, dodając go jeszcze raz.";
+export const REVOKED = "Odłączono. Ta aplikacja traci dostęp do Twojego konta w ciągu 15 minut. Żeby połączyć ją znowu," +
+  " kliknij w Claude Połącz przy konektorze przetargi.";
 export const BUSY = "Serwer zajęty, spróbuj za chwilę.";
 export const TOO_LONG = "Zapytanie trwało za długo i zostało przerwane; spróbuj za chwilę.";
 export const GONE = "To konto zostało usunięte; nic nie zapisano.";
@@ -76,7 +76,7 @@ przetargów z jej listy.
   otwiera je tam sama (link do postępowania z ogłoszenia BZP) i może wkleić albo opisać, co w nich ważne; nie pobieraj
   ich, nie otwieraj platformy i nie wywołuj fetch_documents.
 - Wartość przetargu: limits.max_contract_pln to największy kontrakt, jaki osoba sama uznała, że udźwignie (brak = bez
-  limitu), nigdy minimum. Nie mów, że przetarg z BZP wymaga oferty co najmniej 130 000 zł: 130 000 zł to próg szacunku
+  limitu), nigdy minimum. Nie mów, że przetarg z BZP wymaga oferty co najmniej 170 000 zł: 170 000 zł netto (od 1 stycznia 2026) to próg szacunku
   zamawiającego dla całego zamówienia (często na rok, dzielonego na części), a oferty schodzą poniżej szacunku; ponad
   połowę części z BZP wygrywa się poniżej 100 000 zł. Gdy osoba mówi, że przetarg jest dla niej za duży, zapytaj, jaki
   największy kontrakt realnie udźwignie, i zapisz to jako limit.

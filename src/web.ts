@@ -54,9 +54,10 @@ export const signUpUrl = (baseUrl: string, code: string) => `${baseUrl.replace(/
 
 /** The invite e-mail (`deploy/invite.sh`) as the `--content` of `aws sesv2 send-email`: the plain text and the HTML
  * part from `invite-mail.txt` and `.html`, whose button opens /sign-up with the code filled in. It names no address:
- * the code works under any e-mail. Only the HTML part is escaped; every placeholder must be filled. */
-export function inviteMail(code: string, o: { baseUrl: string; mcpUrl: string; contact: string; inviter?: string }) {
-  const values = { code, signup_url: signUpUrl(o.baseUrl, code), base_url: o.baseUrl.replace(/\/+$/, ""), mcp_url: o.mcpUrl,
+ * the code works under any e-mail. Only the HTML part is escaped; every placeholder must be filled. The connector's
+ * address is not in it (`mcpUrl` is ignored): the panel's start guide gives it, next to where to paste it. */
+export function inviteMail(code: string, o: { baseUrl: string; mcpUrl?: string; contact: string; inviter?: string }) {
+  const values = { code, signup_url: signUpUrl(o.baseUrl, code), base_url: o.baseUrl.replace(/\/+$/, ""),
     contact: o.contact, inviter: o.inviter?.trim() || DEFAULT_INVITER };
   const part = (name: string, esc: (s: string) => string) => ({
     Data: fill(read(`invite-mail.${name}`), _.mapValues(values, esc)),

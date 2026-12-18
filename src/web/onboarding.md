@@ -25,7 +25,7 @@ Dopytaj tylko, gdy odpowiedź nie da się przełożyć na profil.
 O wartość kontraktu na starcie nie pytasz: profil startowy nie ma limitu (`limits.max_contract_pln` nieobecny), więc
 osoba widzi przetargi każdej wielkości. Ten limit to największy kontrakt, jaki osoba realnie udźwignie, nigdy minimum;
 pytasz o niego później (`limit_kontraktu` w `domyslne`), a od razu, gdy osoba powie, że przetarg jest dla niej za duży.
-Nie mów, że przetarg z BZP wymaga oferty co najmniej 130 000 zł: 130 000 zł to próg szacunku zamawiającego dla całego
+Nie mów, że przetarg z BZP wymaga oferty co najmniej 170 000 zł: 170 000 zł netto (od 1 stycznia 2026) to próg szacunku zamawiającego dla całego
 zamówienia (często na rok, dzielonego na części), a oferty schodzą poniżej szacunku; ponad połowę części z BZP
 wygrywa się poniżej 100 000 zł.
 
