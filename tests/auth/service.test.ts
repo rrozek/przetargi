@@ -123,7 +123,7 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     assert.equal((await serve.query("SELECT count(*) FROM bzp.result_lot")).rows[0].count, 0);
     await serve.query("INSERT INTO app.feedback(user_id, line, at) VALUES ('u', '{}', now())");
     // ADR 0003: tables appended after the blanket grant are usable after this one apply (the named grant block)
-    await serve.query("INSERT INTO app.dossier(user_id, doc, at) VALUES ('u', '{}', now())");
+    await serve.query("INSERT INTO app.dossier(user_id, version, doc, at) VALUES ('u', 1, '{}', now())");
     await serve.query("INSERT INTO app.bid(user_id, tender_id, line, at) VALUES ('u', 't', '{}', now())");
     await refused(serve, "INSERT INTO bzp.cpv VALUES ('x', 'y')");
     // review 10 M5, M4, H1: no invite (emails, code hashes) for the app, the tombstones read-only, statements bounded;
