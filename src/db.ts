@@ -10,6 +10,7 @@ import * as bzp from "./bzp.ts";
 import { SQL } from "./paths.ts";
 
 import { ConfigError } from "./config.ts";
+import { logFailure } from "./log.ts";
 
 // Money is numeric(15,2): read as a JS number, as Python read it as a float; storage stays exact. Counts (int8) are
 // numbers. Times stay the strings Postgres sends (UTC session): a JS Date drops the microseconds BZP stamps carry,
@@ -46,13 +47,19 @@ export function dsn(given?: string): string {
 /** A connection to the index (`PRZETARGI_DSN`, no default); every write sits in `tx`. */
 export async function connect(given?: string): Promise<pg.Client> {
   const c = new pg.Client({ connectionString: dsn(given), options: OPTIONS });
+  // a connection the server closes between queries (restart, terminate) emits "error"; unheard it ends the process,
+  // heard the next query on it fails as usual
+  c.on("error", (e) => logFailure("db connection", e));
   await c.connect();
   return c;
 }
 
 /** At most `size` connections set up as `connect` sets one up (the server's). */
 export function pool(size: number, given?: string): pg.Pool {
-  return new pg.Pool({ connectionString: dsn(given), options: OPTIONS, max: size });
+  const p = new pg.Pool({ connectionString: dsn(given), options: OPTIONS, max: size });
+  // an idle pooled connection the server closes is dropped by the pool; unheard, its "error" ends the process
+  p.on("error", (e) => logFailure("db pool", e));
+  return p;
 }
 
 /** Runs `fn` in a transaction: committed when it returns, rolled back when it throws. Inside an open transaction it
