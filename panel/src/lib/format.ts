@@ -71,3 +71,26 @@ export function safeUrl(url: string | null): string | null {
 export function platformName(url: string): string {
   return (URL.parse(url)?.hostname ?? url).replace(/^www\./, "");
 }
+
+const MONTH_SHORT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+const MONTH_FULL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień",
+  "październik", "listopad", "grudzień"];
+/** „2026-03” as „mar 2026” (`full`: „marzec 2026”). */
+export function month(ym: string, full = false): string {
+  const [y, m] = ym.split("-").map(Number);
+  return `${(full ? MONTH_FULL : MONTH_SHORT)[m - 1]} ${y}`;
+}
+/** A report window ({from, to}: days, `to` exclusive) as months: „gru 2025 – lis 2026”. */
+export function span(w: { from: string; to: string }): string {
+  const [y, m] = w.to.split("-").map(Number);
+  const last = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  return `${month(w.from.slice(0, 7))} – ${month(last)}`;
+}
+/** An amount the Polish way: „148 tys. zł”, „1,2 mln zł”. */
+export function amount(x: number | null | undefined): string {
+  if (x === null || x === undefined) return "—";
+  if (x >= 1_000_000) return `${number.format(Math.round(x / 100_000) / 10)} mln zł`;
+  return `${number.format(Math.round(x / 1000))} tys. zł`;
+}
+/** A whole number with Polish grouping: „300 000”. */
+export const whole = (x: number) => new Intl.NumberFormat("pl-PL").format(x);

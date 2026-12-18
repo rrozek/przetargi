@@ -1,9 +1,15 @@
 // The panel's one door to the server: the app's JSON API (src/panel-api.ts is the contract, imported as types only:
 // its zod schemas stay on the server) and Better Auth's sign-out and Google linking. Every request goes through
 // `request`; components never call fetch (the lint config refuses it outside this file).
-import type { FeedbackBody, PanelConnection, PanelState, RecordingBody, RevokeBody, SharedBody } from "../../../src/panel-api.ts";
+import type {
+  FeedbackBody, PanelConnection, PanelState, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody,
+} from "../../../src/panel-api.ts";
 
-export type { FeedbackBody, PanelConnection, PanelState, RecordingBody, RevokeBody, SharedBody };
+export type { FeedbackBody, PanelConnection, PanelState, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody };
+export type Profile = NonNullable<PanelState["profile"]>;
+export type Market = NonNullable<PanelState["market"]>;
+export type Segment = Market["segments"][number];
+export type Fact = Segment["open"];
 export type PanelCard = NonNullable<PanelState["card_set"]>["cards"][number];
 export type Rating = NonNullable<PanelCard["ocena"]>;
 export type Client = PanelState["clients"][number];
@@ -59,6 +65,13 @@ export const getConnection = () => request<PanelConnection>("/panel/api/connecti
 /** `POST /panel/api/feedback`: one rating of a card (`verdict` and/or `can_bid`, the comment). */
 export const postFeedback = (body: FeedbackBody) =>
   request<{ text: string }>("/panel/api/feedback", { method: "POST", body });
+
+/** `POST /panel/api/profile`: the keys edited in „Twoja firma”, on top of `base_version` (409 when Claude saved
+ * meanwhile). */
+export const postProfile = (body: ProfilePatch) => request<{ text: string }>("/panel/api/profile", { method: "POST", body });
+
+/** `POST /panel/api/rule`: „Cofnij regułę” / „Przywróć” of one exclusion learned from a rating. */
+export const postRule = (body: RuleBody) => request<{ text: string }>("/panel/api/rule", { method: "POST", body });
 
 /** `POST /panel/api/recommendations`: a new card set for the profile. */
 export const postRecommendations = () =>
