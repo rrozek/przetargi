@@ -202,10 +202,36 @@ test("the mail outbox drain returns due mails oldest first, deletes them and dro
   });
 });
 
+test("full recording is on for an account that never switched it, off only after the person's switch", async () => {
+  await withConn(async (c) => {
+    const [a, b] = [new store.UserStore(c, "user-a", AT), new store.UserStore(c, "user-b", AT)];
+    assert.deepEqual([await a.recording(), await b.recording()], [true, true]); // no row: on (owner decision 2026-12-18)
+    await a.setRecording(false);
+    assert.deepEqual([await a.recording(), await b.recording()], [false, true]);
+    await a.setRecording(true);
+    assert.equal(await a.recording(), true);
+  });
+});
+
+test("a shared conversation link is stored with the caller's time and listed for the owner", async () => {
+  await withConn(async (c) => {
+    await new store.UserStore(c, "user-a", AT).shareConversation("https://claude.ai/share/abc-12345678", null);
+    await new store.UserStore(c, "user-b", AT.add({ minutes: 1 })).shareConversation("https://claude.ai/share/def-12345678", "zły termin");
+    const lines = (await store.sharedConversations(c, AT.add({ hours: 1 }).toString())).map((x) => JSON.parse(x));
+    assert.deepEqual(lines, [
+      { user: "user-a", at: "2026-12-17T10:00:00+00:00", url: "https://claude.ai/share/abc-12345678", komentarz: null },
+      { user: "user-b", at: "2026-12-17T10:01:00+00:00", url: "https://claude.ai/share/def-12345678", komentarz: "zły termin" },
+    ]);
+    assert.deepEqual(await store.sharedConversations(c, AT.add({ hours: 24 * 8 }).toString(), 7), []);
+    await new store.UserStore(c, "user-a", AT).delete();
+    assert.deepEqual(await store.sharedConversations(c, AT.add({ hours: 1 }).toString()), [lines[1]].map((x) => JSON.stringify(x)));
+  });
+});
+
 test("the sign-up consent writes only a first answer, never over the person's later one (review m2)", async () => {
   await withConn(async (c) => {
     const s = new store.UserStore(c, "user-a", AT);
-    await c.query("SELECT app.record_signup_consent('user-a', true)");
+    await c.query("SELECT app.record_signup_consent('user-a', true)"); // forward-only: no caller since 2026-12-18
     assert.equal(await s.recording(), true);
     await s.setRecording(false);
     await c.query("SELECT app.record_signup_consent('user-a', true)"); // a replayed or forged hook call
@@ -228,17 +254,18 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
       await s.addBidLine("ocds-x", { rodzaj: "status", status: "rozwazana" });
       await telemetry.record(c, { user: u, at: NOW, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
       await s.setRecording(true);
+      await s.shareConversation("https://claude.ai/share/abc-12345678", "komentarz");
     }
     const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
       "column_name = 'user_id'")).map((r) => r.table_name);
-    assert.equal(tables.length, 9);
+    assert.equal(tables.length, 10);
     const count = async (u: string) => {
       let n = 0;
       for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
       return n;
     };
-    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 9);
-    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 9]);
+    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 10);
+    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 10]); // app.shared_conversation too
     assert.deepEqual([await store.deleted(c, "user-a"), await store.deleted(c, "user-b")], [true, false]);
     await assert.rejects(new store.UserStore(c, "user-a", AT).saveProfile({}), store.Deleted); // a token issued before
   });

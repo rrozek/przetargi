@@ -205,3 +205,18 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION app.record_consent(text, boolean) TO serve;
   END IF;
 END $$;
+-- owner decision 2026-12-18: using the app is consent to full recording, so no app.recording row now counts as on
+-- (telemetry.record, UserStore.recording); a row with enabled = false is the person's switch off (the panel or
+-- set_recording). No row is reset: auth's sign-up hook only ever wrote true and record_consent writes only what the
+-- person chose, so every stored false is an active no and stays. record_signup_consent stays (forward-only) unused.
+-- A claude.ai share link the person sends from the panel („Prześlij nam rozmowę”), with an optional comment; deleted
+-- with the account (UserStore.delete) and after telemetry.RETENTION_DAYS (telemetry.prune)
+CREATE TABLE IF NOT EXISTS app.shared_conversation(id bigserial PRIMARY KEY, user_id text NOT NULL, url text NOT NULL,
+  comment text, at timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS shared_conversation_at ON app.shared_conversation(at);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.shared_conversation TO serve;
+    GRANT USAGE ON SEQUENCE app.shared_conversation_id_seq TO serve;
+  END IF;
+END $$;

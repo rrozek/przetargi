@@ -1,4 +1,4 @@
-// The panel's HTTP API (ADR 0004 § 3.3, 3.4, 3.6): what `GET /panel/api/state` and `/connection` answer and what the two POSTs take
+// The panel's HTTP API (ADR 0004 § 3.3, 3.4, 3.6): what `GET /panel/api/state` and `/connection` answer and what the POSTs take
 // and answer, as zod schemas. The panel app (panel/) builds against these types; server.ts serves them and its tests
 // parse every answer with them. Times are ISO strings (UTC); the panel shows them in Europe/Warsaw.
 import { z } from "zod";
@@ -82,8 +82,8 @@ export const PanelState = z.object({
     .nullable(),
   /** The latest niche report, markdown (escape before rendering). */
   report: z.object({ md: z.string(), profile_version: z.number(), at: z.string() }).nullable(),
-  /** The account's answer to full recording: true, false, or null (not given). */
-  recording: z.boolean().nullable(),
+  /** Whether the account's conversations are recorded in full: on unless the person switched it off. */
+  recording: z.boolean(),
 });
 export type PanelState = z.infer<typeof PanelState>;
 
@@ -104,7 +104,23 @@ export const FeedbackBody = z.object({
 });
 export type FeedbackBody = z.infer<typeof FeedbackBody>;
 
-/** The answer of both POSTs (`/panel/api/feedback`, `/panel/api/recommendations`): the service's text. */
+/** `POST /panel/api/recording` (JSON): the switch „Zapisywanie przebiegu rozmów do ulepszania aplikacji”. */
+export const RecordingBody = z.object({ enabled: z.boolean() });
+export type RecordingBody = z.infer<typeof RecordingBody>;
+
+/** A claude.ai share link (in Claude: Share → Copy link), nothing else: no query, no fragment. */
+export const SHARE_LINK = /^https:\/\/claude\.ai\/share\/[A-Za-z0-9-]{8,64}$/;
+export const MAX_SHARE_COMMENT = 2000;
+
+/** `POST /panel/api/shared` (JSON): a conversation the person sends us („Prześlij nam rozmowę”), with an optional
+ * comment. */
+export const SharedBody = z.object({
+  url: z.string().trim().regex(SHARE_LINK, "To nie jest link do udostępnionej rozmowy z Claude (https://claude.ai/share/…)."),
+  comment: z.string().max(MAX_SHARE_COMMENT, `Komentarz: najwyżej ${MAX_SHARE_COMMENT} znaków.`).optional(),
+});
+export type SharedBody = z.infer<typeof SharedBody>;
+
+/** The answer of every POST (`/panel/api/feedback`, `/recommendations`, `/recording`, `/shared`): the service's text. */
 export const PanelReply = z.object({ text: z.string() });
 /** Any refusal: 400 (the service's message), 401 (signed out), 403 (account deleted, foreign origin), 413, 429 (two
  * calls of this account in flight), 503 (server busy, statement too long). */

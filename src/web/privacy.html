@@ -114,10 +114,17 @@ $contact.</p>
     zapisujemy, które to narzędzie, który agent, kiedy, jak długo trwało, jak długa była odpowiedź, czy się udało
     (albo treść odmowy serwisu) i argumenty wywołania: zapytania wyszukiwania, numery przetargów, kody CPV, opcje.
     Twoich tekstów (powodów opinii, notatek, pism) ani profilu, danych Twojej firmy i analiz AI tu nie powtarzamy: zapisujemy tylko
-    ich długość. Treści odpowiedzi nie zapisujemy, chyba że zgodzisz się na zapis przebiegu (niżej).</li>
-  <li><strong>Zapis przebiegu (tylko za Twoją zgodą):</strong> pełna treść wywołań narzędzi: co Twój agent wysłał i co
-    dostał, a więc także dane z profilu, opinii, analiz AI, danych Twojej firmy, notatek i pism, oraz opis Twoich próśb i przebiegu rozmowy, który
-    agent dołącza. Samej rozmowy z agentem serwis nie widzi. Bez zgody opisu od agenta nie zapisujemy.</li>
+    ich długość. Treść odpowiedzi trafia tylko do zapisu przebiegu (niżej).</li>
+  <li><strong>Zapis przebiegu (domyślnie włączony):</strong> korzystając z aplikacji, zgadzasz się na wykorzystanie
+    przebiegu rozmów z agentem do analizy i ulepszania aplikacji. Zapisujemy wtedy pełną treść wywołań narzędzi: co Twój
+    agent wysłał (argumenty) i co dostał, a więc także dane z profilu, opinii, analiz AI, danych Twojej firmy, notatek i
+    pism, oraz krótkie notatki, które agent dołącza do wywołań (o co prosisz i po co wywołuje narzędzie) i na koniec
+    pracy (jak przebiegła rozmowa). Całej rozmowy z agentem serwis nie widzi i jej nie zapisuje, chyba że sam nam ją
+    prześlesz (niżej). Zapis wyłączysz w każdej chwili jednym przełącznikiem w panelu („Zapisywanie przebiegu rozmów do
+    ulepszania aplikacji”); wyłączenie usuwa też to, co już zapisaliśmy.</li>
+  <li><strong>Przesłane rozmowy (tylko gdy sam je wyślesz):</strong> link do rozmowy udostępnionej w Claude
+    (claude.ai/share/…) i Twój komentarz, które wyślesz w panelu („Prześlij nam rozmowę”). Rozmowę pod linkiem czyta
+    administrator; link wyłączysz w Claude, gdy przestaniesz go udostępniać.</li>
   <li><strong>Adres IP:</strong> służy do ograniczania liczby prób logowania i rejestracji; licznik jest tylko w pamięci
     usługi kont. Adres trafia też do logów serwera: logi serwera proxy przechowujemy 14 dni, a logi usług serwisu są
     ograniczone rozmiarem (najwyżej 3 pliki po 10 MB na usługę) i nadpisywane przez nowsze wpisy.</li>
@@ -127,25 +134,27 @@ konto zakłada się kodem zaproszenia, a adresem e-mail się logujesz. Profil wy
 chcesz.</p>
 <p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, listy przetargów, przegląd rynku,
 terminy i lista do oferty oraz projekty pism przygotowywane przez Twojego agenta z danych Twojej firmy i pism): art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
-RODO, czyli prawnie uzasadniony interes administratora. Dziennik wywołań narzędzi służy do ulepszania serwisu
-(które narzędzia i zapytania działają źle, co jest wolne lub za długie): art. 6 ust. 1 lit. f RODO. Zapis przebiegu
-służy do tego samego, na podstawie Twojej zgody: art. 6 ust. 1 lit. a RODO. Zgoda jest dobrowolna, bez niej serwis działa
-tak samo. Wycofasz ją w każdej chwili przez agenta (set_recording) albo pisząc na adres kontaktowy; zapisaną treść wtedy
-usuwamy z bazy od razu (z kopii zapasowych znika najpóźniej po 31 dniach), a wycofanie nie wpływa na zgodność z prawem wcześniejszego przetwarzania.</p>
+RODO, czyli prawnie uzasadniony interes administratora. Dziennik wywołań narzędzi i zapis przebiegu służą do ulepszania serwisu
+(które narzędzia i zapytania działają źle, co jest wolne lub za długie, czego agentom brakuje): art. 6 ust. 1 lit. f
+RODO. Zapis przebiegu możesz w każdej chwili wyłączyć w panelu (to także Twój sprzeciw, art. 21 RODO) albo pisząc na
+adres kontaktowy; serwis działa wtedy tak samo, a zapisaną treść usuwamy z bazy od razu (z kopii zapasowych znika
+najpóźniej po 31 dniach). Przesłane rozmowy: na podstawie Twojej zgody, którą wyrażasz, wysyłając link (art. 6 ust. 1
+lit. a RODO); wycofanie zgody (adres kontaktowy) nie wpływa na zgodność z prawem wcześniejszego przetwarzania.</p>
 <p><strong>Komu dane trafiają.</strong> Serwer i zaszyfrowane kopie zapasowe są u dostawcy infrastruktury chmurowej
 (Amazon Web Services), który przetwarza je na zlecenie administratora, w regionie w Unii Europejskiej (Irlandia):
-dane nie są przekazywane poza Europejski Obszar Gospodarczy, z jednym wyjątkiem: zapis przebiegu, jeśli się na niego
-zgodzisz, administrator analizuje także z pomocą modelu Claude (Anthropic, USA). Twoje dane przekazywane są Twojemu agentowi AI tylko
+dane nie są przekazywane poza Europejski Obszar Gospodarczy, z jednym wyjątkiem: zapis przebiegu (gdy go nie
+wyłączysz) i przesłane rozmowy administrator analizuje także z pomocą modelu Claude (Anthropic, USA). Twoje dane przekazywane są Twojemu agentowi AI tylko
 wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
 tego agenta na zasadach, które sam z nim ustaliłeś. Danych Twojej firmy, notatek i pism nie wysyłamy do modelu, który czyta dokumenty
 postępowań (Claude API), ani nikomu innemu; trafiają tylko do Twojego agenta, gdy o nie poprosi, do zaszyfrowanych
-kopii zapasowych i, za Twoją zgodą, do zapisu przebiegu (wyjątek wyżej). Nie sprzedajemy danych i nie używamy ich do reklam.</p>
-<p><strong>Jak długo.</strong> Dane konta, profilu, opinii, analiz AI i wyników: do usunięcia konta. Dziennik wywołań narzędzi
-i zapis przebiegu: 90 dni, a najdłużej do usunięcia konta; treść zapisu przebiegu także do wycofania zgody. Po usunięciu znikają z bazy
+kopii zapasowych i, gdy go nie wyłączysz, do zapisu przebiegu (wyjątek wyżej). Nie sprzedajemy danych i nie używamy ich do reklam.</p>
+<p><strong>Jak długo.</strong> Dane konta, profilu, opinii, analiz AI i wyników: do usunięcia konta. Dziennik wywołań narzędzi,
+zapis przebiegu i przesłane rozmowy: 90 dni, a najdłużej do usunięcia konta; treść zapisu przebiegu także do jego
+wyłączenia w panelu. Po usunięciu znikają z bazy
 od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
 losowy identyfikator usuniętego konta (bez adresu e-mail ani innych danych), dzięki któremu odtworzenie bazy z kopii
 zapasowej nie przywraca usuniętego konta. Dane Twojej firmy oraz śledzone przetargi i pisma możesz usunąć wcześniej sam
-(przez agenta: delete_dossier, forget_bid); ich treść w zapisie przebiegu zostaje do 90 dni albo do wycofania zgody. Z kopii zapasowych znikają najpóźniej po 31 dniach. Odtworzenie bazy z kopii zapasowej (po awarii) przywraca
+(przez agenta: delete_dossier, forget_bid); ich treść w zapisie przebiegu zostaje do 90 dni albo do wyłączenia zapisu w panelu. Z kopii zapasowych znikają najpóźniej po 31 dniach. Odtworzenie bazy z kopii zapasowej (po awarii) przywraca
 dane Twojej firmy, przetargi, pisma i zapis przebiegu usunięte po wykonaniu tej kopii (usuniętego konta nie przywraca). Gdy kopie przestaną powstawać (awaria), ostatnia z nich zostaje do czasu nowej, więc dane usunięte po jej
 wykonaniu zostają w niej dłużej niż 31 dni. Token dostępu wydany agentowi
 traci ważność najpóźniej 15 minut po usunięciu konta.</p>
@@ -183,7 +192,7 @@ Prawo zamówień publicznych) z platformy zamawiającego, zamienia je na tekst i
 terminy, kary i ilości. Dokumenty, a także pisma zamawiającego, które użytkownik przekaże do swojego śledzonego
 przetargu (część 1), mogą zawierać imiona, nazwiska i dane kontaktowe pracowników zamawiającego; pisma są przechowywane
 na koncie użytkownika i są usuwane razem z nim albo wcześniej przez niego; do Anthropic trafiają tylko w zapisie
-przebiegu, gdy użytkownik się na niego zgodził (część 1). Tekst
+przebiegu, gdy użytkownik go nie wyłączył (część 1). Tekst
 dokumentów (nie pism) trafia do Anthropic (dostawcy modelu Claude z siedzibą w USA, podmiotu przetwarzającego na zlecenie
 administratora, a więc poza Europejski Obszar Gospodarczy) wyłącznie w celu wypisania z nich tych najważniejszych informacji; nie zawiera danych
 użytkowników. Pliki usuwamy po zamianie na tekst, a najpóźniej po terminie składania ofert, tekst po terminie

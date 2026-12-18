@@ -303,10 +303,11 @@ export class UserStore {
     );
   }
 
-  /** The person's answer about recording their calls in full: true, false, or null (not asked yet). */
-  async recording(): Promise<boolean | null> {
+  /** Whether this user's calls are recorded in full: on unless the person switched it off (owner decision 2026-12-18:
+   * no row counts as on). */
+  async recording(): Promise<boolean> {
     const r = await db.one<{ enabled: boolean }>(this.conn, "SELECT enabled FROM app.recording WHERE user_id = $1", [this.userId]);
-    return r ? r.enabled : null;
+    return r ? r.enabled : true;
   }
 
   /** Stores the answer; false also clears what was recorded. Under the exclusive user lock: a call being recorded
@@ -320,6 +321,15 @@ export class UserStore {
           this.userId,
         ]);
     });
+  }
+
+  /** A conversation link the person sends from the panel („Prześlij nam rozmowę”), with an optional comment. */
+  async shareConversation(url: string, comment: string | null): Promise<void> {
+    await this.write("INSERT INTO app.shared_conversation(user_id, url, comment, at) VALUES ($1, $2, $3, $4)", [
+      url,
+      comment,
+      this.at,
+    ]);
   }
 
   /** Every row of this user in every table of schema `app` that has a `user_id` (a new table is covered without a
@@ -343,6 +353,18 @@ export class UserStore {
       return n;
     });
   }
+}
+
+/** The conversation links people sent in the last `days` before `now`, one JSON object per line, oldest first
+ * (`przetargi shared`). */
+export async function sharedConversations(c: db.Queryable, now: string, days = 7): Promise<string[]> {
+  const rows = await db.rows<{ user_id: string; at: string; url: string; comment: string | null }>(
+    c,
+    `SELECT user_id, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"') AS at, url, comment
+     FROM app.shared_conversation WHERE at >= $1::timestamptz - make_interval(days => $2) ORDER BY shared_conversation.at, id`,
+    [now, days],
+  );
+  return rows.map((r) => JSON.stringify({ user: r.user_id, at: r.at, url: r.url, komentarz: r.comment }));
 }
 
 /** Every user with a stored profile (`przetargi reports`). */

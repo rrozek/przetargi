@@ -28,13 +28,13 @@ test("Google sign-up checks the code, keeps it in a short HttpOnly cookie and do
   const a = email("g-up");
   owner.emails.push(a);
   const code = await invite(conn, a);
-  const res = await postForm("/sign-up", { invite: code, via: "google", recording: "tak" }, {}, base);
+  const res = await postForm("/sign-up", { invite: code, via: "google" }, {}, base);
   assert.equal(res.status, 303, await res.text());
   assert.equal(new URL(res.headers.get("location")!).origin, "https://accounts.google.com");
   const cookies = res.headers.getSetCookie();
   const attrs = "Path=/api/auth/callback/; Max-Age=600; HttpOnly; SameSite=Lax";
   assert.ok(cookies.includes(`przetargi_invite=${code}; ${attrs}`), cookies.join("\n"));
-  assert.ok(cookies.includes(`przetargi_recording=tak; ${attrs}`), cookies.join("\n"));
+  assert.ok(!cookies.some((c) => c.startsWith("przetargi_recording=")), cookies.join("\n")); // no consent box any more
   assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
 
   const bad = await postForm("/sign-up", { invite: "not-a-code", via: "google" }, {}, base);

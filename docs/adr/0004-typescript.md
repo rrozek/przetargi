@@ -150,6 +150,12 @@ result.
   `google: {enabled, linked}` for the panel.
 - **Recording (§ 3.5):** no `app.recording` row (the person never answered) counts as off; the agent is never told to
   ask for consent. The sign-up checkbox writes the yes; `set_recording` stays for the person's later change.
+  **Changed 2026-12-18 (owner decision):** using the app is consent; full recording is on by default (no row = on), the
+  sign-up checkbox is gone (one sentence under the sign-up buttons links /privacy), and the panel's tab „Prześlij
+  rozmowę” holds the switch (off erases the recorded content) and a form for a claude.ai share link with a comment
+  (`app.shared_conversation`, read with `przetargi shared`). Neither the welcome, the interview nor `get_profile` talks
+  about consent; the agent gets only the mechanics (fill `kontekst`, `session_note` at the end, unless off). Existing
+  rows were kept: the old sign-up hook wrote only `true`, so every stored `false` is a person's own no.
 - **Stored formats (§ 4):** the card answer's `SCHEMA_ID` changed once, as planned (`warunek_doswiadczenia` replaces
   `references_fit`): stored assessments count as none and their cards return to `do_oceny` once. The extraction
   `SCHEMA_ID` (`extract.ts`) is kept as the Python constant, with the JSON Schema pinned beside it in

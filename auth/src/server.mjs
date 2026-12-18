@@ -6,7 +6,7 @@ import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } fr
 import { config } from "./config.mjs";
 import { auth, pool } from "./auth.mjs";
 import { GOOGLE_ERRORS, page } from "./pages.mjs";
-import { INVITE_COOKIE, RECORDING_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, inviteIsUnused } from "./invite.mjs";
+import { INVITE_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, inviteIsUnused } from "./invite.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
 const oidcMetadata = oauthProviderOpenIdConfigMetadata(auth);
@@ -31,7 +31,7 @@ const FORMS = {
     : ["/api/auth/sign-in/email", { email: f.email, password: f.password }],
   "/sign-up": (f) => f.via === "google" ? social("/sign-up", f, { requestSignUp: true })
     : ["/api/auth/sign-up/email",
-      { email: f.email, password: f.password, name: f.email, inviteCode: f.invite, recording: f.recording === "tak" }],
+      { email: f.email, password: f.password, name: f.email, inviteCode: f.invite }],
   "/consent": (f) => ["/api/auth/oauth2/consent", { accept: f.accept === "tak" }],
   // the answer is the same whether the address has an account (Better Auth's, and this page's)
   "/forgot-password": (f) => ["/api/auth/request-password-reset", { email: f.email }],
@@ -46,12 +46,11 @@ const DONE = {
 // x-real-ip: the proxy's client address, the rate limiter's key (auth.mjs)
 const FORWARDED = ["cookie", "origin", "referer", "user-agent", "x-real-ip"];
 
-/** The invite and the recording answer carried through Google's round trip (invite.mjs reads them in the hook). */
+/** The invite carried through Google's round trip (invite.mjs reads it in the hook). */
 function signupCookies(f) {
   const attrs = `Path=${SIGNUP_COOKIE_PATH}; Max-Age=${SIGNUP_COOKIE_SECONDS}; HttpOnly; SameSite=Lax` +
     (config.SECURE_COOKIES ? "; Secure" : "");
-  return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`,
-    `${RECORDING_COOKIE}=${f.recording === "tak" ? "tak" : "nie"}; ${attrs}`];
+  return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`];
 }
 
 async function submit(request, path) {

@@ -26,14 +26,15 @@ test("arguments are stored without the person's words or documents (audit Q7)", 
   );
 });
 
-test("full content is kept only with the person's consent, and withdrawing it erases it", async () => {
+test("full content is kept by default, not once the person switched it off, and switching off erases it", async () => {
   await withConn(async (c) => {
     const [a, b] = [new store.UserStore(c, "user-a", AT), new store.UserStore(c, "user-b", AT)];
     const full = { fullArgs: { reason: "powód łódź" }, reply: "Zapisano ocenę", context: "osoba: „biorę”\0" };
-    await telemetry.record(c, call("user-a", full)); // not asked yet
-    await a.setRecording(false);
-    await telemetry.record(c, call("user-a", full)); // refused
-    await b.setRecording(true); // another person's yes records nothing of user-a
+    await telemetry.record(c, call("user-a", full)); // no app.recording row: on (owner decision 2026-12-18)
+    assert.deepEqual((await content(c, "user-a")).map((r) => [r.reply, r.context]), [["Zapisano ocenę", "osoba: „biorę”"]]);
+    await a.setRecording(false); // erases the content recorded so far
+    await telemetry.record(c, call("user-a", full)); // off
+    await b.setRecording(true); // another person's switch changes nothing of user-a
     await telemetry.record(c, call("user-a", full));
     assert.deepEqual((await content(c, "user-a")).map((r) => [r.full_args, r.reply, r.context]), Array(3).fill([null, null, null]));
     await a.setRecording(true);
@@ -52,12 +53,12 @@ test("full content is kept only with the person's consent, and withdrawing it er
   });
 });
 
-test("transcript lists only consented calls of the last days, per user, oldest first", async () => {
+test("transcript lists only calls recorded in full of the last days, per user, oldest first", async () => {
   await withConn(async (c) => {
-    await new store.UserStore(c, "user-a", AT).setRecording(true);
+    await new store.UserStore(c, "user-b", AT).setRecording(false);
     await telemetry.record(c, call("user-a", { tool: "get_profile", fullArgs: {}, reply: "Konto", context: "start" }));
     await telemetry.record(c, call("user-a", { tool: "session_note", fullArgs: { text: "czegoś zabrakło" }, reply: "Dziękujemy" }));
-    await telemetry.record(c, call("user-b", { tool: "get_profile", fullArgs: {} })); // no consent
+    await telemetry.record(c, call("user-b", { tool: "get_profile", fullArgs: {} })); // switched off
     const lines = (await telemetry.transcript(c, NOW)).map((x) => JSON.parse(x));
     assert.deepEqual(lines.map((x) => [x.user, x.tool, x.kontekst]), [["user-a", "get_profile", "start"],
       ["user-a", "session_note", null]]);
@@ -87,8 +88,13 @@ test("usage summarises tools, refusals and steps; prune drops rows past the rete
     assert.match(out, /^\s+1 tender_details: nie jest otwartym$/m);
     assert.match(out, /^\s+3 search_tenders -> search_tenders$/m);
     await c.query("UPDATE app.tool_call SET at = at - interval '91 days' WHERE tool = 'tender_details'");
+    const a = new store.UserStore(c, "user-a", Temporal.Instant.from(NOW).subtract({ hours: 24 * 91 }));
+    await a.shareConversation("https://claude.ai/share/old-0000", null);
+    await new store.UserStore(c, "user-a", Temporal.Instant.from(NOW)).shareConversation("https://claude.ai/share/new-0000", "k");
     assert.equal(await telemetry.prune(c, NOW), 1);
     assert.equal(await telemetry.prune(c, NOW), 0);
+    // the conversation links people sent keep the same retention
+    assert.deepEqual((await db.rows<any>(c, "SELECT url FROM app.shared_conversation")).map((r) => r.url), ["https://claude.ai/share/new-0000"]);
   });
 });
 

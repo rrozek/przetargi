@@ -6,7 +6,7 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import pg from "pg";
 import { config } from "./config.mjs";
-import { recordConsent, requireInvite } from "./invite.mjs";
+import { requireInvite } from "./invite.mjs";
 import { RESET_TOKEN_SECONDS, sendResetPassword } from "./mail.mjs";
 
 // Role `auth` has search_path = auth (deploy/init.sql), so Better Auth's tables and migrations stay in schema auth.
@@ -74,7 +74,7 @@ export const auth = betterAuth({
   // every request shares one bucket per path, so the public port is never reached except through that proxy
   advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip"] } },
   databaseHooks: {
-    user: { create: { before: requireInvite(pool), after: recordConsent(pool) } },
+    user: { create: { before: requireInvite(pool) } },
     verification: { delete: { before: revokeOnReset } },
     account: { update: { before: revokeOnChange } },
   },

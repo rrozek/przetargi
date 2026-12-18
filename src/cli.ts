@@ -286,6 +286,12 @@ export function program(): Command {
     .action(async (user: string | undefined, o: { days: number }) => {
       for (const line of await withConn((c) => telemetry.transcript(c, io.now().toString(), o.days, user ?? null))) io.out(line);
     });
+  p.command("shared")
+    .description("the conversation links people sent from the panel, one JSON object per line")
+    .option("--days <n>", "the last N days", count, 7)
+    .action(async (o: { days: number }) => {
+      for (const line of await withConn((c) => store.sharedConversations(c, io.now().toString(), o.days))) io.out(line);
+    });
   return p;
 }
 

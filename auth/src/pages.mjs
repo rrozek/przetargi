@@ -35,8 +35,6 @@ form{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;pad
 label{display:block;margin:0 0 14px;font-size:14px;font-weight:600;color:var(--muted2)}
 input{display:block;width:100%;margin-top:5px;padding:.6rem .7rem;font:16px var(--sans);color:var(--ink);background:var(--paper);
 border:1px solid var(--rule);border-radius:6px}
-label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--ink)}
-label.check input{width:auto;margin:4px 0 0;flex:none}
 button{min-height:44px;padding:.55rem 1.3rem;margin:6px 8px 0 0;font:600 16px var(--sans);color:var(--paper);background:var(--ink);
 border:1.5px solid var(--ink);border-radius:6px;cursor:pointer}
 button:hover{background:var(--muted2)}
@@ -45,6 +43,10 @@ p{margin:0 0 12px}b{font-weight:600}
 .err{color:var(--stamp);border:1.5px solid var(--stamp);border-radius:6px;padding:8px 12px;font-weight:600}
 .note{border:1px solid var(--rule);border-radius:6px;padding:8px 12px}
 .hint{font-size:14px;color:var(--muted);margin:10px 0 0}`;
+
+/** The sentence under the sign-up buttons (owner's words, 2026-12-18). */
+export const SIGNUP_CONSENT = "Korzystając z aplikacji, zgadzasz się na wykorzystanie przebiegu rozmów z agentem do analizy " +
+  'i ulepszania aplikacji (szczegóły: <a href="/privacy">Prywatność</a>).';
 
 // what the person sees when Better Auth sends them back from Google with an error (`?error=<code>`)
 export const GOOGLE_ERRORS = {
@@ -66,9 +68,9 @@ const BODIES = {
     title: "Rejestracja z zaproszeniem",
     form: () => field("invite", "Kod zaproszenia", "text", "off") + field("email", "E-mail (dowolny, będzie loginem)", "email") +
       field("password", "Hasło (co najmniej 8 znaków)", "password", "new-password") +
-      `<label class="check"><input type="checkbox" name="recording" value="tak"> Zgadzam się na zapis pełnego przebiegu` +
-      ` rozmów (pomaga ulepszać usługę)</label>` +
       `<button>Załóż konto</button>` + googleButton("Załóż konto przez Google") +
+      // owner decision 2026-12-18: using the app is consent to recording; no checkbox, one sentence (ADR 0004 § 3.5)
+      `<p class="hint">${SIGNUP_CONSENT}</p>` +
       (config.GOOGLE ? `<p class="hint">Przez Google wystarczy kod zaproszenia.</p>` : ""),
     after: (q) => `<p>Masz już konto? <a href="${withQuery("/sign-in", q)}">Zaloguj się</a>.</p>`,
   },

@@ -1,15 +1,14 @@
 import { APIError } from "better-auth/api";
 import { parseCookies } from "better-auth/cookies";
 
-// The invite rule (hash and trim the code, normalise the address, check and mark) and the recording answer are app.sql's
+// The invite rule (hash and trim the code, normalise the address, check and mark) is app.sql's
 // functions, the ones store.ts calls too (review M5): role `auth` has EXECUTE on them and no grant on the tables.
 
-// Sign-up through Google (ADR 0004 § 3.2): /sign-up checks the code and keeps it, and the recording answer, in these
-// HttpOnly cookies for the round trip through Google; the user-create hooks below read them from the callback request
+// Sign-up through Google (ADR 0004 § 3.2): /sign-up checks the code and keeps it in this
+// HttpOnly cookie for the round trip through Google; the user-create hooks below read them from the callback request
 // (Better Auth 1.7.30 runs the hooks inside the callback endpoint's context: db/with-hooks.mjs,
 // tryGetCurrentAuthEndpointContext). Sent only to the OAuth callback, for 10 minutes.
 export const INVITE_COOKIE = "przetargi_invite";
-export const RECORDING_COOKIE = "przetargi_recording";
 export const SIGNUP_COOKIE_PATH = "/api/auth/callback/";
 export const SIGNUP_COOKIE_SECONDS = 600;
 
@@ -44,15 +43,4 @@ export const requireInvite = (pool) => async (user, ctx) => {
   if (rows[0].used !== true) {
     throw new APIError("FORBIDDEN", { message: "invalid invite code", code: "INVITE_INVALID" });
   }
-};
-
-// databaseHooks.user.create.after (ADR 0004 § 3.5): the sign-up checkbox "Zgadzam się na zapis pełnego przebiegu
-// rozmów", unchecked by default. Checked: the yes goes into app.recording through app.record_signup_consent (a first
-// answer only: it never overwrites one the person gave through set_recording, review m2). Unchecked:
-// nothing (no row = not asked, which counts as no; the person may turn it on later, set_recording). A failed write
-// loses only the answer, never the account.
-export const recordConsent = (pool) => async (user, ctx) => {
-  const yes = ctx?.body?.recording === true || cookiesOf(ctx).get(RECORDING_COOKIE) === "tak";
-  if (!yes) return;
-  await pool.query("SELECT app.record_signup_consent($1, true)", [user.id]).catch((e) => console.error(`auth: the recording consent of a new account was not stored: ${e.message}`));
 };

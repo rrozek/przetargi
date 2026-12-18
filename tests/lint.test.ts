@@ -32,6 +32,7 @@ const PLANTED: [string, string, RegExp][] = [
   ["tools/x.ts", `export const f = fetch;`, /http.ts/],
   ["tools/x.ts", `import pg from "pg"; export const p = pg;`, /only in src\/db.ts/],
   ["tools/x.ts", `export const q = "DELETE FROM app.invite";`, /schema app/],
+  ["src/server.ts", `export const q = "SELECT url FROM app.shared_conversation";`, /schema app/],
   ["auth/src/x.mjs", `export const f = fetch;`, /no network call/],
   ["auth/src/x.mjs", `import pg from "pg"; export const p = pg;`, /only in auth\/src\/auth.mjs/],
   ["auth/src/x.mjs", `import { createServer } from "node:http"; export const s = createServer;`, /only in auth\/src\/server.mjs/],

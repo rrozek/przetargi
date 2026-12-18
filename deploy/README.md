@@ -331,10 +331,14 @@ Każde wywołanie narzędzia (MCP i panel) zostawia wiersz w `app.tool_call` (na
 wynik, odmowa, argumenty bez tekstów osoby); `reports` w zadaniu dziennym usuwa wiersze starsze niż 90 dni, konto
 usuwa swoje. Podsumowanie z ostatnich dni: `docker compose run --rm -T job przetargi usage --days 7`.
 
-Kto się zgodził (`app.recording`, narzędzie `set_recording`), tego wywołania mają też pełne argumenty, odpowiedź i
-`kontekst` od agenta; wycofanie zgody czyści je od razu. Zapis do analizy, jeden obiekt JSON na wywołanie:
-`docker compose run --rm -T job przetargi transcript [id użytkownika] --days 7`. To dane osobowe: nie do repozytorium,
-a kopię po analizie usuń.
+Zapis przebiegu jest domyślnie włączony (korzystanie z aplikacji to zgoda, decyzja 2026-12-18): wywołania mają też
+pełne argumenty, odpowiedź i `kontekst` od agenta, chyba że osoba wyłączyła zapis w panelu (albo `set_recording`;
+wiersz `app.recording` z `enabled = false`); wyłączenie czyści je od razu. Zapis do analizy, jeden obiekt JSON na
+wywołanie: `docker compose run --rm -T job przetargi transcript [id użytkownika] --days 7`.
+
+Rozmowy, które osoby przesłały z panelu („Prześlij nam rozmowę”: link `https://claude.ai/share/…` i komentarz,
+`app.shared_conversation`, też 90 dni i z kontem): `docker compose run --rm -T job przetargi shared --days 7`, jeden
+obiekt JSON na link. To dane osobowe: nie do repozytorium, a kopię po analizie usuń.
 
 ### Usuwanie kont (`deploy/delete-user.sh`)
 

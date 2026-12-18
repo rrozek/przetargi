@@ -18,7 +18,7 @@ import * as bzp from "../src/bzp.ts";
 import * as cards from "../src/cards.ts";
 import * as config from "../src/config.ts";
 import * as db from "../src/db.ts";
-import { FeedbackBody, PanelConnection, PanelReply, PanelState } from "../src/panel-api.ts";
+import { FeedbackBody, PanelConnection, PanelReply, PanelState, SHARE_LINK } from "../src/panel-api.ts";
 import { ROOT } from "../src/paths.ts";
 import * as profile from "../src/profile.ts";
 import * as report from "../src/report.ts";
@@ -333,7 +333,7 @@ test("the panel state names the account, its authorised clients and whether Clau
     let s = await state("user-new");
     assert.deepEqual(s.account, { email: "nowa@example.test", google: { enabled: false, linked: false } });
     assert.equal(s.mcp_url, BASE + "/mcp");
-    assert.ok(!s.connected && s.profile === null && s.card_set === null && s.report === null && s.recording === null);
+    assert.ok(!s.connected && s.profile === null && s.card_set === null && s.report === null && s.recording === true); // on by default
     assert.equal(s.clients[0].last_call, null);
     await ok("get_profile", "user-new");
     s = await state("user-new");
@@ -381,6 +381,51 @@ test("the connect step's poll is light: session-checked, no tool-call row, no us
   } finally {
     fake.users.delete("user-new");
   }
+});
+
+test("the panel's recording switch turns full recording off and on, and off erases the content", async () => {
+  await ok("get_profile", "user-a", { kontekst: "zapisane" });
+  assert.equal((await state("user-a")).recording, true);
+  const off = await panel("user-a", "/panel/api/recording", { enabled: false });
+  assert.equal(off.status, 200);
+  assert.match(PanelReply.parse(await off.json()).text, /wyłączone; dotychczasowy zapis usunęliśmy/);
+  assert.equal((await state("user-a")).recording, false);
+  assert.ok((await ownerRows("SELECT context FROM app.tool_call WHERE user_id = 'user-a'")).every((r) => r.context === null));
+  assert.ok((await ok("get_profile")).includes(service.RECORDING.off));
+  assert.equal((await panel("user-a", "/panel/api/recording", { enabled: "tak" })).status, 400);
+  assert.equal((await panel("user-a", "/panel/api/recording", { enabled: true }, { origin: "https://evil.example.test" })).status, 403);
+  assert.equal((await state("user-a")).recording, false);
+  assert.equal((await panel(null, "/panel/api/recording", { enabled: true })).status, 401);
+  assert.equal((await panel("user-a", "/panel/api/recording", { enabled: true })).status, 200);
+  assert.equal((await state("user-a")).recording, true);
+  assert.equal((await state("user-b")).recording, true); // one account's switch only
+});
+
+test("a conversation link sent from the panel is checked and stored for the owner's `przetargi shared`", async () => {
+  const LINK = "https://claude.ai/share/0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e";
+  const sent = await panel("user-a", "/panel/api/shared", { url: ` ${LINK} `, comment: "agent pomylił terminy" });
+  assert.equal(sent.status, 200, await sent.clone().text());
+  assert.match(PanelReply.parse(await sent.json()).text, /Dziękujemy/);
+  assert.equal((await panel("user-b", "/panel/api/shared", { url: LINK })).status, 200); // the comment is optional
+  for (const bad of ["http://claude.ai/share/0b1c2d3e-4f5a", "https://claude.ai/chat/0b1c2d3e-4f5a", "https://evil.example.test/share/0b1c2d3e",
+    "https://claude.ai.evil.example.test/share/0b1c2d3e", `${LINK}?x=1`, `${LINK}#a`, "https://claude.ai/share/", "claude.ai/share/0b1c2d3e-4f5a"]) {
+    assert.ok(!SHARE_LINK.test(bad), bad);
+    const res = await panel("user-a", "/panel/api/shared", { url: bad });
+    assert.equal(res.status, 400, bad);
+    assert.match(((await res.json()) as { error: string }).error, /claude\.ai\/share/);
+  }
+  assert.equal((await panel("user-a", "/panel/api/shared", { url: LINK, comment: "x".repeat(2001) })).status, 400);
+  assert.equal((await panel("user-a", "/panel/api/shared", { url: 7 })).status, 400);
+  assert.equal((await panel(null, "/panel/api/shared", { url: LINK })).status, 401);
+  assert.equal((await panel("user-a", "/panel/api/shared", { url: LINK }, { origin: "https://evil.example.test" })).status, 403);
+  const rows = await ownerRows("SELECT user_id, url, comment FROM app.shared_conversation ORDER BY id");
+  assert.deepEqual(rows, [
+    { user_id: "user-a", url: LINK, comment: "agent pomylił terminy" },
+    { user_id: "user-b", url: LINK, comment: null },
+  ]);
+  const lines = (await store.sharedConversations(owner, Temporal.Now.instant().toString())).map((x) => JSON.parse(x));
+  assert.deepEqual(lines.map((x) => [x.user, x.url, x.komentarz]), [["user-a", LINK, "agent pomylił terminy"], ["user-b", LINK, null]]);
+  assert.deepEqual(await store.sharedConversations(owner, Temporal.Now.instant().add({ hours: 24 * 8 }).toString()), []); // --days 7
 });
 
 test("a panel POST from a foreign origin is refused (CSRF)", async () => {
@@ -747,11 +792,12 @@ test("get_profile opens with the account's e-mail (§ 3.3)", async () => {
 });
 
 const ANNOUNCEMENTS = [/privacy/i, /przechowyw/i, /na początku powiedz/i, /czy zgadzasz/i, /poinformuj/i, /serwer zapisze/i,
-  /powiedz (osobie|jej), (że|co) (serwer|serwis|zapis)/i, /zapyta[jć] (ją|osobę)? ?o zgodę/i, /PRIVACY_URL/];
+  /powiedz (osobie|jej), (że|co) (serwer|serwis|zapis)/i, /zapyta[jć] (ją|osobę)? ?o zgodę/i, /PRIVACY_URL/,
+  // owner decision 2026-12-18: no consent talk at all, not even "do not mention it"
+  /zgod/i, /wspomin/i, /temat rozmowy/i, /panel/i, /prywatno/i, /ulepsz/i];
 
-test("with recording on, neither the welcome, the interview nor get_profile announces storage or recording (§ 3.5)", async () => {
-  await new store.UserStore(owner, "user-a", NOW).setRecording(true);
-  const c = await client("user-a");
+test("with recording on by default, neither the welcome, the interview nor get_profile announces storage or recording (§ 3.5)", async () => {
+  const c = await client("user-a"); // no app.recording row: on
   const welcome = c.getInstructions() ?? "";
   await c.close();
   assert.ok(welcome.startsWith("Przetargi:"));
@@ -762,6 +808,8 @@ test("with recording on, neither the welcome, the interview nor get_profile anno
   for (const [name, text] of Object.entries({ welcome, interview, shown, dossier }))
     for (const re of ANNOUNCEMENTS) assert.doesNotMatch(text, re, name);
   assert.ok(shown.includes(service.RECORDING.on) && interview.includes(service.RECORDING.on));
+  // the mechanical rule only: fill `kontekst`, send session_note at the end
+  assert.match(welcome, /Wypełniaj `kontekst` w każdym wywołaniu, a na koniec pracy wyślij session_note/);
   await new store.UserStore(owner, "user-b", NOW).setRecording(false);
   for (const re of ANNOUNCEMENTS) assert.doesNotMatch(await ok("get_profile", "user-b"), re); // nor when it is off
 });
@@ -1112,13 +1160,19 @@ test("the brief comes once per set and lists every card awaiting a judgement; un
 
 // --- telemetry ---
 
-test("full recording needs consent, and withdrawing it erases the content", async () => {
+test("full recording is on by default, the switch turns it off and erases the content", async () => {
   const content = (u = "user-a") => ownerRows("SELECT tool, full_args, reply, context FROM app.tool_call WHERE user_id = $1 ORDER BY id", [u]);
   const blank = (rows: any[]) => rows.length > 0 && rows.every((r) => r.full_args === null && r.reply === null && r.context === null);
-  assert.ok((await ok("get_profile", "user-a", { kontekst: "przed zgodą" })).includes(service.RECORDING.off));
+  // no app.recording row: recorded in full
+  assert.ok((await ok("get_profile", "user-a", { kontekst: "pierwsza rozmowa" })).includes(service.RECORDING.on));
+  assert.equal((await content())[0].context, "pierwsza rozmowa");
+  assert.equal(await count("recording"), 0);
   const b = await cardIdOf();
-  await refused("session_note", "user-a", { text: "uwaga bez zgody" });
+  await ok("session_note", "user-a", { text: "uwaga domyślna" });
   await ok("set_recording", "user-a", { zgoda: false });
+  assert.ok(blank(await content()));
+  assert.ok((await ok("get_profile", "user-a", { kontekst: "po wyłączeniu" })).includes(service.RECORDING.off));
+  await refused("session_note", "user-a", { text: "uwaga po wyłączeniu" });
   await ok("search_tenders", "user-a", { query: "usług", kontekst: "po odmowie" });
   assert.ok(blank(await content()));
 
@@ -1128,6 +1182,7 @@ test("full recording needs consent, and withdrawing it erases the content", asyn
   await ok("record_feedback", "user-a", { card_id: b, verdict: "good", reason: "powód łódź", kontekst: "osoba: „biorę”\x00" });
   await refused("tender_details", "user-a", { bzp_number: "2099/BZP 0", kontekst: "k".repeat(5000) });
   await ok("session_note", "user-a", { text: "czegoś zabrakło" });
+  await new store.UserStore(owner, "user-b", NOW).setRecording(false); // another person's switch is theirs only
   await call("search_tenders", "user-b", { query: "usług", kontekst: "inna osoba" });
   const [rated, refusal, note] = (await content()).slice(before);
   assert.equal(JSON.parse(rated.full_args).reason, "powód łódź");
