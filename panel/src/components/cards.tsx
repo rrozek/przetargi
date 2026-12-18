@@ -1,7 +1,7 @@
 import { ErrorBoundary } from "react-error-boundary";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils.ts";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { postFeedback, postRecommendations, type FeedbackBody, type PanelCard, type PanelState } from "@/lib/api.ts";
 import { CAN_BID, CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, VERDICT, days, num, platformName, safeUrl, say, when } from "@/lib/format.ts";
@@ -42,8 +43,9 @@ const FILTERS = {
 } as const;
 type Filter = keyof typeof FILTERS;
 
-/** „Przetargi”: the latest list as clickable cards, each rated twice; „Wygeneruj rekomendacje” asks for a new set. */
-export function Cards({ state }: { state: PanelState }) {
+/** „Przetargi”: the latest list as clickable cards, each rated twice; „Wygeneruj rekomendacje” asks for a new set.
+ * `focus`: the card a link from the conversation names, opened, scrolled to and highlighted once. */
+export function Cards({ state, focus = null }: { state: PanelState; focus?: string | null }) {
   const set = state.card_set;
   const [filter, setFilter] = useState<Filter>("all");
   const queryClient = useQueryClient();
@@ -113,7 +115,7 @@ export function Cards({ state }: { state: PanelState }) {
               <li key={c.card_id}>
                 {/* one card the panel cannot draw (an older stored format) never blanks the whole list */}
                 <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś Claude o nowe przetargi.</p>}>
-                  <TenderCard card={c} />
+                  <TenderCard card={c} focused={c.card_id === focus} />
                 </ErrorBoundary>
               </li>
             ))}
@@ -124,7 +126,19 @@ export function Cards({ state }: { state: PanelState }) {
   );
 }
 
-function TenderCard({ card }: { card: PanelCard }) {
+const HIGHLIGHT_MS = 2500;
+
+function TenderCard({ card, focused = false }: { card: PanelCard; focused?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [highlight, setHighlight] = useState(focused);
+  useEffect(() => {
+    if (!focused || !ref.current) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    ref.current.focus({ preventScroll: true }); // a screen reader lands on the card the link named
+    const t = window.setTimeout(() => setHighlight(false), HIGHLIGHT_MS);
+    return () => window.clearTimeout(t);
+  }, [focused]);
   const m = card.metrics;
   const left = m.days_left?.value;
   const url = safeUrl(card.platform_url);
@@ -136,8 +150,13 @@ function TenderCard({ card }: { card: PanelCard }) {
       ? "nie"
       : "brak informacji";
   return (
-    <Collapsible>
-      <Card className={card.ocena?.verdict === "bad" ? "opacity-70" : undefined}>
+    <Collapsible defaultOpen={focused}>
+      <Card
+        ref={ref}
+        tabIndex={focused ? -1 : undefined}
+        className={cn(card.ocena?.verdict === "bad" && "opacity-70", "scroll-mt-4 outline-none transition-shadow",
+          highlight && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
+      >
         <CollapsibleTrigger
           render={<CardHeader className="cursor-pointer gap-2 text-left" />}
           nativeButton={false}

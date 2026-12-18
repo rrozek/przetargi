@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getConnection, getState, type PanelState } from "@/lib/api.ts";
+import { deepLink } from "@/lib/deep-link.ts";
 import { DISMISSED_KEY, START_PARAM, wizardOpens } from "@/lib/wizard.ts";
 
 // the connect step's live status: asked after 2 s, then twice as long each time up to 30 s, until Claude has called
@@ -107,7 +108,9 @@ export function App() {
 }
 
 function Panel({ state }: { state: PanelState }) {
-  const [tab, setTab] = useState<Tab>(() => firstTab(state));
+  // a link from the conversation (`#karty`, `#card=<id>`) opens the list, read once on load
+  const [link] = useState(() => deepLink(window.location.hash));
+  const [tab, setTab] = useState<Tab>(() => link?.tab ?? firstTab(state));
   const [guide, setGuide] = useState(() => opensOnGuide(state));
   if (guide) {
     return (
@@ -134,7 +137,7 @@ function Panel({ state }: { state: PanelState }) {
         <Connect state={state} onOpenGuide={() => setGuide(true)} />
       </TabsContent>
       <TabsContent value="karty" className="pt-4">
-        <Cards state={state} />
+        <Cards state={state} focus={link?.card ?? null} />
       </TabsContent>
       <TabsContent value="profil" className="pt-4">
         <Profile profile={state.profile} />
