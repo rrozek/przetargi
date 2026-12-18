@@ -46,6 +46,7 @@ function text(s: string | null | undefined, limit: number): string | null {
 
 export interface Call {
   user: string;
+  at: string; // the call's `now` (ISO), read by the server
   client: string;
   tool: string;
   ms: number;
@@ -69,12 +70,12 @@ export async function record(c: db.Conn, call: Call): Promise<void> {
       await c.query(
         `INSERT INTO app.tool_call(user_id, at, tool, client, ms, outcome, reply_chars, refusal, args, full_args, reply,
            context)
-         SELECT $1, now(), $2, $3, $4, $5, $6, $7, $8, CASE WHEN consent THEN $9::text END,
+         SELECT $1, $12, $2, $3, $4, $5, $6, $7, $8, CASE WHEN consent THEN $9::text END,
            CASE WHEN consent THEN $10::text END, CASE WHEN consent THEN $11::text END
          FROM (SELECT EXISTS (SELECT 1 FROM app.recording WHERE user_id = $1 AND enabled) AS consent) r
          WHERE NOT EXISTS (SELECT 1 FROM app.deleted_user WHERE sub = $1)`,
         [call.user, call.tool, call.client, Math.round(call.ms), call.outcome, call.replyChars ?? null,
-          call.refusal ? call.refusal.slice(0, MAX_REFUSAL) : null, JSON.stringify(call.args ?? {}), ...full],
+          call.refusal ? call.refusal.slice(0, MAX_REFUSAL) : null, JSON.stringify(call.args ?? {}), ...full, call.at],
       );
     });
   } catch (e) {

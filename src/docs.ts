@@ -54,7 +54,7 @@ const add = (s: Stats, k: string, n = 1) => (s[k] = (s[k] ?? 0) + n);
  * serves), newest first. */
 export async function matches(c: db.Conn, now: Temporal.Instant): Promise<string[]> {
   const seen = new Map<string, [string, string]>(); // tender_id -> [published_at, bzp_number]
-  for (const [, p] of (await store.effectiveProfiles(c)).values()) {
+  for (const [, p] of (await store.effectiveProfiles(c, now)).values()) {
     for (const [, n] of (await cards.select(c, p, now)).selected) {
       if (!seen.has(n.tender_id)) seen.set(n.tender_id, [db.iso(n.published_at)!, n.bzp_number]);
     }
@@ -107,12 +107,12 @@ interface Save {
 }
 
 /** One row per tender. Only a success writes page_url/docs/set_sha: a later failure keeps them (D3). */
-async function save(c: db.Queryable, t: Tender, s: Save): Promise<void> {
+async function save(c: db.Queryable, t: Tender, s: Save, now: Temporal.Instant): Promise<void> {
   const ok = s.status === "fetched" || s.status === "listed";
   await c.query(
     `INSERT INTO doc.tender AS d (tender_id, bzp_number, platform, status, reason, page_url, docs, set_sha, attempts,
                                   checked_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11)
      ON CONFLICT (tender_id) DO UPDATE SET status = EXCLUDED.status, reason = EXCLUDED.reason,
        platform = COALESCE(EXCLUDED.platform, d.platform), checked_at = EXCLUDED.checked_at,
        attempts = d.attempts + EXCLUDED.attempts,
@@ -120,7 +120,7 @@ async function save(c: db.Queryable, t: Tender, s: Save): Promise<void> {
        docs = CASE WHEN $10 THEN EXCLUDED.docs ELSE d.docs END,
        set_sha = CASE WHEN $10 THEN EXCLUDED.set_sha ELSE d.set_sha END`,
     [t.tenderId, t.bzpNumber, s.platform ?? null, s.status, s.reason ?? null, s.found?.pageUrl ?? null,
-      s.docs == null ? null : JSON.stringify(s.docs), s.setSha ?? null, s.status === "deferred" ? 0 : 1, ok],
+      s.docs == null ? null : JSON.stringify(s.docs), s.setSha ?? null, s.status === "deferred" ? 0 : 1, ok, now.toString()],
   );
 }
 
@@ -240,7 +240,7 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
     }
     const adapter = adapterFor(t.url, adapters);
     if (!adapter) {
-      await save(c, t, { status: "other_platform", reason: (raw ?? "").slice(0, 200) || "brak adresu platformy" });
+      await save(c, t, { status: "other_platform", reason: (raw ?? "").slice(0, 200) || "brak adresu platformy" }, now);
       add(stats, "other_platform");
       continue;
     }
@@ -267,7 +267,7 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
       const mode = adapter.MODE;
       if (mode === "list" || (mode === "on_demand" && !requested)) {
         const docs = found.docs.map((d) => ({ name: d.name, url: d.url, fetched: false, error: null }));
-        await save(c, t, { status: "listed", reason: mode, platform: name, found, docs });
+        await save(c, t, { status: "listed", reason: mode, platform: name, found, docs }, now);
         add(stats, `${name} listed ${mode}`);
         io.log(`docs-fetch: ${t.bzpNumber} ${name} listed ${mode}`);
         continue;
@@ -276,25 +276,25 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
       if (setSha) status = "fetched";
       else if (docs.some((d) => d.error === "robots")) [status, reason] = ["listed", "robots"];
       else [status, reason] = ["failed", _.sortBy(_.uniq(docs.map((d) => d.error ?? ""))).join("; ").slice(0, 200)];
-      await save(c, t, { status, reason, platform: name, found, docs, setSha });
+      await save(c, t, { status, reason, platform: name, found, docs, setSha }, now);
     } catch (e) {
       if (e instanceof Unsupported) {
         [status, reason] = ["unsupported", e.reason];
-        await save(c, t, { status, reason: `${e.reason}: ${e.detail}`.slice(0, 200), platform: name });
+        await save(c, t, { status, reason: `${e.reason}: ${e.detail}`.slice(0, 200), platform: name }, now);
       } else if (e instanceof Disallowed) {
         // the listing page itself
         [status, reason] = ["unsupported", "robots"];
-        await save(c, t, { status, reason, platform: name });
+        await save(c, t, { status, reason, platform: name }, now);
       } else if (e instanceof Deferred) {
         status = "deferred";
-        await save(c, t, { status, platform: name });
+        await save(c, t, { status, platform: name }, now);
       } else if (e instanceof Transient) {
         [status, reason] = ["failed", "transient"];
-        await save(c, t, { status, reason: e.message.slice(0, 200), platform: name });
+        await save(c, t, { status, reason: e.message.slice(0, 200), platform: name }, now);
       } else {
         // a page the adapter cannot parse (layout change, maintenance page): retried
         [status, reason] = ["error", e instanceof Error ? e.name : "Error"];
-        await save(c, t, { status, reason: describe(e).slice(0, 200), platform: name });
+        await save(c, t, { status, reason: describe(e).slice(0, 200), platform: name }, now);
       }
     }
     add(stats, `${name} ${status}${reason ? " " + reason : ""}`);
@@ -413,7 +413,7 @@ export async function extract(c: db.Queryable, o: ExtractOptions): Promise<Stats
        WHERE t.set_sha IS NOT NULL AND ($1::text[] IS NULL OR t.bzp_number = ANY($1))
          AND NOT EXISTS (SELECT 1 FROM doc.extraction e WHERE e.tender_id = t.tender_id AND e.set_sha = t.set_sha
                          AND e.model = $2 AND e.schema_id = $3 AND e.status <> 'api_error')
-       ORDER BY t.checked_at`,
+       ORDER BY t.checked_at, t.tender_id`,
       [bzpNumbers, model, ex.SCHEMA_ID],
     );
     for (const [i, { tender_id: tenderId, set_sha: setSha }] of rows.entries()) {
@@ -451,14 +451,15 @@ export async function extract(c: db.Queryable, o: ExtractOptions): Promise<Stats
       await c.query(
         `INSERT INTO doc.extraction (tender_id, set_sha, model, status, schema_id, fields, dropped, pages,
            truncated_pages, calls, input_tokens, output_tokens, usd, at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (tender_id, set_sha, model) DO UPDATE SET status = EXCLUDED.status,
            schema_id = EXCLUDED.schema_id, fields = EXCLUDED.fields, dropped = EXCLUDED.dropped,
            pages = EXCLUDED.pages, truncated_pages = EXCLUDED.truncated_pages, calls = EXCLUDED.calls,
            input_tokens = EXCLUDED.input_tokens, output_tokens = EXCLUDED.output_tokens,
            usd = doc.extraction.usd + EXCLUDED.usd, at = EXCLUDED.at`,
         [tenderId, setSha, model, res.status, ex.SCHEMA_ID, res.fields === null ? null : JSON.stringify(res.fields),
-          res.dropped, all.length, res.truncated_pages, res.calls, res.input_tokens, res.output_tokens, res.usd],
+          res.dropped, all.length, res.truncated_pages, res.calls, res.input_tokens, res.output_tokens, res.usd,
+          now.toString()],
       );
       add(stats, res.status);
       stats.usd = _.round((stats.usd ?? 0) + res.usd, 6);

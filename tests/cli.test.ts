@@ -43,7 +43,7 @@ test("docs-fetch prunes first, then fetches the matches; --requested takes the q
   await withConn(async (c) => {
     const wanted = await cn(c, EXPLORE, 1, FUTURE);
     await cn(c, CORE, 2, { orderObject: "Postępowanie zamknięte, poza kartami" }); // closed: never fetched
-    await new store.UserStore(c, "u1").saveProfile(_.omit(profile.example(), "feedback"));
+    await new store.UserStore(c, "u1", Temporal.Now.instant()).saveProfile(_.omit(profile.example(), "feedback"));
     const calls: unknown[] = [];
     onConn(c);
     mock.method(cli.io, "docsPrune", async () => {

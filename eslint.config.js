@@ -1,7 +1,6 @@
 // Lint = the architecture rules of docs/architecture.md and ADR 0004, made static (owner, 2026-12-17: "pilnowali
 // ogolnych zasad architektonicznych na poziomie statycznej analizy kodu przez zasady eslint"). Each message tells the
 // next agent the fix. A rule is added when a concrete shortcut it stops has been seen or is named in ADR 0004 § Lint.
-import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 
 const BZP_URL = "https://ezamowienia.gov.pl/mo-board/api/v1/notice";
@@ -55,11 +54,9 @@ const APP_SCHEMA = [
 ];
 
 // review M4: times come from the `now` parameter, not the database's clock; one `as unknown as` or `<T = any>` lifts
-// the type check it stands in. Warnings until the files below are changed (they belong to another change): then
-// "error", by moving PENDING into no-restricted-syntax. Known sites: src/store.ts, src/telemetry.ts, src/docs.ts
-// (now()); src/profile.ts, src/server.ts, src/service.ts (as unknown as).
+// the type check it stands in
 const SQL_NOW = /\bnow\(\)/i;
-const PENDING = [
+const M4 = [
   {
     selector: `Literal[value=${SQL_NOW}]`,
     message: "no now() in SQL: take `now` as a parameter and pass it as $n (tests pin it); the clock is read only in src/cli.ts and src/server.ts",
@@ -111,14 +108,12 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ["src/**/*.ts"],
-    plugins: { arch: { rules: { pending: builtinRules.get("no-restricted-syntax") } } },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "no-console": ["error", { allow: ["error", "warn"] }],
       "no-restricted-imports": importsBut(),
       "no-restricted-globals": ["error", FETCH],
-      "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA],
-      "arch/pending": ["warn", ...PENDING],
+      "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...M4],
     },
   },
   // the one home of each restricted thing lifts its own entry only
@@ -128,9 +123,9 @@ export default tseslint.config(
   { files: ["src/platforms/http.ts", "src/auth.ts"], rules: { "no-restricted-globals": "off" } },
   {
     files: ["src/cli.ts", "src/server.ts"],
-    rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA] },
+    rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA, ...M4] },
   },
-  { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE] } },
+  { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...M4] } },
   // tools/ run src's modules by hand: the same imports, the network only through src/platforms/http.ts, schema app
   // only through src/store.ts and src/telemetry.ts
   {

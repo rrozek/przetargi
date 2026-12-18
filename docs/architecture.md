@@ -246,9 +246,9 @@ panel's build and lint, and every test; there is no CI, so run it before every c
   restriction. `tools/` keep the import rules, the global `fetch` rule (`platforms/http.ts` `network`) and the schema
   `app` rule; the auth service (`auth/src`) imports `pg` only in `auth.mjs` and `node:http` only in `server.mjs`,
   calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.use_invite`, `app.invite_unused`,
-  `app.forget_invites`, `app.record_consent`), except `mail.mjs`'s append to `app.mail_outbox`. Warnings until their
-  known sites change (`PENDING`): no `now()` in SQL (times come from the `now` parameter), no `as unknown as`, no
-  `<T = any>`. A new rule goes into `eslint.config.js`
+  `app.forget_invites`, `app.record_consent`), except `mail.mjs`'s append to `app.mail_outbox`. In `src/`: no
+  `now()` in SQL (times come from the `now` parameter, also where a column has a `now()` default), no
+  `as unknown as`, no `<T = any>`. A new rule goes into `eslint.config.js`
   with its fix in the message and a planted violation in `tests/lint.test.ts`; a rule is never disabled inline.
 - The panel app has its own rules (oxlint, `panel/.oxlintrc.json`, run by `npm run lint` in `panel/`): `fetch` only
   in `panel/src/lib/api.ts`, no `dangerouslySetInnerHTML` or raw HTML in markdown, no Node modules, the API contract

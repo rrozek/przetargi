@@ -1,7 +1,7 @@
 // Schema `app`, the per-user data (ADR 0001 § 2.1, H1): the one reader and writer of `app.*` (app.tool_call's calls
-// also in telemetry.ts). `new UserStore(conn, userId)` binds every statement to one user; the user id comes only from
-// the caller's token, never from request input. Callers validate before a write (`profile.validate`,
-// `profile.checkFeedback`, the card answer's schema), not here. Write times are the database's `now()`.
+// also in telemetry.ts). `new UserStore(conn, userId, now)` binds every statement to one user; the user id comes only
+// from the caller's token, never from request input. Callers validate before a write (`profile.validate`,
+// `profile.checkFeedback`, the card answer's schema), not here. Write times are the caller's `now` (tests pin it).
 import { randomBytes } from "node:crypto";
 import * as db from "./db.ts";
 import { type Feedback, type Folded, foldFeedback, mergeFeedback, type Profile } from "./profile.ts";
@@ -89,11 +89,14 @@ export interface CardSet {
 export class UserStore {
   readonly conn: db.Conn;
   readonly userId: string;
+  /** Every write's time: the call's `now` (the clock is read only in src/cli.ts and src/server.ts). */
+  readonly at: string;
 
-  constructor(conn: db.Conn, userId: unknown) {
+  constructor(conn: db.Conn, userId: unknown, now: Temporal.Instant) {
     if (typeof userId !== "string" || !userId) throw new TypeError("UserStore needs a non-empty user id"); // H2: no shared bucket
     this.conn = conn;
     this.userId = userId;
+    this.at = now.toString();
   }
 
   /** Inside a write's transaction: wait out a running `delete` (shared lock; `exclusive` also serialises this user's
@@ -126,8 +129,8 @@ export class UserStore {
       const r = await db.one<{ version: number }>(
         this.conn,
         `INSERT INTO app.${table}(user_id, version, doc, at)
-         SELECT $1, coalesce(max(version), 0) + 1, $2, now() FROM app.${table} WHERE user_id = $1 RETURNING version`,
-        [this.userId, JSON.stringify(doc)],
+         SELECT $1, coalesce(max(version), 0) + 1, $2, $3 FROM app.${table} WHERE user_id = $1 RETURNING version`,
+        [this.userId, JSON.stringify(doc), this.at],
       );
       await this.conn.query(
         `DELETE FROM app.${table} WHERE user_id = $1 AND version NOT IN
@@ -184,10 +187,11 @@ export class UserStore {
       ))!;
       if (!lines && tenders >= MAX_BIDS) throw new Capped(`Śledzisz już ${tenders} przetargów, najwięcej ${MAX_BIDS}; użyj forget_bid.`);
       if (lines >= MAX_BID_LINES) throw new Capped(`Ten przetarg ma już ${lines} wpisów, najwięcej ${MAX_BID_LINES}.`);
-      await this.conn.query("INSERT INTO app.bid(user_id, tender_id, line, at) VALUES ($1, $2, $3, now())", [
+      await this.conn.query("INSERT INTO app.bid(user_id, tender_id, line, at) VALUES ($1, $2, $3, $4)", [
         this.userId,
         tenderId,
         JSON.stringify(line),
+        this.at,
       ]);
     });
   }
@@ -217,7 +221,11 @@ export class UserStore {
         [this.userId, line.card_id],
       );
       const merged = mergeFeedback(prev?.line, line);
-      await this.conn.query("INSERT INTO app.feedback(user_id, line, at) VALUES ($1, $2, now())", [this.userId, JSON.stringify(merged)]);
+      await this.conn.query("INSERT INTO app.feedback(user_id, line, at) VALUES ($1, $2, $3)", [
+        this.userId,
+        JSON.stringify(merged),
+        this.at,
+      ]);
       return merged;
     });
   }
@@ -246,10 +254,10 @@ export class UserStore {
     schemaId: string): Promise<void> {
     await this.write(
       "INSERT INTO app.assessment(user_id, bzp_number, company_sha, basis_published_at, answer, client, answer_schema, at) " +
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, now()) ON CONFLICT (user_id, bzp_number, company_sha, basis_published_at) " +
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, bzp_number, company_sha, basis_published_at) " +
         "DO UPDATE SET answer = EXCLUDED.answer, client = EXCLUDED.client, answer_schema = EXCLUDED.answer_schema, " +
         "at = EXCLUDED.at",
-      [bzpNumber, companySha, basisPublishedAt, JSON.stringify(answer), client, schemaId],
+      [bzpNumber, companySha, basisPublishedAt, JSON.stringify(answer), client, schemaId, this.at],
     );
   }
 
@@ -275,9 +283,9 @@ export class UserStore {
   /** The set served on `runId` (a UTC day): the day's latest serve replaces the earlier one. */
   async saveCardSet(runId: string, doc: unknown, reasons: unknown): Promise<void> {
     await this.write(
-      "INSERT INTO app.card_set(user_id, run_id, doc, reasons, at) VALUES ($1, $2, $3, $4, now()) " +
+      "INSERT INTO app.card_set(user_id, run_id, doc, reasons, at) VALUES ($1, $2, $3, $4, $5) " +
         "ON CONFLICT (user_id, run_id) DO UPDATE SET doc = EXCLUDED.doc, reasons = EXCLUDED.reasons, at = EXCLUDED.at",
-      [runId, JSON.stringify(doc), JSON.stringify(reasons)],
+      [runId, JSON.stringify(doc), JSON.stringify(reasons), this.at],
     );
   }
 
@@ -288,9 +296,9 @@ export class UserStore {
 
   async saveReport(profileVersion: number, md: string): Promise<void> {
     await this.write(
-      "INSERT INTO app.report(user_id, profile_version, md, at) VALUES ($1, $2, $3, now()) ON CONFLICT (user_id) " +
+      "INSERT INTO app.report(user_id, profile_version, md, at) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) " +
         "DO UPDATE SET profile_version = EXCLUDED.profile_version, md = EXCLUDED.md, at = EXCLUDED.at",
-      [profileVersion, md],
+      [profileVersion, md, this.at],
     );
   }
 
@@ -319,7 +327,7 @@ export class UserStore {
   delete(): Promise<number> {
     return db.tx(this.conn, async () => {
       await this.conn.query("SELECT pg_advisory_xact_lock($1, hashtext($2))", [USER_LOCK, this.userId]);
-      await this.conn.query("INSERT INTO app.deleted_user(sub, at) VALUES ($1, now()) ON CONFLICT DO NOTHING", [this.userId]);
+      await this.conn.query("INSERT INTO app.deleted_user(sub, at) VALUES ($1, $2) ON CONFLICT DO NOTHING", [this.userId, this.at]);
       const tables = await db.rows<{ table_name: string }>(
         this.conn,
         "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND column_name = 'user_id' ORDER BY 1",
@@ -343,10 +351,10 @@ export async function users(c: db.Queryable): Promise<string[]> {
 
 /** {user_id: [profile version, the profile folded with the user's feedback]} of every user with a profile: what the
  * report renders and what the documents step selects for. */
-export async function effectiveProfiles(c: db.Conn): Promise<Map<string, [number, Folded]>> {
+export async function effectiveProfiles(c: db.Conn, now: Temporal.Instant): Promise<Map<string, [number, Folded]>> {
   const out = new Map<string, [number, Folded]>();
   for (const u of await users(c)) {
-    const s = new UserStore(c, u);
+    const s = new UserStore(c, u, now);
     const row = await s.profile();
     if (row) out.set(u, [row.version, foldFeedback(row.doc, await s.feedback())]); // none: deleted since `users`
   }

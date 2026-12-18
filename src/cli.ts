@@ -93,14 +93,15 @@ async function ingest(o: { root?: string; rebuild?: boolean }): Promise<void> {
 async function reports(): Promise<void> {
   const t0 = performance.now();
   await withConn(async (c) => {
-    const pruned = await telemetry.prune(c, io.now().toString());
+    const now = io.now();
+    const pruned = await telemetry.prune(c, now.toString());
     io.out(`reports: ${pruned} tool calls older than ${telemetry.RETENTION_DAYS} days deleted`);
-    const effective = await store.effectiveProfiles(c);
+    const effective = await store.effectiveProfiles(c, now);
     let saved = 0;
     const rendered = await report.render(c, Object.fromEntries([...effective].map(([u, [, p]]) => [u, p])));
     for (const [u, md] of Object.entries(rendered)) {
       try {
-        await new store.UserStore(c, u).saveReport(effective.get(u)![0], md);
+        await new store.UserStore(c, u, now).saveReport(effective.get(u)![0], md);
         saved += 1;
       } catch (e) {
         if (!(e instanceof store.Deleted)) throw e; // `delete-user` during the render: only that user loses the report
@@ -177,7 +178,7 @@ async function inviteRevoke(arg: string | undefined): Promise<void> {
 async function deleteUser(id: string): Promise<void> {
   const auth = await import("./auth.ts");
   const account = await auth.deleteUser(id);
-  const rows = await withConn((c) => new store.UserStore(c, id).delete());
+  const rows = await withConn((c) => new store.UserStore(c, id, io.now()).delete());
   io.out(`delete-user: account ${account ? "deleted" : "not found"}, ${rows} app rows deleted`);
 }
 

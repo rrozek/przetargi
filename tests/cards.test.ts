@@ -837,7 +837,7 @@ test("recommendations as a whole runs a fixed number of statements whatever the 
   await withConn(async (c) => {
     const title = rec(CORE).orderObject;
     for (let i = 0; i < 6; i++) await result(c, i, 60000, null, "72000000-5");
-    await new store.UserStore(c, "user-a").saveProfile(example());
+    await new store.UserStore(c, "user-a", NOW).saveProfile(example());
     const statements = async (n: number) => {
       for (let i = 0; i < n; i++) await cn(c, CORE, i, { orderObject: `${title} ${i}`, ...OPEN });
       await db.refresh(c);
@@ -849,7 +849,7 @@ test("recommendations as a whole runs a fixed number of statements whatever the 
         ON CONFLICT DO NOTHING`, [config.extractModel()]);
       const q = counting(c);
       const conn = q as unknown as db.Conn;
-      const reply = await service.recommendations({ conn, store: new store.UserStore(conn, "user-a"), client: "test", now: NOW });
+      const reply = await service.recommendations({ conn, store: new store.UserStore(conn, "user-a", NOW), client: "test", now: NOW });
       return [(reply.view!.karty as unknown[]).length, q.n];
     };
     const [few, a] = await statements(2);

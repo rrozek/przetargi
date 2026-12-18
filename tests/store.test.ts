@@ -13,6 +13,7 @@ import { VECTOR } from "./helpers/invite.ts";
 const BASIS = "2026-11-02 08:00:00+00";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const NOW = "2026-12-17T10:00:00Z";
+const AT = Temporal.Instant.from(NOW);
 
 /** Everything one user can read back from the store. */
 async function written(s: store.UserStore) {
@@ -23,7 +24,7 @@ const line = (card: string, rating: object, reason = "") => ({ card_id: card, ru
 
 test("two users never see each other's rows (H1)", async () => {
   await withConn(async (c) => {
-    const [a, b] = [new store.UserStore(c, "user-a"), new store.UserStore(c, "user-b")];
+    const [a, b] = [new store.UserStore(c, "user-a", AT), new store.UserStore(c, "user-b", AT)];
     const empty = await written(b);
     assert.deepEqual(empty, [undefined, [], {}, [], undefined]);
     await a.saveProfile({ limits: { max_cards: 10 } });
@@ -45,7 +46,7 @@ test("two users never see each other's rows (H1)", async () => {
 
 test("I17: profile and dossier versions count per user from 1, without gaps, and only the newest stay", async () => {
   await withConn(async (c) => {
-    const [a, b] = [new store.UserStore(c, "user-a"), new store.UserStore(c, "user-b")];
+    const [a, b] = [new store.UserStore(c, "user-a", AT), new store.UserStore(c, "user-b", AT)];
     assert.equal(await a.saveProfile({ n: 1 }), 1);
     assert.equal(await b.saveProfile({ n: 1 }), 1); // a global sequence gave 2 („wersja 5” on a first profile)
     for (let i = 2; i <= store.PROFILE_VERSIONS + 2; i++) assert.equal(await a.saveProfile({ n: i }), i);
@@ -65,7 +66,7 @@ test("I17: two saves of one user at once get two consecutive versions, not a dup
   try {
     const versions: number[] = [];
     for (let i = 0; i < 3; i++) // one save per connection at a time; the two connections race
-      versions.push(...(await Promise.all([c1, c2].map((c) => new store.UserStore(c, user).saveProfile({ i })))));
+      versions.push(...(await Promise.all([c1, c2].map((c) => new store.UserStore(c, user, AT).saveProfile({ i })))));
     assert.deepEqual(versions.sort(), [1, 2, 3, 4, 5, 6]);
   } finally {
     await c1.query("DELETE FROM app.profile WHERE user_id = $1", [user]);
@@ -106,7 +107,7 @@ test("a migration renumbers profile and dossier versions written by the global s
     assert.deepEqual(await state(), want);
     await db.applySchema(c); // forward-only and idempotent: a second apply changes nothing
     assert.deepEqual(await state(), want);
-    assert.equal(await new store.UserStore(c, "a").saveProfile({}), 4);
+    assert.equal(await new store.UserStore(c, "a", AT).saveProfile({}), 4);
     assert.equal(await db.one<any>(c, "SELECT to_regclass('app.profile_version_seq') AS s").then((r) => r.s), null);
   } finally {
     await c.end();
@@ -115,7 +116,7 @@ test("a migration renumbers profile and dossier versions written by the global s
 
 test("a can_bid rating replaces the card's line but keeps its verdict and chips; a verdict keeps the can_bid", async () => {
   await withConn(async (c) => {
-    const s = new store.UserStore(c, "user-a");
+    const s = new store.UserStore(c, "user-a", AT);
     await s.addFeedback(line("bzp:1", { verdict: "bad", exclude: { buyer_id: ["b1"] } }, "szpital"));
     await s.addFeedback(line("bzp:2", { verdict: "good" }));
     await s.addFeedback(line("bzp:1", { can_bid: "nie" }, "brak referencji"));
@@ -181,7 +182,7 @@ test("revoking an invite deletes only that unused code", async () => {
 
 for (const userId of ["", null, 7]) {
   test(`the store refuses an empty or non-string user id: ${JSON.stringify(userId)}`, async () => {
-    await withConn(async (c) => assert.throws(() => new store.UserStore(c, userId), TypeError));
+    await withConn(async (c) => assert.throws(() => new store.UserStore(c, userId, AT), TypeError));
   });
 }
 
@@ -204,7 +205,7 @@ test("the mail outbox drain returns due mails oldest first, deletes them and dro
 test("T23: delete-user leaves no app rows of the user, keeps the other's, writes the tombstone", async () => {
   await withConn(async (c) => {
     for (const u of ["user-a", "user-b"]) {
-      const s = new store.UserStore(c, u);
+      const s = new store.UserStore(c, u, AT);
       await s.saveProfile({ p: 1 });
       await s.addFeedback(line("bzp:X", { verdict: "bad" }));
       await s.saveAssessment("X", "sha", BASIS, { fit: 1 }, "client", "v1");
@@ -212,7 +213,7 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
       await s.saveReport(1, "raport");
       await s.saveDossier({ firma: { nazwa: "Firma", nip: "5270010985" } });
       await s.addBidLine("ocds-x", { rodzaj: "status", status: "rozwazana" });
-      await telemetry.record(c, { user: u, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
+      await telemetry.record(c, { user: u, at: NOW, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
       await s.setRecording(true);
     }
     const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
@@ -223,16 +224,16 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
       for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
       return n;
     };
-    assert.equal(await new store.UserStore(c, "user-a").delete(), 9);
+    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 9);
     assert.deepEqual([await count("user-a"), await count("user-b")], [0, 9]);
     assert.deepEqual([await store.deleted(c, "user-a"), await store.deleted(c, "user-b")], [true, false]);
-    await assert.rejects(new store.UserStore(c, "user-a").saveProfile({}), store.Deleted); // a token issued before
+    await assert.rejects(new store.UserStore(c, "user-a", AT).saveProfile({}), store.Deleted); // a token issued before
   });
 });
 
 test("bid lines are capped per tender, oldest first", async () => {
   await withConn(async (c) => {
-    const s = new store.UserStore(c, "user-a");
+    const s = new store.UserStore(c, "user-a", AT);
     for (let i = 0; i < store.MAX_BID_LINES; i++) await s.addBidLine("t1", { i });
     await assert.rejects(s.addBidLine("t1", { i: -1 }), store.Capped);
     await s.addBidLine("t2", [1]); // a JSON array stays one jsonb value
@@ -244,11 +245,11 @@ test("bid lines are capped per tender, oldest first", async () => {
 
 test("effective profiles fold each user's feedback into their latest profile", async () => {
   await withConn(async (c) => {
-    const s = new store.UserStore(c, "user-a");
+    const s = new store.UserStore(c, "user-a", AT);
     await s.saveProfile({ v: 1 });
     await s.saveProfile({ v: 2 });
     await s.addFeedback(line("bzp:1", { verdict: "good", boost: { cpv: ["72"] } }));
-    const [version, folded] = (await store.effectiveProfiles(c)).get("user-a")!;
+    const [version, folded] = (await store.effectiveProfiles(c, AT)).get("user-a")!;
     assert.equal(version, 2);
     assert.deepEqual([folded.v, folded.boost.cpv, folded.feedback.verdicts], [2, { "72": 1 }, { "bzp:1": "good" }]);
   });

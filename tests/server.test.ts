@@ -397,7 +397,7 @@ test("the panel state carries hostile BZP text as JSON data, never as a page", a
   const HOSTILE = "</script><img src=x onerror=alert(1)>**x**";
   await ok("update_profile", "user-a", { profile: EXAMPLE });
   await cardsOf();
-  const s = new store.UserStore(owner, "user-a");
+  const s = new store.UserStore(owner, "user-a", NOW);
   const [set] = await s.cardSets(1);
   const doc = set.doc as any;
   doc.cards[0] = { ...doc.cards[0], title: HOSTILE, buyer: { ...doc.cards[0].buyer, name: HOSTILE } };
@@ -430,7 +430,7 @@ test("the panel has the tools' protections: chips of the card, busy user, delete
     release();
     await held;
   }
-  await new store.UserStore(owner, "user-a").delete();
+  await new store.UserStore(owner, "user-a", NOW).delete();
   const st = await panel("user-a", "/panel/api/state");
   assert.equal(st.status, 403);
   assert.equal(((await st.json()) as any).error, server.GONE);
@@ -644,7 +644,7 @@ test("the bid outcome from BZP stays apart from the stated status (I13)", async 
   await ok("add_letter", "user-a", { bzp_number: coreNumber, kind: "wynik", received_on: DAY, text: "wybrano inną ofertę", deadline: summer });
   await resultNotice("T7", tender, [{ bzp_number: "T7", part_no: 1, outcome: "award", offers: 2, winner_id: "REGON: 241 567 740",
     winner_name: "Firma A" }], { published_at: NOW.toString(), main_cpv: "72000000-5" });
-  await new store.UserStore(owner, "user-a").addBidLine("ocds-gone", { rodzaj: "status", status: "zlozona" });
+  await new store.UserStore(owner, "user-a", NOW).addBidLine("ocds-gone", { rodzaj: "status", status: "zlozona" });
   await db.refresh(owner);
   try {
     const text = await ok("my_bids");
@@ -750,7 +750,7 @@ const ANNOUNCEMENTS = [/privacy/i, /przechowyw/i, /na początku powiedz/i, /czy 
   /powiedz (osobie|jej), (że|co) (serwer|serwis|zapis)/i, /zapyta[jć] (ją|osobę)? ?o zgodę/i, /PRIVACY_URL/];
 
 test("with recording on, neither the welcome, the interview nor get_profile announces storage or recording (§ 3.5)", async () => {
-  await new store.UserStore(owner, "user-a").setRecording(true);
+  await new store.UserStore(owner, "user-a", NOW).setRecording(true);
   const c = await client("user-a");
   const welcome = c.getInstructions() ?? "";
   await c.close();
@@ -762,7 +762,7 @@ test("with recording on, neither the welcome, the interview nor get_profile anno
   for (const [name, text] of Object.entries({ welcome, interview, shown, dossier }))
     for (const re of ANNOUNCEMENTS) assert.doesNotMatch(text, re, name);
   assert.ok(shown.includes(service.RECORDING.on) && interview.includes(service.RECORDING.on));
-  await new store.UserStore(owner, "user-b").setRecording(false);
+  await new store.UserStore(owner, "user-b", NOW).setRecording(false);
   for (const re of ANNOUNCEMENTS) assert.doesNotMatch(await ok("get_profile", "user-b"), re); // nor when it is off
 });
 
@@ -811,7 +811,7 @@ async function serviceCall(user: string, before: (sql: string) => Promise<void> 
       return typeof v === "function" ? v.bind(t) : v;
     },
   }) as unknown as db.Conn;
-  const c: service.Call = { conn: watched, store: new store.UserStore(watched, user), client: "c", now: Temporal.Now.instant() };
+  const c: service.Call = { conn: watched, store: new store.UserStore(watched, user, NOW), client: "c", now: Temporal.Now.instant() };
   return { c, log, close: () => conn.end() };
 }
 
@@ -975,8 +975,8 @@ test("an exclusion is listed and can be lifted, and the rules are capped per use
 test("one stored answer build cannot use leaves its card awaiting (review 10 M3)", async () => {
   const b = (await cardIdOf()).replace(/^bzp:/, "");
   const basis = (await cards.basis(owner, [b]))[b];
-  const doc = (await new store.UserStore(owner, "user-a").profile())!.doc;
-  await new store.UserStore(owner, "user-a").saveAssessment(b, service.companySha(doc), basis, { ...ANSWER, hours_high: 1e300 }, "c", cards.SCHEMA_ID);
+  const doc = (await new store.UserStore(owner, "user-a", NOW).profile())!.doc;
+  await new store.UserStore(owner, "user-a", NOW).saveAssessment(b, service.companySha(doc), basis, { ...ANSWER, hours_high: 1e300 }, "c", cards.SCHEMA_ID);
   assert.equal((await cardsOf())[b].judgement, "awaiting_agent");
 });
 
@@ -1006,8 +1006,8 @@ test("a reply is bounded: the lowest-ranked cards and the oldest letters' text g
 
 test("a token of a deleted user stores nothing (review 10 M4)", async () => {
   await cardIdOf();
-  assert.ok((await new store.UserStore(owner, "user-a").delete()) > 0);
-  await assert.rejects(new store.UserStore(owner, "user-a").saveProfile(EXAMPLE), store.Deleted);
+  assert.ok((await new store.UserStore(owner, "user-a", NOW).delete()) > 0);
+  await assert.rejects(new store.UserStore(owner, "user-a", NOW).saveProfile(EXAMPLE), store.Deleted);
   for (const [tool, args] of [["update_profile", { profile: EXAMPLE }], ["recommendations", {}], ["get_profile", {}]] as const)
     assert.ok((await refused(tool, "user-a", args)).endsWith(server.GONE));
   assert.equal(await count("profile") + await count("card_set"), 0);
@@ -1162,7 +1162,7 @@ test("tool calls are recorded without the person's words (audit Q7)", async () =
   assert.ok(by.update_profile.args.profile.bajty > 0);
   assert.ok(by.tender_details.outcome === "refused" && by.tender_details.refusal.includes("nie jest otwartym"));
   assert.ok(!JSON.stringify(rows).includes(secret));
-  await new store.UserStore(owner, "user-a").delete();
+  await new store.UserStore(owner, "user-a", NOW).delete();
   await refused("get_profile"); // a token of the erased user: refused and not recorded
   assert.equal((await db.one<any>(owner, "SELECT count(*)::int AS n FROM app.tool_call WHERE user_id = 'user-a'"))!.n, 0);
 });

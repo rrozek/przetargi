@@ -1,5 +1,4 @@
-// Each architecture lint rule reports a planted violation (a vacuous rule fails here), and the tree is clean (warnings
-// are the rules waiting for their known sites, eslint.config.js PENDING).
+// Each architecture lint rule reports a planted violation (a vacuous rule fails here), and the tree is clean.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ESLint } from "eslint";
@@ -39,11 +38,13 @@ const PLANTED: [string, string, RegExp][] = [
   ["auth/src/server.mjs", `import pg from "pg"; export const p = pg;`, /only in auth\/src\/auth.mjs/],
   ["auth/src/invite.mjs", `export const q = "UPDATE app.invite SET used_at = now()";`, /app.sql's functions/],
   ["auth/src/x.mjs", "export const q = `INSERT INTO app.recording VALUES (${1})`;", /app.sql's functions/],
-  // warnings until the known sites are changed (eslint.config.js, PENDING)
+  // review M4 (eslint.config.js, M4), also where the clock may be read
   ["src/x.ts", `export const q = "INSERT INTO t(at) VALUES (now())";`, /no now\(\) in SQL/],
   ["src/x.ts", "export const q = `UPDATE t SET at = NOW() WHERE id = ${1}`;", /no now\(\) in SQL/],
   ["src/x.ts", `export const n = (x: string) => x as unknown as number;`, /as unknown as/],
   ["src/x.ts", `export const f = <T = any>(x: T) => x;`, /= any/],
+  ["src/server.ts", `export const q = "UPDATE t SET at = now()";`, /no now\(\) in SQL/],
+  ["src/store.ts", `export const q = "INSERT INTO t(at) VALUES (now())";`, /no now\(\) in SQL/],
 ];
 
 for (const [file, code, want] of PLANTED) {
@@ -55,6 +56,6 @@ for (const [file, code, want] of PLANTED) {
 
 test("the tree is lint-clean", async () => {
   const results = await eslint.lintFiles(["src", "tests", "tools", "auth/src", "eslint.config.js"]);
-  const errors = results.flatMap((r) => r.messages.filter((m) => m.severity === 2).map((m) => `${r.filePath}:${m.line} ${m.message}`));
+  const errors = results.flatMap((r) => r.messages.map((m) => `${r.filePath}:${m.line} ${m.message}`));
   assert.deepEqual(errors, []);
 });

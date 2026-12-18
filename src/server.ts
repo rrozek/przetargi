@@ -325,11 +325,12 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): Worke
     try {
       if (await store.deleted(conn, user)) throw new Refused(GONE);
       const t0 = performance.now();
-      const rec: telemetry.Call = { user, client, tool, ms: 0, outcome: "error", args: telemetry.argsOf(o.args ?? {}),
+      const now = Temporal.Now.instant();
+      const rec: telemetry.Call = { user, at: now.toString(), client, tool, ms: 0, outcome: "error", args: telemetry.argsOf(o.args ?? {}),
         fullArgs: o.args ?? {}, context: o.context ?? null };
       try {
         const account = () => auth.user(user).then((u) => u?.email ?? null, () => null);
-        const out = await fn({ conn, store: new store.UserStore(conn, user), client, now: Temporal.Now.instant(), account });
+        const out = await fn({ conn, store: new store.UserStore(conn, user, now), client, now, account });
         const reply = o.reply?.(out) ?? null;
         Object.assign(rec, { outcome: "ok", reply, replyChars: reply === null ? null : reply.length });
         const timings = o.timings?.(out);

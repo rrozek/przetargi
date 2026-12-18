@@ -157,11 +157,11 @@ test("only selected cards are fetched (D1)", () =>
     await cn(c, CORE, 2, { orderObject: "Usługi doradcze w zakresie systemów IT, postępowanie zamknięte" }); // closed at NOW
     const explore = await cn(c, EXPLORE);
     const it = profile.example();
-    await new store.UserStore(c, "u1").saveProfile({
+    await new store.UserStore(c, "u1", NOW).saveProfile({
       ...it, pools: { ...it.pools, explore: { ...it.pools.explore, cpv: ["99"], keywords: [] } },
     });
     assert.deepEqual(await docs.matches(c, NOW), [openCore]);
-    await new store.UserStore(c, "u2").saveProfile(it);
+    await new store.UserStore(c, "u2", NOW).saveProfile(it);
     assert.deepEqual(new Set(await docs.matches(c, NOW)), new Set([openCore, explore]));
   }));
 
