@@ -24,12 +24,13 @@ lodash, zod, express + helmet, commander, Temporal, htmlparser2, jose, p-limit).
 ## Tests
 
 `npm run check` = `npm run typecheck` (tsc), `npm run lint` (ESLint), `npm run panel` (the panel's build with its
-type check, and its oxlint) and `npm test` (`node:test` over `tests/*.test.ts` and `tests/auth/`), on the compose Postgres: each test file creates and drops its own `przetargi_test*` database
+type check, and its oxlint) and `npm test` (`node:test` over `tests/*.test.ts`), on the compose Postgres: each test file creates and drops its own `przetargi_test*` database
 (`tests/helpers/db.ts`; never `PRZETARGI_DSN`). One file: `node --env-file-if-exists=.env --test tests/<name>.test.ts`.
 Outside `npm test`:
 
-- `npm run test:auth`: `tests/auth/` against a running auth service at `PRZETARGI_TEST_AUTH_URL`. They also run in
-  `npm test` but skip without one: start the separate compose project in `deploy/README.md` (Proxy, the test block)
+- `npm run test:auth`: `tests/auth/` against a running auth service at `PRZETARGI_TEST_AUTH_URL`. Never in `npm
+  test` and never against the dev stack (they apply the schema to the auth service's database): start the separate
+  compose project in `deploy/README.md` (Proxy, the test block)
   before a push that touches `auth/`, `auth.ts`, the roles in `deploy/init.sql`, the grants in `src/sql/app.sql` or the
   proxy config, and expect `ℹ skipped 0`.
 - `npm run test:convert`: the document converters, inside the convert image only. Run it before a push that touches
