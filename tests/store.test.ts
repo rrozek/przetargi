@@ -295,3 +295,22 @@ test("effective profiles fold each user's feedback into their latest profile", a
     assert.deepEqual([folded.v, folded.boost.cpv, folded.feedback.verdicts], [2, { "72": 1 }, { "bzp:1": "good" }]);
   });
 });
+
+test("profile versions name their author (ADR 0006 § 2); a row from before reads as null; the agent's last read is found", async () => {
+  await withConn(async (c) => {
+    const s = new store.UserStore(c, "user-a", AT);
+    await s.saveProfile({ n: 1 });
+    await s.saveProfile({ n: 2 }, "claude-ai");
+    await new store.UserStore(c, "user-a", AT.add({ minutes: 5 })).saveProfile({ n: 3 }, "panel");
+    const v = await s.profileVersions();
+    assert.deepEqual(v.map((x) => [x.version, x.author, x.doc]), [[3, "panel", { n: 3 }], [2, "claude-ai", { n: 2 }], [1, null, { n: 1 }]]);
+    assert.equal(v[0].at, AT.add({ minutes: 5 }).toString());
+    assert.deepEqual(await s.profile(), { version: 3, doc: { n: 3 } }); // the latest, as before
+    assert.equal(await s.agentReadAt("panel", ["get_profile"]), null);
+    await telemetry.record(c, { user: "user-a", at: AT.add({ minutes: 1 }).toString(), client: "claude-ai", tool: "get_profile",
+      ms: 1, outcome: "ok", args: {}, fullArgs: {}, context: null });
+    await telemetry.record(c, { user: "user-a", at: AT.add({ minutes: 9 }).toString(), client: "panel", tool: "get_profile",
+      ms: 1, outcome: "ok", args: {}, fullArgs: {}, context: null });
+    assert.equal(await s.agentReadAt("panel", ["get_profile"]), AT.add({ minutes: 1 }).toString());
+  });
+});

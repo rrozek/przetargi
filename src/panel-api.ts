@@ -2,7 +2,7 @@
 // and answer, as zod schemas. The panel app (panel/) builds against these types; server.ts serves them and its tests
 // parse every answer with them. Times are ISO strings (UTC); the panel shows them in Europe/Warsaw.
 import { z } from "zod";
-import { CAN_BID, VERDICTS } from "./profile.ts";
+import { CAN_BID, CHIPS, PROVINCES, REGION_OUTSIDE, VERDICTS } from "./profile.ts";
 
 /** One value with its source (cards.Num as stored). */
 export const Num = z.object({
@@ -69,7 +69,31 @@ export const PanelState = z.object({
   connected: z.boolean(),
   /** The MCP endpoint to connect Claude to. */
   mcp_url: z.string(),
-  profile: z.object({ version: z.number(), doc: z.record(z.string(), z.unknown()) }).nullable(),
+  /** The latest profile (ADR 0006 § 5): who wrote it and when, per key path where its value comes from, the exclusions
+   * learned from ratings (each with its card), and the questions still open. */
+  profile: z
+    .object({
+      version: z.number(),
+      doc: z.record(z.string(), z.unknown()),
+      author: z.enum(["agent", "panel"]),
+      at: z.string(),
+      sources: z.record(z.string(), z.enum(["agent", "panel", "domyslne"])),
+      rules: z.array(
+        z.object({
+          card_id: z.string(),
+          kind: z.enum(CHIPS),
+          value: z.string(),
+          reason: z.string(),
+          at: z.string(),
+          /** The card's title when it is on one of the last two lists, else null. */
+          title: z.string().nullable(),
+          /** Notices of the latest list's run that this rule hid. */
+          hidden: z.number(),
+        }),
+      ),
+      questions: z.array(z.object({ id: z.string(), pytanie: z.string() })),
+    })
+    .nullable(),
   card_set: z
     .object({
       run_id: z.string(),
@@ -104,6 +128,51 @@ export const FeedbackBody = z.object({
 });
 export type FeedbackBody = z.infer<typeof FeedbackBody>;
 
+const text = (most: number) => z.string().max(most);
+const list = z.array(z.string().max(200)).max(50);
+const poolPatch = z.strictObject({ cpv: list.optional(), keywords: list.optional(), share: z.number().optional() });
+
+/** `POST /panel/api/profile` (JSON, ≤ 16 KB): the keys the panel edits (ADR 0006 § 3), applied to the latest profile
+ * when it is still `base_version`; `max_contract_pln: null` and `region: null` remove the key. The server validates
+ * the result as it validates `update_profile`. */
+export const ProfilePatch = z.strictObject({
+  base_version: z.int().min(1),
+  limits: z
+    .strictObject({
+      max_contract_pln: z.number().nullable().optional(),
+      rate_pln_h: z.number().optional(),
+      hours_per_month: z.number().optional(),
+      min_days_left: z.int().optional(),
+      max_cards: z.int().optional(),
+    })
+    .optional(),
+  region: z
+    .strictObject({ provinces: z.array(z.enum(Object.keys(PROVINCES) as [string, ...string[]])), outside: z.enum(REGION_OUTSIDE) })
+    .nullable()
+    .optional(),
+  company: z
+    .strictObject({
+      executor: text(4000).optional(),
+      competences: text(4000).optional(),
+      interests: text(4000).optional(),
+      references: z.array(text(1000)).max(20).optional(),
+    })
+    .optional(),
+  pools: z.strictObject({ core: poolPatch.optional(), explore: poolPatch.optional() }).optional(),
+  exclude: z.strictObject({ order_types: z.array(z.enum(["Services", "Delivery", "Works"])).optional() }).optional(),
+});
+export type ProfilePatch = z.infer<typeof ProfilePatch>;
+
+/** `POST /panel/api/rule` (JSON): „Cofnij regułę” (`undo`: a new rating of the card without that exclude value) and,
+ * right after it, „Przywróć” (`restore`: the value back, while the card is on one of the last lists). */
+export const RuleBody = z.strictObject({
+  card_id: z.string().max(100),
+  kind: z.enum(CHIPS),
+  value: z.string().max(200),
+  action: z.enum(["undo", "restore"]),
+});
+export type RuleBody = z.infer<typeof RuleBody>;
+
 /** `POST /panel/api/recording` (JSON): the switch „Zapisywanie przebiegu rozmów do ulepszania aplikacji”. */
 export const RecordingBody = z.object({ enabled: z.boolean() });
 export type RecordingBody = z.infer<typeof RecordingBody>;
@@ -124,9 +193,10 @@ export const SharedBody = z.object({
 });
 export type SharedBody = z.infer<typeof SharedBody>;
 
-/** The answer of every POST (`/panel/api/feedback`, `/recommendations`, `/recording`, `/shared`, `/revoke`): the service's
- * text. */
+/** The answer of every POST (`/panel/api/feedback`, `/recommendations`, `/recording`, `/shared`, `/revoke`, `/profile`,
+ * `/rule`): the service's text. */
 export const PanelReply = z.object({ text: z.string() });
-/** Any refusal: 400 (the service's message), 401 (signed out), 403 (account deleted, foreign origin), 413, 429 (two
- * calls of this account in flight), 503 (server busy, statement too long). */
+/** Any refusal: 400 (the service's message), 401 (signed out), 403 (account deleted, foreign origin), 409 (the profile
+ * changed since the panel read it), 413, 429 (two calls of this account in flight), 503 (server busy, statement too
+ * long). */
 export const PanelError = z.object({ error: z.string() });

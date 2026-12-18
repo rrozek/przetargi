@@ -59,6 +59,13 @@ export const PANEL_CLIENT = "panel";
 /** The agent's reads that show it the panel's ratings (fromPanel): a rating stored after one of them is new to it. */
 const PANEL_READS = ["get_profile", "recommendations"] as const;
 export const MAX_PANEL_RATINGS = 20; // newest panel ratings shown in one reply; the rest is counted
+/** A panel edit of a profile the agent saved since the panel read it (ADR 0006 § 3): 409. */
+export const PROFILE_CONFLICT =
+  "Profil zmienił się w międzyczasie (zapisał go Twój Claude): odśwież panel i wprowadź zmianę jeszcze raz.";
+/** The agent's read that shows it the profile: a panel version saved after it is new to the agent (ADR 0006 § 4). */
+const PROFILE_READS = ["get_profile"] as const;
+// a value changed as a whole, not key by key: the region, the licence phrases (a label → regex map)
+const ATOMIC = new Set(["region", "exclude.phrases"]);
 
 /** The panel's address for the agent to give the person: the list (`/panel/tenders`), or one tender on it
  * (`/panel/tenders/<card_id>`, which the panel selects and highlights: panel/src/lib/deep-link.ts, server.PANEL_VIEW). */
@@ -386,6 +393,46 @@ async function fromPanel(c: Call): Promise<{ note: string; ratings: Json[] } | n
   };
 }
 
+type Doc = Record<string, unknown>;
+
+/** Every key path of a profile document down to its values (a list, a scalar, an ATOMIC key), `domyslne` left out. */
+function leaves(doc: unknown, prefix = ""): string[] {
+  if (!_.isPlainObject(doc) || ATOMIC.has(prefix)) return prefix ? [prefix] : [];
+  return Object.entries(doc as Doc).flatMap(([k, v]) => (!prefix && k === "domyslne" ? [] : leaves(v, prefix ? `${prefix}.${k}` : k)));
+}
+
+/** Each key path whose value differs between two versions, with the value before and after (null: absent). */
+export function profileChanges(before: unknown, after: unknown): { klucz: string; przed: Json; po: Json }[] {
+  const paths = _.uniq([...leaves(before), ...leaves(after)]).sort();
+  return paths
+    .filter((k) => !_.isEqual(_.get(before, k), _.get(after, k)))
+    .map((k) => ({ klucz: k, przed: cards.plain(_.get(before, k) ?? null), po: cards.plain(_.get(after, k) ?? null) }));
+}
+
+/** A key path `p` that a question's key `k` covers, or covers it. */
+const covers = (k: string, p: string) => p === k || p.startsWith(k + ".") || k.startsWith(p + ".");
+
+/** The profile versions the panel saved since this user's agent last read `get_profile`, each with what it changed
+ * against the version before it; null when none (ADR 0006 § 4). */
+async function profileFromPanel(c: Call): Promise<{ note: string; versions: Json[] } | null> {
+  const since = await c.store.agentReadAt(PANEL_CLIENT, PROFILE_READS);
+  const all = await c.store.profileVersions(); // newest first
+  const fresh = all.flatMap((v, i) =>
+    v.author === PANEL_CLIENT && (since === null || Temporal.Instant.compare(Temporal.Instant.from(v.at), Temporal.Instant.from(since)) > 0)
+      ? [{ wersja: v.version, at: v.at, zmiany: profileChanges(all[i + 1]?.doc ?? {}, v.doc) }]
+      : []);
+  if (!fresh.length) return null;
+  return {
+    note:
+      `Osoba zmieniła w panelu profil od Twojego ostatniego odczytu: ${fresh.length} ${fresh.length === 1 ? "wersja" : "wersje"} ` +
+      "(pole `z_panelu_profil` w bloku dane_bzp, najnowsze pierwsze: klucze z wartością przed i po). Powiedz jej krótko, " +
+      "że to widzisz, zwykłymi słowami: „W panelu zmieniłeś…” (co i co z tego wynika dla listy), nigdy tego nie pomijaj. " +
+      "Od teraz pracuj na profilu z tej odpowiedzi i zastąp nim to, co pamiętasz o jej profilu z wcześniejszych rozmów. " +
+      "Zmiany są już zapisane: nie zapisuj ich ponownie.",
+    versions: fresh.map((v) => cards.plain(v)),
+  };
+}
+
 // the interviews the agent runs; neither announces storage or recording: /privacy and the panel say it (§ 3.5)
 const ONBOARDING = readFileSync(WEB + "onboarding.md", "utf8");
 const TECZKA = readFileSync(WEB + "teczka.md", "utf8");
@@ -403,9 +450,11 @@ export async function getProfile(c: Call): Promise<Reply> {
     };
   const f = prof.foldFeedback(row.doc, await c.store.feedback());
   const panel = await fromPanel(c);
+  const edited = await profileFromPanel(c);
+  const untrusted = { ...(panel ? { z_panelu: panel.ratings } : {}), ...(edited ? { z_panelu_profil: edited.versions } : {}) };
   return {
     text:
-      head + (panel ? panel.note + "\n\n" : "") + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
+      head + (edited ? edited.note + "\n\n" : "") + (panel ? panel.note + "\n\n" : "") + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
       "(`reguly_z_ocen`, „Nie pokazuj: …”) ukrywają pasujące przetargi; filtr cofasz przez record_feedback dla przetargu " +
       "z jego pola `z_oceny`, " +
       "bez tej wartości w exclude." + tail,
@@ -414,7 +463,7 @@ export async function getProfile(c: Call): Promise<Reply> {
       profil: row.doc,
       reguly_z_ocen: f.rules.map((r) => ({ rodzaj: r.kind, wartosc: r.value, z_oceny: r.origin })),
     }),
-    ...(panel ? { untrusted: { z_panelu: panel.ratings } } : {}),
+    ...(_.isEmpty(untrusted) ? {} : { untrusted }),
   };
 }
 
@@ -440,7 +489,7 @@ export async function updateProfile(c: Call, a: { profile: unknown }): Promise<R
     if (e instanceof prof.Invalid) throw new Refused(`Profil odrzucony, obowiązuje poprzedni: ${e.message}`);
     throw e;
   }
-  return { text: `Zapisano profil, wersja ${await c.store.saveProfile(a.profile)}. Nowa lista na dziś: recommendations.` };
+  return { text: `Zapisano profil, wersja ${await c.store.saveProfile(a.profile, c.client)}. Nowa lista na dziś: recommendations.` };
 }
 
 /** What the MCP Apps card list shows of one card (ADR 0004 § 3.9). */
@@ -502,7 +551,12 @@ export async function recommendations(c: Call): Promise<Reply> {
   };
   const panel = await fromPanel(c);
   if (panel) shown.z_panelu = panel.ratings;
+  const edited = (await profileFromPanel(c)) !== null;
   const text =
+    (edited
+      ? "Osoba zmieniła w panelu profil od Twojego ostatniego odczytu: wywołaj get_profile (pokaże, co zmieniła), zanim " +
+        "porozmawiasz z nią o profilu albo go zapiszesz.\n\n"
+      : "") +
     (panel ? panel.note + "\n\n" : "") +
     `Lista na ${runId}: przetargów ${set.cards.length}, czeka na analizę AI: ${awaiting.length}. ` +
     (awaiting.length
@@ -894,12 +948,119 @@ export type Rating = { verdict: "good" | "bad" | null; can_bid: (typeof prof.CAN
  * latest niche report, whether full recording is on, and the latest call per client. */
 const OLD_LIST = "Lista sprzed aktualizacji serwisu: poproś Claude o nowe przetargi, żeby zobaczyć ocenę wymagań.";
 
+/** Where each value of the latest profile comes from (ADR 0006 § 5): `domyslne` when a question still open in
+ * `domyslne` covers the key, else the author of the newest stored version that changed it (the oldest stored version
+ * counts as its author's). `versions`: newest first. */
+export function profileSources(versions: store.ProfileVersion[]): Record<string, "agent" | "panel" | "domyslne"> {
+  const doc = versions[0].doc;
+  const open = prof.QUESTIONS.filter((q) => (doc.domyslne ?? []).includes(q.id)).flatMap((q) => [...q.klucze]);
+  const paths = _.uniq([...leaves(doc), ...prof.QUESTIONS.flatMap((q) => [...q.klucze]), ...PANEL_KEYS]).sort();
+  const who = (v: store.ProfileVersion) => (v.author === PANEL_CLIENT ? "panel" : "agent");
+  return Object.fromEntries(paths.map((p) => {
+    if (open.some((k) => covers(k, p))) return [p, "domyslne"];
+    const i = versions.findIndex((v, j) => j === versions.length - 1 || !_.isEqual(_.get(v.doc, p), _.get(versions[j + 1].doc, p)));
+    return [p, who(versions[i])];
+  }));
+}
+
+/** The key paths the panel edits (ADR 0006 § 3, panel-api.ProfilePatch). */
+export const PANEL_KEYS = ["limits.max_contract_pln", "limits.rate_pln_h", "limits.hours_per_month", "limits.min_days_left",
+  "limits.max_cards", "region", "company.executor", "company.competences", "company.interests", "company.references",
+  ...prof.POOLS.flatMap((p) => ["cpv", "keywords", "share"].map((k) => `pools.${p}.${k}`)), "exclude.order_types"];
+
+/** The latest profile as the panel shows it: author, sources, the exclusions from ratings with their cards, the
+ * questions still open; null without a profile. */
+async function panelProfileView(c: Call, rows: Feedback[], sets: store.CardSet[]) {
+  const versions = await c.store.profileVersions();
+  if (!versions.length) return null;
+  const [top] = versions;
+  const titles = new Map<string, string | null>();
+  for (const st of sets) for (const card of (st.doc as StoredSet).cards) if (!titles.has(card.card_id)) titles.set(card.card_id, card.title);
+  const hidden = counts(Object.values((sets[0]?.reasons ?? {}) as Record<string, string>));
+  const rules = rows.filter((v) => v.verdict !== undefined).flatMap((v) => {
+    const origin = `ocena ${v.card_id}` + (v.reason ? `: ${v.reason}` : "");
+    return (Object.entries(v.exclude ?? {}) as [prof.Chip, string[]][]).flatMap(([kind, values]) => values.map((value) => ({
+      card_id: v.card_id, kind, value, reason: v.reason, at: v.at, title: titles.get(v.card_id) ?? null, hidden: hidden.get(origin) ?? 0,
+    })));
+  });
+  return {
+    version: top.version,
+    doc: cards.plain(top.doc) as Record<string, Json>,
+    author: top.author === PANEL_CLIENT ? ("panel" as const) : ("agent" as const),
+    at: top.at,
+    sources: profileSources(versions),
+    rules,
+    questions: prof.QUESTIONS.filter((q) => (top.doc.domyslne ?? []).includes(q.id)).map((q) => ({ id: q.id, pytanie: q.pytanie })),
+  };
+}
+
+/** The panel's edit of the profile (ADR 0006 § 3): `patch` (panel-api.ProfilePatch, already parsed) applied to the
+ * latest version when it is still `base_version`, validated as `update_profile` validates, saved by `panel`; the keys
+ * it sets answer their open questions (dropped from `domyslne`). */
+export async function panelProfile(c: Call, patch: { base_version: number; [section: string]: unknown }): Promise<Reply> {
+  const row = await c.store.profile();
+  if (!row) throw new Refused("Nie masz jeszcze profilu: napisz do Claude „Skonfiguruj mój profil przetargów”.");
+  if (row.version !== patch.base_version) throw new Refused(PROFILE_CONFLICT);
+  const doc = _.cloneDeep(row.doc) as Doc;
+  const set: string[] = [];
+  const put = (path: string, v: unknown) => {
+    if (v === undefined) return;
+    if (v === null) _.unset(doc, path);
+    else _.set(doc, path, v);
+    set.push(path);
+  };
+  const sections = _.omit(patch, "base_version");
+  for (const [name, v] of Object.entries(sections)) {
+    if (name === "region") put("region", v);
+    else for (const p of leaves(v, name)) put(p, _.get(sections, p));
+  }
+  if (Array.isArray(doc.domyslne))
+    doc.domyslne = (doc.domyslne as string[]).filter((id) => !prof.QUESTIONS.find((q) => q.id === id)?.klucze.some((k) => set.some((p) => covers(k, p))));
+  if (_.isEqual(doc, row.doc)) return { text: `Bez zmian: profil zostaje w wersji ${row.version}.` };
+  if (Buffer.byteLength(JSON.stringify(doc)) > MAX_PROFILE_BYTES) throw new Refused(`Profil większy niż ${MAX_PROFILE_BYTES} bajtów.`);
+  try {
+    prof.validate(doc);
+  } catch (e) {
+    if (e instanceof prof.Invalid) throw new Refused(`Zmiana odrzucona, obowiązuje wersja ${row.version}: ${e.message}`);
+    throw e;
+  }
+  const version = await c.store.saveProfile(doc, PANEL_CLIENT);
+  return { text: `Zapisano profil, wersja ${version}. Następna lista przetargów uwzględni zmianę; Twój Claude zobaczy ją w profilu.` };
+}
+
+/** „Cofnij regułę” / „Przywróć” in the panel (ADR 0006 § 5): a new rating of the rule's card, as `recordFeedback`
+ * stores it, with that exclude value dropped or put back; the rating and reason stay. */
+export async function panelRule(c: Call, a: { card_id: string; kind: prof.Chip; value: string; action: "undo" | "restore" }):
+  Promise<Reply> {
+  short({ card_id: a.card_id });
+  const prev = _.findLast(await c.store.feedback(), (v) => v.card_id === a.card_id);
+  const had = prev?.exclude?.[a.kind] ?? [];
+  if (!prev?.verdict || (a.action === "undo" && !had.includes(a.value))) throw new Refused("Nie ma takiej reguły.");
+  if (a.action === "restore") {
+    try {
+      await served(c, a.card_id);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      throw new Refused("Tego przetargu nie ma już na ostatnich listach: regułę przywrócisz w rozmowie z Claude.");
+    }
+  }
+  const values = a.action === "undo" ? had.filter((x) => x !== a.value) : _.uniq([...had, a.value]);
+  const exclude = _.omitBy({ ...prev.exclude, [a.kind]: values }, _.isEmpty);
+  await recordFeedback(c, { card_id: a.card_id, verdict: prev.verdict, reason: prev.reason, exclude, boost: prev.boost });
+  return {
+    text: a.action === "undo"
+      ? "Cofnięto regułę: od następnej listy takie przetargi znów się pojawią."
+      : "Przywrócono regułę: od następnej listy takie przetargi znów będą ukryte.",
+  };
+}
+
 export async function panel(c: Call) {
-  const [sets, row, rep] = [await c.store.cardSets(1), await c.store.profile(), await c.store.report()];
-  const latest = _.keyBy(await c.store.feedback(), "card_id"); // one stored line per card
+  const [sets, rep] = [await c.store.cardSets(2), await c.store.report()];
+  const rows = await c.store.feedback();
+  const latest = _.keyBy(rows, "card_id"); // one stored line per card
   const set = sets[0]?.doc as StoredSet | undefined;
   return {
-    profile: row ? { version: row.version, doc: cards.plain(row.doc) } : null,
+    profile: await panelProfileView(c, rows, sets),
     card_set: set
       ? {
         run_id: set.run_id,

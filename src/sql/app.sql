@@ -242,3 +242,6 @@ DO $$ BEGIN
     REVOKE ALL ON app.terms_acceptance FROM serve;
   END IF;
 END $$;
+-- ADR 0006 § 2: who wrote a profile version: `panel` (the panel's form) or the agent's OAuth client id
+-- (`update_profile`); NULL for the versions written before (only update_profile could write them)
+ALTER TABLE app.profile ADD COLUMN IF NOT EXISTS author text;

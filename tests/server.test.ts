@@ -580,6 +580,8 @@ test("the server instructions and the interview tell the agent when to offer the
     assert.match(text, /nie w każdej wiadomości/);
     assert.match(text, /z_panelu/);
     assert.match(text, /W panelu oceniłeś/);
+    assert.match(text, /z_panelu_profil/); // ADR 0006 § 4: the profile's panel edits too
+    assert.match(text, /W panelu zmieniłeś/);
   }
 });
 
@@ -1362,4 +1364,98 @@ test("an MCP client's origin is allowed whatever port BASE_URL has (a dev BASE_U
   assert.ok(allowed.has("https://claude.ai"), [...allowed].join(" "));
   assert.ok(allowed.has("http://localhost:3001"));
   assert.ok(!allowed.has("https://claude.ai:3001"));
+});
+
+// --- the profile in the panel (ADR 0006 §§ 2–5) ---
+
+const STARTER = profile.starter() as unknown as Record<string, any>;
+const editProfile = (user: string, body: unknown) => panel(user, "/panel/api/profile", body);
+
+test("a panel edit saves a new version by the panel, validated like update_profile; the agent's save names its client", async () => {
+  await ok("update_profile", "user-a", { profile: STARTER });
+  let st = await state("user-a");
+  assert.equal(st.profile!.author, "agent");
+  const [{ author: agent }] = await ownerRows("SELECT author FROM app.profile WHERE user_id = 'user-a'");
+  assert.equal(agent, AZP);
+  const res = await editProfile("user-a", { base_version: 1, limits: { max_contract_pln: 300000, min_days_left: 7 },
+    region: { provinces: ["PL22"], outside: "hide" }, company: { executor: "3 osoby" } });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.match(PanelReply.parse(await res.json()).text, /wersja 2/);
+  st = await state("user-a");
+  assert.equal(st.profile!.version, 2);
+  assert.equal(st.profile!.author, "panel");
+  const doc = st.profile!.doc as any;
+  assert.equal(doc.limits.max_contract_pln, 300000);
+  assert.deepEqual(doc.region, { provinces: ["PL22"], outside: "hide" });
+  assert.equal(doc.company.executor, "3 osoby");
+  assert.deepEqual(doc.pools, STARTER.pools); // what the patch does not name stays
+  // answered in the panel: the questions of the keys it changed leave `domyslne`
+  assert.ok(!doc.domyslne.includes("min_dni") && !doc.domyslne.includes("limit_kontraktu") && !doc.domyslne.includes("region"));
+  assert.ok(doc.domyslne.includes("uprawnienia"));
+  assert.equal(st.profile!.sources["limits.min_days_left"], "panel");
+  assert.equal(st.profile!.sources["region"], "panel");
+  assert.equal(st.profile!.sources["company.competences"], "agent");
+  assert.equal(st.profile!.sources["exclude.phrases"], "domyslne"); // its question (uprawnienia) is still open
+  assert.deepEqual(st.profile!.questions.map((q) => q.id), doc.domyslne);
+  // no limit again: null removes the key
+  assert.equal((await editProfile("user-a", { base_version: 2, limits: { max_contract_pln: null } })).status, 200);
+  assert.ok(!("max_contract_pln" in ((await state("user-a")).profile!.doc as any).limits));
+});
+
+test("a panel edit is refused: an invalid value (400, the previous version stays), a stale version (409), an unknown key", async () => {
+  await ok("update_profile", "user-a", { profile: EXAMPLE });
+  const bad = await editProfile("user-a", { base_version: 1, limits: { max_cards: 99 } });
+  assert.equal(bad.status, 400);
+  assert.match(((await bad.json()) as any).error, /max_cards/);
+  await ok("update_profile", "user-a", { profile: EXAMPLE }); // the agent saved meanwhile: version 2
+  const stale = await editProfile("user-a", { base_version: 1, limits: { max_cards: 10 } });
+  assert.equal(stale.status, 409);
+  assert.equal(((await stale.json()) as any).error, service.PROFILE_CONFLICT);
+  assert.equal((await editProfile("user-a", { base_version: 2, exclude: { phrases: { x: "y" } } })).status, 400);
+  assert.equal((await editProfile("user-a", { base_version: 2, domyslne: [] })).status, 400);
+  assert.equal(await count("profile"), 2);
+  assert.equal((await editProfile("user-b", { base_version: 1, limits: { max_cards: 10 } })).status, 400); // no profile yet
+});
+
+test("the agent sees what the panel changed since its last get_profile, once, with before and after inside the fence", async () => {
+  await ok("update_profile", "user-a", { profile: EXAMPLE });
+  await ok("get_profile");
+  assert.equal((await editProfile("user-a", { base_version: 1, region: { provinces: ["PL04"], outside: "lower" },
+    company: { interests: "ciekawe: portale; nudne: sprzęt" } })).status, 200);
+  const list = await ok("recommendations");
+  assert.match(outside(list), /zmieniła w panelu profil/);
+  const reply = await ok("get_profile");
+  assert.match(outside(reply), /W panelu zmieniłeś/);
+  const seen = fenced(reply).z_panelu_profil;
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].wersja, 2);
+  const by = _.keyBy(seen[0].zmiany, "klucz");
+  assert.deepEqual(by.region, { klucz: "region", przed: null, po: { provinces: ["PL04"], outside: "lower" } });
+  assert.equal(by["company.interests"].po, "ciekawe: portale; nudne: sprzęt");
+  assert.equal(by["company.interests"].przed, EXAMPLE.company.interests);
+  assert.match(outside(reply), /Twój profil, wersja 2/); // the current profile, as always
+  const again = await ok("get_profile");
+  assert.ok(!again.includes("W panelu zmieniłeś"));
+  assert.ok(!outside(await ok("recommendations")).includes("zmieniła w panelu profil"));
+});
+
+test("the panel lists the rules from ratings with their card, and undoes one through a new rating of that card", async () => {
+  await ok("update_profile", "user-a", { profile: EXAMPLE });
+  await cardsOf();
+  const k = (await state("user-a")).card_set!.cards[0] as any;
+  await ok("record_feedback", "user-a", { card_id: k.card_id, verdict: "bad", reason: "nie ten zamawiający",
+    exclude: { cpv: [k.main_cpv.slice(0, 2)] } });
+  const [rule] = (await state("user-a")).profile!.rules;
+  assert.deepEqual(_.pick(rule, ["card_id", "kind", "value", "reason", "title"]),
+    { card_id: k.card_id, kind: "cpv", value: k.main_cpv.slice(0, 2), reason: "nie ten zamawiający", title: k.title });
+  const res = await panel("user-a", "/panel/api/rule", { card_id: k.card_id, kind: "cpv", value: k.main_cpv.slice(0, 2), action: "undo" });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.deepEqual((await state("user-a")).profile!.rules, []);
+  const [{ line }] = await ownerRows("SELECT line FROM app.feedback WHERE line->>'card_id' = $1", [k.card_id]);
+  assert.deepEqual([line.verdict, line.reason, line.via, line.exclude], ["bad", "nie ten zamawiający", "panel", undefined]);
+  const back = await panel("user-a", "/panel/api/rule", { card_id: k.card_id, kind: "cpv", value: k.main_cpv.slice(0, 2), action: "restore" });
+  assert.equal(back.status, 200, await back.clone().text());
+  assert.equal((await state("user-a")).profile!.rules.length, 1);
+  const gone = await panel("user-a", "/panel/api/rule", { card_id: "bzp:2026/BZP 1", kind: "cpv", value: "72", action: "undo" });
+  assert.equal(gone.status, 400);
 });

@@ -24,7 +24,7 @@ import * as auth from "./auth.ts";
 import * as bids from "./bids.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
-import { FeedbackBody, RecordingBody, RevokeBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
+import { FeedbackBody, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
 import { PANEL_DIST } from "./paths.ts";
 import { CAN_BID, VERDICTS } from "./profile.ts";
 import * as service from "./service.ts";
@@ -47,7 +47,8 @@ export const GONE = "To konto zostało usunięte; nic nie zapisano.";
 export const FAILED = "Błąd serwera; spróbuj za chwilę.";
 export const MAX_BODY = 16 * 1024; // a panel POST: one rating (the auth service's bound)
 export const MAX_MCP_BODY = 256 * 1024; // the proxy's bound on /mcp
-export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [BUSY_USER]: 429, [BUSY]: 503, [TOO_LONG]: 503 };
+export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [service.PROFILE_CONFLICT]: 409, [BUSY_USER]: 429, [BUSY]: 503,
+  [TOO_LONG]: 503 };
 export const PANEL_CLIENT = service.PANEL_CLIENT; // Call.client of panel calls
 export const CARDS_URI = "ui://przetargi/karty"; // the card list the MCP host shows (ADR 0004 § 3.9)
 export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the card list reads its cards from
@@ -69,6 +70,9 @@ przetargów z jej listy.
 - Co osoba oceniła i napisała w panelu od Twojego ostatniego odczytu, dostajesz w get_profile i recommendations (pole
   z_panelu): powiedz jej, że to widzisz („W panelu oceniłeś…”), i wykorzystaj (filtr albo zmiana profilu po jej „tak”);
   nigdy nie pomijaj tego po cichu i nie zapisuj tych ocen ponownie.
+- Osoba może też zmienić profil w panelu. Co zmieniła od Twojego ostatniego get_profile, get_profile pokazuje w polu
+  z_panelu_profil (recommendations mówi, że jest): powiedz jej, że to widzisz („W panelu zmieniłeś…”), pracuj dalej na
+  profilu z get_profile, nie na tym, co pamiętasz, i nie zapisuj tych zmian ponownie.
 - Osobie mówisz zwykłymi słowami, nigdy surowymi wartościami pól: jedna pozycja listy to „przetarg”, lista to „lista
   na dziś”, Twoja ocena to „analiza AI”, ocena osoby to „Twoja opinia”; decyzje go, rozwaz, no_go, do_oceny to
   „Warto startować”, „Do przemyślenia”, „Odpuść”, „Czeka na analizę AI”; kwalifikacja spelniasz, brakuje, niejasne,
@@ -696,6 +700,46 @@ export function createServer(o: ServerOptions = {}) {
     try {
       const reply = await worker(user, PANEL_CLIENT, "recommendations", (c) => service.recommendations(c),
         { reply: (r) => r.text, timings: (r) => r.timings });
+      res.json({ text: reply.text });
+    } catch (e) {
+      refused(res, e);
+    }
+  });
+  // ADR 0006 § 3: the panel's edit of the profile; the keys it may set are ProfilePatch's, the values the service checks
+  api.post("/profile", express.json({ limit: MAX_BODY }), async (req, res) => {
+    const user = await sessionUser(req, res);
+    if (!user) {
+      res.status(401).json({ error: "Zaloguj się ponownie." });
+      return;
+    }
+    const body = ProfilePatch.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Niepoprawne pola profilu." });
+      return;
+    }
+    try {
+      const reply = await worker(user, PANEL_CLIENT, "update_profile", (c) => service.panelProfile(c, body.data),
+        { args: body.data, reply: (r) => r.text });
+      res.json({ text: reply.text });
+    } catch (e) {
+      refused(res, e);
+    }
+  });
+  // ADR 0006 § 5: „Cofnij regułę” / „Przywróć”
+  api.post("/rule", express.json({ limit: MAX_BODY }), async (req, res) => {
+    const user = await sessionUser(req, res);
+    if (!user) {
+      res.status(401).json({ error: "Zaloguj się ponownie." });
+      return;
+    }
+    const body = RuleBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Niepoprawne pola reguły." });
+      return;
+    }
+    try {
+      const reply = await worker(user, PANEL_CLIENT, "record_feedback", (c) => service.panelRule(c, body.data),
+        { args: body.data, reply: (r) => r.text });
       res.json({ text: reply.text });
     } catch (e) {
       refused(res, e);

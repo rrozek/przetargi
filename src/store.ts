@@ -75,6 +75,13 @@ export interface Version<T> {
   doc: T;
 }
 
+export interface ProfileVersion {
+  version: number;
+  doc: Profile;
+  author: string | null;
+  at: string;
+}
+
 export interface Answer {
   answer: unknown;
   client: string;
@@ -124,14 +131,17 @@ export class UserStore {
 
   /** A new version of a versioned document: max + 1 of this user's, under the user's exclusive lock (I17: 1..n
    * without gaps); the newest `keep` stay. Returns its number. */
-  private saveVersion(table: "profile" | "dossier", doc: unknown, keep: number): Promise<number> {
+  private saveVersion(table: "profile" | "dossier", doc: unknown, keep: number, author: string | null = null): Promise<number> {
     return db.tx(this.conn, async () => {
       await this.alive(true);
       const r = await db.one<{ version: number }>(
         this.conn,
-        `INSERT INTO app.${table}(user_id, version, doc, at)
-         SELECT $1, coalesce(max(version), 0) + 1, $2, $3 FROM app.${table} WHERE user_id = $1 RETURNING version`,
-        [this.userId, JSON.stringify(doc), this.at],
+        table === "profile"
+          ? `INSERT INTO app.profile(user_id, version, doc, at, author)
+             SELECT $1, coalesce(max(version), 0) + 1, $2, $3, $4 FROM app.profile WHERE user_id = $1 RETURNING version`
+          : `INSERT INTO app.${table}(user_id, version, doc, at)
+             SELECT $1, coalesce(max(version), 0) + 1, $2, $3 FROM app.${table} WHERE user_id = $1 RETURNING version`,
+        table === "profile" ? [this.userId, JSON.stringify(doc), this.at, author] : [this.userId, JSON.stringify(doc), this.at],
       );
       await this.conn.query(
         `DELETE FROM app.${table} WHERE user_id = $1 AND version NOT IN
@@ -147,9 +157,30 @@ export class UserStore {
     return this.latest("profile");
   }
 
-  /** A new version; the newest PROFILE_VERSIONS stay. Returns its number. */
-  saveProfile(doc: unknown): Promise<number> {
-    return this.saveVersion("profile", doc, PROFILE_VERSIONS);
+  /** A new version written by `author` (`panel`, or the agent's client id; ADR 0006 § 2); the newest PROFILE_VERSIONS
+   * stay. Returns its number. */
+  saveProfile(doc: unknown, author: string | null = null): Promise<number> {
+    return this.saveVersion("profile", doc, PROFILE_VERSIONS, author);
+  }
+
+  /** Every stored profile version, newest first, with its author (null: written before authors were stored) and time. */
+  async profileVersions(): Promise<ProfileVersion[]> {
+    const rows = await db.rows<ProfileVersion>(
+      this.conn,
+      "SELECT version, doc, author, at FROM app.profile WHERE user_id = $1 ORDER BY version DESC",
+      [this.userId],
+    );
+    return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
+  }
+
+  /** When this user's agent last read `reads` successfully (any client but `panelClient`), ISO; null: never. */
+  async agentReadAt(panelClient: string, reads: readonly string[]): Promise<string | null> {
+    const r = await db.one<{ at: string | null }>(
+      this.conn,
+      "SELECT max(at) AS at FROM app.tool_call WHERE user_id = $1 AND client <> $2 AND tool = ANY($3) AND outcome = 'ok'",
+      [this.userId, panelClient, [...reads]],
+    );
+    return r?.at ? db.iso(r.at) : null;
   }
 
   /** The latest company dossier, or undefined. */

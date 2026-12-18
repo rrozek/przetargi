@@ -35,7 +35,9 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
    stored in schema `app`). A rating is `verdict` („interesuje mnie”: good|bad, the only one the profile learns from)
    and/or `can_bid` („mogę startować”: tak|nie|nie_wiem, shown, never learned from, I15). The next card set folds the
    verdicts into the effective profile and reports what changed (`cards.changesMd`). Code never edits a profile; only
-   the user's `update_profile` writes a new version.
+   the person writes a new version, through their agent (`update_profile`) or the panel's „Twoja firma” form (`POST
+   /panel/api/profile`, ADR 0006 § 3); each version names its author (`app.profile.author`: `panel` or the agent's
+   client id). `get_profile` shows the agent what the panel changed since its last read (`z_panelu_profil`, fenced).
 7. **No external writes from the app (`src/`):** its network code is a curl GET to the BZP endpoint (`fetch.ts`), GETs
    through `platforms/http.ts` (`Http`) to Baza Konkurencyjności's host (`bk.DOMAINS`, ADR 0005) and to the tender platforms' domains but a `link` platform's (ADR 0002: robots.txt
    and Crawl-delay obeyed, never past a login or CAPTCHA; none at all to platformazakupowa.pl, D11), one call kind to the Claude Messages API (`extract.ts`: no tools, no user
@@ -598,7 +600,13 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `service.panelRecording` (the switch „Zapisywanie przebiegu rozmów do ulepszania aplikacji”); `POST
   /panel/api/shared` (`{url, comment?}`: `url` only `https://claude.ai/share/<id>`, `panel-api.SHARE_LINK`, comment ≤
   2000) → `service.shareConversation` (the tab „Prześlij rozmowę”); `POST /panel/api/revoke` (`{client_id}`) →
-  `auth.revokeClient` for the session's user (tool `revoke_client` in telemetry). Without a session the API answers 401. Cross-site requests:
+  `auth.revokeClient` for the session's user (tool `revoke_client` in telemetry); `POST /panel/api/profile`
+  (`panel-api.ProfilePatch`: `base_version` and the keys the panel edits) → `service.panelProfile` (validated as
+  `update_profile`, saved by `panel`, the answered questions dropped from `domyslne`, 409 when the agent saved
+  meanwhile); `POST /panel/api/rule` (`{card_id, kind, value, action: undo|restore}`) → `service.panelRule` (a new
+  rating of that card without, or again with, that exclude value). The state's `profile` carries `author`, `at`,
+  `sources` (per key path: `agent`, `panel` or `domyslne`, `service.profileSources`), `rules` (each exclusion with its
+  card, reason, title and how many notices it hid) and the open `questions`. Without a session the API answers 401. Cross-site requests:
   a foreign `Origin` gets 403 (the one Origin middleware), and Better Auth's session cookie is `SameSite=Lax`. Panel
   calls take the tools' bounded path (the worker: a deleted user is refused, the per-user and connection-wait bounds,
   the statement timeout, telemetry with client `panel`); a refusal is 403 (deleted user), 429 (busy user), 503 (busy
