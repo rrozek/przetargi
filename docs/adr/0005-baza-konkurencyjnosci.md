@@ -116,7 +116,7 @@ BZP descriptions are kept).
 | criteria | `evaluation_criteria[]` text, the price flag, weight not parsed (`brak: waga nie podana`) |
 | wadium, duration, updates | none (`brak`), BK has no structured field |
 | platform link | `https://…/ogloszenia/<id>` (the offer is submitted in BK2021) |
-| documents | the attachment names and the page link; *proposal:* never downloaded (the brief: "no document download unless the terms allow it"; the terms do not forbid it, but the files carry the uploader's name and the document extraction is paid: revisit with the owner) |
+| documents | *replaced by § 10 (owner 2026-12-18: downloaded and extracted)*; was: the attachment names and the page link; *proposal:* never downloaded (the brief: "no document download unless the terms allow it"; the terms do not forbid it, but the files carry the uploader's name and the document extraction is paid: revisit with the owner) |
 | source | `zrodlo`: „Źródło: Baza Konkurencyjności, Ministerstwo Funduszy i Polityki Regionalnej; pobrano <RRRR-MM-DD>; dane przetworzone” (5.1 the Ministry's full name, 5.2 the date the notice's version was read, 5.3 processed) |
 
 **D-BK9 How the app treats a BK tender.** `cards.openCns`/`isOpen` return BZP and BK open notices; selection,
@@ -124,9 +124,9 @@ screening (`profile.screen`), ranking, the eligibility tier, the agent's brief a
 its chips work unchanged on the BK key. *Owner 2026-12-18:* a BK card has no comparables (no BZP history); *proposals:*
 the niche report and `niche_stats` stay BZP results only (BK publishes no results in this API); `search_tenders`
 lists BK notices with BZP's (same filters; the province code works); `tender_details` shows the source line and the
-BK attachments; `fetch_documents` answers that the files are in BK, nothing downloaded; `track_bid`/`bid_plan` refuse a
-BK key for now (the plan quotes Pzp, which does not apply below the threshold); the daily document fetch skips BK
-keys. The panel shows `zrodlo` under the card (one line in `panel/src/components/cards.tsx`). Eligibility: BK
+BK attachments; `fetch_documents` queues the BK attachments (§ 10; was: answers that the files are in BK); `track_bid`/`bid_plan` refuse a
+BK key for now (the plan quotes Pzp, which does not apply below the threshold); the daily document fetch takes BK
+keys too (§ 10; was: skips them). The panel shows `zrodlo` under the card (one line in `panel/src/components/cards.tsx`). Eligibility: BK
 conditions are text, the agent reads them like BZP's (`warunek_doswiadczenia`), no result history.
 
 ## 4. What is stored (`bk.notice`)
@@ -187,3 +187,51 @@ licence phrases (2), the contract limit (3), too little time (1), CPV 45* (1).
 3. BZP history on BK cards: off. A BK card has no comparables (`cards.contexts`), so no offers or price band from BZP
    results; the D-BK9 proposal below is replaced.
 4. `track_bid`/`bid_plan` for BK: later.
+
+## 10. Attachments (owner 2026-12-18: „pobieramy załączniki”, as a separate step)
+
+Status: built 2026-12-18. The owner's words decide *that* BK attachments are downloaded and extracted like BZP
+documents; everything else here is a **proposal (unapproved)** with its alternative.
+
+**Source facts (verified live 2026-12-18, 6 requests, a generic User-Agent).** A detail's `attachments[]` carry
+`name` (the display name, often without an extension), `file.name` (the file's name), `file.uri` (`/api/files/<id>`),
+`file.created_by` (the uploader's name) and `origin` (the version that added it: a modified notice lists the files of
+its earlier versions too). `GET /api/files/<id>` answers 200 with the bytes directly (no redirect, no login, no token;
+`content-type` of the file, `content-disposition: attachment`); an unknown id answers 404 with a JSON body. Recorded:
+`fixtures/bk/announcement_detail_301486_attachments.json` (uploader and contact person replaced by placeholders),
+`fixtures/bk/files_responses.json` (status and headers only: the files name the buyer's contact person).
+
+**D-BK10 The same pipeline and schema** *proposal.* A BK notice is one more tender of `docs.ts`: its key `bk:<number>`
+is both `tender_id` and `bzp_number` in `doc.tender`, `doc.extraction` and `doc.request` (no schema change), its files
+go to `data/docs/bk:<number>/<set_sha>/in/`, the `convert` container converts them and `docs-extract` extracts them
+with the same model, schema and monthly budget. `docs.matches` no longer skips BK keys (the nightly fetch for card
+tenders), `fetch_documents` queues a BK key like a BZP one, `docs.prune` deletes a BK tender's files when `cards.isOpen`
+says it closed. *Alternative:* a `bk-docs` command and tables of its own (a second copy of fetch, request and prune).
+
+**D-BK11 BK as a document source, not a platform adapter** *proposal.* `bk.ATTACHMENTS` implements the adapter
+interface (`find`) with `MODE` `auto` (D-BK1) and `bk.DOMAINS`, but is not in `platforms.ADAPTERS`: `docs.fetch`
+picks it by the `bk:` key, never by a URL, and sends its requests through a second `Http` built on `bk.DOMAINS` (R7:
+the BZP run's `Http` cannot reach the BK host, the BK one reaches nothing else). `find` re-reads the notice's detail
+(one request: the attachments of its current version, not the version `bk-fetch` stored) and lists every attachment
+with `file.uri` matching `/api/files/<digits>` (anything else is dropped), named by `file.name` (the extension the
+not-a-file check reads), in BK order, de-duplicated by URL; the uploader is never read (zod). No attachment:
+`unsupported no_documents`, as for BZP. *Alternative:* store the file ids at `bk-fetch` (no request, but a set as old
+as the stored version).
+
+**D-BK12 Caps and personal data: parity with BZP documents** (brief). Files over `http.MAX_FILE` (200 MB), an HTML or
+JSON answer instead of a file, and every limit of `convert.LIMITS` apply unchanged. What is kept of a BK attachment is
+exactly what is kept of a BZP document (checked in `docs.ts`/`convert.ts`): the files and their page text under
+`data/docs` until the tender closes (`docs.prune`; not backed up), the extracted fields in `doc.extraction` (the
+extraction schema asks for conditions, deadlines, penalties, guarantee and quantities, not for contacts); nothing of
+the text is scrubbed for BZP, so nothing is for BK. *Alternative:* `bk.scrub` (e-mails, phones) over the BK page text
+before extraction (closer to D-BK7, but the quotes would differ from the files the person opens).
+
+**D-BK13 Attribution of derived text** (the terms, 5.1–5.3). Wherever text read from a BK attachment is shown (the
+`documents` block of the agent's brief, `dokumenty` in `tender_details`/the card summary), it is headed by
+`bk.attribution` of the day the files were downloaded (`doc.tender.checked_at`): „Źródło: Baza Konkurencyjności,
+Ministerstwo Funduszy i Polityki Regionalnej; pobrano <dzień>; dane przetworzone”, the notice's own `zrodlo` staying
+as it is.
+
+**Open for the owner.** (1) BK card tenders now share the monthly extraction budget with BZP (≈ 36 of 38 cards of
+`profile.example.toml` on the dev index were BK): more spend, or the budget stops BZP extractions earlier. (2) The
+parity of D-BK12 (no scrubbing of attachment text).

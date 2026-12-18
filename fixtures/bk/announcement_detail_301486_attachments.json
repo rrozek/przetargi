@@ -1,0 +1,392 @@
+{
+ "status": "OK",
+ "data": {
+  "advertisement": {
+   "id": 400103,
+   "title": "Dostawa 1 sztuki myjki ultradźwiękowej z funkcją podgrzewania na potrzeby realizacji projektu pn. „Opracowanie technologii produkcji oraz prototypów polimerowych implantów zastawkowych do przezskórnego i małoinwazyjnego leczenia wad zastawkowych”.",
+   "partial_offer_allowed": false,
+   "publication_date": "2026-12-18",
+   "submission_deadline": "2026-12-29 23:59:59",
+   "planned_sign_date": "2027-01-01",
+   "supplementary_orders": null,
+   "terms_of_contract_change": "Zamawiający zastrzega sobie możliwość zmiany umowy zawartej z wybranym w toku postępowania Wykonawcą, w przypadku wystąpienia jednej z okoliczności wymienionych poniżej, z uwzględnieniem podawanych zasad.\n1. Termin realizacji przedmiotu zamówienia może ulec zmianie w następujących sytuacjach:\na)\tw przypadku wystąpienia siły wyższej, tj. zdarzenia nadzwyczajnego i zewnętrznego, na którego wystąpienie i trwanie Zamawiający lub Wykonawca nie mają wpływu oraz któremu nie byli \nw stanie zapobiec pomimo dołożenia należytej staranności. W takim przypadku termin realizacji Umowy zostanie wydłużony o czas wystąpienia przypadku siły wyższej oraz usuwania jego skutków; \nb)\tw przypadku wystąpienia okoliczności niezależnych od Wykonawcy lub Zamawiającego, pod warunkiem, że zmiana ta wynika z okoliczności, których Wykonawca lub Zamawiający nie mogli przewidzieć na etapie publikacji Zapytania ofertowego lub składania oferty pomimo zachowania należytej staranności i nie jest przez nich zawiniona;\nc)\tdecyzji Zamawiającego o zawieszeniu wykonywania którejkolwiek części przedmiotu zamówienia z powodu wystąpienia przyczyn technicznych lub organizacyjnych, niezależnych od Zamawiającego, okresowo uniemożliwiających kontynuowanie wykonywania Przedmiotu Umowy, o czas zawieszenia. O zawieszeniu Zamawiający powiadomi Wykonawcę mailowo wskazując przyczynę zawieszenia;\nd)\t z powodu zmiany przepisów prawnych istotnych dla realizacji Przedmiotu Zamówienia mających wpływ na zakres lub termin jego wykonania w zakresie niezbędnym do dostosowania się do nowych przepisów.\ne)\tgdy konieczność zmiany wynikać będzie z przebiegu prac badawczo-rozwojowych w ramach projektu.\nf)\t   z powodu przestojów i opóźnień zawinionych przez Zamawiającego, mających bezpośredni wpływ na terminowość wykonania przedmiotu zamówienia - maksymalnie o okres przestojów i opóźnień.\n2. Inne zmiany:\na)\tzmiany regulacji prawnych obowiązujących w dniu złożenia oferty przez Wykonawcę, która będzie wnosiła nowe wymagania co do sposobu realizacji jakiegokolwiek elementu Przedmiotu Umowy;\nb)\tgdy konieczność wprowadzenia zmian będzie następstwem zmian wprowadzonych w umowach pomiędzy Zamawiającym a inną niż Wykonawca stroną, w szczególności Instytucją Pośredniczącą, będącą stroną umowy o dofinansowanie, w ramach której finansowane jest niniejsze zamówienia, a także innymi instytucjami, które na podstawie przepisów prawa mogą wpływać na realizację zamówienia.",
+   "created_at": "2026-12-18 07:52:27",
+   "modified_at": "2026-12-18 08:02:25",
+   "contact_persons": [
+    {
+     "id": 67933,
+     "forename": "Jan",
+     "surname": "Przykładowy",
+     "phone_number": "000000000",
+     "email": "kontakt@example.test",
+     "created_by": null,
+     "created_at": "2026-12-18 07:52:27",
+     "modified_at": "2026-12-18 07:52:27",
+     "modified_by": null
+    }
+   ],
+   "orders": [
+    {
+     "id": 649522,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730212,
+       "description": "Przedmiotem zamówienia jest dostawa 1 sztuki myjki ultradźwiękowej z funkcją podgrzewania, przeznaczonej do zastosowań laboratoryjnych.\nUrządzenie będzie wykorzystywane podczas realizacji prac badawczo-rozwojowych związanych z opracowaniem technologii produkcji oraz prototypów polimerowych implantów zastawkowych.\nMyjka ultradźwiękowa będzie wykorzystywana do mycia elementów wykorzystywanych podczas realizacji prac badawczo-rozwojowych oraz procesów technologicznych związanych z realizacją projektu.\nUrządzenie powinno być wyposażone w rozwiązania konstrukcyjne ograniczające emisję hałasu podczas pracy oraz umożliwiające bezpieczną i komfortową eksploatację w środowisku laboratoryjnym, zgodnie z minimalnymi wymaganiami technicznymi określonymi w Załączniku nr 3 do niniejszego Zapytania ofertowego.\n\nZakup obejmuje 1 sztukę myjki ultradźwiękowej, zgodnie z potrzebami projektu.\n\nSzczegółowy opis przedmiotu zamówienia oraz minimalne wymagania techniczne zostały określone w Załączniku nr 3 do niniejszego Zapytania ofertowego.\n",
+       "warranty_period": "24 miesiące",
+       "cpv_items": [
+        {
+         "id": 4340,
+         "code": "38000000-5",
+         "name": "Sprzęt laboratoryjny, optyczny i precyzyjny (z wyjątkiem szklanego)"
+        },
+        {
+         "id": 5584,
+         "code": "42943200-0",
+         "name": "Łaźnie ultradźwiękowe"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "śląskie",
+         "poviat": "Gliwice",
+         "commune": "Gliwice",
+         "locality": "Gliwice",
+         "created_by": null,
+         "created_at": "2026-12-18 07:52:27",
+         "modified_at": "2026-12-18 08:01:58",
+         "modified_by": null,
+         "id": 832916,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "4b10033e-edec-4855-aa73-2f99d30e10da"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094063,
+         "description": "Oferty mogą składać Wykonawcy, którzy spełniają warunek udziału w postępowaniu dotyczący posiadania doświadczenia niezbędnego do wykonania zamówienia. Za spełnienie przedmiotowego warunku Zamawiający uzna wykazanie się przez Wykonawcę wiedzą i doświadczeniem w zakresie dostaw aparatury laboratoryjnej, badawczej lub urządzeń przeznaczonych do laboratoriów, potwierdzonym realizacją w okresie ostatnich 36 miesięcy przed upływem terminu składania ofert – a jeżeli okres prowadzenia działalności jest krótszy, w tym okresie – co najmniej jednej dostawy aparatury laboratoryjnej lub urządzenia o porównywalnym charakterze, przeznaczeniu lub funkcjonalności.",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:52:27",
+         "modified_at": "2026-12-18 08:01:58",
+         "modified_by": null,
+         "group_uuid": "8135283b-aaa9-4fba-8ceb-112a60f003be"
+        },
+        {
+         "id": 2094064,
+         "description": "Wykonawca musi znajdować się w sytuacji ekonomicznej i finansowej zapewniającej należyte wykonanie zamówienia.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:52:27",
+         "modified_at": "2026-12-18 08:01:58",
+         "modified_by": null,
+         "group_uuid": "e3eb4044-4b35-45ba-9423-3619a88a352b"
+        }
+       ],
+       "category": {
+        "id": 3,
+        "name": "Dostawa"
+       },
+       "subcategory": {
+        "id": 15,
+        "name": "Dostawy inne"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:52:27",
+       "modified_at": "2026-12-18 08:01:58",
+       "modified_by": null,
+       "group_uuid": "fc398ea7-62d7-4cbd-afd0-65bb6adeb2e7"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173031,
+       "price_criterion": true,
+       "description": "Wartość punktowa w niniejszym kryterium obliczana będzie w sposób następujący:\nKcena = (cena brutto najtańszej spośród złożonych ofert/cena brutto badanej oferty x 100)\nOferta może otrzymać za kryterium „Cena brutto” maksymalnie 100 punktów.",
+       "created_by": null,
+       "created_at": "2026-12-18 07:52:27",
+       "modified_at": "2026-12-18 08:01:58",
+       "modified_by": null,
+       "group_uuid": "31868a66-fd85-466c-b705-d41e3974837f"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zamówienie - dostawa",
+     "order_node": {
+      "id": 488912
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:52:27",
+     "modified_at": "2026-12-18 08:01:58",
+     "modified_by": null
+    }
+   ],
+   "created_by": {
+    "id": 49960,
+    "contact_persons": []
+   },
+   "modified_by": {
+    "id": 49960,
+    "contact_persons": []
+   },
+   "status": {
+    "id": 2,
+    "label": "PUBLISHED",
+    "name": "Opublikowane"
+   },
+   "advertiser_address_details": {
+    "name": "Innovations for Heart and Vessels Sp. z o.o.",
+    "identification_number_type": "nip",
+    "identification_number": "9542733146",
+    "address": {
+     "country": "Polska",
+     "voivodeship": "śląskie",
+     "poviat": "Katowice",
+     "commune": "Katowice",
+     "locality": "Katowice",
+     "created_by": {
+      "id": 49960,
+      "contact_persons": []
+     },
+     "created_at": "2026-12-18 07:52:27",
+     "modified_at": "2026-12-18 07:52:27",
+     "modified_by": {
+      "id": 49960,
+      "contact_persons": []
+     },
+     "id": 1142522,
+     "street": "Ligocka",
+     "number_description": "103",
+     "postcode": "40-568"
+    },
+    "created_by": {
+     "id": 49960,
+     "contact_persons": []
+    },
+    "created_at": "2026-12-18 07:52:27",
+    "modified_at": "2026-12-18 07:52:27",
+    "modified_by": {
+     "id": 49960,
+     "contact_persons": []
+    },
+    "id": 401199
+   },
+   "advertisement": {
+    "id": 301486,
+    "number": "2026-49960-301486",
+    "publication_date": "2026-12-18",
+    "created_by": {
+     "id": 49960,
+     "contact_persons": []
+    },
+    "created_at": "2026-12-18 07:52:27",
+    "modified_at": "2026-12-18 08:02:25",
+    "modified_by": {
+     "id": 49960,
+     "contact_persons": []
+    },
+    "status": {
+     "id": 2,
+     "label": "PUBLISHED",
+     "name": "Opublikowane"
+    },
+    "all_available_version_ids": [
+     400103
+    ],
+    "enrollment": null,
+    "projects": [
+     {
+      "id": 66357,
+      "name": "Opracowanie technologii produkcji oraz prototypów polimerowych implantów zastawkowych do przezskórnego i małoinwazyjnego leczenia wad zastawkowych",
+      "number": "0310/24",
+      "activity": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-01 09:22:25",
+       "modified_at": "2023-02-01 09:22:25",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "region": null,
+      "institution": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-01 09:28:01",
+       "modified_at": "2023-02-01 09:28:01",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "full_number": "FENG.01.01-IP.02-0310/24",
+      "perspective": {},
+      "programme": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-01 09:21:41",
+       "modified_at": "2023-02-01 09:21:41",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "priority": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-01 09:21:51",
+       "modified_at": "2023-02-01 09:21:51",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "type": "project",
+      "created_by": {
+       "id": 49960,
+       "contact_persons": []
+      },
+      "created_at": "2025-11-21 17:36:51",
+      "modified_at": "2025-11-21 17:36:51",
+      "modified_by": {
+       "id": 49960,
+       "contact_persons": []
+      }
+     }
+    ],
+    "is_author": false,
+    "is_admin": false
+   },
+   "attachments": [
+    {
+     "origin": {
+      "id": 400103,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951625,
+     "name": "Zapytanie ofertowe",
+     "file": {
+      "id": 3275095,
+      "name": "Zapytanie ofertowe.pdf",
+      "created_at": "2026-12-18 07:56:05",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3275095"
+     },
+     "group_uuid": "b9c61ce0-e507-4548-aa8d-806bcd3dfa05"
+    },
+    {
+     "origin": {
+      "id": 400103,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951626,
+     "name": "Załącznik nr 1 Formularz oferty",
+     "file": {
+      "id": 3275096,
+      "name": "Załącznik nr 1 Formularz oferty.docx",
+      "created_at": "2026-12-18 07:56:20",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3275096"
+     },
+     "group_uuid": "c1e75af0-3700-45bb-9cda-7dff0ec80006"
+    },
+    {
+     "origin": {
+      "id": 400103,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951627,
+     "name": "Załącznik nr 2 Wykaz wykonanych zamówień wraz z oświadczeniami",
+     "file": {
+      "id": 3275097,
+      "name": "Załącznik nr 2 Wykaz wykonanych zamówień wraz z oświadczeniami.docx",
+      "created_at": "2026-12-18 07:56:33",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3275097"
+     },
+     "group_uuid": "4f94a9fa-2ba2-4d55-8a68-288200dfc465"
+    },
+    {
+     "origin": {
+      "id": 400103,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951628,
+     "name": "Załącznik nr 3 Szczegółowy zakres dostawy wraz ze specyfikacją techniczną",
+     "file": {
+      "id": 3275098,
+      "name": "Załącznik nr 3 Szczegółowy zakres dostawy wraz ze specyfikacją techniczną.docx",
+      "created_at": "2026-12-18 07:56:49",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3275098"
+     },
+     "group_uuid": "8b51fe2b-0eef-47fe-911b-a38c476a665d"
+    },
+    {
+     "origin": {
+      "id": 400103,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951629,
+     "name": "Załącznik nr 4 Wzór umowy",
+     "file": {
+      "id": 3275115,
+      "name": "Załącznik nr 4 Wzór umowy.docx",
+      "created_at": "2026-12-18 08:00:36",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3275115"
+     },
+     "group_uuid": "8d2d53dd-2a28-4649-a06a-809319eea2bf"
+    }
+   ]
+  },
+  "dictionaries": [],
+  "favorite": null,
+  "badge": null,
+  "offer_set_badge_count": null,
+  "question_badge_count": null
+ }
+}

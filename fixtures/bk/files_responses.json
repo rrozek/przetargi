@@ -1,0 +1,8 @@
+{
+ "_note": "GET /api/files/<id> as answered on 2026-12-18 (bodies not kept: the files name the buyer's contact person); the attachment's file.uri of announcement_detail_301486_attachments.json",
+ "responses": [
+  {"url": "/api/files/3275095", "status": 200, "headers": {"content-type": "application/pdf", "content-disposition": "attachment; filename=\"Zapytanie ofertowe.pdf\"", "cache-control": "no-cache, private"}, "bytes": 771553, "magic": "%PDF-1.7"},
+  {"url": "/api/files/3275096", "status": 200, "headers": {"content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "cache-control": "no-cache, private"}, "bytes": 82133, "magic": "PK\u0003\u0004"},
+  {"url": "/api/files/1", "status": 404, "headers": {"content-type": "text/html; charset=UTF-8"}, "body": "{\"status\":\"Error\",\"message\":\"Not Found\"}"}
+ ]
+}
