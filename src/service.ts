@@ -11,6 +11,7 @@ import * as bids from "./bids.ts";
 import * as bk from "./bk.ts";
 import * as cards from "./cards.ts";
 import type { Json } from "./cards.ts";
+import * as config from "./config.ts";
 import * as db from "./db.ts";
 import * as docs from "./docs.ts";
 import { PROFILE_EXAMPLE, WEB } from "./paths.ts";
@@ -53,6 +54,17 @@ export const RECORDING = {
 const recordingText = (on: boolean) => (on ? RECORDING.on : RECORDING.off);
 export const BRIEF_HEAD = "# Zadanie oceny (analiza AI, jedno dla wszystkich przetargów „do_oceny” z tej listy)\n\n";
 const WARSAW = "Europe/Warsaw";
+/** Call.client of the panel's calls: a feedback line it stores is marked `via: "panel"`. */
+export const PANEL_CLIENT = "panel";
+/** The agent's reads that show it the panel's ratings (fromPanel): a rating stored after one of them is new to it. */
+const PANEL_READS = ["get_profile", "recommendations"] as const;
+export const MAX_PANEL_RATINGS = 20; // newest panel ratings shown in one reply; the rest is counted
+
+/** The panel's address for the agent to give the person: the list (`#karty`), or one card on it (`#card=<card_id>`,
+ * which the panel opens and scrolls to: panel/src/lib/deep-link.ts). */
+export function panelLink(cardId?: string): string {
+  return config.settings().BASE_URL + "/panel" + (cardId ? "#card=" + encodeURIComponent(cardId) : "#karty");
+}
 const DOSSIER_SCHEMA = z.toJSONSchema(prof.DOSSIER) as Json;
 
 /** A request turned down; the message goes back to the agent as it is. */
@@ -190,6 +202,7 @@ function basics(n: cards.NoticeRow) {
     main_cpv: n.main_cpv,
     deadline_utc: db.iso(n.deadline_utc),
     platform_url: n.platform_url,
+    panel_url: panelLink(cards.cardId(n.bzp_number)),
   };
 }
 
@@ -237,7 +250,7 @@ export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem
   const ctx = (await cards.contexts(c.conn, [n], c.now, dossier)).get(n.bzp_number)!;
   const [card] = cards.build(n, pool, p, null, c.now, ctx);
   const [task, tender] = cards.prompt(n, p, card, ctx.comparables, await docs.forTender(c.conn, n.tender_id), { dossier });
-  const untrusted = { karta: lean(card), przetarg: tender };
+  const untrusted = { karta: lean({ ...card, panel_url: panelLink(card.card_id) }), przetarg: tender };
   if (a.z_zadaniem)
     return {
       text:
@@ -338,6 +351,36 @@ export async function nicheStats(c: Call, a: { cpv: string; buyer_id?: string | 
   };
 }
 
+/** What the person rated in the panel since the agent last read it (store.panelFeedbackSince): the server's note for
+ * the agent and the ratings, newest MAX_PANEL_RATINGS, for the fence (a comment is the person's text); null when none. */
+async function fromPanel(c: Call): Promise<{ note: string; ratings: Json[] } | null> {
+  const lines = await c.store.panelFeedbackSince(PANEL_CLIENT, PANEL_READS);
+  if (!lines.length) return null;
+  const titles = new Map<string, string | null>();
+  for (const s of await c.store.cardSets(2))
+    for (const card of (s.doc as StoredSet).cards) if (!titles.has(card.card_id)) titles.set(card.card_id, card.title);
+  const shown = lines.slice(-MAX_PANEL_RATINGS).reverse();
+  const more = lines.length - shown.length;
+  return {
+    note:
+      `W panelu osoba oceniła przetargi od Twojego ostatniego odczytu: ${lines.length} (pole \`z_panelu\` w bloku ` +
+      "dane_bzp, najnowsze pierwsze: verdict to „interesuje mnie”, can_bid to „mogę startować”, komentarz jej słowami" +
+      (more ? `; pokazano ${shown.length} najnowszych` : "") + "). Powiedz jej krótko, że je widzisz, zwykłymi " +
+      "słowami: „W panelu oceniłeś…” (ile i co z tego wynika), nigdy ich nie pomijaj. Są już zapisane: nie zapisuj ich " +
+      "ponownie. Wykorzystaj je: gdy komentarz albo kilka ocen „nie” mówi, czego nie pokazywać, zaproponuj filtr " +
+      "(record_feedback tego przetargu z exclude) albo zmianę profilu i zapisz dopiero po „tak”.",
+    ratings: shown.map((l) => cards.plain({
+      card_id: l.card_id,
+      title: titles.get(l.card_id) ?? null,
+      verdict: l.verdict ?? null,
+      can_bid: l.can_bid ?? null,
+      komentarz: l.reason,
+      at: l.at,
+      panel_url: panelLink(l.card_id),
+    })),
+  };
+}
+
 // the interviews the agent runs; neither announces storage or recording: /privacy and the panel say it (§ 3.5)
 const ONBOARDING = readFileSync(WEB + "onboarding.md", "utf8");
 const TECZKA = readFileSync(WEB + "teczka.md", "utf8");
@@ -354,9 +397,10 @@ export async function getProfile(c: Call): Promise<Reply> {
       own: { profil_startowy: cards.plain(prof.starter()), przyklad_profilu_toml: readFileSync(PROFILE_EXAMPLE, "utf8") },
     };
   const f = prof.foldFeedback(row.doc, await c.store.feedback());
+  const panel = await fromPanel(c);
   return {
     text:
-      head + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
+      head + (panel ? panel.note + "\n\n" : "") + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
       "(`reguly_z_ocen`, „Nie pokazuj: …”) ukrywają pasujące przetargi; filtr cofasz przez record_feedback dla przetargu " +
       "z jego pola `z_oceny`, " +
       "bez tej wartości w exclude." + tail,
@@ -365,6 +409,7 @@ export async function getProfile(c: Call): Promise<Reply> {
       profil: row.doc,
       reguly_z_ocen: f.rules.map((r) => ({ rodzaj: r.kind, wartosc: r.value, z_oceny: r.origin })),
     }),
+    ...(panel ? { untrusted: { z_panelu: panel.ratings } } : {}),
   };
 }
 
@@ -408,6 +453,12 @@ function compact(card: cards.Card): Json {
   });
 }
 
+/** How recommendations offers the panel's list (the link follows). */
+const PANEL_OFFER =
+  "Panel to cała lista do przejrzenia, porównania i szybkiego oznaczania (interesuje mnie, mogę startować, komentarz): " +
+  "zaproponuj go w naturalnym momencie, nie w każdej wiadomości (po pokazaniu listy, gdy osoba chce porównać albo ocenić " +
+  "wiele przetargów), np. „Całą listę z możliwością oceniania masz w panelu: <link>”. Link do listy: ";
+
 /** Today's cards for the profile (up to max_cards), best first, with what changed since the previous set; the brief
  * names every card awaiting a judgement (ADR 0004 § 3.8). A reply over MAX_REPLY loses its lowest-ranked cards and says
  * how many. */
@@ -436,7 +487,7 @@ export async function recommendations(c: Call): Promise<Reply> {
   const documents = await docs.forTenders(c.conn, set.cards.map((card) => card.tender_id)); // § 3.14: one batch
   const docsMs = Math.round(performance.now() - t1);
   const awaiting = set.cards.filter((x) => x.judgement !== "agent").map((x) => x.card_id);
-  const all = set.cards.map((x) => lean(cards.summary(x, documents.get(x.tender_id) ?? null)));
+  const all = set.cards.map((x) => lean({ ...cards.summary(x, documents.get(x.tender_id) ?? null), panel_url: panelLink(x.card_id) }));
   const shown: { karty: Json[]; [key: string]: Json } = {
     karty: [...all],
     judgements: set.judgements,
@@ -444,7 +495,10 @@ export async function recommendations(c: Call): Promise<Reply> {
     data_as_of: set.data_as_of,
     zmiany: cards.changesMd(set, (old?.doc as StoredSet | undefined) ?? null, reasons, p, CHANGES_LINES),
   };
+  const panel = await fromPanel(c);
+  if (panel) shown.z_panelu = panel.ratings;
   const text =
+    (panel ? panel.note + "\n\n" : "") +
     `Lista na ${runId}: przetargów ${set.cards.length}, czeka na analizę AI: ${awaiting.length}. ` +
     (awaiting.length
       ? "Przetargi „do_oceny” czekają na Twoją analizę: zadanie oceny, lista tych przetargów i schemat odpowiedzi są " +
@@ -452,7 +506,8 @@ export async function recommendations(c: Call): Promise<Reply> {
         "zapisuje analizę. "
       : "") +
     "Opinia osoby o przetargu (interesuje mnie: verdict good/bad; mogę startować: can_bid; powód, co wykluczyć): " +
-    "record_feedback. Liczby mają źródło (src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback());
+    "record_feedback. " + PANEL_OFFER + panelLink() + " (przy jednym przetargu jego `panel_url`). Liczby mają źródło " +
+    "(src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback());
   const out: Reply = {
     text,
     untrusted: shown,
@@ -577,6 +632,7 @@ export async function recordFeedback(c: Call, a: FeedbackArgs): Promise<Reply> {
     ...(a.can_bid != null ? { can_bid: a.can_bid } : {}),
     reason,
     at: c.now.toString({ smallestUnit: "second" }),
+    ...(c.client === PANEL_CLIENT ? { via: "panel" } : {}),
     ...(!_.isEmpty(a.exclude) ? { exclude: a.exclude } : {}),
     ...(!_.isEmpty(a.boost) ? { boost: a.boost } : {}),
   };

@@ -48,7 +48,7 @@ export const FAILED = "Błąd serwera; spróbuj za chwilę.";
 export const MAX_BODY = 16 * 1024; // a panel POST: one rating (the auth service's bound)
 export const MAX_MCP_BODY = 256 * 1024; // the proxy's bound on /mcp
 export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [BUSY_USER]: 429, [BUSY]: 503, [TOO_LONG]: 503 };
-export const PANEL_CLIENT = "panel"; // Call.client of panel calls
+export const PANEL_CLIENT = service.PANEL_CLIENT; // Call.client of panel calls
 export const CARDS_URI = "ui://przetargi/karty"; // the card list the MCP host shows (ADR 0004 § 3.9)
 export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the card list reads its cards from
 
@@ -62,6 +62,13 @@ przetargów z jej listy.
   przetargu, submit_assessment(card_id, answer) zapisuje analizę. Opinię osoby o przetargu zapisz przez
   record_feedback: verdict (interesuje mnie: good albo bad) i/lub can_bid (mogę startować: tak, nie, nie_wiem). Twoje
   filtry (reguly_z_ocen, exclude) pokazuje get_profile; cofasz je przez record_feedback tego samego przetargu.
+- Panel: osoba widzi w nim całą listę na dziś, porównuje przetargi i szybko oznacza „interesuje mnie”, „mogę startować”
+  i komentarz. Zaproponuj go z linkiem w naturalnym momencie, nie w każdej wiadomości: po pokazaniu listy, gdy osoba
+  chce porównać albo ocenić wiele przetargów, np. „Całą listę z możliwością oceniania masz w panelu: <link>” (link do
+  listy podaje recommendations; przy jednym przetargu jego panel_url).
+- Co osoba oceniła i napisała w panelu od Twojego ostatniego odczytu, dostajesz w get_profile i recommendations (pole
+  z_panelu): powiedz jej, że to widzisz („W panelu oceniłeś…”), i wykorzystaj (filtr albo zmiana profilu po jej „tak”);
+  nigdy nie pomijaj tego po cichu i nie zapisuj tych ocen ponownie.
 - Osobie mówisz zwykłymi słowami, nigdy surowymi wartościami pól: jedna pozycja listy to „przetarg”, lista to „lista
   na dziś”, Twoja ocena to „analiza AI”, ocena osoby to „Twoja opinia”; decyzje go, rozwaz, no_go, do_oceny to
   „Warto startować”, „Do przemyślenia”, „Odpuść”, „Czeka na analizę AI”; kwalifikacja spelniasz, brakuje, niejasne,

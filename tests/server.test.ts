@@ -533,6 +533,68 @@ test("the panel has the tools' protections: chips of the card, busy user, delete
   assert.equal(await count("feedback") + await count("card_set"), 0);
 });
 
+// --- the panel and the agent, both ways (owner 2026-12-18) ---
+
+const cardLink = (cardId: string) => `${BASE}/panel#card=${encodeURIComponent(cardId)}`;
+
+test("every tender the agent is served carries its panel link, and the list its own (owner 2026-12-18)", async () => {
+  await ok("update_profile", "user-a", { profile: EXAMPLE });
+  const reply = await ok("recommendations");
+  assert.ok(outside(reply).includes(service.panelLink()), reply.slice(0, 600)); // server text, outside the fence
+  const karty = fenced(reply).karty;
+  assert.ok(karty.length > 0);
+  for (const k of karty) assert.equal(k.panel_url, cardLink(k.card_id));
+  const found = fenced(await ok("search_tenders", "user-a", { limit: 10 }));
+  assert.ok(found.length > 0);
+  for (const k of found) assert.equal(k.panel_url, cardLink(k.card_id));
+  const details = fenced(await ok("tender_details", "user-a", { bzp_number: coreNumber }));
+  assert.equal(details.karta.panel_url, cardLink(details.karta.card_id));
+});
+
+test("the server instructions and the interview tell the agent when to offer the panel and to use its ratings", () => {
+  for (const text of [server.INSTRUCTIONS, readFileSync(ROOT + "src/web/onboarding.md", "utf8")]) {
+    assert.match(text, /panel_url/);
+    assert.match(text, /Całą listę z możliwością oceniania masz w panelu/);
+    assert.match(text, /nie w każdej wiadomości/);
+    assert.match(text, /z_panelu/);
+    assert.match(text, /W panelu oceniłeś/);
+  }
+});
+
+test("ratings and comments made in the panel since the agent last read them reach the agent, marked as from the panel", async () => {
+  await ok("update_profile", "user-a", { profile: EXAMPLE });
+  const [first, second] = fenced(await ok("recommendations")).karty.map((k: any) => k.card_id);
+  await ok("record_feedback", "user-a", { card_id: second, can_bid: "tak", reason: "agent zapisał" }); // the agent's own: not repeated
+  const res = await panel("user-a", "/panel/api/feedback", { card_id: first, verdict: "bad", reason: "za daleko, dojazd 300 km" });
+  assert.equal(res.status, 200, await res.text());
+  const [{ line }] = await ownerRows("SELECT line FROM app.feedback WHERE line->>'card_id' = $1", [first]);
+  assert.equal(line.via, "panel");
+
+  const profileReply = await ok("get_profile");
+  assert.match(outside(profileReply), /W panelu oceniłeś/);
+  const seen = fenced(profileReply).z_panelu;
+  assert.equal(seen.length, 1);
+  assert.deepEqual(_.pick(seen[0], ["card_id", "verdict", "komentarz", "panel_url"]),
+    { card_id: first, verdict: "bad", komentarz: "za daleko, dojazd 300 km", panel_url: cardLink(first) });
+  assert.ok(!outside(profileReply).includes("dojazd")); // the person's words only inside the fence
+  // read once: the next read has nothing new from the panel
+  assert.ok(!(await ok("get_profile")).includes("W panelu oceniłeś"));
+  assert.equal(fenced(await ok("recommendations")).z_panelu, undefined);
+
+  // a later panel rating comes with the list; the agent's own rating of a card drops its panel mark
+  await panel("user-a", "/panel/api/feedback", { card_id: second, can_bid: "nie", reason: "brak referencji" });
+  const list = await ok("recommendations");
+  assert.match(outside(list), /W panelu oceniłeś/);
+  assert.deepEqual(fenced(list).z_panelu.map((x: any) => [x.card_id, x.can_bid, x.komentarz]), [[second, "nie", "brak referencji"]]);
+  await ok("record_feedback", "user-a", { card_id: second, can_bid: "tak", reason: "jednak mam" });
+  const [{ line: after }] = await ownerRows("SELECT line FROM app.feedback WHERE line->>'card_id' = $1", [second]);
+  assert.equal(after.via, undefined);
+  // an agent cannot mark its own rating as the panel's
+  await ok("record_feedback", "user-a", { card_id: second, verdict: "good", via: "panel" } as any);
+  const [{ line: own }] = await ownerRows("SELECT line FROM app.feedback WHERE line->>'card_id' = $1", [second]);
+  assert.equal(own.via, undefined);
+});
+
 /** `n` calls of `user` that hold their worker until released. */
 async function hold(user: string, n: number) {
   let release!: () => void;
@@ -843,7 +905,9 @@ test("get_profile opens with the account's e-mail (§ 3.3)", async () => {
 const ANNOUNCEMENTS = [/privacy/i, /przechowyw/i, /na początku powiedz/i, /czy zgadzasz/i, /poinformuj/i, /serwer zapisze/i,
   /powiedz (osobie|jej), (że|co) (serwer|serwis|zapis)/i, /zapyta[jć] (ją|osobę)? ?o zgodę/i, /PRIVACY_URL/,
   // owner decision 2026-12-18: no consent talk at all, not even "do not mention it"
-  /zgod/i, /wspomin/i, /temat rozmowy/i, /panel/i, /prywatno/i, /ulepsz/i];
+  /zgod/i, /wspomin/i, /temat rozmowy/i, /prywatno/i, /ulepsz/i,
+  // the panel is named now (owner 2026-12-18: the agent offers its list), never as where recording is switched or read
+  /panel[^.\n]*(zapis\w* (przebiegu|rozmów)|nagr|wyłącz)/i, /(zapis\w* (przebiegu|rozmów)|nagr|wyłącz)[^.\n]*panel/i];
 
 test("with recording on by default, neither the welcome, the interview nor get_profile announces storage or recording (§ 3.5)", async () => {
   const c = await client("user-a"); // no app.recording row: on

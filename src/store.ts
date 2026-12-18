@@ -211,6 +211,19 @@ export class UserStore {
     return rows.map((r) => r.line);
   }
 
+  /** The lines rated in the panel (`via: "panel"`) and stored after this user's agent last read them, oldest first: a
+   * read is the latest successful call of one of `reads` by any client but `panelClient` (none yet: every such line). */
+  async panelFeedbackSince(panelClient: string, reads: readonly string[]): Promise<Feedback[]> {
+    const rows = await db.rows<{ line: Feedback }>(
+      this.conn,
+      `SELECT line FROM app.feedback WHERE user_id = $1 AND line->>'via' = 'panel' AND at > coalesce(
+         (SELECT max(at) FROM app.tool_call WHERE user_id = $1 AND client <> $2 AND tool = ANY($3) AND outcome = 'ok'),
+         '-infinity') ORDER BY id`,
+      [this.userId, panelClient, [...reads]],
+    );
+    return rows.map((r) => r.line);
+  }
+
   /** Stores `line` in place of the card's earlier line (`profile.mergeFeedback`: it keeps the other rating of that
    * line); the stored lines stay one per rated card. Returns the stored line. */
   addFeedback(line: Feedback): Promise<Feedback> {

@@ -386,6 +386,7 @@ export const FEEDBACK = z
     at: z.string(str),
     exclude: chips.optional(),
     boost: chips.optional(),
+    via: z.literal("panel", { error: "must be panel" }).optional(), // rated in the panel; the server sets it
   }, { error: "not an object" })
   .refine((v) => v.verdict !== undefined || v.can_bid !== undefined, { error: "verdict or can_bid is required" })
   .refine((v) => v.verdict !== undefined || (_.isEmpty(v.exclude) && _.isEmpty(v.boost)), {
