@@ -56,7 +56,9 @@ DO $$ BEGIN
     REVOKE ALL ON app.invite FROM serve;
     REVOKE ALL ON app.deleted_user FROM serve;
     GRANT SELECT ON app.deleted_user TO serve;
-    ALTER ROLE serve SET statement_timeout = '30s';
+    -- per database: a role-wide setting is one cluster-wide row that parallel test databases' applies raced on
+    -- ("tuple concurrently updated"); serve only ever connects to this database
+    EXECUTE format('ALTER ROLE serve IN DATABASE %I SET statement_timeout = %L', current_database(), '30s');
   END IF;
 END $$;
 -- the company dossier (ADR 0003): versioned like app.profile, newest DOSSIER_VERSIONS kept; never sent to extraction

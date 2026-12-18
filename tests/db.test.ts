@@ -13,7 +13,7 @@ import pg from "pg";
 import * as bzp from "../src/bzp.ts";
 import * as db from "../src/db.ts";
 import { ROOT } from "../src/paths.ts";
-import { createDatabase, withConn } from "./helpers/db.ts";
+import { createDatabase, testDsn, withConn } from "./helpers/db.ts";
 
 const FIX = ROOT + "fixtures/bzp/";
 const CN = "contract_notice_it72_criteria_2026-BZP-00388815";
@@ -529,4 +529,20 @@ test("migrate applies app.sql without reading a page, and leaves a changed schem
   );
   assert.deepEqual(await q(c, "SELECT obj_description('bzp'::regnamespace, 'pg_namespace')"), comment); // still the old index
   assert.equal((await db.ingest(c, root, { files })).rebuild, true);
+});
+
+test("a connection or an idle pooled one the server terminates does not end the process", async () => {
+  const dsn = await testDsn();
+  const c = await db.connect(dsn);
+  const p = db.pool(1, dsn);
+  const idle = await p.connect();
+  const pids = [(await c.query("SELECT pg_backend_pid() AS pid")).rows[0].pid, (await idle.query("SELECT pg_backend_pid() AS pid")).rows[0].pid];
+  idle.release();
+  const admin = await db.connect(dsn);
+  await admin.query("SELECT pg_terminate_backend(pid) FROM unnest($1::int[]) AS pid", [pids]);
+  await new Promise((r) => setTimeout(r, 300)); // the "error" events arrive; without listeners they would be uncaught
+  await assert.rejects(c.query("SELECT 1"));
+  assert.equal((await p.query("SELECT 1 AS one")).rows[0].one, 1); // the pool opened a fresh connection
+  await p.end();
+  await admin.end();
 });
