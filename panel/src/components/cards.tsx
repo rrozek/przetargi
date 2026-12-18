@@ -222,6 +222,7 @@ function TenderCard({ card }: { card: PanelCard }) {
                 <span>platforma: {card.platform_url ?? "brak linku"}</span>
               )}
               <span>{card.bzp_number}</span>
+              {typeof card.zrodlo === "string" && <span>{card.zrodlo}</span>}
               {card.main_cpv && <span>CPV {card.main_cpv}</span>}
               <span>{card.judgement === "agent" ? "Analiza AI gotowa" : "Czeka na analizę AI"}</span>
             </div>

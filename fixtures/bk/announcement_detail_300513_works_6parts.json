@@ -1,0 +1,1928 @@
+{
+ "status": "OK",
+ "data": {
+  "advertisement": {
+   "id": 400101,
+   "title": "RPUZ/P/0074/2026/DD/ZDE/DM - Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w Enea Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. Zadania realizowane w trybie \"zaprojektuj i wybuduj\". Zadania I-VI",
+   "partial_offer_allowed": true,
+   "publication_date": "2026-12-18",
+   "submission_deadline": "2027-01-08 11:00:00",
+   "planned_sign_date": "2027-01-01",
+   "supplementary_orders": null,
+   "terms_of_contract_change": null,
+   "created_at": "2026-12-18 07:19:19",
+   "modified_at": "2026-12-18 07:19:53",
+   "contact_persons": [
+    {
+     "id": 56658,
+     "forename": "Jan",
+     "surname": "Przykładowy",
+     "phone_number": "",
+     "email": "kontakt@example.test",
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    },
+    {
+     "id": 65311,
+     "forename": "Jan",
+     "surname": "Przykładowy",
+     "phone_number": "",
+     "email": "kontakt@example.test",
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    }
+   ],
+   "orders": [
+    {
+     "id": 649515,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730205,
+       "description": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Kiekrz",
+       "warranty_period": "Zgodnie projektem umowy, stanowiącym załącznik do niniejszego ogłoszenia.",
+       "cpv_items": [
+        {
+         "id": 6346,
+         "code": "45000000-7",
+         "name": "Roboty budowlane"
+        },
+        {
+         "id": 6347,
+         "code": "45100000-8",
+         "name": "Przygotowanie terenu pod budowę"
+        },
+        {
+         "id": 6348,
+         "code": "45110000-1",
+         "name": "Roboty w zakresie burzenia i rozbiórki obiektów budowlanych"
+        },
+        {
+         "id": 6367,
+         "code": "45112000-5",
+         "name": "Roboty w zakresie usuwania gleby"
+        },
+        {
+         "id": 6368,
+         "code": "45112100-6",
+         "name": "Roboty w zakresie kopania rowów"
+        },
+        {
+         "id": 6398,
+         "code": "45113000-2",
+         "name": "Roboty na placu budowy"
+        },
+        {
+         "id": 6399,
+         "code": "45120000-4",
+         "name": "Próbne wiercenia i wykopy"
+        },
+        {
+         "id": 6400,
+         "code": "45121000-1",
+         "name": "Próbne wiercenia"
+        },
+        {
+         "id": 6401,
+         "code": "45122000-8",
+         "name": "Próbne wykopy"
+        },
+        {
+         "id": 6402,
+         "code": "45200000-9",
+         "name": "Roboty budowlane w zakresie wznoszenia kompletnych obiektów budowlanych lub ich części oraz roboty w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 6647,
+         "code": "45230000-8",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, linii komunikacyjnych i elektroenergetycznych, autostrad, dróg, lotnisk i kolei"
+        },
+        {
+         "id": 6648,
+         "code": "45231000-5",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, ciągów komunikacyjnych i linii energetycznych"
+        },
+        {
+         "id": 6661,
+         "code": "45231400-9",
+         "name": "Roboty budowlane w zakresie budowy linii energetycznych"
+        },
+        {
+         "id": 6665,
+         "code": "45232000-2",
+         "name": "Roboty pomocnicze w zakresie rurociągów i kabli"
+        },
+        {
+         "id": 6678,
+         "code": "45232200-4",
+         "name": "Roboty pomocnicze w zakresie linii energetycznych"
+        },
+        {
+         "id": 6679,
+         "code": "45232210-7",
+         "name": "Roboty budowlane zakresie budowy linii napowietrznych"
+        },
+        {
+         "id": 6680,
+         "code": "45232220-0",
+         "name": "Roboty budowlane w zakresie podstacji"
+        },
+        {
+         "id": 6681,
+         "code": "45232221-7",
+         "name": "Podstacje transformatorowe"
+        },
+        {
+         "id": 7168,
+         "code": "48000000-8",
+         "name": "Pakiety oprogramowania i systemy informatyczne"
+        },
+        {
+         "id": 7169,
+         "code": "48100000-9",
+         "name": "Przemysłowe specyficzne pakiety oprogramowania"
+        },
+        {
+         "id": 7177,
+         "code": "48150000-4",
+         "name": "Pakiety oprogramowania do kontroli przemysłowej"
+        },
+        {
+         "id": 7178,
+         "code": "48151000-1",
+         "name": "Komputerowy system sterujący"
+        },
+        {
+         "id": 8076,
+         "code": "71000000-8",
+         "name": "Usługi architektoniczne, budowlane, inżynieryjne i kontrolne"
+        },
+        {
+         "id": 8086,
+         "code": "71240000-2",
+         "name": "Usługi architektoniczne, inżynieryjne i planowania"
+        },
+        {
+         "id": 8091,
+         "code": "71245000-7",
+         "name": "Plany zatwierdzające, rysunki robocze i specyfikacje"
+        },
+        {
+         "id": 8097,
+         "code": "71300000-1",
+         "name": "Usługi inżynieryjne"
+        },
+        {
+         "id": 8137,
+         "code": "71320000-7",
+         "name": "Usługi inżynieryjne w zakresie projektowania"
+        },
+        {
+         "id": 8143,
+         "code": "71322000-1",
+         "name": "Usługi inżynierii projektowej w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 8149,
+         "code": "71323000-8",
+         "name": "Usługi inżynierii projektowej w zakresie przetwarzania przemysłowego i produkcji przemysłowej"
+        },
+        {
+         "id": 8150,
+         "code": "71323100-9",
+         "name": "Usługi projektowania systemów zasilania energią elektryczną"
+        },
+        {
+         "id": 8153,
+         "code": "71325000-2",
+         "name": "Usługi projektowania fundamentów"
+        },
+        {
+         "id": 8159,
+         "code": "71332000-4",
+         "name": "Geotechniczne usługi inżynieryjne"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "wielkopolskie",
+         "poviat": "poznański",
+         "commune": "Rokietnica",
+         "locality": "Kiekrz",
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "id": 832909,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "dde66f75-ee97-403d-b702-77407bc8859f"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094036,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż w ciągu ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, zrealizował co najmniej 3 zamówienia równoważne, o wartości co najmniej 200.000,00 zł netto (słownie: dwieście tysięcy złotych) każde, gdzie jako zamówienie równoważne Zamawiający rozumie łącznie:\na)\tzrealizowanie usługi, polegającej na wykonaniu dokumentacji projektowej, niezbędnej do zrealizowania roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego, oraz:\nb)\tzrealizowanie roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego.\nZamawiający dopuszcza zarówno zamówienie wykonane w trybie „zaprojektuj i wybuduj” na kwotę co najmniej 200.000,00 zł netto każda (słownie: dwieście tysięcy złotych), jak również połączenie zamówień w zakresie realizacji usługi projektowej na kwotę co najmniej 20.000,00 zł netto każda (słownie: dwadzieścia tysięcy złotych), z zamówieniem na realizację roboty budowlanej na kwotę co najmniej 180.000,00 zł netto każda (słownie: sto osiemdziesiąt tysięcy złotych).",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "84aa3e93-c375-4fef-9d6a-8045bea590ce"
+        },
+        {
+         "id": 2094037,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż:\na)\tjest ubezpieczony od odpowiedzialności cywilnej w zakresie prowadzonej działalności związanej z przedmiotem zamówienia na sumę gwarancyjną nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nb)\tposiada zdolność finansową lub zdolność kredytową na kwotę nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nkryteria wskazane w lit. a), lit. b) powyżej, muszą być spełnione łącznie.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "dd1d5a82-8d54-41c5-87ca-97a3f80f7e86"
+        },
+        {
+         "id": 2094038,
+         "description": "Zgodnie z ust. 5 lub ust. 8 Warunków Zamówienia",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "ef9b640a-76dc-43d0-9877-6a4a3be0bef8"
+        },
+        {
+         "id": 2094039,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż stosuje rozwiązania organizacyjne Systemu Zarządzania Bezpieczeństwem Informacji, oparte o system zarządzania według PN-EN ISO/IEC 27001.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "05f98b34-54f1-41b5-9359-480e5a80cfa1"
+        }
+       ],
+       "category": {
+        "id": 2,
+        "name": "Roboty budowlane"
+       },
+       "subcategory": {
+        "id": 9,
+        "name": "Roboty budowlane"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "a640c3f6-b14b-4359-933d-d0754f90834e"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173024,
+       "price_criterion": true,
+       "description": "Cena - 100 %",
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "bfe4eff2-2c0f-4f49-ab01-ecfb28d24cc2"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zadanie I - GPZ Kiekrz",
+     "order_node": {
+      "id": 487136
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    },
+    {
+     "id": 649516,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730206,
+       "description": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Buk",
+       "warranty_period": "Zgodnie projektem umowy, stanowiącym załącznik do niniejszego ogłoszenia.",
+       "cpv_items": [
+        {
+         "id": 6346,
+         "code": "45000000-7",
+         "name": "Roboty budowlane"
+        },
+        {
+         "id": 6347,
+         "code": "45100000-8",
+         "name": "Przygotowanie terenu pod budowę"
+        },
+        {
+         "id": 6348,
+         "code": "45110000-1",
+         "name": "Roboty w zakresie burzenia i rozbiórki obiektów budowlanych"
+        },
+        {
+         "id": 6367,
+         "code": "45112000-5",
+         "name": "Roboty w zakresie usuwania gleby"
+        },
+        {
+         "id": 6368,
+         "code": "45112100-6",
+         "name": "Roboty w zakresie kopania rowów"
+        },
+        {
+         "id": 6398,
+         "code": "45113000-2",
+         "name": "Roboty na placu budowy"
+        },
+        {
+         "id": 6399,
+         "code": "45120000-4",
+         "name": "Próbne wiercenia i wykopy"
+        },
+        {
+         "id": 6400,
+         "code": "45121000-1",
+         "name": "Próbne wiercenia"
+        },
+        {
+         "id": 6401,
+         "code": "45122000-8",
+         "name": "Próbne wykopy"
+        },
+        {
+         "id": 6402,
+         "code": "45200000-9",
+         "name": "Roboty budowlane w zakresie wznoszenia kompletnych obiektów budowlanych lub ich części oraz roboty w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 6647,
+         "code": "45230000-8",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, linii komunikacyjnych i elektroenergetycznych, autostrad, dróg, lotnisk i kolei"
+        },
+        {
+         "id": 6648,
+         "code": "45231000-5",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, ciągów komunikacyjnych i linii energetycznych"
+        },
+        {
+         "id": 6661,
+         "code": "45231400-9",
+         "name": "Roboty budowlane w zakresie budowy linii energetycznych"
+        },
+        {
+         "id": 6665,
+         "code": "45232000-2",
+         "name": "Roboty pomocnicze w zakresie rurociągów i kabli"
+        },
+        {
+         "id": 6678,
+         "code": "45232200-4",
+         "name": "Roboty pomocnicze w zakresie linii energetycznych"
+        },
+        {
+         "id": 6679,
+         "code": "45232210-7",
+         "name": "Roboty budowlane zakresie budowy linii napowietrznych"
+        },
+        {
+         "id": 6680,
+         "code": "45232220-0",
+         "name": "Roboty budowlane w zakresie podstacji"
+        },
+        {
+         "id": 6681,
+         "code": "45232221-7",
+         "name": "Podstacje transformatorowe"
+        },
+        {
+         "id": 7168,
+         "code": "48000000-8",
+         "name": "Pakiety oprogramowania i systemy informatyczne"
+        },
+        {
+         "id": 7169,
+         "code": "48100000-9",
+         "name": "Przemysłowe specyficzne pakiety oprogramowania"
+        },
+        {
+         "id": 7177,
+         "code": "48150000-4",
+         "name": "Pakiety oprogramowania do kontroli przemysłowej"
+        },
+        {
+         "id": 7178,
+         "code": "48151000-1",
+         "name": "Komputerowy system sterujący"
+        },
+        {
+         "id": 8076,
+         "code": "71000000-8",
+         "name": "Usługi architektoniczne, budowlane, inżynieryjne i kontrolne"
+        },
+        {
+         "id": 8086,
+         "code": "71240000-2",
+         "name": "Usługi architektoniczne, inżynieryjne i planowania"
+        },
+        {
+         "id": 8091,
+         "code": "71245000-7",
+         "name": "Plany zatwierdzające, rysunki robocze i specyfikacje"
+        },
+        {
+         "id": 8097,
+         "code": "71300000-1",
+         "name": "Usługi inżynieryjne"
+        },
+        {
+         "id": 8137,
+         "code": "71320000-7",
+         "name": "Usługi inżynieryjne w zakresie projektowania"
+        },
+        {
+         "id": 8143,
+         "code": "71322000-1",
+         "name": "Usługi inżynierii projektowej w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 8149,
+         "code": "71323000-8",
+         "name": "Usługi inżynierii projektowej w zakresie przetwarzania przemysłowego i produkcji przemysłowej"
+        },
+        {
+         "id": 8150,
+         "code": "71323100-9",
+         "name": "Usługi projektowania systemów zasilania energią elektryczną"
+        },
+        {
+         "id": 8153,
+         "code": "71325000-2",
+         "name": "Usługi projektowania fundamentów"
+        },
+        {
+         "id": 8159,
+         "code": "71332000-4",
+         "name": "Geotechniczne usługi inżynieryjne"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "wielkopolskie",
+         "poviat": "poznański",
+         "commune": "Buk",
+         "locality": "Buk",
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "id": 832910,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "25e38e0f-89ef-4640-82e6-1a94ff559055"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094040,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż w ciągu ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, zrealizował co najmniej 3 zamówienia równoważne, o wartości co najmniej 200.000,00 zł netto (słownie: dwieście tysięcy złotych) każde, gdzie jako zamówienie równoważne Zamawiający rozumie łącznie:\na)\tzrealizowanie usługi, polegającej na wykonaniu dokumentacji projektowej, niezbędnej do zrealizowania roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego, oraz:\nb)\tzrealizowanie roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego.\nZamawiający dopuszcza zarówno zamówienie wykonane w trybie „zaprojektuj i wybuduj” na kwotę co najmniej 200.000,00 zł netto każda (słownie: dwieście tysięcy złotych), jak również połączenie zamówień w zakresie realizacji usługi projektowej na kwotę co najmniej 20.000,00 zł netto każda (słownie: dwadzieścia tysięcy złotych), z zamówieniem na realizację roboty budowlanej na kwotę co najmniej 180.000,00 zł netto każda (słownie: sto osiemdziesiąt tysięcy złotych).",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "eaadeacd-e02b-4ebf-a331-8e69e5a0d1f5"
+        },
+        {
+         "id": 2094041,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż:\na)\tjest ubezpieczony od odpowiedzialności cywilnej w zakresie prowadzonej działalności związanej z przedmiotem zamówienia na sumę gwarancyjną nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nb)\tposiada zdolność finansową lub zdolność kredytową na kwotę nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nkryteria wskazane w lit. a), lit. b) powyżej, muszą być spełnione łącznie.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "1bea051f-16ce-4ab2-a0eb-7b082e1885eb"
+        },
+        {
+         "id": 2094042,
+         "description": "Zgodnie z ust. 5 lub ust. 8 Warunków Zamówienia",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "b187c55f-2458-4d64-a1dd-383d3ec9fd54"
+        },
+        {
+         "id": 2094043,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż stosuje rozwiązania organizacyjne Systemu Zarządzania Bezpieczeństwem Informacji, oparte o system zarządzania według PN-EN ISO/IEC 27001.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "aff407ff-5ecc-412b-83b5-4b1c559dabe1"
+        }
+       ],
+       "category": {
+        "id": 2,
+        "name": "Roboty budowlane"
+       },
+       "subcategory": {
+        "id": 9,
+        "name": "Roboty budowlane"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "11929c4f-28cd-499e-abdb-cf6368abec4c"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173025,
+       "price_criterion": true,
+       "description": "Cena - 100 %",
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "12c67721-90c6-4b44-b9f7-91d5bcd98b2e"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zadanie II - GPZ Buk",
+     "order_node": {
+      "id": 487137
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    },
+    {
+     "id": 649517,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730207,
+       "description": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Trzcianka",
+       "warranty_period": "Zgodnie projektem umowy, stanowiącym załącznik do niniejszego ogłoszenia.",
+       "cpv_items": [
+        {
+         "id": 6346,
+         "code": "45000000-7",
+         "name": "Roboty budowlane"
+        },
+        {
+         "id": 6347,
+         "code": "45100000-8",
+         "name": "Przygotowanie terenu pod budowę"
+        },
+        {
+         "id": 6348,
+         "code": "45110000-1",
+         "name": "Roboty w zakresie burzenia i rozbiórki obiektów budowlanych"
+        },
+        {
+         "id": 6367,
+         "code": "45112000-5",
+         "name": "Roboty w zakresie usuwania gleby"
+        },
+        {
+         "id": 6368,
+         "code": "45112100-6",
+         "name": "Roboty w zakresie kopania rowów"
+        },
+        {
+         "id": 6398,
+         "code": "45113000-2",
+         "name": "Roboty na placu budowy"
+        },
+        {
+         "id": 6399,
+         "code": "45120000-4",
+         "name": "Próbne wiercenia i wykopy"
+        },
+        {
+         "id": 6400,
+         "code": "45121000-1",
+         "name": "Próbne wiercenia"
+        },
+        {
+         "id": 6401,
+         "code": "45122000-8",
+         "name": "Próbne wykopy"
+        },
+        {
+         "id": 6402,
+         "code": "45200000-9",
+         "name": "Roboty budowlane w zakresie wznoszenia kompletnych obiektów budowlanych lub ich części oraz roboty w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 6647,
+         "code": "45230000-8",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, linii komunikacyjnych i elektroenergetycznych, autostrad, dróg, lotnisk i kolei"
+        },
+        {
+         "id": 6648,
+         "code": "45231000-5",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, ciągów komunikacyjnych i linii energetycznych"
+        },
+        {
+         "id": 6661,
+         "code": "45231400-9",
+         "name": "Roboty budowlane w zakresie budowy linii energetycznych"
+        },
+        {
+         "id": 6665,
+         "code": "45232000-2",
+         "name": "Roboty pomocnicze w zakresie rurociągów i kabli"
+        },
+        {
+         "id": 6678,
+         "code": "45232200-4",
+         "name": "Roboty pomocnicze w zakresie linii energetycznych"
+        },
+        {
+         "id": 6679,
+         "code": "45232210-7",
+         "name": "Roboty budowlane zakresie budowy linii napowietrznych"
+        },
+        {
+         "id": 6680,
+         "code": "45232220-0",
+         "name": "Roboty budowlane w zakresie podstacji"
+        },
+        {
+         "id": 6681,
+         "code": "45232221-7",
+         "name": "Podstacje transformatorowe"
+        },
+        {
+         "id": 7168,
+         "code": "48000000-8",
+         "name": "Pakiety oprogramowania i systemy informatyczne"
+        },
+        {
+         "id": 7169,
+         "code": "48100000-9",
+         "name": "Przemysłowe specyficzne pakiety oprogramowania"
+        },
+        {
+         "id": 7177,
+         "code": "48150000-4",
+         "name": "Pakiety oprogramowania do kontroli przemysłowej"
+        },
+        {
+         "id": 7178,
+         "code": "48151000-1",
+         "name": "Komputerowy system sterujący"
+        },
+        {
+         "id": 8076,
+         "code": "71000000-8",
+         "name": "Usługi architektoniczne, budowlane, inżynieryjne i kontrolne"
+        },
+        {
+         "id": 8086,
+         "code": "71240000-2",
+         "name": "Usługi architektoniczne, inżynieryjne i planowania"
+        },
+        {
+         "id": 8091,
+         "code": "71245000-7",
+         "name": "Plany zatwierdzające, rysunki robocze i specyfikacje"
+        },
+        {
+         "id": 8097,
+         "code": "71300000-1",
+         "name": "Usługi inżynieryjne"
+        },
+        {
+         "id": 8137,
+         "code": "71320000-7",
+         "name": "Usługi inżynieryjne w zakresie projektowania"
+        },
+        {
+         "id": 8143,
+         "code": "71322000-1",
+         "name": "Usługi inżynierii projektowej w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 8149,
+         "code": "71323000-8",
+         "name": "Usługi inżynierii projektowej w zakresie przetwarzania przemysłowego i produkcji przemysłowej"
+        },
+        {
+         "id": 8150,
+         "code": "71323100-9",
+         "name": "Usługi projektowania systemów zasilania energią elektryczną"
+        },
+        {
+         "id": 8153,
+         "code": "71325000-2",
+         "name": "Usługi projektowania fundamentów"
+        },
+        {
+         "id": 8159,
+         "code": "71332000-4",
+         "name": "Geotechniczne usługi inżynieryjne"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "wielkopolskie",
+         "poviat": "czarnkowsko-trzcianecki",
+         "commune": "Trzcianka",
+         "locality": "Trzcianka",
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "id": 832911,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "c3dec7ed-fde1-4a07-b30a-8a4cf3edfe7d"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094044,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż w ciągu ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, zrealizował co najmniej 3 zamówienia równoważne, o wartości co najmniej 200.000,00 zł netto (słownie: dwieście tysięcy złotych) każde, gdzie jako zamówienie równoważne Zamawiający rozumie łącznie:\na)\tzrealizowanie usługi, polegającej na wykonaniu dokumentacji projektowej, niezbędnej do zrealizowania roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego, oraz:\nb)\tzrealizowanie roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego.\nZamawiający dopuszcza zarówno zamówienie wykonane w trybie „zaprojektuj i wybuduj” na kwotę co najmniej 200.000,00 zł netto każda (słownie: dwieście tysięcy złotych), jak również połączenie zamówień w zakresie realizacji usługi projektowej na kwotę co najmniej 20.000,00 zł netto każda (słownie: dwadzieścia tysięcy złotych), z zamówieniem na realizację roboty budowlanej na kwotę co najmniej 180.000,00 zł netto każda (słownie: sto osiemdziesiąt tysięcy złotych).",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "5044eff1-f001-4b03-9811-814cd3c5b5de"
+        },
+        {
+         "id": 2094045,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż:\na)\tjest ubezpieczony od odpowiedzialności cywilnej w zakresie prowadzonej działalności związanej z przedmiotem zamówienia na sumę gwarancyjną nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nb)\tposiada zdolność finansową lub zdolność kredytową na kwotę nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nkryteria wskazane w lit. a), lit. b) powyżej, muszą być spełnione łącznie.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "9c785738-2ccb-4318-ba44-2a3a9b1fcda1"
+        },
+        {
+         "id": 2094046,
+         "description": "Zgodnie z ust. 5 lub ust. 8 Warunków Zamówienia",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "899ad4bd-2e8b-4058-9ce3-a9e66381a993"
+        },
+        {
+         "id": 2094047,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż stosuje rozwiązania organizacyjne Systemu Zarządzania Bezpieczeństwem Informacji, oparte o system zarządzania według PN-EN ISO/IEC 27001.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "e4fbc333-7be2-4112-a83e-938ecda55efb"
+        }
+       ],
+       "category": {
+        "id": 2,
+        "name": "Roboty budowlane"
+       },
+       "subcategory": {
+        "id": 9,
+        "name": "Roboty budowlane"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "36f1e359-93b9-483f-bc26-ba72b2a1a037"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173026,
+       "price_criterion": true,
+       "description": "Cena - 100 %",
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "25a172f2-d0fd-43aa-8304-d09401afcd2d"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zadanie III - GPZ Trzcianka",
+     "order_node": {
+      "id": 487138
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    },
+    {
+     "id": 649518,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730208,
+       "description": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Piątkowo",
+       "warranty_period": "Zgodnie projektem umowy, stanowiącym załącznik do niniejszego ogłoszenia.",
+       "cpv_items": [
+        {
+         "id": 6346,
+         "code": "45000000-7",
+         "name": "Roboty budowlane"
+        },
+        {
+         "id": 6347,
+         "code": "45100000-8",
+         "name": "Przygotowanie terenu pod budowę"
+        },
+        {
+         "id": 6348,
+         "code": "45110000-1",
+         "name": "Roboty w zakresie burzenia i rozbiórki obiektów budowlanych"
+        },
+        {
+         "id": 6367,
+         "code": "45112000-5",
+         "name": "Roboty w zakresie usuwania gleby"
+        },
+        {
+         "id": 6368,
+         "code": "45112100-6",
+         "name": "Roboty w zakresie kopania rowów"
+        },
+        {
+         "id": 6398,
+         "code": "45113000-2",
+         "name": "Roboty na placu budowy"
+        },
+        {
+         "id": 6399,
+         "code": "45120000-4",
+         "name": "Próbne wiercenia i wykopy"
+        },
+        {
+         "id": 6400,
+         "code": "45121000-1",
+         "name": "Próbne wiercenia"
+        },
+        {
+         "id": 6401,
+         "code": "45122000-8",
+         "name": "Próbne wykopy"
+        },
+        {
+         "id": 6402,
+         "code": "45200000-9",
+         "name": "Roboty budowlane w zakresie wznoszenia kompletnych obiektów budowlanych lub ich części oraz roboty w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 6647,
+         "code": "45230000-8",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, linii komunikacyjnych i elektroenergetycznych, autostrad, dróg, lotnisk i kolei"
+        },
+        {
+         "id": 6648,
+         "code": "45231000-5",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, ciągów komunikacyjnych i linii energetycznych"
+        },
+        {
+         "id": 6661,
+         "code": "45231400-9",
+         "name": "Roboty budowlane w zakresie budowy linii energetycznych"
+        },
+        {
+         "id": 6665,
+         "code": "45232000-2",
+         "name": "Roboty pomocnicze w zakresie rurociągów i kabli"
+        },
+        {
+         "id": 6678,
+         "code": "45232200-4",
+         "name": "Roboty pomocnicze w zakresie linii energetycznych"
+        },
+        {
+         "id": 6679,
+         "code": "45232210-7",
+         "name": "Roboty budowlane zakresie budowy linii napowietrznych"
+        },
+        {
+         "id": 6680,
+         "code": "45232220-0",
+         "name": "Roboty budowlane w zakresie podstacji"
+        },
+        {
+         "id": 6681,
+         "code": "45232221-7",
+         "name": "Podstacje transformatorowe"
+        },
+        {
+         "id": 7168,
+         "code": "48000000-8",
+         "name": "Pakiety oprogramowania i systemy informatyczne"
+        },
+        {
+         "id": 7169,
+         "code": "48100000-9",
+         "name": "Przemysłowe specyficzne pakiety oprogramowania"
+        },
+        {
+         "id": 7177,
+         "code": "48150000-4",
+         "name": "Pakiety oprogramowania do kontroli przemysłowej"
+        },
+        {
+         "id": 7178,
+         "code": "48151000-1",
+         "name": "Komputerowy system sterujący"
+        },
+        {
+         "id": 8076,
+         "code": "71000000-8",
+         "name": "Usługi architektoniczne, budowlane, inżynieryjne i kontrolne"
+        },
+        {
+         "id": 8086,
+         "code": "71240000-2",
+         "name": "Usługi architektoniczne, inżynieryjne i planowania"
+        },
+        {
+         "id": 8091,
+         "code": "71245000-7",
+         "name": "Plany zatwierdzające, rysunki robocze i specyfikacje"
+        },
+        {
+         "id": 8097,
+         "code": "71300000-1",
+         "name": "Usługi inżynieryjne"
+        },
+        {
+         "id": 8137,
+         "code": "71320000-7",
+         "name": "Usługi inżynieryjne w zakresie projektowania"
+        },
+        {
+         "id": 8143,
+         "code": "71322000-1",
+         "name": "Usługi inżynierii projektowej w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 8149,
+         "code": "71323000-8",
+         "name": "Usługi inżynierii projektowej w zakresie przetwarzania przemysłowego i produkcji przemysłowej"
+        },
+        {
+         "id": 8150,
+         "code": "71323100-9",
+         "name": "Usługi projektowania systemów zasilania energią elektryczną"
+        },
+        {
+         "id": 8153,
+         "code": "71325000-2",
+         "name": "Usługi projektowania fundamentów"
+        },
+        {
+         "id": 8159,
+         "code": "71332000-4",
+         "name": "Geotechniczne usługi inżynieryjne"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "wielkopolskie",
+         "poviat": "Poznań",
+         "commune": "Poznań-Grunwald",
+         "locality": "Poznań",
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "id": 832912,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "4234cc01-57bc-4f48-94ee-2677e0f0b91f"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094048,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż w ciągu ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, zrealizował co najmniej 3 zamówienia równoważne, o wartości co najmniej 200.000,00 zł netto (słownie: dwieście tysięcy złotych) każde, gdzie jako zamówienie równoważne Zamawiający rozumie łącznie:\na)\tzrealizowanie usługi, polegającej na wykonaniu dokumentacji projektowej, niezbędnej do zrealizowania roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego, oraz:\nb)\tzrealizowanie roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego.\nZamawiający dopuszcza zarówno zamówienie wykonane w trybie „zaprojektuj i wybuduj” na kwotę co najmniej 200.000,00 zł netto każda (słownie: dwieście tysięcy złotych), jak również połączenie zamówień w zakresie realizacji usługi projektowej na kwotę co najmniej 20.000,00 zł netto każda (słownie: dwadzieścia tysięcy złotych), z zamówieniem na realizację roboty budowlanej na kwotę co najmniej 180.000,00 zł netto każda (słownie: sto osiemdziesiąt tysięcy złotych).",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "83cab8bf-3941-47dd-b6a2-538b6107820c"
+        },
+        {
+         "id": 2094049,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż:\na)\tjest ubezpieczony od odpowiedzialności cywilnej w zakresie prowadzonej działalności związanej z przedmiotem zamówienia na sumę gwarancyjną nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nb)\tposiada zdolność finansową lub zdolność kredytową na kwotę nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nkryteria wskazane w lit. a), lit. b) powyżej, muszą być spełnione łącznie.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "55a6cd5d-3552-4e15-9bb8-7fbbbaed03d1"
+        },
+        {
+         "id": 2094050,
+         "description": "Zgodnie z ust. 5 lub ust. 8 Warunków Zamówienia",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "6a045bf2-6349-4087-8aed-57e7e31679fb"
+        },
+        {
+         "id": 2094051,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż stosuje rozwiązania organizacyjne Systemu Zarządzania Bezpieczeństwem Informacji, oparte o system zarządzania według PN-EN ISO/IEC 27001.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "bb226ac5-ac8a-4e39-872a-e9a900a7f873"
+        }
+       ],
+       "category": {
+        "id": 2,
+        "name": "Roboty budowlane"
+       },
+       "subcategory": {
+        "id": 9,
+        "name": "Roboty budowlane"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "6eee6e37-be2e-44cb-8057-69334f55d9f0"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173027,
+       "price_criterion": true,
+       "description": "Cena - 100 %",
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "179a4cbf-a648-4fa4-8c13-037ca74858c6"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zadanie IV - GPZ Piątkowo",
+     "order_node": {
+      "id": 487139
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    },
+    {
+     "id": 649519,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730209,
+       "description": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Bolechowo",
+       "warranty_period": "Zgodnie projektem umowy, stanowiącym załącznik do niniejszego ogłoszenia.",
+       "cpv_items": [
+        {
+         "id": 6346,
+         "code": "45000000-7",
+         "name": "Roboty budowlane"
+        },
+        {
+         "id": 6347,
+         "code": "45100000-8",
+         "name": "Przygotowanie terenu pod budowę"
+        },
+        {
+         "id": 6348,
+         "code": "45110000-1",
+         "name": "Roboty w zakresie burzenia i rozbiórki obiektów budowlanych"
+        },
+        {
+         "id": 6367,
+         "code": "45112000-5",
+         "name": "Roboty w zakresie usuwania gleby"
+        },
+        {
+         "id": 6368,
+         "code": "45112100-6",
+         "name": "Roboty w zakresie kopania rowów"
+        },
+        {
+         "id": 6398,
+         "code": "45113000-2",
+         "name": "Roboty na placu budowy"
+        },
+        {
+         "id": 6399,
+         "code": "45120000-4",
+         "name": "Próbne wiercenia i wykopy"
+        },
+        {
+         "id": 6400,
+         "code": "45121000-1",
+         "name": "Próbne wiercenia"
+        },
+        {
+         "id": 6401,
+         "code": "45122000-8",
+         "name": "Próbne wykopy"
+        },
+        {
+         "id": 6402,
+         "code": "45200000-9",
+         "name": "Roboty budowlane w zakresie wznoszenia kompletnych obiektów budowlanych lub ich części oraz roboty w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 6647,
+         "code": "45230000-8",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, linii komunikacyjnych i elektroenergetycznych, autostrad, dróg, lotnisk i kolei"
+        },
+        {
+         "id": 6648,
+         "code": "45231000-5",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, ciągów komunikacyjnych i linii energetycznych"
+        },
+        {
+         "id": 6661,
+         "code": "45231400-9",
+         "name": "Roboty budowlane w zakresie budowy linii energetycznych"
+        },
+        {
+         "id": 6665,
+         "code": "45232000-2",
+         "name": "Roboty pomocnicze w zakresie rurociągów i kabli"
+        },
+        {
+         "id": 6678,
+         "code": "45232200-4",
+         "name": "Roboty pomocnicze w zakresie linii energetycznych"
+        },
+        {
+         "id": 6679,
+         "code": "45232210-7",
+         "name": "Roboty budowlane zakresie budowy linii napowietrznych"
+        },
+        {
+         "id": 6680,
+         "code": "45232220-0",
+         "name": "Roboty budowlane w zakresie podstacji"
+        },
+        {
+         "id": 6681,
+         "code": "45232221-7",
+         "name": "Podstacje transformatorowe"
+        },
+        {
+         "id": 7168,
+         "code": "48000000-8",
+         "name": "Pakiety oprogramowania i systemy informatyczne"
+        },
+        {
+         "id": 7169,
+         "code": "48100000-9",
+         "name": "Przemysłowe specyficzne pakiety oprogramowania"
+        },
+        {
+         "id": 7177,
+         "code": "48150000-4",
+         "name": "Pakiety oprogramowania do kontroli przemysłowej"
+        },
+        {
+         "id": 7178,
+         "code": "48151000-1",
+         "name": "Komputerowy system sterujący"
+        },
+        {
+         "id": 8076,
+         "code": "71000000-8",
+         "name": "Usługi architektoniczne, budowlane, inżynieryjne i kontrolne"
+        },
+        {
+         "id": 8086,
+         "code": "71240000-2",
+         "name": "Usługi architektoniczne, inżynieryjne i planowania"
+        },
+        {
+         "id": 8091,
+         "code": "71245000-7",
+         "name": "Plany zatwierdzające, rysunki robocze i specyfikacje"
+        },
+        {
+         "id": 8097,
+         "code": "71300000-1",
+         "name": "Usługi inżynieryjne"
+        },
+        {
+         "id": 8137,
+         "code": "71320000-7",
+         "name": "Usługi inżynieryjne w zakresie projektowania"
+        },
+        {
+         "id": 8143,
+         "code": "71322000-1",
+         "name": "Usługi inżynierii projektowej w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 8149,
+         "code": "71323000-8",
+         "name": "Usługi inżynierii projektowej w zakresie przetwarzania przemysłowego i produkcji przemysłowej"
+        },
+        {
+         "id": 8150,
+         "code": "71323100-9",
+         "name": "Usługi projektowania systemów zasilania energią elektryczną"
+        },
+        {
+         "id": 8153,
+         "code": "71325000-2",
+         "name": "Usługi projektowania fundamentów"
+        },
+        {
+         "id": 8159,
+         "code": "71332000-4",
+         "name": "Geotechniczne usługi inżynieryjne"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "wielkopolskie",
+         "poviat": "poznański",
+         "commune": "Czerwonak",
+         "locality": "Bolechowo",
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "id": 832913,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "3afd12c1-210f-4836-8f7b-cdd2dd1d9c9d"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094052,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż w ciągu ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, zrealizował co najmniej 3 zamówienia równoważne, o wartości co najmniej 200.000,00 zł netto (słownie: dwieście tysięcy złotych) każde, gdzie jako zamówienie równoważne Zamawiający rozumie łącznie:\na)\tzrealizowanie usługi, polegającej na wykonaniu dokumentacji projektowej, niezbędnej do zrealizowania roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego, oraz:\nb)\tzrealizowanie roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego.\nZamawiający dopuszcza zarówno zamówienie wykonane w trybie „zaprojektuj i wybuduj” na kwotę co najmniej 200.000,00 zł netto każda (słownie: dwieście tysięcy złotych), jak również połączenie zamówień w zakresie realizacji usługi projektowej na kwotę co najmniej 20.000,00 zł netto każda (słownie: dwadzieścia tysięcy złotych), z zamówieniem na realizację roboty budowlanej na kwotę co najmniej 180.000,00 zł netto każda (słownie: sto osiemdziesiąt tysięcy złotych).",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "ef12988d-21bf-4018-924e-0c9a67b53d7a"
+        },
+        {
+         "id": 2094053,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż:\na)\tjest ubezpieczony od odpowiedzialności cywilnej w zakresie prowadzonej działalności związanej z przedmiotem zamówienia na sumę gwarancyjną nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nb)\tposiada zdolność finansową lub zdolność kredytową na kwotę nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nkryteria wskazane w lit. a), lit. b) powyżej, muszą być spełnione łącznie.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "d6d08574-87c1-4e04-9950-40cc360cbdfe"
+        },
+        {
+         "id": 2094054,
+         "description": "Zgodnie z ust. 5 lub ust. 8 Warunków Zamówienia",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "05b8f4f8-685f-423a-b8b9-7a6991acff17"
+        },
+        {
+         "id": 2094055,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż stosuje rozwiązania organizacyjne Systemu Zarządzania Bezpieczeństwem Informacji, oparte o system zarządzania według PN-EN ISO/IEC 27001.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "58970f8f-3e33-4e4e-a802-27c6c60081c2"
+        }
+       ],
+       "category": {
+        "id": 2,
+        "name": "Roboty budowlane"
+       },
+       "subcategory": {
+        "id": 9,
+        "name": "Roboty budowlane"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "92bfe103-1efb-4e02-9220-b2da6f2e4440"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173028,
+       "price_criterion": true,
+       "description": "Cena - 100 %",
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "df1dbaef-19eb-4132-8a5a-270efcc36303"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zadanie V - GPZ Bolechowo",
+     "order_node": {
+      "id": 487140
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    },
+    {
+     "id": 649520,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730210,
+       "description": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Jastrowie",
+       "warranty_period": "Zgodnie projektem umowy, stanowiącym załącznik do niniejszego ogłoszenia.",
+       "cpv_items": [
+        {
+         "id": 6346,
+         "code": "45000000-7",
+         "name": "Roboty budowlane"
+        },
+        {
+         "id": 6347,
+         "code": "45100000-8",
+         "name": "Przygotowanie terenu pod budowę"
+        },
+        {
+         "id": 6348,
+         "code": "45110000-1",
+         "name": "Roboty w zakresie burzenia i rozbiórki obiektów budowlanych"
+        },
+        {
+         "id": 6367,
+         "code": "45112000-5",
+         "name": "Roboty w zakresie usuwania gleby"
+        },
+        {
+         "id": 6368,
+         "code": "45112100-6",
+         "name": "Roboty w zakresie kopania rowów"
+        },
+        {
+         "id": 6398,
+         "code": "45113000-2",
+         "name": "Roboty na placu budowy"
+        },
+        {
+         "id": 6399,
+         "code": "45120000-4",
+         "name": "Próbne wiercenia i wykopy"
+        },
+        {
+         "id": 6400,
+         "code": "45121000-1",
+         "name": "Próbne wiercenia"
+        },
+        {
+         "id": 6401,
+         "code": "45122000-8",
+         "name": "Próbne wykopy"
+        },
+        {
+         "id": 6402,
+         "code": "45200000-9",
+         "name": "Roboty budowlane w zakresie wznoszenia kompletnych obiektów budowlanych lub ich części oraz roboty w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 6647,
+         "code": "45230000-8",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, linii komunikacyjnych i elektroenergetycznych, autostrad, dróg, lotnisk i kolei"
+        },
+        {
+         "id": 6648,
+         "code": "45231000-5",
+         "name": "Roboty budowlane w zakresie budowy rurociągów, ciągów komunikacyjnych i linii energetycznych"
+        },
+        {
+         "id": 6661,
+         "code": "45231400-9",
+         "name": "Roboty budowlane w zakresie budowy linii energetycznych"
+        },
+        {
+         "id": 6665,
+         "code": "45232000-2",
+         "name": "Roboty pomocnicze w zakresie rurociągów i kabli"
+        },
+        {
+         "id": 6678,
+         "code": "45232200-4",
+         "name": "Roboty pomocnicze w zakresie linii energetycznych"
+        },
+        {
+         "id": 6679,
+         "code": "45232210-7",
+         "name": "Roboty budowlane zakresie budowy linii napowietrznych"
+        },
+        {
+         "id": 6680,
+         "code": "45232220-0",
+         "name": "Roboty budowlane w zakresie podstacji"
+        },
+        {
+         "id": 6681,
+         "code": "45232221-7",
+         "name": "Podstacje transformatorowe"
+        },
+        {
+         "id": 7168,
+         "code": "48000000-8",
+         "name": "Pakiety oprogramowania i systemy informatyczne"
+        },
+        {
+         "id": 7169,
+         "code": "48100000-9",
+         "name": "Przemysłowe specyficzne pakiety oprogramowania"
+        },
+        {
+         "id": 7177,
+         "code": "48150000-4",
+         "name": "Pakiety oprogramowania do kontroli przemysłowej"
+        },
+        {
+         "id": 7178,
+         "code": "48151000-1",
+         "name": "Komputerowy system sterujący"
+        },
+        {
+         "id": 8076,
+         "code": "71000000-8",
+         "name": "Usługi architektoniczne, budowlane, inżynieryjne i kontrolne"
+        },
+        {
+         "id": 8086,
+         "code": "71240000-2",
+         "name": "Usługi architektoniczne, inżynieryjne i planowania"
+        },
+        {
+         "id": 8091,
+         "code": "71245000-7",
+         "name": "Plany zatwierdzające, rysunki robocze i specyfikacje"
+        },
+        {
+         "id": 8097,
+         "code": "71300000-1",
+         "name": "Usługi inżynieryjne"
+        },
+        {
+         "id": 8137,
+         "code": "71320000-7",
+         "name": "Usługi inżynieryjne w zakresie projektowania"
+        },
+        {
+         "id": 8143,
+         "code": "71322000-1",
+         "name": "Usługi inżynierii projektowej w zakresie inżynierii lądowej i wodnej"
+        },
+        {
+         "id": 8149,
+         "code": "71323000-8",
+         "name": "Usługi inżynierii projektowej w zakresie przetwarzania przemysłowego i produkcji przemysłowej"
+        },
+        {
+         "id": 8150,
+         "code": "71323100-9",
+         "name": "Usługi projektowania systemów zasilania energią elektryczną"
+        },
+        {
+         "id": 8153,
+         "code": "71325000-2",
+         "name": "Usługi projektowania fundamentów"
+        },
+        {
+         "id": 8159,
+         "code": "71332000-4",
+         "name": "Geotechniczne usługi inżynieryjne"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "wielkopolskie",
+         "poviat": "złotowski",
+         "commune": "Jastrowie",
+         "locality": "Jastrowie",
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "id": 832914,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "60d68c0e-b3b6-4582-b21e-22d404fc5cea"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094056,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż w ciągu ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, zrealizował co najmniej 3 zamówienia równoważne, o wartości co najmniej 200.000,00 zł netto (słownie: dwieście tysięcy złotych) każde, gdzie jako zamówienie równoważne Zamawiający rozumie łącznie:\na) zrealizowanie usługi, polegającej na wykonaniu dokumentacji projektowej, niezbędnej do zrealizowania roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego, oraz:\nb) zrealizowanie roboty budowlanej, polegającej na budowie lub przebudowie, lub remoncie, lub modernizacji stacji elektroenergetycznej 110/SN lub o napięciu wyższym, co najmniej w zakresie pól SN i stanowisk zespołu uziemiającego.\nZamawiający dopuszcza zarówno zamówienie wykonane w trybie „zaprojektuj i wybuduj” na kwotę co najmniej 200.000,00 zł netto każda (słownie: dwieście tysięcy złotych), jak również połączenie zamówień w zakresie realizacji usługi projektowej na kwotę co najmniej 20.000,00 zł netto każda (słownie: dwadzieścia tysięcy złotych), z zamówieniem na realizację roboty budowlanej na kwotę co najmniej 180.000,00 zł netto każda (słownie: sto osiemdziesiąt tysięcy złotych).",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "ff6120fb-1b26-42df-bd36-4cd3cdd9f499"
+        },
+        {
+         "id": 2094057,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż:\na)\tjest ubezpieczony od odpowiedzialności cywilnej w zakresie prowadzonej działalności związanej z przedmiotem zamówienia na sumę gwarancyjną nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nb)\tposiada zdolność finansową lub zdolność kredytową na kwotę nie mniejszą niż 1 700 000,00 zł (słownie: jeden milion siedemset tysięcy złotych), oraz\nkryteria wskazane w lit. a), lit. b) powyżej, muszą być spełnione łącznie.",
+         "type": {
+          "id": 5,
+          "name": "Sytuacja ekonomiczna i finansowa"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "8a0f1fbb-daa6-46b5-bcaf-2ec10ca830fc"
+        },
+        {
+         "id": 2094058,
+         "description": "Zgodnie z ust. 5 lub ust. 8 Warunków Zamówienia.",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "53484a70-cf2c-4818-a196-d29c57705b46"
+        },
+        {
+         "id": 2094059,
+         "description": "Warunek ten zostanie spełniony, jeżeli Wykonawca, niezależnie od liczby zadań, na które składa ofertę, wykaże iż stosuje rozwiązania organizacyjne Systemu Zarządzania Bezpieczeństwem Informacji, oparte o system zarządzania według PN-EN ISO/IEC 27001.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 07:19:19",
+         "modified_at": "2026-12-18 07:19:19",
+         "modified_by": null,
+         "group_uuid": "a8b34de2-ef43-46ea-a7e1-08f3b087efa4"
+        }
+       ],
+       "category": {
+        "id": 2,
+        "name": "Roboty budowlane"
+       },
+       "subcategory": {
+        "id": 9,
+        "name": "Roboty budowlane"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "ef1b409d-d0d3-439b-af22-dcbc8c10ae00"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173029,
+       "price_criterion": true,
+       "description": "Cena - 100 %",
+       "created_by": null,
+       "created_at": "2026-12-18 07:19:19",
+       "modified_at": "2026-12-18 07:19:19",
+       "modified_by": null,
+       "group_uuid": "02817e88-8640-43ba-9285-64ef5ea4922c"
+      }
+     ],
+     "is_variant": false,
+     "title": "Zadanie VI - GPZ Jastrowie",
+     "order_node": {
+      "id": 487649
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": null
+    }
+   ],
+   "created_by": {
+    "id": 56237,
+    "contact_persons": []
+   },
+   "modified_by": {
+    "id": 56237,
+    "contact_persons": []
+   },
+   "status": {
+    "id": 2,
+    "label": "PUBLISHED",
+    "name": "Opublikowane"
+   },
+   "advertiser_address_details": {
+    "name": "ENEA Operator sp. z o.o.",
+    "identification_number_type": "nip",
+    "identification_number": "7822377160",
+    "address": {
+     "country": "Polska",
+     "voivodeship": "wielkopolskie",
+     "poviat": "Poznań",
+     "commune": "Poznań-Jeżyce",
+     "locality": "Poznań",
+     "created_by": {
+      "id": 56237,
+      "contact_persons": []
+     },
+     "created_at": "2026-12-18 07:19:19",
+     "modified_at": "2026-12-18 07:19:19",
+     "modified_by": {
+      "id": 56237,
+      "contact_persons": []
+     },
+     "id": 1142513,
+     "street": " Strzeszyńska ",
+     "number_description": "58",
+     "postcode": "60-479"
+    },
+    "created_by": {
+     "id": 56237,
+     "contact_persons": []
+    },
+    "created_at": "2026-12-18 07:19:19",
+    "modified_at": "2026-12-18 07:19:19",
+    "modified_by": {
+     "id": 56237,
+     "contact_persons": []
+    },
+    "id": 401197
+   },
+   "advertisement": {
+    "id": 300513,
+    "number": "2026-56237-300513",
+    "publication_date": "2026-12-16",
+    "created_by": {
+     "id": 56237,
+     "contact_persons": []
+    },
+    "created_at": "2026-12-09 06:38:33",
+    "modified_at": "2026-12-18 07:19:53",
+    "modified_by": {
+     "id": 56237,
+     "contact_persons": []
+    },
+    "status": {
+     "id": 2,
+     "label": "PUBLISHED",
+     "name": "Opublikowane"
+    },
+    "all_available_version_ids": [
+     398719,
+     400101
+    ],
+    "enrollment": null,
+    "projects": [
+     {
+      "id": 57448,
+      "name": "\"Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w Enea Operator sp. z o.o.”",
+      "number": "0002/23",
+      "activity": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-21 08:25:43",
+       "modified_at": "2023-02-21 08:25:43",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "region": null,
+      "institution": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-21 08:46:29",
+       "modified_at": "2024-02-28 12:06:26",
+       "modified_by": {
+        "modified_by": null,
+        "id": 17136,
+        "contact_persons": []
+       }
+      },
+      "full_number": "FENX.02.03-IW.02-0002/23",
+      "perspective": {},
+      "programme": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-21 08:23:27",
+       "modified_at": "2023-02-21 08:23:27",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "priority": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-21 08:23:47",
+       "modified_at": "2023-02-21 08:23:47",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "type": "project",
+      "created_by": {
+       "id": 56237,
+       "contact_persons": []
+      },
+      "created_at": "2025-03-12 11:53:29",
+      "modified_at": "2025-03-12 11:53:29",
+      "modified_by": {
+       "id": 56237,
+       "contact_persons": []
+      }
+     }
+    ],
+    "is_author": false,
+    "is_admin": false
+   },
+   "attachments": [
+    {
+     "origin": {
+      "id": 398719,
+      "publication_date": "2026-12-16"
+     },
+     "id": 2946990,
+     "name": "Warunki Zamówienia (WZ) wraz z załacznikami",
+     "file": {
+      "id": 3270002,
+      "name": "0074_WZ.zip",
+      "created_at": "2026-12-18 07:19:19",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3270002"
+     },
+     "group_uuid": "4b76afa0-d0f9-43a2-baad-8e4dbaae185e"
+    },
+    {
+     "origin": {
+      "id": 400101,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951579,
+     "name": "Odpowiedź (1) na pytanie Wykonawcy i modyfikacja (1) WZ",
+     "file": {
+      "id": 3275065,
+      "name": "0074_ odp (1) i mod (1)-sig.pdf",
+      "created_at": "2026-12-18 07:18:56",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3275065"
+     },
+     "group_uuid": "9e4d8c83-1afe-4959-a3e4-957e081b7d53"
+    }
+   ]
+  },
+  "dictionaries": [],
+  "favorite": null,
+  "badge": null,
+  "offer_set_badge_count": null,
+  "question_badge_count": null
+ }
+}

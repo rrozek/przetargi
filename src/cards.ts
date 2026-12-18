@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import _ from "lodash";
 import { z } from "zod";
+import * as bk from "./bk.ts";
 import type { ConditionsStatus } from "./bzp.ts";
 import * as db from "./db.ts";
 import * as elig from "./eligibility.ts";
@@ -107,7 +108,7 @@ WHERE c.notice_type = 'ContractNotice' AND d.deadline_utc > $1
 
 /** I1 + H10: open CNs (of the tenders `tenderIds` when given), each with its tender's deadline in `deadline_utc` and
  * the notice that set it (the CN or its latest update) in `deadline_src`. */
-export async function openCns(c: db.Queryable, now: Temporal.Instant, tenderIds?: string[]): Promise<NoticeRow[]> {
+export async function openBzp(c: db.Queryable, now: Temporal.Instant, tenderIds?: string[]): Promise<NoticeRow[]> {
   const rows = await db.rows<NoticeRow & { tender_deadline: string }>(
     c,
     OPEN(tenderIds ? " AND tender_id = ANY($2)" : ""),
@@ -116,15 +117,29 @@ export async function openCns(c: db.Queryable, now: Temporal.Instant, tenderIds?
   return rows.map(({ tender_deadline, ...n }) => ({ ...n, deadline_utc: tender_deadline }));
 }
 
+/** I1 + H10 for BZP (`openBzp`) and BK1 for Baza Konkurencyjności (`bk.open`, ADR 0005): every open notice, or those of
+ * the tenders `tenderIds` (a BK notice's tender is its key). */
+export async function openCns(c: db.Queryable, now: Temporal.Instant, tenderIds?: string[]): Promise<NoticeRow[]> {
+  if (!tenderIds) return [...(await openBzp(c, now)), ...(await bk.open(c, now))];
+  const [ours, theirs] = _.partition(tenderIds, bk.isBk);
+  return [...(theirs.length || !ours.length ? await openBzp(c, now, theirs) : []), ...(ours.length ? await bk.open(c, now, ours) : [])];
+}
+
 /** I1 for each of `notices`' tenders in one statement, read from the index (never from a deadline they carry). */
 export async function isOpen(c: db.Queryable, notices: { tender_id: string }[], now: Temporal.Instant): Promise<boolean[]> {
-  const ids = _.uniq(notices.map((n) => n.tender_id));
+  const [ours, ids] = _.partition(_.uniq(notices.map((n) => n.tender_id)), bk.isBk);
   const open = new Set(
     (await db.rows<{ tender_id: string }>(c, `SELECT DISTINCT tender_id FROM (${OPEN(" AND tender_id = ANY($2)")}) o`, [now.toString(), ids]))
       .map((r) => r.tender_id),
   );
+  if (ours.length) for (const n of await bk.open(c, now, ours)) open.add(n.tender_id);
   return notices.map((n) => open.has(n.tender_id));
 }
+
+/** The card id of a notice key: `bzp:<BZP number>`, or the BK key itself (`bk:<number>`, ADR 0005). */
+export const cardId = (key: string) => (bk.isBk(key) ? key : `bzp:${key}`);
+/** The notice key of a card id (a BZP number or a BK key). */
+export const keyOf = (id: string) => id.replace(/^bzp:/, "");
 
 /** A stored time as an instant. */
 export const instant = (t: string) => Temporal.Instant.from(db.iso(t)!);
@@ -173,9 +188,12 @@ export async function select(c: db.Queryable, profile: Folded, now: Temporal.Ins
   const lim = profile.limits;
   const pools: Record<Pool, Candidate[]> = { core: [], explore: [] };
   const reasons: Record<string, string> = {};
-  const badIds = Object.entries(profile.feedback.verdicts).filter(([, v]) => v === "bad").map(([card]) => card.replace(/^bzp:/, ""));
+  const [badBk, badIds] = _.partition(Object.entries(profile.feedback.verdicts).filter(([, v]) => v === "bad").map(([card]) => keyOf(card)), bk.isBk);
   const bad = new Set<string>(); // I10: a bad verdict hides its tender and any republished copy (same buyer + title)
-  for (const r of await db.rows<{ tender_id: string; buyer_id: string | null; title: string | null }>(c, "SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number = ANY($1)", [badIds])) {
+  for (const r of [
+    ...(await db.rows<{ tender_id: string; buyer_id: string | null; title: string | null }>(c, "SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number = ANY($1)", [badIds])),
+    ...(badBk.length ? await bk.known(c, badBk) : []),
+  ]) {
     bad.add(r.tender_id);
     const k = dupKey(r);
     if (k) bad.add(k);
@@ -190,8 +208,12 @@ export async function select(c: db.Queryable, profile: Folded, now: Temporal.Ins
     if (pool) screened.push([pool, n]);
     else reasons[n.bzp_number] = why!;
   }
+  const [bkKeys, bzpKeys] = _.partition(screened.map(([, n]) => n.bzp_number), bk.isBk);
   const lots = _.groupBy(
-    await db.rows<LotRow>(c, "SELECT * FROM lot WHERE bzp_number = ANY($1) ORDER BY bzp_number, part_no", [screened.map(([, n]) => n.bzp_number)]),
+    [
+      ...(await db.rows<LotRow>(c, "SELECT * FROM lot WHERE bzp_number = ANY($1) ORDER BY bzp_number, part_no", [bzpKeys])),
+      ...(bkKeys.length ? await bk.parts(c, bkKeys) : []),
+    ],
     "bzp_number",
   );
   const newest = new Set<string>(); // republished copies of one notice waste card slots
@@ -512,6 +534,8 @@ export type Card = {
   previous_verdict: "good" | null;
   can_bid: (typeof prof.CAN_BID)[number] | null;
   chips: { cpv: string[]; buyer_id: string[]; keyword: string[] };
+  /** Where the notice comes from when it is not BZP: the attribution its source's terms require (ADR 0005, BK4). */
+  zrodlo?: string;
 };
 
 /** p25, p75 of a list (≥ 2 values). */
@@ -622,8 +646,12 @@ export interface Context {
  * § 3.14): criteria and updates in one `= ANY` statement each, comparables in one (report.comparablesMany). */
 export async function contexts(c: db.Queryable, ns: Candidate[], now: Temporal.Instant, dossier: Dossier | null):
   Promise<Map<string, Context>> {
+  const [bkKeys, bzpKeys] = _.partition(ns.map((n) => n.bzp_number), bk.isBk);
   const criteria = _.groupBy(
-    await db.rows<CriterionRow>(c, "SELECT * FROM criterion WHERE bzp_number = ANY($1) ORDER BY bzp_number, part_no, idx", [ns.map((n) => n.bzp_number)]),
+    [
+      ...(await db.rows<CriterionRow>(c, "SELECT * FROM criterion WHERE bzp_number = ANY($1) ORDER BY bzp_number, part_no, idx", [bzpKeys])),
+      ...(bkKeys.length ? await bk.criteria(c, bkKeys) : []),
+    ],
     "bzp_number",
   );
   const ups = _.groupBy(
@@ -699,7 +727,7 @@ export function build(n: Candidate, pool: Pool, profile: Folded, answer: Assessm
     margin_pct: num(null, "%", NO_ANSWER, true),
   };
   const card: Card = {
-    card_id: `bzp:${b}`,
+    card_id: cardId(b),
     bzp_number: b,
     tender_id: n.tender_id,
     rank: 0,
@@ -732,13 +760,14 @@ export function build(n: Candidate, pool: Pool, profile: Folded, answer: Assessm
     risks: [],
     decision: { value: "do_oceny", reasons: [] },
     judgement: a ? "agent" : "awaiting_agent",
-    previous_verdict: profile.feedback.verdicts[`bzp:${b}`] === "good" ? "good" : null,
-    can_bid: profile.feedback.can_bid?.[`bzp:${b}`] ?? null,
+    previous_verdict: profile.feedback.verdicts[cardId(b)] === "good" ? "good" : null,
+    can_bid: profile.feedback.can_bid?.[cardId(b)] ?? null,
     chips: {
       cpv: n.main_cpv ? [n.main_cpv.slice(0, 4)] : [],
       buyer_id: n.buyer_id ? [n.buyer_id] : [],
       keyword: [...kws, ...titleWords.filter((w) => !kws.includes(w))].slice(0, 2),
     },
+    ...(typeof n.zrodlo === "string" ? { zrodlo: n.zrodlo } : {}),
   };
   if (!a || !answer) {
     card.decision = decide(metrics, lim, { kwalifikacja, warn });
@@ -895,6 +924,7 @@ export function summary(card: Card, documents: Documents | null = null) {
     judgement: card.judgement,
     decision: card.decision,
     metrics: _.pick(card.metrics, SUMMARY),
+    ...(card.zrodlo ? { zrodlo: card.zrodlo } : {}),
     ...(documents?.fields && !_.isEmpty(documents.fields) ? { dokumenty: fieldLines(documents.fields) } : {}),
   };
 }
@@ -902,6 +932,10 @@ export function summary(card: Card, documents: Documents | null = null) {
 /** One open CN as `select` hands it to `build` (its tender's deadline, its parts), else null (closed, unknown, or
  * not a CN). */
 export async function candidate(c: db.Queryable, bzpNumber: string, now: Temporal.Instant): Promise<Candidate | null> {
+  if (bk.isBk(bzpNumber)) {
+    const [n] = await bk.open(c, now, [bzpNumber]);
+    return n ? { ...n, lots: await bk.parts(c, [bzpNumber]) } : null;
+  }
   const row = await db.one<{ tender_id: string }>(c, "SELECT tender_id FROM notice WHERE bzp_number = $1", [bzpNumber]);
   const n = row ? (await openCns(c, now, [row.tender_id])).find((x) => x.bzp_number === bzpNumber) : undefined;
   if (!n) return null;
@@ -917,13 +951,14 @@ export async function buildOne(c: db.Queryable, n: Candidate, pool: Pool, profil
 /** {bzp_number: the newest publication of its tender} (the CN or an update): an assessment holds while this is
  * unchanged (its validity key with the company's sha). */
 export async function basis(c: db.Queryable, bzpNumbers: string[]): Promise<Record<string, string>> {
+  const [ours, theirs] = _.partition(bzpNumbers, bk.isBk);
   const rows = await db.rows<{ bzp_number: string; t: string }>(
     c,
     "SELECT c.bzp_number, max(x.published_at) AS t FROM notice c JOIN notice x USING (tender_id) " +
       "WHERE c.bzp_number = ANY($1) AND x.notice_type IN ('ContractNotice', 'NoticeUpdateNotice') GROUP BY 1",
-    [bzpNumbers],
+    [theirs],
   );
-  return Object.fromEntries(rows.map((r) => [r.bzp_number, r.t]));
+  return { ...Object.fromEntries(rows.map((r) => [r.bzp_number, r.t])), ...(ours.length ? await bk.basis(c, ours) : {}) };
 }
 
 /** A card or set as stored and served: plain JSON. */
@@ -958,11 +993,11 @@ export function prompt(n: Candidate, profile: Folded, card: Card, comp: Comparab
       conditions: excerpt(n.conditions_text, 2000) || "brak",
       criteria: card.criteria.map((c) => `${c.part}; ${c.name}; ${c.weight.value ?? "brak"} ${c.weight.unit}`).join("\n") || "brak w ogłoszeniu",
       updates: updatesText || "brak",
-      documents: cut(documentsText(documents), 12000),
+      documents: cut(bk.isBk(n.bzp_number) ? bk.documentsText(n) : documentsText(documents), 12000),
     },
     (v) => fence(v ?? "brak"),
   );
-  const tender = `Tytuł: ${t.title}
+  const tender = (typeof n.zrodlo === "string" ? `${n.zrodlo}\n` : "") + `Tytuł: ${t.title}
 Zamawiający: ${t.buyer} (${t.province})
 Rodzaj zamówienia: ${t.order_type}; CPV: ${t.cpvs}
 Dni do terminu składania ofert: ${m.days_left.value}

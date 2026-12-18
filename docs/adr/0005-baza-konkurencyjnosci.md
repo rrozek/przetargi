@@ -18,8 +18,10 @@ Orders given „na podstawie” Pzp are outside it (3.2.1 pkt 1 b), so BK and BZ
 
 - **API**: the public SPA's own JSON API, undocumented, no login, no key. `GET
   https://bazakonkurencyjnosci.funduszeeuropejskie.gov.pl/api/announcements/search?page=N&limit=100&sort=publicationDate&status[0]=PUBLISHED`
-  → `{"status":"OK","data":{"advertisements":[…],"meta":{"total":1010}}}`; `limit=100` is accepted (11 pages hold
-  every open notice). No Content-Type or other header is needed. Arrays are indexed (`status[0]`).
+  → `{"status":"OK","data":{"advertisements":[…],"meta":{"total":1010}}}`. `limit=2000` is accepted: one answer of
+  0.7 MB (0.8 s) holds every open notice. Pages are unsafe: the sort leaves ties (one publication day) in no stable
+  order, so a live run with pages of 50 saw 878 of 1 011 notices. No Content-Type or other header is needed. Arrays
+  are indexed (`status[0]`).
 - **Open set**: `status[0]=PUBLISHED` holds exactly the open notices: 1 009–1 010 on 2026-12-18, the earliest
   deadline that day 23:59:59, a deadline filter from today changes nothing. The SPA's other statuses are `CLOSED`,
   `RESOLVED`, `CANCELLED`, `LOCKED`, `DRAFT`.
@@ -67,9 +69,9 @@ in the API we read). *Alternative:* a scrubbed raw store as for BZP (more code, 
 
 **D-BK3 Cadence** *proposal:* `przetargi bk-fetch` five times a day (06:10, 10:10, 14:10, 18:10, 22:10 Warsaw) by its
 own unit `przetargi-bk.timer` with `RandomizedDelaySec=20min`, `Persistent=true`; not in `daily.sh` (BZP's daily job
-can run long, and a BK notice can be 7 days from publication to deadline). A run: the whole open listing (≈ 11 pages
-of 100), then the detail of every notice that is new or whose listed deadline or title changed, at most
-`bk.MAX_DETAILS` (400) per run, oldest-unknown first, so the backfill of ≈ 1 000 open notices takes 3 runs (≈ 15 min
+can run long, and a BK notice can be 7 days from publication to deadline). A run: the whole open listing in one request (`bk.PAGE_SIZE`
+2000; more pages only past that), then the detail of every notice that is new or whose listed deadline or title changed, at most
+`bk.MAX_DETAILS` (400) per run, newest published first, so the backfill of ≈ 1 000 open notices takes 3 runs (≈ 15 min
 each at 2 s per request). *Alternatives:* every 2 h (more requests, little gain for a ≥ 7-day window), or details only
 for notices some profile matches (fewer requests, but CPV, conditions and the description are only in the detail, so
 matching would run on titles alone).
@@ -142,8 +144,8 @@ duplicate). No person's name, phone or e-mail.
 | BK1 | No card for a closed BK notice: open ⇔ in the latest complete listing ∧ deadline > now ∧ not a BZP duplicate | `bk.OPEN` (`bk.open`), used by `cards.openCns`/`isOpen` | `bk`: „a notice is open only while listed, before its deadline and not a BZP duplicate” |
 | BK2 | No personal data of a contact person or uploader is stored | `bk.DETAIL` (zod: only the read fields), `bk.scrub` | `bk`: „the stored row holds no contact person, uploader, e-mail or phone” |
 | BK3 | A listing cut short closes nothing | `bk.fetch` marks `gone` only after the last page | `bk`: „a failed listing page marks nothing gone” |
-| BK4 | Every BK card names its source, the Ministry, the date and the processing | `cards.build` (`zrodlo` from `bk.attribution`) | `cards`: „a BK card names its source as the BK terms require” |
-| BK5 | No request to BK outside `bk.DOMAINS`, not GET, or not through `Http` | `Http` (R7) | `bk`: „bk-fetch reads only the BK host through Http” |
+| BK4 | Every BK card names its source, the Ministry, the date and the processing | `cards.build` (`zrodlo` from `bk.attribution`), `cards.summary`, `cards.prompt` | `bk`: „a BK card names its source as the BK terms require and reads like a BZP one” |
+| BK5 | No request to BK outside `bk.DOMAINS`, not GET, or not through `Http` | `Http` (R7) | `bk`: „bk-fetch reads the listing, then only new or changed details, only from the BK host through Http” |
 
 ## 6. Architecture rules
 
@@ -154,10 +156,22 @@ duplicate). No person's name, phone or e-mail.
 
 ## 7. Tests and fixtures
 
-`fixtures/bk/`: recorded live responses (a listing page, details of a services, a works and a multi-part notice),
-contact persons, uploaders and e-mails replaced by placeholders before they were written; the older
-`announcement_detail_297392.json` scrubbed the same way. `tests/bk.test.ts` replays them through a scripted
+`fixtures/bk/`: recorded live responses (a listing page, details of a delivery and a six-part works notice; the older
+services notice of 4 parts),
+contact persons, uploaders, e-mails and phones replaced by placeholders before they were written (the older
+`announcement_detail_297392.json`, tracked since the first commit with real contact data, scrubbed the same way;
+its earlier version stays in the git history). `tests/bk.test.ts` replays them through a scripted
 `Http` transport (no network in `npm test`).
+
+## As built: the first live runs (dev machine, 2026-12-18)
+
+Run 1 with pages of 50 listed 878 of 1 011 (the unstable sort, § 2): nothing was marked gone (BK3 held), and the page
+size became 2000. Run 2: the listing in one request (1 011 of 1 011), 150 details each run, 300 stored after two runs
+(5–6 min a run at 2 s per request): 141 services, 120 deliveries, 39 works; every one with a CPV and a province, 32
+with an estimate; 0 BZP duplicates (BK excludes Pzp orders; the dev BZP index was 9 days old). With
+`profile.example.toml` (40 cards) the set had 38 cards, 36 of them BK (the stale BZP index had 2 open in-profile
+notices; no BZP notice was out-ranked); the rest of BK went to „rodzaj zamówienia” (156), „poza profilem” (101),
+licence phrases (2), the contract limit (3), too little time (1), CPV 45* (1).
 
 ## 8. Open risks
 

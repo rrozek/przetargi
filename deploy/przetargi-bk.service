@@ -1,0 +1,14 @@
+[Unit]
+Description=przetargi: Baza Konkurencyjności's open notices (przetargi bk-fetch, ADR 0005)
+OnFailure=przetargi-alert@%n.service
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target przetargi-compose.service
+
+[Service]
+Type=oneshot
+User=przetargi
+WorkingDirectory=/opt/przetargi
+# the listing (one request) and at most bk.MAX_DETAILS (400) details, 2 s apart: ≈ 15 min
+ExecStart=/usr/bin/docker compose run --rm -T job przetargi bk-fetch
+TimeoutStartSec=1h

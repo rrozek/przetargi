@@ -3,12 +3,15 @@
 // reports on tool calls. The one place besides server.ts that reads the clock: every step gets `now` from here.
 import { Command, InvalidArgumentError } from "commander";
 import stringify from "fast-json-stable-stringify";
+import * as bk from "./bk.ts";
+import * as cards from "./cards.ts";
 import { ConfigError } from "./config.ts";
 import * as config from "./config.ts";
 import * as convert from "./convert.ts";
 import * as db from "./db.ts";
 import * as docs from "./docs.ts";
 import * as fetchBzp from "./fetch.ts";
+import { Http } from "./platforms/http.ts";
 import * as profile from "./profile.ts";
 import * as report from "./report.ts";
 import * as store from "./store.ts";
@@ -35,6 +38,8 @@ export const io = {
   docsPrune: docs.prune,
   docsFetch: docs.fetch,
   docsExtract: docs.extract,
+  bkFetch: bk.fetch,
+  bkHttp: (): Http => new Http(bk.DOMAINS),
 };
 
 const seconds = (t0: number) => ((performance.now() - t0) / 1000).toFixed(0);
@@ -163,6 +168,19 @@ async function docsExtract(o: { bzp?: string[]; model?: string }): Promise<void>
   });
 }
 
+/** Baza Konkurencyjności (ADR 0005): the open listing, the new or changed notices' details, then the duplicates of
+ * open BZP notices marked. A notice off the expected shape fails the command after the rest is stored. */
+async function bkFetch(o: { maxDetails?: number; pageSize?: number }): Promise<void> {
+  const t0 = performance.now();
+  await withConn(async (c) => {
+    const now = io.now();
+    const s = await io.bkFetch(c, io.bkHttp(), { now, maxDetails: o.maxDetails, pageSize: o.pageSize, log: io.out });
+    const duplicates = await bk.dedup(c, await cards.openBzp(c, now), now);
+    io.out(`bk-fetch: ${stringify({ ...s, duplicates })}, ${seconds(t0)} s`);
+    if (s.invalid) throw new Exit(`bk-fetch: ${s.invalid} notices off the expected shape (has the BK API changed?)`);
+  });
+}
+
 /** The invite e-mail with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with `--text` the
  * subject and the plain text (deploy/invite.sh --dry-run). It names no address (the code works under any e-mail); who
  * invites is `PRZETARGI_INVITER`, else web.DEFAULT_INVITER. */
@@ -222,7 +240,7 @@ export function program(): Command {
     .description("apply the schemas the auth service and the app server need, without reading pages (before a new auth image)")
     .action(async () => {
       const { rebuildPending } = await withConn((c) => db.migrate(c));
-      io.out(`migrate: schemas app and doc applied${rebuildPending ? "; schema.sql changed: the next ingest rebuilds the index" : ""}`);
+      io.out(`migrate: schemas app, doc and bk applied${rebuildPending ? "; schema.sql changed: the next ingest rebuilds the index" : ""}`);
     });
   p.command("ingest")
     .description("read the raw store's new pages into the index")
@@ -266,6 +284,11 @@ export function program(): Command {
     .option("--requested", "the tenders users asked for (fetch_documents)")
     .option("--force", "list and download again tenders done before")
     .action(docsFetch);
+  p.command("bk-fetch")
+    .description("read Baza Konkurencyjności's open notices (ADR 0005): the listing, then new or changed details")
+    .option("--max-details <n>", `detail requests at most (default ${bk.MAX_DETAILS})`, count)
+    .option("--page-size <n>", `listing page size (default ${bk.PAGE_SIZE})`, count)
+    .action(bkFetch);
   p.command("docs-convert")
     .description("convert the downloaded documents to page text (in the convert container)")
     .action(async () => {

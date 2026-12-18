@@ -52,6 +52,19 @@ const APP_SCHEMA = [
     message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
 ];
+// ADR 0005: schema bk (Baza Konkurencyjności) has one home, src/bk.ts: its open rule (BK1), its writes and the rows
+// cards.ts reads
+const BK_RE = "/\\bbk\\.(notice|part|criterion)\\b/";
+const BK_SCHEMA = [
+  {
+    selector: `Literal[value=${BK_RE}]`,
+    message: "schema bk is read and written only in src/bk.ts (ADR 0005: the open rule BK1 and the rows cards.ts reads); add a function there",
+  },
+  {
+    selector: `TemplateElement[value.raw=${BK_RE}]`,
+    message: "schema bk is read and written only in src/bk.ts (ADR 0005: the open rule BK1 and the rows cards.ts reads); add a function there",
+  },
+];
 
 // review M4: times come from the `now` parameter, not the database's clock; one `as unknown as` or `<T = any>` lifts
 // the type check it stands in
@@ -113,9 +126,10 @@ export default tseslint.config(
       "no-console": ["error", { allow: ["error", "warn"] }],
       "no-restricted-imports": importsBut(),
       "no-restricted-globals": ["error", FETCH],
-      "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...M4],
+      "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...M4],
     },
   },
+  { files: ["src/bk.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...M4] } },
   // the one home of each restricted thing lifts its own entry only
   { files: ["src/db.ts"], rules: { "no-restricted-imports": importsBut("pg"), "@typescript-eslint/no-explicit-any": "off" } },
   { files: ["src/extract.ts"], rules: { "no-restricted-imports": importsBut("@anthropic-ai/sdk") } },
@@ -123,9 +137,9 @@ export default tseslint.config(
   { files: ["src/platforms/http.ts", "src/auth.ts"], rules: { "no-restricted-globals": "off" } },
   {
     files: ["src/cli.ts", "src/server.ts"],
-    rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA, ...M4] },
+    rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...M4] },
   },
-  { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...M4] } },
+  { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...BK_SCHEMA, ...M4] } },
   // tools/ run src's modules by hand: the same imports, the network only through src/platforms/http.ts, schema app
   // only through src/store.ts and src/telemetry.ts
   {
@@ -133,7 +147,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": importsBut(),
       "no-restricted-globals": ["error", FETCH],
-      "no-restricted-syntax": ["error", ...APP_SCHEMA],
+      "no-restricted-syntax": ["error", ...APP_SCHEMA, ...BK_SCHEMA],
     },
   },
   {

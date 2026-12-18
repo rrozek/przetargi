@@ -1,0 +1,494 @@
+{
+ "status": "OK",
+ "data": {
+  "advertisement": {
+   "id": 400099,
+   "title": "nr 95/2026/KO242 Dostawa wyposażenia laboratorium skalowania, wraz z wdrożeniem i uruchomieniem akademii sieci komputerowych oraz przeprowadzeniem szkolenia na instruktorów dla kadry akademickiej w UWSB Merito w Gdańsku.",
+   "partial_offer_allowed": false,
+   "publication_date": "2026-12-18",
+   "submission_deadline": "2027-01-19 23:59:59",
+   "planned_sign_date": null,
+   "supplementary_orders": null,
+   "terms_of_contract_change": "Zamawiający przewiduje zmianę zawartej Umowy w stosunku do treści Zapytania ofertowego oraz oferty Wykonawcy, jeżeli zachodzi co najmniej jedna z następujących okoliczności:  \n1.\tzmiana terminu wykonania i/lub terminów pośrednich: \na.\tz powodu przestojów i opóźnień leżących po stronie Zamawiającego, mających bezpośredni wpływ na terminowość wykonania przedmiotu umowy - maksymalnie o okres przestojów  \ni opóźnień; \nb.\tz powodu działania siły wyższej, mającej bezpośredni wpływ na terminowość wykonania przedmiotu umowy – maksymalnie o czas jej występowania; \nc.\tna skutek działania organów administracji, a w szczególności: opóźnień wydania przez organy administracji lub inne podmioty wymaganych decyzji, zezwoleń, uzgodnień z przyczyn niezawinionych przez Wykonawcę – maksymalnie o czas opóźnień, wydania decyzji odmownych w zakresie konsekwencji wynikających z wydanych decyzji; \nd.\tz powodu innych przyczyn zewnętrznych niezależnych od Zamawiającego oraz Wykonawcy, skutkujących niemożliwością realizacji przedmiotu umowy w pierwotnym terminie -maksymalnie o czas trwania tych przyczyn; \ne.\tz powodu zmiany harmonogramu realizacji projektu wpływającej na harmonogram wykonywania usługi objętej niniejszym zamówieniem lub z powodu zmiany harmonogramu realizacji projektu wynikającej ze zmiany w zakresie finansowania projektu (zmiany harmonogramu płatności) \nf.\tna skutek uzgodnień pomiędzy Stronami dotyczących skrócenia terminu - o uzgodniony okres; \ng.\tkonieczność zmian w terminach realizacji zamówienia spowodowana obiektywnymi czynnikami, leżącymi po stronie Zamawiającego lub spowodowanej przyczynami niezależnymi od stron umowy, uniemożliwiającymi realizację zamówienia w pierwotnie określonym czasie;\n2.\tpolegających na dostarczeniu przedmiotu zamówienia innego typu i modelu niż zaoferowany, w przypadku gdy przedmiot zamówienia wskazany w formularzu ofertowym w okresie realizacji zamówienia stanie się trudno dostępny na rynku lub zostanie wycofany przez producenta (po uprzednim wiarygodnym uzasadnieniu); dostarczenie przedmiotu zamówienia innego niż zaoferowany w formularzu ofertowym będzie dopuszczalne pod warunkiem wcześniejszego uzgodnienia z Zamawiającym oraz wykazania przez Wykonawcę, że jest ona o porównywalnej funkcjonalności i posiada parametry nie gorsze od zaoferowanego przedmiotu zamówienia; zmiana typu i modelu przedmiotu zamówienia nie może powodować zmiany ceny jednostkowej brutto  za przedmiot zamówienia.",
+   "created_at": "2026-12-18 00:03:16",
+   "modified_at": "2026-12-18 00:08:37",
+   "contact_persons": [
+    {
+     "id": 98482,
+     "forename": "Jan",
+     "surname": "Przykładowy",
+     "phone_number": "",
+     "email": "kontakt@example.test",
+     "created_by": null,
+     "created_at": "2026-11-17 12:14:07",
+     "modified_at": "2026-11-17 12:14:07",
+     "modified_by": null
+    },
+    {
+     "id": 117631,
+     "forename": "Jan",
+     "surname": "Przykładowy",
+     "phone_number": "",
+     "email": "kontakt@example.test",
+     "created_by": null,
+     "created_at": "2026-04-20 13:06:03",
+     "modified_at": "2026-04-20 13:06:03",
+     "modified_by": null
+    }
+   ],
+   "orders": [
+    {
+     "id": 649513,
+     "estimated_value": null,
+     "order_items": [
+      {
+       "id": 730203,
+       "description": "Zamawiający zastrzega, że przedmiot zamówienia, ma być fabrycznie nowy, wolny od wad i kompletny tj. posiadający wszelkie akcesoria niezbędne do ich użytkowania. \nW konfiguracji fabrycznej przedmiot zapytania ofertowego musi spełniać specyfikację o jakiej mowa w Załączniku nr 2.\nWszystkie materiały muszą być nowe, nie noszące śladów uszkodzeń zewnętrznych i uprzedniego używania tzn., że żadna część składająca się na dany materiał nie może być wcześniej używana, musi być sprawna i posiadać wyposażenie niezbędne do funkcjonalnego działania.\nDostarczone artykuły muszą być odpowiednio zapakowane, aby zapobiec uszkodzeniu w czasie dostawy.\nWykonawca odpowiada za dostarczany asortyment w czasie transportu. \nW przypadku uszkodzeń ponosi pełną odpowiedzialność za powstałe szkody.\nWykonawca zobowiązuje się do usunięcia na własny koszt wszelkich szkód spowodowanych przez Wykonawcę i powstałych w trakcie realizacji zamówienia.\nW przypadku stwierdzenia, że dostarczone produkty: \n- są uszkodzone, posiadają wady uniemożliwiające używanie, a wady i uszkodzenia te nie powstały z winy Zamawiającego lub,\n- nie spełniają wymagań Zamawiającego określonych w zapytaniu ofertowym lub,\n- dostarczone produkty nie odpowiadają pod względem jakości, trwałości, funkcjonalności oraz parametrów technicznych Wykonawca musi wymienić je na nowe, prawidłowe, na własny koszt.\nW przypadku stwierdzenia ww. okoliczności w trakcie trwania czynności odbiorowych Zamawiający ma prawo odmówić odbioru takiego wyposażenia, a Wykonawca wymieni je na nowe, prawidłowe, na własny koszt.\n\nPrzedmiot zamówienia obejmuje następujące zadania (zamówienie nie jest udzielane w częściach):\n\tZadanie 1 – dostawa 21 szt. fabrycznie nowych komputerów przenośnych typu laptop jako wyposażenie laboratorium skalowania (20 stanowisk studenckich i 1 stanowisko prowadzącego),\n\tZadanie 2 – dostawa sprzętu sieciowego laboratorium skalowania wraz z instalacją i konfiguracją wstępną, wraz ze wszystkimi niezbędnymi licencjami,\n\tZadanie 3 – wykonanie instalacji teletechnicznej na potrzeby dostosowania sali C414 do laboratorium skalowania sieci,\n\tZadanie 4 – przeprowadzenie szkolenia na instruktorów dla kadry akademickiej UWSB Merito w Gdańsku wraz ze wsparciem w otwarciu akademii sieci komputerowych oraz wsparciem technicznym akademii (SLA) przez okres co najmniej 12 miesięcy.\nZamawiający udziela zamówienia na całość, ponieważ Zadania 1–4 służą jednemu, niepodzielnemu efektowi – uruchomieniu działającego laboratorium i akademii sieci komputerowych dla 20 stanowisk studenckich i 1 stanowiska prowadzącego – są technicznie i organizacyjnie zależne (infrastruktura sali z Zadania 3 warunkuje instalację sprzętu z Zadania 2, a szkolenie instruktorów i otwarcie akademii z Zadania 4 dotyczą programu producenta sprzętu dostarczonego w Zadaniu 2), a jeden Wykonawca odpowiada za kompatybilność urządzeń, okablowania i środowiska ćwiczeń oraz za dotrzymanie wspólnego harmonogramu. \nZamawiający nie dzieli zamówienia w celu uniknięcia stosowania zasady konkurencyjności, a łączną szacunkową wartość zamówienia ustalono jako sumę wartości Zadań 1–4. Laboratorium ma umożliwiać prowadzenie zajęć od semestru letniego 2026/2027.\nSzczegółowy opis przedmiotu zamówienia określa Załącznik nr 2 do niniejszego zapytania ofertowego.\n",
+       "warranty_period": null,
+       "cpv_items": [
+        {
+         "id": 1964,
+         "code": "30213100-6",
+         "name": "Komputery przenośne"
+        },
+        {
+         "id": 2581,
+         "code": "32420000-3",
+         "name": "Urządzenia sieciowe"
+        },
+        {
+         "id": 2585,
+         "code": "32424000-1",
+         "name": "Infrastruktura sieciowa"
+        },
+        {
+         "id": 7018,
+         "code": "45311000-0",
+         "name": "Roboty w zakresie okablowania oraz instalacji elektrycznych"
+        },
+        {
+         "id": 7039,
+         "code": "45314320-0",
+         "name": "Instalowanie okablowania komputerowego"
+        },
+        {
+         "id": 8436,
+         "code": "72253000-3",
+         "name": "Usługi pomocy komputerowej i podobne"
+        },
+        {
+         "id": 8953,
+         "code": "80533100-0",
+         "name": "Usługi szkolenia komputerowego"
+        }
+       ],
+       "timetable_items": [],
+       "fulfillment_places": [
+        {
+         "country": "Polska",
+         "voivodeship": "pomorskie",
+         "poviat": "Gdańsk",
+         "commune": "Gdańsk",
+         "locality": "Gdańsk",
+         "created_by": null,
+         "created_at": "2026-12-18 00:03:16",
+         "modified_at": "2026-12-18 00:08:18",
+         "modified_by": null,
+         "id": 832907,
+         "type": {
+          "id": 1,
+          "name": "adres"
+         },
+         "group_uuid": "7bb5c768-d0db-4685-9e19-7beecaa36c4c"
+        }
+       ],
+       "participation_conditions": [
+        {
+         "id": 2094027,
+         "description": "2.\tZadanie 1 – dostawa komputerów przenośnych: Zamawiający nie stawia warunku udziału; należytą realizację zapewniają wymagania OPZ (parametry minimalne, tabela zgodności, odbiór, gwarancja min. 36 miesięcy z serwisem NBD oraz wymóg serwisu producenta). Dla pozostałych zadań Zamawiający ustala następujące warunki udziału:\na)\tW2.1 – Doświadczenie (Zadanie 2). Wykonawca spełni warunek, jeżeli wykaże, że w okresie ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, wykonał należycie co najmniej 1 (jedną) dostawę urządzeń sieciowych (routerów, przełączników lub punktów dostępowych) wraz z ich instalacją lub konfiguracją, bez względu na jej wartość,\nb)\tW2.2 – Osoba skierowana do instalacji i konfiguracji (Zadanie 2). Wykonawca spełni warunek, jeżeli wykaże, że dysponuje lub będzie dysponował co najmniej 1 (jedną) osobą skierowaną do instalacji i konfiguracji sprzętu sieciowego w ramach Zadania 2, posiadającą aktualny certyfikat producenta oferowanych urządzeń sieciowych co najmniej na poziomie podstawowym (administrowanie urządzeniami sieciowymi) albo równoważny; funkcję tę może pełnić osoba wskazana na potwierdzenie warunku W4.1 (wykaz osób według wzoru stanowiącego Załącznik nr 4, część A),\nc)\tW3.1 – Doświadczenie (Zadanie 3). Wykonawca spełni warunek, jeżeli wykaże, że w okresie ostatnich 5 lat przed upływem terminu składania ofert, a jeżeli okres prowadzenia działalności jest krótszy – w tym okresie, wykonał należycie co najmniej 1 (jedną) usługę lub robotę polegającą na wykonaniu okablowania strukturalnego lub instalacji sieci komputerowej, bez względu na jej wartość; uprawnienia elektryczne (SEP) nie są warunkiem udziału, lecz wymogiem realizacji – kopie Wykonawca przekazuje Zamawiającemu przed rozpoczęciem prac,\nd)\tW4.1 – Trener (Zadanie 4). Wykonawca spełni warunek, jeżeli wykaże, że dysponuje lub będzie dysponował co najmniej 1 (jedną) osobą skierowaną do realizacji Zadania 4 (trener), posiadającą aktualne certyfikaty producenta albo uprawnienie do prowadzenia szkoleń w programie akademickim producenta oferowanych urządzeń sieciowych, obejmujące co najmniej poziom podstawowy (administrowanie urządzeniami sieciowymi) i poziom inżynierski (routing) albo poziomy równoważne, oraz która w okresie ostatnich 5 lat przed upływem terminu składania ofert przeprowadziła co najmniej 1 (jedno) szkolenie instruktorów lub kurs certyfikacyjny w programie akademickim producenta oferowanych urządzeń, bez względu na wartość zamówienia. Osoba ta nie musi być zatrudniona przez Wykonawcę (umowa cywilnoprawna, podwykonawstwo, zasoby podmiotu trzeciego); Zamawiający nie wymaga wykształcenia ani innego stażu niż wskazany powyżej; zmiana trenera w trakcie umowy wymaga zgody Zamawiającego i wskazania osoby o uprawnieniach nie gorszych oraz doświadczeniu nie mniejszym niż zadeklarowane w kryterium K5. Wykaz osób Wykonawca składa na wzorze stanowiącym Załącznik nr 4 do Zapytania ofertowego (część B).\nZasady wspólne. \nWykonawcy wspólnie ubiegający się o zamówienie mogą spełniać warunki łącznie; każdy warunek może spełniać inny z nich. Wykonawca może polegać na zdolnościach technicznych lub zawodowych innych podmiotów, przedstawiając ich zobowiązanie do udostępnienia zasobów na czas realizacji zamówienia; w odniesieniu do doświadczenia (W2.1, W3.1) podmiot udostępniający zasoby realizuje usługi, do których te zdolności są wymagane. Zamawiający dopuszcza podwykonawstwo; Wykonawca odpowiada za podwykonawców jak za własne działania. Zamawiający nie stawia warunków dotyczących sytuacji ekonomicznej lub finansowej ani uprawnień do prowadzenia działalności. Ocena spełnienia warunków odbywa się według formuły „spełnia – nie spełnia”.",
+         "type": {
+          "id": 2,
+          "name": "Wiedza i doświadczenie"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 00:03:16",
+         "modified_at": "2026-12-18 00:08:18",
+         "modified_by": null,
+         "group_uuid": "7d0ffee9-38e0-48d0-ad81-e85c8769935c"
+        },
+        {
+         "id": 2094028,
+         "description": "Warunki dodatkowe:\n1.\tZamawiający dokona oceny spełnienia przez Wykonawcę warunków udziału w postępowaniu (o ile są wymagane) na podstawie Załącznika nr 1 do niniejszego zapytania ofertowego, tj. formularza ofertowego i złożonych dokumentów, zgodnie z formułą „spełnia – nie spełnia”.\n2.\tWykonawca zobowiązuje się do przedstawienia, na żądanie Zamawiającego, innych dokumentów potwierdzających spełnienie warunków (o ile są wymagane).\n3.\tWykonawcy występujący wspólnie ponoszą solidarną odpowiedzialność wobec Zamawiającego za wykonanie przedmiotu zamówienia.\n4.\tWykluczenia z udziału w postępowaniu:\n1)\tO udzielenie niniejszego zamówienia nie mogą się ubiegać Wykonawcy, w stosunku do których zachodzą przesłanki wykluczenia z postępowania na podstawie art. 7 ust. 1 ustawy z dnia 13 kwietnia 2022 r. o szczególnych rozwiązaniach w zakresie przeciwdziałania wspieraniu agresji na Ukrainę oraz służących ochronie bezpieczeństwa narodowego (Dz. U. z 2024 r. poz. 507).  \n2)\tZgodnie z treścią art. 7 ust. 1 ustawy z dnia 13 kwietnia 2022 r. o szczególnych rozwiązaniach w zakresie przeciwdziałania wspieraniu agresji na Ukrainę oraz służących ochronie bezpieczeństwa narodowego, zwanej dalej „ustawą”, z postępowania o udzielenie zamówienia publicznego wyklucza się:\na)\tWykonawcę wymienionego w wykazach określonych w rozporządzeniu 765/2006 i rozporządzeniu 269/2014 albo wpisanego na listę na podstawie decyzji w sprawie wpisu na listę rozstrzygającej o zastosowaniu środka, o którym mowa w art. 1 pkt 3 ustawy;\nb)\tWykonawcę, którego beneficjentem rzeczywistym w rozumieniu ustawy z dnia 1 marca 2018 r. o przeciwdziałaniu praniu pieniędzy oraz finansowaniu terroryzmu (Dz. U. z 2022 r. poz. 593 i 655) jest osoba wymieniona w wykazach określonych w rozporządzeniu 765/2006 i rozporządzeniu 269/2014 albo wpisana na listę lub będąca takim beneficjentem rzeczywistym od dnia 24 lutego 2022 r., o ile została wpisana na listę na podstawie decyzji w sprawie wpisu na listę rozstrzygającej o zastosowaniu środka, o którym mowa w art. 1 pkt 3 ustawy;\nc)\tWykonawcę, którego jednostką dominującą w rozumieniu art. 3 ust. 1 pkt 37 ustawy z dnia 29 września 1994 r. o rachunkowości (Dz. U. z 2021 r. poz. 217, 2105 i 2106), jest podmiot wymieniony w wykazach określonych w rozporządzeniu 765/2006 i rozporządzeniu 269/2014 albo wpisany na listę lub będący taką jednostką dominującą od dnia 24 lutego 2022 r., o ile został wpisany na listę na podstawie decyzji w sprawie wpisu na listę rozstrzygającej o zastosowaniu środka, o którym mowa w art. 1 pkt 3 ustawy.\n3)\tO udzielenie niniejszego zamówienia nie mogą ubiegać się Wykonawcy powiązani osobowo lub kapitałowo z Zamawiającym.\n4)\tPrzez powiązania osobowe lub kapitałowe rozumie się powiązania z Zamawiającym, osobami wykonującymi w imieniu Zamawiającego czynności związane z przygotowaniem i przeprowadzeniem postępowania o udzielenie zamówienia, polegające na:\na)\tuczestniczeniu w spółce jako wspólnik spółki cywilnej lub spółki osobowej, posiadaniu co najmniej 10% udziałów lub akcji (o ile niższy próg nie wynika z przepisów prawa), pełnieniu funkcji członka organu nadzorczego lub zarządzającego, prokurenta, pełnomocnika, \nb)\tpozostawaniu w związku małżeńskim, w stosunku pokrewieństwa lub powinowactwa w linii prostej, pokrewieństwa lub powinowactwa w linii bocznej do drugiego stopnia, lub związaniu z tytułu przysposobienia, opieki lub kurateli albo pozostawaniu we wspólnym pożyciu z osobami wykonującymi w imieniu Zamawiającego czynności związane z przygotowaniem i przeprowadzeniem procedury wyboru Wykonawcy, zastępcą prawnym lub członkami organów zarządzających lub organów nadzorczych Zamawiającego, \nc)\tpozostawaniu z Zamawiającym, osobami wykonującymi w imieniu Zamawiającego czynności związane z przygotowaniem i przeprowadzeniem procedury wyboru Wykonawcy w takim stosunku prawnym lub faktycznym, że istnieje uzasadniona wątpliwość co do ich bezstronności lub niezależności w związku z postępowaniem o udzielenie zamówienia.\n\nPotwierdzeniem braku wystąpienia ww. przesłanek będzie złożenie przez Wykonawcę podpisanego oświadczenia zawartego w Załączniku nr 1 do niniejszego Zapytania ofertowego. W przypadku wystąpienia ww. przesłanek, Wykonawca zostanie wykluczony z postępowania. Ofertę Wykonawcy wykluczonego uznaje się za odrzuconą.",
+         "type": {
+          "id": 7,
+          "name": "Dodatkowe warunki udziału"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 00:03:16",
+         "modified_at": "2026-12-18 00:08:18",
+         "modified_by": null,
+         "group_uuid": "f26e6f0e-16e3-49b9-ab3d-7ad6fd5e11c1"
+        },
+        {
+         "id": 2094029,
+         "description": "Wraz z ofertą Wykonawca zobowiązany jest przedłożyć następujące dokumenty (z wyjątkiem dokumentów wskazanych w lit. h i i, które na wezwanie Zamawiającego, w terminie nie krótszym niż 5 dni roboczych, składa wyłącznie Wykonawca, którego oferta została najwyżej oceniona):\na)\tFormularz ofertowy, stanowiący Załącznik nr 1 do niniejszego zapytania, zawierający:\n•\tkońcową cenę brutto wyrażoną w PLN z dokładnością do dwóch miejsc po przecinku zawierającą wszystkie koszty związane z realizacją zamówienia, cena wpisana w Bazie Konkurencyjności w polu „Dane oferty – Cena” oraz cena wpisana w formularzu ofertowym dołączonym w Bazie Konkurencyjności musi być jednakowa, przy czym - ceną, która zostanie uznana za wiążącą, będzie cena wpisana w załączniku - formularzu ofertowym,\n•\toświadczenie o spełnieniu warunków udziału w postępowaniu o udzielenie zamówienia (Załącznik nr 1),\n•\toświadczenia Wykonawcy o braku powiązań z Zamawiającym (Załącznik nr 1),\n•\tceny netto, VAT i brutto Zadań 1–4 oraz cenę jednostkową brutto przeszkolenia 1 uczestnika (usługa zwolniona z VAT), cenę jednostkową brutto egzaminów certyfikujących 1 uczestnika (bez zwolnienia z VAT) oraz stawkę brutto za 1 godzinę konsultacji merytorycznych ponad limit 160 godzin (pkt Z4.5 OPZ),\n•\twartości kryteriów K2–K5: okres gwarancji na laptopy (miesiące, min. 36), czas wymiany sprzętu sieciowego przy awarii (48 h / 24 h), okres gwarancji na instalację w sali (miesiące, min. 24), imię i nazwisko trenera oraz liczbę przeprowadzonych przez niego szkoleń w ostatnich 5 latach,\n•\tpodwykonawców (zakres, nazwy – jeżeli znane) oraz oferowane urządzenia (producent, model),\nb)\tTabela zgodności oferowanego laptopa z OPZ (Zadanie 1, pkt Z1.3.4), zawierająca nazwę producenta, model i pełne oznaczenie konfiguracji, wartość lub opis każdego parametru z pkt Z1.2, wskazanie dokumentu źródłowego, kartę katalogową lub specyfikację producenta, a w przypadku rozwiązania równoważnego – opis i dokumenty potwierdzające równoważność; do tabeli należy dołączyć wydruk, na dzień składania oferty, z przeprowadzonych testów na konfiguracji identycznej z zaoferowaną lub link do strony producenta testu z opublikowanym wynikiem, dot. procesora laptopa,\nc)\tDeklaracja zgodności CE, dot. laptopa,\nd)\tPotwierdzenie spełnienia kryteriów środowiskowych, w tym zgodności z dyrektywą RoHS Unii Europejskiej o eliminacji substancji niebezpiecznych w postaci oświadczenia producenta jednostki, a także nazwa certyfikatu efektywności energetycznej i środowiskowej (np. ENERGY STAR, EPEAT, TCO Certified albo równoważny) wraz z numerem lub linkiem do wpisu w bazie programu (pkt Z1.7 OPZ), dot. laptopa,\ne)\tZestawienie oferowanych urządzeń (producent, model, kod produktu) wraz z kartami katalogowymi oraz oświadczenie o spełnieniu wymagań dotyczących jednolitego środowiska urządzeń i programu akademickiego producenta, ze wskazaniem strony internetowej producenta opisującej program akademicki i ścieżkę certyfikacji (Zadania 2 i 4),\nf)\tZobowiązanie podmiotu trzeciego do udostępnienia zasobów oraz pełnomocnictwo dla pełnomocnika Wykonawców wspólnie ubiegających się o zamówienie – jeżeli dotyczy,\ng)\tKatalog producenta umożliwiający weryfikację oferty pod kątem zgodności z wymaganiami, jeśli na stronie internetowej producenta nie jest dostępna pełna oferta modeli sprzętu wraz z jego konfiguracją, dot. laptopa,\nh)\tZałącznik nr 3 do Zapytania ofertowego – Wykaz dostaw i usług (W2.1, W3.1) wraz z dowodami należytego wykonania (referencje, protokół odbioru albo faktura z opisem zakresu), wystawionymi przez podmiot, na rzecz którego wykonywane były dostawy lub usługi,\ni)\tZałącznik nr 4 do Zapytania ofertowego – Wykaz osób (część A – W2.2, część B – W4.1, część C – K5) wraz z kopią aktualnego certyfikatu producenta (W2.2) oraz dokumentem potwierdzającym certyfikat lub uprawnienie trenera – kopia certyfikatu lub wydruk z systemu producenta (W4.1); wykaz szkoleń/kursów (data, odbiorca, poziom) albo wydruk z systemu producenta na potwierdzenie wartości zadeklarowanej w kryterium K5 (niepotwierdzenie wartości zadeklarowanej w K5 skutkuje przeliczeniem punktacji według wartości wykazanej, a w przypadku niewykazania warunku – odrzuceniem oferty),\nj)\tDokumenty potwierdzające uprawnienia osób do podpisania oferty, jeżeli nie wynika to z dokumentów rejestrowych.",
+         "type": {
+          "id": 6,
+          "name": "Lista wymaganych dokumentów/oświadczeń"
+         },
+         "created_by": null,
+         "created_at": "2026-12-18 00:03:16",
+         "modified_at": "2026-12-18 00:08:18",
+         "modified_by": null,
+         "group_uuid": "e4821684-f257-425f-933f-c3c1876116fe"
+        }
+       ],
+       "category": {
+        "id": 3,
+        "name": "Dostawa"
+       },
+       "subcategory": {
+        "id": 14,
+        "name": "Sprzęt IT"
+       },
+       "created_by": null,
+       "created_at": "2026-12-18 00:03:16",
+       "modified_at": "2026-12-18 00:08:18",
+       "modified_by": null,
+       "group_uuid": "4a496d55-63a8-4ca5-987d-20d0d59c4598"
+      }
+     ],
+     "evaluation_criteria": [
+      {
+       "id": 1173016,
+       "price_criterion": true,
+       "description": "K1 – Cena (60 pkt)\n*pod pojęciem ceny ofertowej brutto Zamawiający rozumie kwotę brutto wraz z narzutami na wynagrodzenia stanowiące koszt Zamawiającego (jeśli dotyczy), a dla podatnika VAT – kwotę zawierającą podatek VAT (jeśli dotyczy)",
+       "created_by": null,
+       "created_at": "2026-12-18 00:03:16",
+       "modified_at": "2026-12-18 00:08:18",
+       "modified_by": null,
+       "group_uuid": "29451cab-f8a5-4951-a098-84adf8ab0a62"
+      },
+      {
+       "id": 1173017,
+       "price_criterion": false,
+       "description": "K2 – Okres gwarancji na laptopy (15 pkt) – Zadanie 1",
+       "created_by": null,
+       "created_at": "2026-12-18 00:03:16",
+       "modified_at": "2026-12-18 00:08:18",
+       "modified_by": null,
+       "group_uuid": "50134607-7097-4270-8e1e-be28b40dab1c"
+      },
+      {
+       "id": 1173018,
+       "price_criterion": false,
+       "description": "K3 – Czas wymiany sprzętu sieciowego przy awarii (5 pkt) – Zadanie 2",
+       "created_by": null,
+       "created_at": "2026-12-18 00:03:16",
+       "modified_at": "2026-12-18 00:08:18",
+       "modified_by": null,
+       "group_uuid": "b3bc1e90-ea96-4a51-a931-817705c18f19"
+      },
+      {
+       "id": 1173019,
+       "price_criterion": false,
+       "description": "K4 – Okres gwarancji na instalację w sali (10 pkt) – Zadanie 3",
+       "created_by": null,
+       "created_at": "2026-12-18 00:03:16",
+       "modified_at": "2026-12-18 00:08:18",
+       "modified_by": null,
+       "group_uuid": "e30ad696-4bcb-4ba9-ae88-26ce68d8ba5a"
+      },
+      {
+       "id": 1173020,
+       "price_criterion": false,
+       "description": "K5 – Doświadczenie trenera (10 pkt) – Zadanie 4",
+       "created_by": null,
+       "created_at": "2026-12-18 00:03:16",
+       "modified_at": "2026-12-18 00:08:18",
+       "modified_by": null,
+       "group_uuid": "db8af448-40c3-41eb-9977-2570903eabc5"
+      }
+     ],
+     "is_variant": false,
+     "title": "laboratorium skalowania",
+     "order_node": {
+      "id": 488910
+     },
+     "created_by": null,
+     "created_at": "2026-12-18 00:03:16",
+     "modified_at": "2026-12-18 00:08:18",
+     "modified_by": null
+    }
+   ],
+   "created_by": {
+    "id": 100033,
+    "contact_persons": []
+   },
+   "modified_by": {
+    "id": 100033,
+    "contact_persons": []
+   },
+   "status": {
+    "id": 2,
+    "label": "PUBLISHED",
+    "name": "Opublikowane"
+   },
+   "advertiser_address_details": {
+    "name": "Uniwersytet WSB Merito w Gdańsku",
+    "identification_number_type": "nip",
+    "identification_number": "5832558844",
+    "address": {
+     "country": "Polska",
+     "voivodeship": "pomorskie",
+     "poviat": "Gdańsk",
+     "commune": "Gdańsk",
+     "locality": "Gdańsk",
+     "created_by": null,
+     "created_at": null,
+     "modified_at": null,
+     "modified_by": null,
+     "id": 1142472,
+     "street": "Al. Grunwaldzka ",
+     "number_description": "238A",
+     "postcode": "80-266"
+    },
+    "created_by": {
+     "id": 100033,
+     "contact_persons": []
+    },
+    "created_at": "2026-12-18 00:03:15",
+    "modified_at": "2026-12-18 00:03:15",
+    "modified_by": {
+     "id": 100033,
+     "contact_persons": []
+    },
+    "id": 401195
+   },
+   "advertisement": {
+    "id": 301484,
+    "number": "2026-100033-301484",
+    "publication_date": "2026-12-18",
+    "created_by": {
+     "id": 100033,
+     "contact_persons": []
+    },
+    "created_at": "2026-12-18 00:03:15",
+    "modified_at": "2026-12-18 00:08:37",
+    "modified_by": {
+     "id": 100033,
+     "contact_persons": []
+    },
+    "status": {
+     "id": 2,
+     "label": "PUBLISHED",
+     "name": "Opublikowane"
+    },
+    "all_available_version_ids": [
+     400099
+    ],
+    "enrollment": null,
+    "projects": [
+     {
+      "id": 62739,
+      "name": "Istotni dla gospodarki - kompleksowy program rozwoju na Uniwersytecie WSB Merito w Gdańsku",
+      "number": "0242/23",
+      "activity": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-23 14:21:26",
+       "modified_at": "2023-02-23 14:21:26",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "region": null,
+      "institution": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-03-15 09:10:43",
+       "modified_at": "2023-03-15 09:10:43",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "full_number": "FERS.01.05-IP.08-0242/23",
+      "perspective": {},
+      "programme": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-23 14:19:36",
+       "modified_at": "2023-02-23 14:19:36",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "priority": {
+       "created_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       },
+       "created_at": "2023-02-23 14:19:53",
+       "modified_at": "2023-02-23 14:19:53",
+       "modified_by": {
+        "modified_by": null,
+        "id": 89,
+        "contact_persons": []
+       }
+      },
+      "type": "project",
+      "created_by": {
+       "id": 100033,
+       "contact_persons": []
+      },
+      "created_at": "2025-07-29 11:53:15",
+      "modified_at": "2025-07-29 11:53:15",
+      "modified_by": {
+       "id": 100033,
+       "contact_persons": []
+      }
+     }
+    ],
+    "is_author": false,
+    "is_admin": false
+   },
+   "attachments": [
+    {
+     "origin": {
+      "id": 400099,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951489,
+     "name": "KO242_95_2026_Zapytanie ofertowe.pdf",
+     "file": {
+      "id": 3274970,
+      "name": "KO242_95_2026_Zapytanie ofertowe.pdf",
+      "created_at": "2026-12-18 00:06:26",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3274970"
+     },
+     "group_uuid": "f6aab812-621e-4978-b37f-05012e5fdbdb"
+    },
+    {
+     "origin": {
+      "id": 400099,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951490,
+     "name": "KO242_95_2026_zał 1 Formularz ofertowy.docx",
+     "file": {
+      "id": 3274972,
+      "name": "KO242_95_2026_zał 1 Formularz ofertowy.docx",
+      "created_at": "2026-12-18 00:06:38",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3274972"
+     },
+     "group_uuid": "ddcb7dcb-73b0-4ef4-b7f9-83ab6d5d61e6"
+    },
+    {
+     "origin": {
+      "id": 400099,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951491,
+     "name": "KO242_95_2026_zał 2 OPZ zadania 1-4.pdf",
+     "file": {
+      "id": 3274973,
+      "name": "KO242_95_2026_zał 2 OPZ zadania 1-4.pdf",
+      "created_at": "2026-12-18 00:06:45",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3274973"
+     },
+     "group_uuid": "e9dd4133-cb16-4dc7-9bc1-1b73ec77b1ee"
+    },
+    {
+     "origin": {
+      "id": 400099,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951492,
+     "name": "KO242_95_2026_zał 3 Wykaz dostaw i usług.docx",
+     "file": {
+      "id": 3274974,
+      "name": "KO242_95_2026_zał 3 Wykaz dostaw i usług.docx",
+      "created_at": "2026-12-18 00:06:55",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3274974"
+     },
+     "group_uuid": "98889938-4b96-4ab2-a7b9-41e1fb551dfd"
+    },
+    {
+     "origin": {
+      "id": 400099,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951493,
+     "name": "KO242_95_2026_zał 4 Wykaz osób.docx",
+     "file": {
+      "id": 3274976,
+      "name": "KO242_95_2026_zał 4 Wykaz osób.docx",
+      "created_at": "2026-12-18 00:07:06",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3274976"
+     },
+     "group_uuid": "959b99b2-707b-4455-898c-3f2ec6c8f8b0"
+    },
+    {
+     "origin": {
+      "id": 400099,
+      "publication_date": "2026-12-18"
+     },
+     "id": 2951494,
+     "name": "KO242_95_2026_zał. 5 projekt umowy.pdf",
+     "file": {
+      "id": 3274977,
+      "name": "KO242_95_2026_zał. 5 projekt umowy.pdf",
+      "created_at": "2026-12-18 00:07:16",
+      "created_by": {
+       "forename": "Jan",
+       "surname": "Przykładowy"
+      },
+      "uri": "/api/files/3274977"
+     },
+     "group_uuid": "647426e3-3b14-4e81-ba37-2ddb73223012"
+    }
+   ]
+  },
+  "dictionaries": [],
+  "favorite": null,
+  "badge": null,
+  "offer_set_badge_count": null,
+  "question_badge_count": null
+ }
+}

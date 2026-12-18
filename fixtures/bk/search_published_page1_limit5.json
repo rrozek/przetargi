@@ -1,0 +1,65 @@
+{
+ "status": "OK",
+ "data": {
+  "advertisements": [
+   {
+    "id": 300513,
+    "title": "RPUZ/P/0074/2026/DD/ZDE/DM - Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w Enea Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. Zadania realizowane w trybie \"zaprojektuj i wybuduj\". Zadania I-VI",
+    "content": "Zwiększenie elastyczności i ciągłości zasilania poprzez poprawę pracy punktu neutralnego sieci SN w ENEA Operator sp. z o.o. na terenie Obszaru Dystrybucji Poznań. GPZ Kiekrz",
+    "advertiser_name": "ENEA Operator sp. z o.o.",
+    "is_mine": false,
+    "publication_date": "2026-12-18",
+    "submission_deadline": "2027-01-08 11:00:00",
+    "fulfillment_place": "Wiele miejsc realizacji",
+    "favorite": null
+   },
+   {
+    "id": 301484,
+    "title": "nr 95/2026/KO242 Dostawa wyposażenia laboratorium skalowania, wraz z wdrożeniem i uruchomieniem akademii sieci komputerowych oraz przeprowadzeniem szkolenia na instruktorów dla kadry akademickiej w UWSB Merito w Gdańsku.",
+    "content": "Zamawiający zastrzega, że przedmiot zamówienia, ma być fabrycznie nowy, wolny od wad i kompletny tj. posiadający wszelkie akcesoria niezbędne do ich użytkowania. \nW konfiguracji fabrycznej przedmiot zapytania ofertowego ",
+    "advertiser_name": "Uniwersytet WSB Merito w Gdańsku",
+    "is_mine": false,
+    "publication_date": "2026-12-18",
+    "submission_deadline": "2027-01-19 23:59:59",
+    "fulfillment_place": "Gdańsk, pomorskie",
+    "favorite": null
+   },
+   {
+    "id": 301130,
+    "title": "Budowa i przebudowa infrastruktury wodno-kanalizacyjnej na terenie gm. Rawicz",
+    "content": "Przedmiotem zamówienia jest wykonanie robót budowlanych polegających na budowie sieci kanalizacji sanitarnej w m. Folwark w rejonie ul. Miodowej oraz w m. Kąty obejmujących:\n- budowę sieci kanalizacji sanitarnej grawitac",
+    "advertiser_name": "Zakład Wodociągów i Kanalizacji w Rawiczu sp. z o.o.",
+    "is_mine": false,
+    "publication_date": "2026-12-18",
+    "submission_deadline": "2027-01-08 10:00:00",
+    "fulfillment_place": "Rawicz, wielkopolskie",
+    "favorite": null
+   },
+   {
+    "id": 299223,
+    "title": "Wykonanie studni głębinowych DK-1 i DK-2 przy ul. Droga Królewska w Niepołomicach. Priorytet 13 Fundusze europejskie dla dostępu do wody, Działanie 13.1 Wzmacnianie bezpieczeństwa wodnego, typ projektu A",
+    "content": "Nazwa zamówienia: „Wykonanie studni głębinowych DK-1 i DK-2 przy ul. Droga Królewska w Niepołomicach”. \nOpis przedmiotu zamówienia:\nPrzedmiotowe zamówienie obejmuje realizację robót budowlanych w zakresie wykonania odwie",
+    "advertiser_name": "Infrastruktura Niepołomice Spółka  z o.o.",
+    "is_mine": false,
+    "publication_date": "2026-12-18",
+    "submission_deadline": "2026-12-28 08:00:00",
+    "fulfillment_place": "Niepołomice, małopolskie",
+    "favorite": null
+   },
+   {
+    "id": 300827,
+    "title": "Dolnośląskie Centrum Koordynacji Krajowego Systemu Ratownictwa Wodnego z systemem prewencji przeciwpowodziowej",
+    "content": "Przedmiotem zamówienia jest wykonanie robót budowlanych polegających na budowie budynku usługowo-biurowego bazy Dolnośląskiego WOPR wraz z zagospodarowaniem terenu i infrastrukturą techniczną. Adres inwestycji: ul. Na Gr",
+    "advertiser_name": "Dolnośląskie Wodne Ochotnicze Pogotowie Ratunkowe",
+    "is_mine": false,
+    "publication_date": "2026-12-18",
+    "submission_deadline": "2026-12-29 12:00:00",
+    "fulfillment_place": "Wrocław, dolnośląskie",
+    "favorite": null
+   }
+  ],
+  "meta": {
+   "total": 1009
+  }
+ }
+}

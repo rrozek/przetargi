@@ -1,0 +1,12 @@
+[Unit]
+Description=przetargi: Baza Konkurencyjności five times a day (ADR 0005 D-BK3)
+
+[Timer]
+# offers stay open at least 7 days (14 for works): five runs a day, each started at a random minute within 20 of
+# the hour, so the requests never fall on a fixed time; a run missed while the host was off runs at boot
+OnCalendar=*-*-* 06,10,14,18,22:10:00 Europe/Warsaw
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

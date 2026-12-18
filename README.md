@@ -111,7 +111,8 @@ test commands, lint rules and privacy hooks.
 
 ## Limits
 
-- BZP only: TED (above EU thresholds) and Baza Konkurencyjności (grant-funded purchases) are not fetched.
+- BZP and Baza Konkurencyjności (open notices of EU-funded purchases, ADR 0005; their attachments stay in BK): TED
+  (above EU thresholds) is not fetched.
 - Participation conditions often live only in the tender documents (SWZ) on the buyer's platform. For tenders on
   someone's cards the service fetches them from five platforms (two only list them: their robots.txt forbids
   downloads) and pulls quoted fields out of them with Claude; otherwise the card says „warunki tylko w SWZ”, not

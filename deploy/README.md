@@ -66,10 +66,11 @@ ale osoba traci to wykluczenie, dopóki go nie poprawi: poproś ją o nowe brzmi
 sudo cp deploy/przetargi-compose.service deploy/przetargi-daily.service deploy/przetargi-daily.timer \
   deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service \
   deploy/przetargi-docs-requests.service deploy/przetargi-docs-requests.timer \
-  deploy/przetargi-mail.service deploy/przetargi-mail.timer /etc/systemd/system/
+  deploy/przetargi-mail.service deploy/przetargi-mail.timer \
+  deploy/przetargi-bk.service deploy/przetargi-bk.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer \
-  przetargi-docs-requests.timer przetargi-mail.timer
+  przetargi-docs-requests.timer przetargi-mail.timer przetargi-bk.timer
 ```
 
 - `przetargi-compose.service`: przy starcie hosta `docker compose --profile auth up -d` (cały stos); błąd, gdy
@@ -88,6 +89,13 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   w trakcie nocnego `ingest` (do ~40 min przy przebudowie) `up` czeka razem z nim; wynik: `docker compose logs migrate`.
   Ręcznie, bez `up`: `docker compose run --rm job przetargi migrate` przed startem nowego obrazu `auth`. Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
+- `przetargi-bk.timer` (06:10, 10:10, 14:10, 18:10 i 22:10 czasu warszawskiego, każde uruchomienie przesunięte o
+  losowe do 20 min) uruchamia `przetargi bk-fetch` w kontenerze `job` (ADR 0005): otwarte ogłoszenia Bazy
+  Konkurencyjności, potem szczegóły nowych i zmienionych (najwyżej 400 na przebieg, co 2 s; pierwsze uzupełnienie
+  ~1 000 ogłoszeń zajmuje trzy przebiegi), na końcu oznaczenie duplikatów otwartych ogłoszeń BZP. Ogłoszenie, którego
+  odpowiedź API nie ma oczekiwanego kształtu, kończy usługę błędem (alarm) po zapisaniu pozostałych. Schemat `bk`
+  nie trafia do kopii zapasowej: następny przebieg pobiera otwarte ogłoszenia od nowa. Ręcznie:
+  `docker compose run --rm job przetargi bk-fetch [--max-details N]`; log: `journalctl -u przetargi-bk.service`.
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - `przetargi-mail.timer` (co minutę) uruchamia `deploy/mail-outbox.sh`: e-maile z `app.mail_outbox` (reset hasła,
   sekcja „Reset hasła”).
@@ -100,7 +108,7 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
 
 ### Alarmy (`przetargi-alert@.service`)
 
-Usługi `przetargi-compose`, `przetargi-daily` i `przetargi-backup` mają `OnFailure=przetargi-alert@%n.service`: każdy
+Usługi `przetargi-compose`, `przetargi-daily`, `przetargi-bk` i `przetargi-backup` mają `OnFailure=przetargi-alert@%n.service`: każdy
 błąd zapisuje wpis o priorytecie `crit` (`journalctl -p crit -t przetargi-alert`) i komunikat na terminale
 zalogowanych osób (`wall`). Kopia zapasowa, która przestała działać, wywołuje alarm co noc (sama usługa backupu) i co
 rano (`backup.sh check` w `daily.sh`). Host odwiedzany rzadko: dopisz powiadomienie, które naprawdę dotrze

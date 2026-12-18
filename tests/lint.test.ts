@@ -19,6 +19,10 @@ const PLANTED: [string, string, RegExp][] = [
   ["src/x.ts", "export const q = `DELETE FROM app.mail_outbox WHERE id = ${1}`;", /schema app/],
   ["src/x.ts", `export const q = "SELECT count(*) FROM app.tool_call";`, /schema app/],
   ["src/x.ts", `import pg from "pg"; export const p = pg;`, /only in src\/db.ts/],
+  // ADR 0005: schema bk only in src/bk.ts, also where schema app may be written
+  ["src/cards.ts", `export const q = "SELECT * FROM bk.notice WHERE status = 'listed'";`, /schema bk/],
+  ["src/store.ts", "export const q = `DELETE FROM bk.part WHERE id = ${1}`;", /schema bk/],
+  ["tools/x.ts", `export const q = "SELECT name FROM bk.criterion";`, /schema bk/],
   ["src/x.ts", `import { createServer } from "node:http"; export const s = createServer;`, /express/],
   ["src/x.ts", `export const f = fetch;`, /http.ts/],
   ["src/x.ts", `import A from "@anthropic-ai/sdk"; export const a = A;`, /extract.ts/],

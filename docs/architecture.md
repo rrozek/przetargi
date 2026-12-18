@@ -16,8 +16,10 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
    into schema `bzp_next` and renames it to `bzp` only when that succeeded, so a failed rebuild keeps the index; a plain
    `ingest` does the same when `bzp` was built from another `schema.sql` (its sha256 is the schema's comment).
    In the hosted stack `ingest` runs on every `docker compose up` and in `deploy/daily.sh` (`deploy/README.md`).
-2. **BZP only.** TED notices are above EU thresholds, far over a small contractor's contract size; Baza
-   Konkurencyjności is not fetched yet.
+2. **BZP and Baza Konkurencyjności.** TED notices are above EU thresholds, far over a small contractor's contract
+   size. Baza Konkurencyjności (EU-funded purchases from 80 000 zł netto, mostly below the Pzp threshold) is read by
+   `bk-fetch` into schema `bk` (ADR 0005): its open notices become cards keyed `bk:<number>` beside BZP's, with the
+   attribution its terms require (`zrodlo`); a BK notice that duplicates an open BZP notice is shown once, as BZP.
 3. **Parse once at ingest, deterministically.** Every notice is parsed (JSON metadata and `htmlBody`), whatever the
    profile; ingest reads no profile. Numbers never come from the agent: every number on a card has a source.
 4. **Report** = CPV4 × province and CPV4 × buyer, with n, offers, winner-is-lowest rate by price-weight bucket,
@@ -35,7 +37,7 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
    verdicts into the effective profile and reports what changed (`cards.changesMd`). Code never edits a profile; only
    the user's `update_profile` writes a new version.
 7. **No external writes from the app (`src/`):** its network code is a curl GET to the BZP endpoint (`fetch.ts`), GETs
-   through `platforms/http.ts` (`Http`) to the tender platforms' domains but a `link` platform's (ADR 0002: robots.txt
+   through `platforms/http.ts` (`Http`) to Baza Konkurencyjności's host (`bk.DOMAINS`, ADR 0005) and to the tender platforms' domains but a `link` platform's (ADR 0002: robots.txt
    and Crawl-delay obeyed, never past a login or CAPTCHA; none at all to platformazakupowa.pl, D11), one call kind to the Claude Messages API (`extract.ts`: no tools, no user
    data in the prompt, a monthly budget), and calls to the auth service's internal listener (`auth.ts`). The S3 copy
    and every e-mail (`aws sesv2 send-email`) are host scripts in `deploy/`.
@@ -100,13 +102,14 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `termsPage`, `TERMS` (the versions), `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
 | `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `revokeClient` (the panel's „Odłącz”), `deleteUser` | 130 |
 | `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`: `auto`, `on_demand`, `list`, `link`; `index.ts`: `ADAPTERS`, `KNOWN_DOMAINS` for `normalise` and `adapterFor`, `DOMAINS` = what `Http` may reach, never a `link` platform's), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
+| `bk.ts` | ADR 0005, schema `bk` (the one module reading or writing it, lint): the BK API answers as zod schemas (`LIST`, `DETAIL`: only the fields read, no contact person or uploader), `parse` (Warsaw times, CPV 8 digits, order type, `PL02`–`PL32`, `nip:<NIP>`, `scrub` of e-mails and phones), `save`, `relist` (BK3), `fetch` (the listing, then new or changed details, ≤ `MAX_DETAILS`), `dedup` (D-BK6 through `platforms/match.ts`), and what cards.ts reads: `open` (BK1), `parts`, `criteria`, `basis`, `known`, `attribution`, `documentsText` | 400 |
 | `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`; a `link` platform's tender is written `listed`/`link` with the notice's link and no request), `request` (`link`: refused, documents on the platform only)/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
-| `cli.ts` | `przetargi fetch\|ingest\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
+| `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
-`src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql` and `docs.sql` (forward-only); `src/web/` holds
+`src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql`, `docs.sql` and `bk.sql` (forward-only); `src/web/` holds
 the landing page, `/privacy`, `/regulamin`, the copy-button script, the fonts, the invite e-mail and the two interviews
 (`onboarding.md`, `teczka.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
 the replay tests) are developer tools outside `src/`.
@@ -221,7 +224,11 @@ Tests are `tests/<module>.test.ts`; a test is named by its title.
 | I16 | Eligibility is decided only in `eligibility.ts`; an own product or pro bono reference never makes `spelniasz` | `eligibility.eligibility` (`whyNot`, `COUNTED_KINDS`); `cards.build` only calls it | `eligibility`: „an own product or pro bono reference never makes spelniasz (I16)”, „only orders and subcontracts with a protocol or contract, a value and within the window count” |
 | I17 | A user's profile and dossier versions are 1..n without gaps from their first save | `store.UserStore` save under the user's advisory lock (`max + 1`); the renumbering migration in `app.sql` | `store`: „I17: profile and dossier versions count per user from 1, without gaps, and only the newest stay”, „I17: two saves of one user at once get two consecutive versions, not a duplicate key” |
 
-Domain rules have one implementation: open-ness only in `cards.ts` `OPEN` (`openCns`; `isOpen` is its per-tender form), exclusion only in `profile.screen`, money only in
+A Baza Konkurencyjności notice (ADR 0005) is open while it was in the latest complete listing, before its deadline and
+not a duplicate of an open BZP notice (BK1, `bk.OPEN`); `cards.openCns` and `cards.isOpen` answer for both sources
+(`openBzp` is BZP's alone). Its invariants BK1–BK5 and their tests are in ADR 0005 § 5.
+
+Domain rules have one implementation: open-ness only in `cards.ts` `OPEN` (`openCns`; `isOpen` is its per-tender form) and `bk.ts` `OPEN` for BK, exclusion only in `profile.screen`, money only in
 `bzp.parsePln`, comparables only in `report.comparables`/`comparablesMany`, cancellation kinds only in `report.cancelKind`, winner
 matching only in `bzp.namesCompany`, the question day only in `bids.questionDay`, eligibility only in `eligibility.ts`; `profile.screen` holds the profile's exclusions, `cards.select`
 the ones needing the DB or the open set (bad verdict, cap via `inCap`, duplicate, days left); SQL stores results, never re-implements them.
@@ -254,7 +261,7 @@ panel's build and lint, and every test; there is no CI, so run it before every c
   „a robots.txt Disallow throws before any request and its Crawl-delay sets the gap (D11)”).
 - Lint also holds: no clock read (`new Date()`, `Date.now()`, `Temporal.Now`) outside `cli.ts` and `server.ts` (`now`
   is a parameter); no hand-written HTML escaping (lodash `escape`); schema `app` SQL only in `store.ts` and
-  `telemetry.ts`; no `any`; no `console.log` outside `cli.ts`/`server.ts`. A module's home lifts only its own import
+  `telemetry.ts`; schema `bk` SQL only in `bk.ts` (ADR 0005); no `any`; no `console.log` outside `cli.ts`/`server.ts`. A module's home lifts only its own import
   restriction. `tools/` keep the import rules, the global `fetch` rule (`platforms/http.ts` `network`) and the schema
   `app` rule; the auth service (`auth/src`) imports `pg` only in `auth.mjs` and `node:http` only in `server.mjs`,
   calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.use_invite`, `app.invite_unused`,
@@ -295,7 +302,10 @@ with unit `data` (`bid_plan`'s dates).
    "judgement": "agent|awaiting_agent",
    "previous_verdict": "good"|null,
    "can_bid": "tak|nie|nie_wiem"|null,   // the person's latest „mogę startować”
-   "chips": {"cpv": [str], "buyer_id": [str], "keyword": [str]}  // main CPV4, buyer id, ≤2 title keywords
+   "chips": {"cpv": [str], "buyer_id": [str], "keyword": [str]},  // main CPV4, buyer id, ≤2 title keywords
+   "zrodlo": str                     // only a Baza Konkurencyjności card (card_id "bk:<number>"): „Źródło: Baza
+                                     // Konkurencyjności, Ministerstwo Funduszy i Polityki Regionalnej; pobrano
+                                     // <RRRR-MM-DD>; dane przetworzone” (ADR 0005, BK4); also on the served summary
  }]}
 ```
 Sources: facts `src` = `"<bzp_number> §<label>"` (e.g. `2026/BZP 00515030 §Wartość zamówienia`); history = `"comparables CPV 7226, n=12,
@@ -417,7 +427,8 @@ network, no secrets, only `data/docs`). The app image (`Dockerfile`) is Node 26.
 adds LibreOffice, poppler and 7-Zip. At boot
 `deploy/przetargi-compose.service` runs `docker compose --profile auth up -d`; `przetargi-daily.timer` runs
 `deploy/daily.sh` (fetch → S3 sync → ingest → `przetargi reports` → `backup.sh check` → `docs-fetch` → `convert` →
-`docs-extract`), `przetargi-docs-requests.timer` runs `deploy/docs-requests.sh` every 5 minutes (users' `fetch_documents`
+`docs-extract`), `przetargi-bk.timer` runs `przetargi bk-fetch` five times a day (06:10–22:10 Warsaw, a random delay
+up to 20 min, ADR 0005), `przetargi-docs-requests.timer` runs `deploy/docs-requests.sh` every 5 minutes (users' `fetch_documents`
 requests), `przetargi-backup.timer` runs `deploy/backup.sh` and `przetargi-mail.timer` runs `deploy/mail-outbox.sh` every
 minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 
@@ -501,7 +512,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`
   first, then `przetargi delete-user`; `restore.sh` deletes every tombstoned account again, so a restore never
   resurrects one (ADR 0001 risk 37).
-- **Failures are visible**: the compose, daily, docs-requests, backup and mail units have `OnFailure=przetargi-alert@%n.service` (journal
+- **Failures are visible**: the compose, daily, bk, docs-requests, backup and mail units have `OnFailure=przetargi-alert@%n.service` (journal
   at `crit`, `wall`; a mail or push command is the operator's drop-in), and `daily.sh` ends with `backup.sh check`
   (fails when the newest backup is older than 26 h). Container logs are capped at 3 × 10 MB per service.
 - **`/regulamin`**: `src/web/regulamin.html` (Polish; the terms of the invite-only beta: provider, what the service

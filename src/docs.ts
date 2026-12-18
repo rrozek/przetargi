@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import _ from "lodash";
+import * as bk from "./bk.ts";
 import * as cards from "./cards.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
@@ -56,7 +57,8 @@ export async function matches(c: db.Conn, now: Temporal.Instant): Promise<string
   const seen = new Map<string, [string, string]>(); // tender_id -> [published_at, bzp_number]
   for (const [, p] of (await store.effectiveProfiles(c, now)).values()) {
     for (const [, n] of (await cards.select(c, p, now)).selected) {
-      if (!seen.has(n.tender_id)) seen.set(n.tender_id, [db.iso(n.published_at)!, n.bzp_number]);
+      // a Baza Konkurencyjności notice's attachments stay in BK (ADR 0005 D-BK8)
+      if (!seen.has(n.tender_id) && !bk.isBk(n.bzp_number)) seen.set(n.tender_id, [db.iso(n.published_at)!, n.bzp_number]);
     }
   }
   return _.orderBy([...seen.values()], [0, 1], ["desc", "desc"]).map(([, b]) => b);

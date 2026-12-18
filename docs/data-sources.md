@@ -171,7 +171,7 @@ Rate limiting: ~70 requests this session at ≤1 req/1.5 s, **no 429, no rate-li
 - Volume (totalNoticeCount, PL buyer, Oct 2026): cn-standard 7 111 (CPV 72*: 414, 73*: 40); can-standard 4 308 (72*: 193, 73*: 25).
 - No rate-limit headers seen (CloudFront); 15 calls, no 429.
 
-## 3. Baza Konkurencyjności — feasibility only (not built)
+## 3. Baza Konkurencyjności (built 2026-12-18: ADR 0005, `src/bk.ts`, `przetargi bk-fetch`)
 **Yes**, readable without login by reproducing the SPA request:
 `GET https://bazakonkurencyjnosci.funduszeeuropejskie.gov.pl/api/announcements/search?page=1&limit=2&sort=publicationDate&status[0]=PUBLISHED`
 with header `Content-type: application/json; charset=utf-8` → `{"status":"OK","data":{"advertisements":[…],"meta":{"total":1028}}}`
@@ -181,7 +181,9 @@ Other filters from the bundle: `query`, `publicationDateRange[from|to]`, `submis
 Detail: `GET /api/announcements/{id}` (`bk/announcement_detail_297392.json`): search `id` 297392 = announcement id (`number` `2026-128181-297392`);
 top-level `advertisement.id` 394475 is the **version** id. Detail has structured `orders[].estimated_value` (null here),
 `evaluation_criteria[].description` (free text „„Cena” (C) – waga 100%…”), `order_items[].cpv_items`, `participation_conditions[]`, `attachments` (OPZ, formularz).
-Fixture contains public contact persons' names/phones/emails (personal data).
+The fixtures' contact persons, uploaders, e-mails and phones are placeholders (scrubbed 2026-12-18; the API publishes
+them, the app never stores them, ADR 0005 D-BK7). Verified live 2026-12-18 (ADR 0005 § 2): `limit=2000` returns all ~1 010 open notices in one 0.7 MB answer (pages are unsafe: ties of one publication day come back in no stable order, pages of 50 saw 878 of 1 011),
+`status[0]=PUBLISHED` is exactly the open set (~1 010), no header is needed, no ETag/Last-Modified on the API.
 Regulamin (`/api/regulations`, published 2026-05-13): no anti-scraping clause found; reuse beyond the Base's purpose
 requires citing the Ministry as source, date of acquisition and noting processing (Rozdz. II pkt 5.1–5.3). `robots.txt` → SPA HTML (none).
 

@@ -29,6 +29,7 @@ export const OLD = "bzp_old";
 export const SCHEMA_FILE = SQL + "schema.sql";
 const APP_FILE = SQL + "app.sql"; // schema `app`: never rebuilt, so not in the fingerprint
 const DOCS_FILE = SQL + "docs.sql"; // schema `doc` (ADR 0002): never rebuilt either
+const BK_FILE = SQL + "bk.sql"; // schema `bk` (ADR 0005): re-fetched, never rebuilt from pages
 
 export type Conn = pg.Client | pg.PoolClient;
 export type Queryable = Pick<pg.Client, "query" | "getTransactionStatus">;
@@ -118,8 +119,9 @@ export interface SchemaFiles {
   schema: string;
   app: string;
   docs: string;
+  bk: string;
 }
-export const FILES: SchemaFiles = { schema: SCHEMA_FILE, app: APP_FILE, docs: DOCS_FILE };
+export const FILES: SchemaFiles = { schema: SCHEMA_FILE, app: APP_FILE, docs: DOCS_FILE, bk: BK_FILE };
 
 export function fingerprint(file = SCHEMA_FILE): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -127,7 +129,8 @@ export function fingerprint(file = SCHEMA_FILE): string {
 
 const ident = (s: string) => `"${s.replaceAll('"', '""')}"`;
 
-/** schema.sql with its fingerprint as the schema's comment, then app.sql and docs.sql (forward-only, idempotent). */
+/** schema.sql with its fingerprint as the schema's comment, then app.sql, docs.sql and bk.sql (forward-only,
+ * idempotent). */
 export async function applySchema(c: Queryable, schema = "bzp", files = FILES): Promise<void> {
   await tx(c, async () => {
     await c.query(`CREATE SCHEMA IF NOT EXISTS ${ident(schema)}; SET LOCAL search_path TO ${ident(schema)}`);
@@ -135,6 +138,7 @@ export async function applySchema(c: Queryable, schema = "bzp", files = FILES): 
     await c.query("SELECT pg_advisory_xact_lock($1)", [APP_LOCK]);
     await c.query(readFileSync(files.app, "utf8"));
     await c.query(readFileSync(files.docs, "utf8"));
+    await c.query(readFileSync(files.bk, "utf8"));
     await c.query(`COMMENT ON SCHEMA ${ident(schema)} IS '${fingerprint(files.schema)}'`);
   });
 }
@@ -275,6 +279,7 @@ export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPen
       await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
       await c.query(readFileSync(files.app, "utf8"));
       await c.query(readFileSync(files.docs, "utf8"));
+      await c.query(readFileSync(files.bk, "utf8"));
     });
     return { rebuildPending: false };
   }
@@ -287,6 +292,7 @@ export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPen
       await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
       await c.query(readFileSync(files.app, "utf8"));
       await c.query(readFileSync(files.docs, "utf8"));
+      await c.query(readFileSync(files.bk, "utf8"));
     });
     return { rebuildPending: true };
   });

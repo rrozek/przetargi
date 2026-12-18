@@ -8,6 +8,7 @@ import stableStringify from "fast-json-stable-stringify";
 import _ from "lodash";
 import { z } from "zod";
 import * as bids from "./bids.ts";
+import * as bk from "./bk.ts";
 import * as cards from "./cards.ts";
 import type { Json } from "./cards.ts";
 import * as db from "./db.ts";
@@ -182,7 +183,7 @@ function lean<C extends { metrics: Record<string, { value: unknown; src: string 
 function basics(n: cards.NoticeRow) {
   return {
     bzp_number: n.bzp_number,
-    card_id: `bzp:${n.bzp_number}`,
+    card_id: cards.cardId(n.bzp_number),
     title: n.title,
     buyer: { name: n.buyer_name, id: n.buyer_id, province: n.province },
     order_type: n.order_type,
@@ -272,12 +273,20 @@ export const FETCH_REPLY: Record<docs.RequestAnswer, string> = {
   limit: "Dzienny limit pobrań na żądanie został wyczerpany; spróbuj jutro.",
 };
 
+/** fetch_documents for a Baza Konkurencyjności notice: its attachments stay in BK (ADR 0005 D-BK8). */
+const BK_DOCUMENTS =
+  "To ogłoszenie z Bazy Konkurencyjności: załączniki (opis przedmiotu zamówienia, formularze) są w Bazie i ich nie " +
+  "pobieramy; ich nazwy są w tender_details. Osoba otwiera je na stronie ogłoszenia i może wkleić albo opisać, co w nich " +
+  "ważne; ofertę też składa w Bazie. Strona ogłoszenia: ";
+
 /** Asks, only when the person asks for it, for one open tender's documents to be downloaded and extracted now
  * (platforms whose operator does not allow it are refused). */
 export async function fetchDocuments(c: Call, a: { bzp_number: string }): Promise<Reply> {
   short({ bzp_number: a.bzp_number });
   const b = a.bzp_number.replace(/^bzp:/, "");
-  if (!(await cards.candidate(c.conn, b, c.now))) throw notOpen(a.bzp_number);
+  const n = await cards.candidate(c.conn, b, c.now);
+  if (!n) throw notOpen(a.bzp_number);
+  if (bk.isBk(b)) return { text: BK_DOCUMENTS + (n.platform_url ?? "brak") + "." };
   return { text: FETCH_REPLY[await docs.request(c.conn, b, c.now)] };
 }
 
@@ -649,6 +658,8 @@ export async function deleteDossier(c: Call): Promise<Reply> {
 /** The tender of any notice number in the index (open or closed), else Refused. */
 async function tenderId(c: Call, bzpNumber: string): Promise<string> {
   short({ bzp_number: bzpNumber });
+  if (bk.isBk(bzpNumber))
+    throw new Refused("Śledzenie oferty i jej plan działają na razie tylko dla przetargów z BZP; ten jest z Bazy Konkurencyjności.");
   const row = await db.one<{ tender_id: string }>(c.conn, "SELECT tender_id FROM notice WHERE bzp_number = $1", [
     bzpNumber.replace(/^bzp:/, ""),
   ]);
