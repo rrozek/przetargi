@@ -658,11 +658,14 @@ export async function contexts(c: db.Queryable, ns: Candidate[], now: Temporal.I
     await db.rows<UpdateRow>(c, `SELECT ${UPDATE_COLUMNS} AND tender_id = ANY($1) ORDER BY published_at, bzp_number`, [_.uniq(ns.map((n) => n.tender_id))]),
     "tender_id",
   );
-  const comps = await report.comparablesMany(c, ns.map((n) => ({ main_cpv: n.main_cpv, buyer_id: n.buyer_id, order_type: n.order_type })), now);
-  return new Map(ns.map((n, i) => [n.bzp_number, {
+  // no BZP history on a BK notice (owner 2026-12-18): BK is the market below the Pzp threshold, BZP's results would mislead
+  const bzpNs = ns.filter((n) => !bk.isBk(n.bzp_number));
+  const comps = await report.comparablesMany(c, bzpNs.map((n) => ({ main_cpv: n.main_cpv, buyer_id: n.buyer_id, order_type: n.order_type })), now);
+  const compOf = new Map(bzpNs.map((n, i) => [n.bzp_number, comps[i] ?? null]));
+  return new Map(ns.map((n) => [n.bzp_number, {
     criteria: criteria[n.bzp_number] ?? [],
     updates: (ups[n.tender_id] ?? []).map(asUpdate),
-    comparables: comps[i],
+    comparables: compOf.get(n.bzp_number) ?? null,
     dossier,
   }]));
 }

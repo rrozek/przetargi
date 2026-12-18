@@ -121,8 +121,7 @@ BZP descriptions are kept).
 
 **D-BK9 How the app treats a BK tender.** `cards.openCns`/`isOpen` return BZP and BK open notices; selection,
 screening (`profile.screen`), ranking, the eligibility tier, the agent's brief and answer, assessments, feedback and
-its chips work unchanged on the BK key. *Proposals:* the comparables (`report.comparablesMany`) stay BZP history by
-the BK notice's CPV, labelled „z bazy BZP” as today (an honest market background; *alternative:* none for BK cards);
+its chips work unchanged on the BK key. *Owner 2026-12-18:* a BK card has no comparables (no BZP history); *proposals:*
 the niche report and `niche_stats` stay BZP results only (BK publishes no results in this API); `search_tenders`
 lists BK notices with BZP's (same filters; the province code works); `tender_details` shows the source line and the
 BK attachments; `fetch_documents` answers that the files are in BK, nothing downloaded; `track_bid`/`bid_plan` refuse a
@@ -181,9 +180,10 @@ licence phrases (2), the contract limit (3), too little time (1), CPV 45* (1).
 - Free text may still name a person (a name without a phone or e-mail): the same as BZP descriptions.
 - The cards' MCP App view (`panel/karty`) shows no `zrodlo` line; the text reply and `tender_details` carry it.
 
-## 9. Questions for the owner
+## 9. Owner's answers (2026-12-18)
 
-1. Cadence five times a day with up to 400 detail requests per run (D-BK3), or fewer?
-2. Attachments: download and extract them like BZP documents (the terms allow it with attribution), or links only?
-3. Show BZP history (comparables) on BK cards, or nothing?
-4. `track_bid`/`bid_plan` for BK tenders (a plan without Pzp law), now or later?
+1. Cadence: five times a day, up to 400 details a run (D-BK3), approved.
+2. Attachments: downloaded and extracted like BZP documents, as a separate step (its own ADR section or ADR).
+3. BZP history on BK cards: off. A BK card has no comparables (`cards.contexts`), so no offers or price band from BZP
+   results; the D-BK9 proposal below is replaced.
+4. `track_bid`/`bid_plan` for BK: later.

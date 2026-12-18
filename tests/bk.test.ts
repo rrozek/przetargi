@@ -183,6 +183,15 @@ test("a BK card names its source as the BK terms require and reads like a BZP on
   });
 });
 
+test("a BK card carries no BZP history: no comparables, so no offers or price band from BZP results (owner 2026-12-18)", async () => {
+  await withConn(async (c) => {
+    await bk.save(c, bk.parse(SERVICES), NOW);
+    const n = (await cards.candidate(c, KEY, NOW))!;
+    const ctx = (await cards.contexts(c, [n], NOW, null)).get(KEY)!;
+    assert.equal(ctx.comparables, null);
+  });
+});
+
 test("search_tenders lists a BK notice, fetch_documents leaves its files in BK, track_bid refuses it (D-BK9)", async () => {
   await withConn(async (c) => {
     await bk.save(c, bk.parse(SERVICES), NOW);
