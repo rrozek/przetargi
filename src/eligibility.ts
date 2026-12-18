@@ -20,8 +20,8 @@ export function years(orderType: string | null | undefined): 3 | 5 {
   return orderType === "Works" ? 5 : 3;
 }
 
-export const MAX_REFERENCES = 30;
-const WARSAW = "Europe/Warsaw"; // profile.DOSSIER: referencje .max(30)
+export const MAX_REFERENCES = 30; // profile.DOSSIER: referencje .max(30)
+const WARSAW = "Europe/Warsaw";
 
 /** The agent's reading of the experience condition (part of the answer schema, cards.ANSWER): what the condition
  * says and which dossier references match its subject; the server decides whether they suffice. */

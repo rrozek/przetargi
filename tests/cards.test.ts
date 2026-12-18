@@ -397,6 +397,29 @@ test("eligibility tier orders the cards before fit and interest (ADR 0004 § 3.7
   });
 });
 
+test("the reference window counts back from the offer deadline's month, not from now (ADR 0004 § 3.7, review M-a)", async () => {
+  // A services reference that ended in 2023-11 is inside 3 years of a deadline in 2026-11 (this month) and outside 3
+  // years of a deadline in 2026-12 (next month). Counting from now would accept it for both.
+  await withConn(async (c) => {
+    const title = rec(EXPLORE).orderObject;
+    const [thisMonth, nextMonth] = [
+      await cn(c, EXPLORE, 0, { orderObject: `${title} 0`, submittingOffersDate: "2026-11-20T10:00:00Z" }),
+      await cn(c, EXPLORE, 1, { orderObject: `${title} 1`, submittingOffersDate: "2026-12-10T10:00:00Z" }),
+    ];
+    await db.refresh(c);
+    const cond = { jest: "tak", cytat: "1 usługa doradcza", min_wartosc_pln: null, liczba: 1, referencje: [1] };
+    const dossier: Dossier = { firma: { nazwa: "F", nip: "5270010985" }, referencje: [
+      { przedmiot: "doradztwo", zamawiajacy: "Gmina", wartosc_pln: 80000, od: "2023-01", do: "2023-11", zakres: "x", rodzaj: "zamowienie", umowa: true },
+    ] };
+    const answer = assessed({ ...ANSWER, warunek_doswiadczenia: cond });
+    const [doc] = await cards.make(c, example(), { [thisMonth]: answer, [nextMonth]: answer }, NOW, "x", dossier);
+    const by = Object.fromEntries(doc.cards.map((x) => [x.bzp_number, x.kwalifikacja]));
+    assert.equal(by[thisMonth].werdykt, "spelniasz");
+    assert.equal(by[nextMonth].werdykt, "brakuje");
+    assert.match(by[nextMonth].powod, /nr 1: zakończona 2023-11, ponad 3 lata przed terminem składania ofert/);
+  });
+});
+
 test("tender text cannot close the untrusted block", async () => {
   await withConn(async (c) => {
     await cn(c, EXPLORE, null, OPEN);
