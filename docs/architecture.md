@@ -465,8 +465,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   encrypts the signing key in `auth.jwks`).
 - **Accounts (`auth/`, ADR 0004 § 3.1–3.5)**: server-rendered pages without script, system font stack, the panel's
   colour tokens (light and dark), one centred card. `/sign-up`: the invite code field (filled from `?code=`, which
-  `show` checks with `app.invite_unused` without using it: an unused code folds into „✓ Zaproszenie od <who invites>:
-  przyjęte.” (`PRZETARGI_INVITER` in the auth service too, the invite mail's default without it) with the field under
+  `show` checks with `app.invite_unused` without using it: an unused code folds into „✓ Zaproszenie przyjęte.”
+  (it names no one who invites, as the invite mail does not) with the field under
   „zmień kod”, a spent one is an error at the field; the parameter is taken out of the query the form carries on, a
   signed OAuth query has no `code`; a form refused for another reason shows the code folded again while it is
   unused), the terms box (a refusal at it is tied to it with `aria-invalid` and `aria-describedby`), then
@@ -541,8 +541,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Invites by e-mail**: `deploy/invite.sh <email>` on the host issues the code (`przetargi invite`), renders the
   e-mail in the job container (`przetargi invite-mail`, code on stdin: `web.inviteMail` fills
   `src/web/invite-mail.txt` and `.html` with the code, its sign-up link `<BASE_URL>/sign-up?code=<code>` (the main
-  button „Załóż konto”; the code printed too, as the fallback), who invites (`PRZETARGI_INVITER`, else „Właściciel
-  serwisu przetargi”), `BASE_URL` and `PRZETARGI_CONTACT`; only the HTML part escaped; not the connector's address,
+  button „Załóż konto”; the code printed too, as the fallback; it names no one who invites),
+  `BASE_URL` and `PRZETARGI_CONTACT`; only the HTML part escaped; not the connector's address,
   which the panel's start guide gives). The mail names no address: the code is one-time and works under any e-mail or
   Google account, and the mail says so, with the steps named as the guide names them (1 Załóż konto, 2 Połącz Claude,
   3 Pierwsza rozmowa: two questions), that the free Claude plan allows one custom connector, and the account model

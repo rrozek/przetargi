@@ -238,8 +238,8 @@ deploy/invite.sh osoba@firma.pl             # wydaje kod i wysyła zaproszenie: 
 Skrypt wydaje jednorazowy kod (`przetargi invite` w kontenerze `job`; konto można nim założyć na dowolny adres, decyzja 2026-12-13), składa z nim e-mail
 (`przetargi invite-mail`: tekst i HTML z `src/web/invite-mail.txt` i `.html`; główny przycisk „Załóż konto” otwiera
 `<BASE_URL>/sign-up?code=<kod>` z wpisanym kodem, kod jest też wypisany na wypadek, gdyby link nie zadziałał; adresy z
-`BASE_URL` (adresu konektora nie podaje: daje go przewodnik w panelu), kto zaprasza z `PRZETARGI_INVITER` (opcjonalnie; ten sam pokazuje też strona rejestracji, serwis `auth`; bez niego „Właściciel serwisu
-przetargi”), stopka z `PRZETARGI_CONTACT`; e-mail nie wymienia adresu odbiorcy, bo kod działa pod dowolnym). Link z
+`BASE_URL` (adresu konektora nie podaje: daje go przewodnik w panelu), stopka z `PRZETARGI_CONTACT`; e-mail nie mówi,
+kto zaprasza (decyzja 2026-12-18); e-mail nie wymienia adresu odbiorcy, bo kod działa pod dowolnym). Link z
 kodem trafia do dziennika dostępu nginx jak każdy adres; strony usługi kont wysyłają tylko origin jako Referer) i wysyła go na hoście przez Amazon SES (`aws sesv2 send-email`,
 rola instancji; kontenery nie sięgają IMDS). Nadawca: `PRZETARGI_MAIL_FROM` (`przetargi <adres@domena>`, domena
 zweryfikowana w SES), opcjonalnie `PRZETARGI_MAIL_REPLY_TO` i `AWS_REGION`. Kod nie trafia na terminal ani do

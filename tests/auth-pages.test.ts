@@ -44,25 +44,16 @@ test("the sign-up page keeps the unchecked, required terms box with both documen
   }
 });
 
-test("the invite link's code is folded as accepted from who invites, a spent one at its field, none says the service is invite-only", async () => {
+test("the invite link's code is folded as accepted, naming no one who invites, a spent one at its field, none says the service is invite-only", async () => {
   const ok = await html("/sign-up", { invite: { code: "Zx9_k-Q2", valid: true } });
-  // who invites is the invite mail's (PRZETARGI_INVITER, else the same default)
-  assert.equal(config.INVITER, web.DEFAULT_INVITER);
-  assert.ok(ok.includes(`<p class="hint ok"><span aria-hidden="true">✓</span> Zaproszenie od ${web.DEFAULT_INVITER}: przyjęte. ` +
+  assert.ok(ok.includes(`<p class="hint ok"><span aria-hidden="true">✓</span> Zaproszenie przyjęte. ` +
     `Kod jest jednorazowy, konto założysz na dowolny e-mail.</p><details><summary>zmień kod</summary>`), ok);
   // the code still goes with the form, under „zmień kod”
   assert.match(ok, /<details><summary>zmień kod<\/summary><div class="field">[^]*<input id="invite" name="invite" type="text" autocomplete="off" required spellcheck="false" autocapitalize="off" value="Zx9_k-Q2">/);
   assert.ok(!ok.includes("działa na zaproszenia")); // the invite-only note is for a visit without a code
   // the field stays editable: a person may paste another code
   assert.ok(!/name="invite"[^>]*(readonly|disabled)/.test(ok));
-  // who invites is escaped
-  const inviter = config.INVITER;
-  config.INVITER = 'Ola <b>&"K';
-  try {
-    assert.ok((await html("/sign-up", { invite: { code: "c", valid: true } })).includes("Zaproszenie od Ola &lt;b&gt;&amp;&quot;K: przyjęte"));
-  } finally {
-    config.INVITER = inviter;
-  }
+  assert.ok(!ok.includes("Zaproszenie od")); // the sign-up names no one who invites (owner 2026-12-18)
   const spent = await html("/sign-up", { invite: { code: "used", valid: false },
     error: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty" } });
   assert.match(spent, /value="used" aria-describedby="invite-err invite-hint" aria-invalid="true">/);

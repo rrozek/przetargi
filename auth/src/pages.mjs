@@ -126,15 +126,15 @@ export const GOOGLE_ERRORS = {
   TERMS_REQUIRED: { field: "terms", text: TERMS_FOR_GOOGLE },
 };
 
-/** The invite code: from the invite link and unused (`invite.valid`), a line saying who invites with the field folded
+/** The invite code: from the invite link and unused (`invite.valid`), a line saying it is accepted with the field folded
  * under „zmień kod” (it still goes with the form); else the field with where to find a code. */
 function inviteField({ values, err, invite }) {
   const code = values.invite ?? invite?.code;
   const field = (hint) => input({ name: "invite", label: "Kod zaproszenia", autocomplete: "off", value: code, err, hint,
     attrs: ` spellcheck="false" autocapitalize="off"` });
   if (!invite?.valid || err?.field === "invite") return field({ html: "Jest w e-mailu z zaproszeniem." });
-  return `<div class="invite-ok"><p class="hint ok"><span aria-hidden="true">✓</span> Zaproszenie od ` +
-    `${escape(config.INVITER)}: przyjęte. Kod jest jednorazowy, konto założysz na dowolny e-mail` +
+  return `<div class="invite-ok"><p class="hint ok"><span aria-hidden="true">✓</span> Zaproszenie przyjęte. ` +
+    `Kod jest jednorazowy, konto założysz na dowolny e-mail` +
     `${config.GOOGLE ? " lub kontem Google" : ""}.</p><details><summary>zmień kod</summary>${field()}</details></div>`;
 }
 

@@ -31,7 +31,4 @@ export const config = {
   SECURE_COOKIES: env.BASE_URL.startsWith("https://"),
   // client_id hosts whose metadata document is fetched (CIMD); comma-separated, e.g. claude.ai (review M2)
   ALLOWED_CLIENT_HOSTS: env.ALLOWED_CLIENT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
-  // who invites, as the invite e-mail names them (src/web.ts DEFAULT_INVITER without it): the sign-up shows the
-  // invite link's code accepted as „Zaproszenie od <INVITER>”
-  INVITER: process.env.PRZETARGI_INVITER?.trim() || "Właściciel serwisu przetargi",
 };

@@ -10,7 +10,7 @@ const CODE = "Zx9_k-Q2wErTyUiOp3aSdF";
 const OPTS = { baseUrl: "https://przetargi.example.test/", mcpUrl: "https://przetargi.example.test/mcp", contact: "kontakt@example.test" };
 const SIGN_UP = `https://przetargi.example.test/sign-up?code=${CODE}`;
 
-function parts(o: Partial<typeof OPTS> & { inviter?: string } = {}, code = CODE): [string, string] {
+function parts(o: Partial<typeof OPTS> = {}, code = CODE): [string, string] {
   const body = web.inviteMail(code, { ...OPTS, ...o }).Simple.Body;
   return [body.Text.Data, body.Html.Data];
 }
@@ -20,7 +20,7 @@ test("every placeholder is filled in both parts of the invite", () => {
   for (const part of parts()) {
     assert.doesNotMatch(part, /\$\{?[a-z_]/);
     for (const s of ["kontakt@example.test", "https://przetargi.example.test/privacy",
-      "https://przetargi.example.test/sign-up", web.DEFAULT_INVITER])
+      "https://przetargi.example.test/sign-up"])
       assert.ok(part.includes(s), s);
     assert.ok(!part.includes("//sign-up") && !part.includes("//privacy")); // BASE_URL's trailing slash dropped
   }
@@ -68,11 +68,11 @@ test("the invite names the guide's steps, two start questions, the free plan's o
   }
 });
 
-test("who invites is escaped in the HTML part only, and the subject stays", () => {
-  const inviter = 'Ola <b>&"K';
-  const [text, page] = parts({ inviter });
-  assert.ok(!page.includes("<b>&") && page.includes("Ola &lt;b&gt;&amp;&quot;K zaprasza Cię do przetargi"));
-  assert.ok(text.includes(`${inviter} zaprasza Cię do przetargi`));
+test("the invite names no one who invites (owner 2026-12-18), and the subject stays", () => {
+  const [text, page] = parts();
+  assert.ok(page.includes(">Zaproszenie do przetargi</h1>") && page.includes(">Zapraszamy Cię do przetargi: przetargi publiczne"));
+  assert.ok(text.startsWith("Zaproszenie do przetargi\n\nZapraszamy Cię do przetargi: przetargi publiczne"));
+  for (const part of [text, page]) assert.ok(!part.includes("zaprasza Cię") && !part.includes("Właściciel serwisu"), part);
   assert.equal(web.inviteMail(CODE, OPTS).Simple.Subject.Data, web.INVITE_SUBJECT);
 });
 

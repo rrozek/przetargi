@@ -261,14 +261,15 @@ test("the invite link fills the code and checks it without using it; the signed 
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("referrer-policy"), "strict-origin"); // the code in the URL never leaves as a referrer
   const page = await res.text();
-  assert.ok(page.includes(`value="${code}"`) && page.includes("Zaproszenie od ") && page.includes(": przyjęte."), page);
+  assert.ok(page.includes(`value="${code}"`) && page.includes("✓</span> Zaproszenie przyjęte. Kod jest jednorazowy") &&
+    !page.includes("Zaproszenie od"), page);
   assert.match(page, /name="oauth_query" value="">/); // the code is not carried on as an OAuth query
   assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
   const kept = await (await fetch(`${publicUrl()}/sign-up?client_id=x&code=${encodeURIComponent(code)}&sig=y`)).text();
   assert.match(kept, /name="oauth_query" value="client_id=x&amp;sig=y">/);
   const spent = await (await fetch(`${publicUrl()}/sign-up?code=not-a-code`)).text();
   assert.match(spent, /<p class="field-err" id="invite-err" role="alert">kod zaproszenia jest nieważny albo został już użyty<\/p>/);
-  assert.ok(!spent.includes(": przyjęte."));
+  assert.ok(!spent.includes("Zaproszenie przyjęte."));
 });
 
 test("a sign-up Google refused reopens with the invite code, the error at its field, not from scratch", { skip }, async () => {
@@ -280,7 +281,7 @@ test("a sign-up Google refused reopens with the invite code, the error at its fi
   const res = await fetch(`${publicUrl()}/sign-up?code=${encodeURIComponent(code)}&error=TERMS_REQUIRED&error_description=x`);
   assert.equal(res.status, 400);
   const page = await res.text();
-  assert.ok(page.includes(`value="${code}"`) && page.includes(": przyjęte."), page);
+  assert.ok(page.includes(`value="${code}"`) && page.includes("Zaproszenie przyjęte."), page);
   assert.match(page, /aria-invalid="true" aria-describedby="terms-err">[^]*<p class="field-err" id="terms-err" role="alert">zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google\.<\/p>/);
   assert.doesNotMatch(page, /zacznij od nowa|class="err"/);
   assert.match(page, /name="oauth_query" value="">/);
@@ -342,7 +343,7 @@ test("sign-up errors are Polish and at their field: different passwords, a short
   assert.equal(differ.status, 400);
   const differs = await differ.text();
   assert.match(differs, /id="password2-err" role="alert">hasła się różnią/);
-  assert.ok(differs.includes(": przyjęte.") && differs.includes(`value="${code}"`), differs); // the unused code shown accepted again
+  assert.ok(differs.includes("Zaproszenie przyjęte.") && differs.includes(`value="${code}"`), differs); // the unused code shown accepted again
   const short = await form({ password: "krotkie", password2: "krotkie" });
   assert.match(await short.text(), /id="password-err" role="alert">hasło jest za krótkie: co najmniej 8 znaków/);
   assert.equal(await users(conn, address), 0);

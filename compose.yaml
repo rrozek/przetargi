@@ -111,7 +111,6 @@ services:
       <<: *auth-client
       PRZETARGI_DSN: *owner-dsn
       PRZETARGI_CONTACT: ${PRZETARGI_CONTACT:-}  # the invite e-mail's footer (`przetargi invite-mail`)
-      PRZETARGI_INVITER: ${PRZETARGI_INVITER:-}  # who the invite e-mail says invites (optional)
       # docs-extract only (ADR 0002): the Claude API key never reaches app, ingest or convert
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       PRZETARGI_EXTRACT_MODEL: ${PRZETARGI_EXTRACT_MODEL:-}
@@ -169,7 +168,6 @@ services:
       # Google sign-in (ADR 0004 § 3.2): on only when both are set (auth/src/config.mjs)
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      PRZETARGI_INVITER: ${PRZETARGI_INVITER:-}  # the sign-up's „Zaproszenie od …”, as the invite e-mail says
     # host address from .env (127.0.0.1 unless the host's proxy is a container: deploy/README.md, Proxy)
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_AUTH_PORT:?set PRZETARGI_AUTH_PORT in .env}:3000"
