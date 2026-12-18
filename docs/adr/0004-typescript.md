@@ -170,9 +170,10 @@ result.
   templates and interviews in `src/web/`. The hand-written `panel.html`/`panel.js` were deleted with the Python; the
   panel is the Vite app (`panel/`). `tools/mcp_footprint.py` (the MCP footprint measurement of `docs/mcp-audit.md`)
   was not ported: a port that runs a card day needs more than a hundred lines, and nothing else uses it.
-- **Tests:** `npm run check` (typecheck, lint, `npm test`); the auth service's tests run in `npm test` and skip
-  without a running service (`npm run test:auth` on the test stack), the converters' in the `convert-test` image
-  (`npm run test:convert`), the S3 sync's with `npm run test:s3`.
+- **Tests:** `npm run check` (typecheck, ESLint with 0 warnings, the panel's build and oxlint, `npm test`). The auth
+  service's tests are not in `npm test` (they apply the schema to the auth service's database, so pointed at the dev
+  stack they would change it): `npm run test:auth` on the separate test project; the converters' in the
+  `convert-test` image (`npm run test:convert`), the S3 sync's with `npm run test:s3`.
 
 - **Stored phrases on RE2 (review B1):** the earlier rejection of `re2` („the profile check already refuses
   catastrophic patterns”) was wrong: the check refuses only a quantified group, and `\w*\w*\w*\w*!` (no group) on a
