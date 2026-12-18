@@ -52,14 +52,22 @@ export async function createDatabase(suffix = ""): Promise<string> {
 }
 
 let schemaDsn: Promise<string> | undefined;
+const SCHEMA_APPLY_LOCK = 0x7a747374;
 
 /** This file's database with the schemas applied (created once per file). */
 export function testDsn(): Promise<string> {
   schemaDsn ??= (async () => {
     const dsn = await createDatabase();
     const c = await db.connect(dsn);
-    await db.applySchema(c);
-    await c.end();
+    // app.sql grants on the cluster-wide roles: two files applying it at once fail with "tuple concurrently updated",
+    // so the applies queue on one lock of the server's admin database (advisory locks are per database)
+    await admin!.query("SELECT pg_advisory_lock($1)", [SCHEMA_APPLY_LOCK]);
+    try {
+      await db.applySchema(c);
+    } finally {
+      await admin!.query("SELECT pg_advisory_unlock($1)", [SCHEMA_APPLY_LOCK]);
+      await c.end();
+    }
     return dsn;
   })();
   return schemaDsn;
