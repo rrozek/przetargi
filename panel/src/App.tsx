@@ -59,7 +59,7 @@ function Panel({ state }: { state: PanelState }) {
   const [tab, setTab] = useState<Tab>(() => firstTab(state));
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-      <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+      <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
         <TabsTrigger value="polacz">Połącz Claude</TabsTrigger>
         <TabsTrigger value="karty">Karty</TabsTrigger>
         <TabsTrigger value="profil">Profil</TabsTrigger>

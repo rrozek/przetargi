@@ -16,11 +16,11 @@ export function Report({ report }: { report: PanelState["report"] }) {
     );
   }
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       <p className="text-sm text-muted-foreground">
         Raport z {when(report.at)}, dla profilu w wersji {report.profile_version}.
       </p>
-      <article className="prose prose-sm max-w-none break-words dark:prose-invert prose-table:block prose-table:overflow-x-auto">
+      <article className="prose prose-sm max-w-none min-w-0 break-words dark:prose-invert prose-table:block prose-table:overflow-x-auto">
         <Markdown
           remarkPlugins={[remarkGfm]}
           skipHtml

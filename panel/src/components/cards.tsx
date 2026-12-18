@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { postFeedback, postRecommendations, type FeedbackBody, type PanelCard, type PanelState } from "@/lib/api.ts";
-import { CAN_BID, CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, VERDICT, days, num, safeUrl, say, when } from "@/lib/format.ts";
+import { CAN_BID, CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, VERDICT, days, num, safeUrl, say, when } from "@/lib/format.ts";
 
 type Verdict = NonNullable<FeedbackBody["verdict"]>;
 type CanBid = NonNullable<FeedbackBody["can_bid"]>;
@@ -29,6 +29,9 @@ const DECISION_VARIANT: Record<string, "default" | "secondary" | "destructive" |
   do_oceny: "outline",
   no_go: "destructive",
 };
+
+// a chosen rating reads at a glance, in light and dark
+const PRESSED = "data-[pressed]:border-primary data-[pressed]:bg-primary data-[pressed]:text-primary-foreground";
 
 const FILTERS = {
   all: { label: "Wszystkie", keep: () => true },
@@ -140,7 +143,7 @@ function TenderCard({ card }: { card: PanelCard }) {
             <h3 className="min-w-0 font-semibold leading-snug break-words">{card.title ?? card.bzp_number}</h3>
             <ChevronDownIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform in-data-[panel-open]:rotate-180" aria-hidden />
           </div>
-          <p className="text-sm text-muted-foreground break-words">{card.buyer.name ?? "—"}{card.buyer.province ? `, ${card.buyer.province}` : ""}</p>
+          <p className="text-sm text-muted-foreground break-words">{card.buyer.name ?? "—"}{card.buyer.province ? `, woj. ${say(PROVINCE, card.buyer.province)}` : ""}</p>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
             <div>
               <dt className="text-xs text-muted-foreground">Termin ofert</dt>
@@ -282,8 +285,8 @@ function RatingForm({ card }: { card: PanelCard }) {
             disabled={save.isPending}
             className="flex-wrap"
           >
-            <ToggleGroupItem value="good">{VERDICT.good}</ToggleGroupItem>
-            <ToggleGroupItem value="bad">{VERDICT.bad}</ToggleGroupItem>
+            <ToggleGroupItem value="good" className={PRESSED}>{VERDICT.good}</ToggleGroupItem>
+            <ToggleGroupItem value="bad" className={PRESSED}>{VERDICT.bad}</ToggleGroupItem>
           </ToggleGroup>
           <p className="text-xs text-muted-foreground">„Nie interesuje”: ta karta nie wróci w kolejnych zestawach.</p>
         </fieldset>
@@ -296,9 +299,9 @@ function RatingForm({ card }: { card: PanelCard }) {
             disabled={save.isPending}
             className="flex-wrap"
           >
-            <ToggleGroupItem value="tak">{CAN_BID.tak}</ToggleGroupItem>
-            <ToggleGroupItem value="nie">{CAN_BID.nie}</ToggleGroupItem>
-            <ToggleGroupItem value="nie_wiem">{CAN_BID.nie_wiem}</ToggleGroupItem>
+            <ToggleGroupItem value="tak" className={PRESSED}>{CAN_BID.tak}</ToggleGroupItem>
+            <ToggleGroupItem value="nie" className={PRESSED}>{CAN_BID.nie}</ToggleGroupItem>
+            <ToggleGroupItem value="nie_wiem" className={PRESSED}>{CAN_BID.nie_wiem}</ToggleGroupItem>
           </ToggleGroup>
           <p className="text-xs text-muted-foreground">Np. czy masz wymagane referencje; tej oceny profil się nie uczy.</p>
         </fieldset>

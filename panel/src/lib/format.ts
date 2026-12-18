@@ -45,6 +45,13 @@ export const CONDITIONS: Record<string, string> = {
   pointer_only: "tylko odesłanie do SWZ, niezweryfikowane",
   none: "brak",
 };
+// BZP's organizationProvince: PL + the TERYT voivodeship code
+export const PROVINCE: Record<string, string> = {
+  PL02: "dolnośląskie", PL04: "kujawsko-pomorskie", PL06: "lubelskie", PL08: "lubuskie", PL10: "łódzkie",
+  PL12: "małopolskie", PL14: "mazowieckie", PL16: "opolskie", PL18: "podkarpackie", PL20: "podlaskie",
+  PL22: "pomorskie", PL24: "śląskie", PL26: "świętokrzyskie", PL28: "warmińsko-mazurskie", PL30: "wielkopolskie",
+  PL32: "zachodniopomorskie",
+};
 export const VERDICT: Record<string, string> = { good: "Interesuje mnie", bad: "Nie interesuje" };
 export const CAN_BID: Record<string, string> = { tak: "Mogę startować", nie: "Nie mogę", nie_wiem: "Nie wiem" };
 
