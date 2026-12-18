@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS app.card_set(user_id text, run_id text,  -- run_id = 
   doc jsonb NOT NULL, reasons jsonb NOT NULL, at timestamptz NOT NULL, PRIMARY KEY(user_id, run_id));
 CREATE TABLE IF NOT EXISTS app.report(user_id text PRIMARY KEY, profile_version bigint NOT NULL, md text NOT NULL,
   at timestamptz NOT NULL);
+-- ADR 0006 § 7: every market report as data (market.MARKET, `schema` its version) with the keys of its inputs per
+-- segment; append-only, one row per user and `przetargi reports` run, deleted with the account
+CREATE TABLE IF NOT EXISTS app.market_report(user_id text, id bigserial, at timestamptz NOT NULL,
+  profile_version bigint NOT NULL, schema int NOT NULL, doc jsonb NOT NULL, inputs jsonb NOT NULL, PRIMARY KEY(user_id, id));
 -- Better Auth's sign-up hook checks and marks an invite as role `auth` (deploy/init.sql creates it); until then, no grant
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN

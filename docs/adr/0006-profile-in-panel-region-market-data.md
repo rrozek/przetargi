@@ -121,11 +121,11 @@ one) — the questions:
 | 5. Kto kupuje? | top 5 buyers by notices: count, median estimate, median offers, their open notices (bzp numbers, card ids, titles) | notices and result lots, 12 months; open = deadline after the report's time |
 | 6. Kto wygrywa? | top 5 winners: wins, share; the top 5's share | result lots (award), 12 months |
 
-plus `otwarte` (open notices in the profile now), a computed one-sentence answer and „Co z tego” per question
+plus `open` (open notices in the profile now), a headline, a computed one-sentence `answer` and „Co z tego” (`so_what`) per question
 (*proposal:* rules like the markdown's „Wnioski”, never written by hand), and `tabele`: every number the markdown
 report printed (coverage, the per pool × order type segments, their criteria and CPV × province / CPV × buyer niches,
-the CPV discovery) as JSON. `report.toMarkdown(doc)` renders the markdown from `tabele` alone; `report.render` keeps
-its signature (the markdown per user), now through the JSON.
+the CPV discovery) as JSON (`tables`, typed `report.Tables`). `report.toMarkdown(doc.tables)` renders the markdown from
+them alone; `report.render` keeps its signature (the markdown per user), now through the JSON (`report.build`).
 
 Storage (owner: "store all available data … per user and profile version"): `app.market_report(user_id, id, at,
 profile_version, schema, doc jsonb, inputs jsonb)`, append-only, one row per user per nightly run. `inputs` = the raw
@@ -142,10 +142,12 @@ panel's older build and `przetargi transcript` keep working.
 Served:
 
 - MCP: new read-only tool `market_report(segment?)` → the latest doc's questions for one segment (default `all`, the
-  others listed) with a short text naming the profile version and time; *proposal:* `tabele` and `inputs` are not
+  others listed) with a short text naming the profile version and time, the segment inside `<dane_bzp>` (buyer and
+winner names, titles are BZP text); *proposal:* `tables` and `inputs` are not
   sent (a reply stays under `MAX_REPLY`); `niche_stats` is unchanged. *Alternative:* extend `niche_stats` with the
   profile's report.
-- Panel: `PanelState.market` = the latest doc without `inputs`; the Rynek tab renders it (§ 8).
+- Panel: `PanelState.market` = the latest doc without `inputs` and `tables` (the markdown rendering of `tables` is
+  `PanelState.report`, as before); the Rynek tab renders it (§ 8).
 
 ## 8. The panel tabs (direction A)
 

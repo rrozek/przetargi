@@ -26,6 +26,7 @@ import * as config from "./config.ts";
 import * as db from "./db.ts";
 import { FeedbackBody, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
 import { PANEL_DIST } from "./paths.ts";
+import { SEGMENTS } from "./market.ts";
 import { CAN_BID, VERDICTS } from "./profile.ts";
 import * as service from "./service.ts";
 import { type Call, Refused, render, type Reply } from "./service.ts";
@@ -91,7 +92,7 @@ przetargów z jej listy.
   zamawiającego dla całego zamówienia (często na rok, dzielonego na części), a oferty schodzą poniżej szacunku; ponad
   połowę części z BZP wygrywa się poniżej 100 000 zł. Gdy osoba mówi, że przetarg jest dla niej za duży, zapytaj, jaki
   największy kontrakt realnie udźwignie, i zapisz to jako limit.
-- Czy warto (rynek w branży: konkurencja i ceny): niche_stats(cpv, buyer_id). Twoja firma: get_dossier.
+- Czy warto (rynek w branży: konkurencja i ceny): niche_stats(cpv, buyer_id); cały rynek tej osoby: market_report. Twoja firma: get_dossier.
   Oferta: bid_plan, track_bid, add_letter, my_bids.
   Niczego nie wysyłasz zamawiającemu ani na platformę: projekty pism pokazujesz osobie, ona podpisuje i wysyła.
 - Wywołuj narzędzia po kolei: najwyżej ${PER_USER} naraz, kolejne dostanie odmowę.
@@ -174,6 +175,17 @@ export const TOOLS: Record<string, Tool> = {
       "ceny wobec szacunków, unieważnienia, najczęstsi zwycięzcy; z buyer_id także historia tego zamawiającego.",
     input: { cpv: text(), buyer_id: maybe(), order_type: maybe() },
     run: service.nicheStats,
+  }),
+  market_report: tool({
+    title: "Rynek w Twojej specjalności",
+    hints: READ,
+    description:
+      "Raport rynku dla profilu tej osoby z ostatnich 12 miesięcy (liczony raz na dobę): ile jest pracy i za ile, czy rynek " +
+      "rośnie, za ile wygrywają (cena wobec szacunku), ile ofert składa konkurencja, kto kupuje najczęściej (z otwartymi " +
+      "przetargami), kto wygrywa. Każda liczba ma źródło, okno czasu, n i znacznik przybliżenia. `segment`: all (domyślnie), " +
+      "scale (do limitu kontraktu z profilu), region (województwa z profilu).",
+    input: { segment: z.enum(SEGMENTS).nullish() },
+    run: service.marketReport,
   }),
   get_profile: tool({
     title: "Pokaż profil",

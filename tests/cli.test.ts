@@ -164,6 +164,8 @@ test("check-phrases lists the stored phrases RE2 refuses and exits 1; reports ru
     await db.refresh(c);
     await cli.main(["reports"]);
     assert.match(out.at(-1)!, /^reports: 2 of 3 users, 1 failed \(stderr\), /); // the broken one alone
+    const saved = await db.rows<{ user_id: string; schema: number }>(c, "SELECT user_id, schema FROM app.market_report ORDER BY 1");
+    assert.deepEqual(saved, [{ user_id: "user-good", schema: 1 }, { user_id: "user-old", schema: 1 }]); // the data, ADR 0006 § 7
     await new store.UserStore(c, "user-old", now).saveProfile(good);
     await cli.main(["check-phrases"]);
     assert.equal(out.at(-1), "check-phrases: every stored phrase compiles");

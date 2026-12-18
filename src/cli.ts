@@ -100,8 +100,8 @@ async function ingest(o: { root?: string; rebuild?: boolean }): Promise<void> {
   });
 }
 
-/** The niche report of every user with a profile, into app.report, one pass over the index per report.CHUNK users
- * (ADR 0001 S5, risk 2). */
+/** The market report of every user with a profile, as data into app.market_report and as markdown into app.report
+ * (ADR 0006 § 7), one pass over the index per report.CHUNK users (ADR 0001 S5, risk 2). */
 async function reports(): Promise<void> {
   const t0 = performance.now();
   await withConn(async (c) => {
@@ -110,10 +110,11 @@ async function reports(): Promise<void> {
     io.out(`reports: ${pruned} tool calls older than ${telemetry.RETENTION_DAYS} days deleted`);
     const effective = await store.effectiveProfiles(c, now);
     let saved = 0;
-    const rendered = await report.render(c, Object.fromEntries([...effective].map(([u, [, p]]) => [u, p])));
-    for (const [u, md] of Object.entries(rendered)) {
+    const rendered = await report.build(c, Object.fromEntries([...effective].map(([u, [, p]]) => [u, p])), now,
+      Object.fromEntries([...effective].map(([u, [v]]) => [u, v])));
+    for (const [u, { doc, inputs }] of Object.entries(rendered)) {
       try {
-        await new store.UserStore(c, u, now).saveReport(effective.get(u)![0], md);
+        await new store.UserStore(c, u, now).saveMarket(doc, inputs, report.toMarkdown(doc.tables));
         saved += 1;
       } catch (e) {
         if (!(e instanceof store.Deleted)) throw e; // `delete-user` during the render: only that user loses the report

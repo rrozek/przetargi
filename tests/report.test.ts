@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import _ from "lodash";
 import * as db from "../src/db.ts";
+import * as market from "../src/market.ts";
 import * as profile from "../src/profile.ts";
 import * as report from "../src/report.ts";
 import { withConn } from "./helpers/db.ts";
@@ -439,4 +440,38 @@ test("numbers round as Python printed them: half to even", () => {
   assert.equal(report.num(1, 2), "1,00");
   assert.equal(report.pln(123_000.00000000001), "123 000");
   assert.equal(report.pln(2500.5), "2 500");
+});
+
+// --- the report as data (ADR 0006 § 7) ---
+
+test("build: one document per profile, valid against market.MARKET, its markdown equals render's, inputs keyed", async () => {
+  await withConn(async (c) => {
+    const p = example();
+    p.limits = { ...p.limits, max_contract_pln: 2000 };
+    await seedMany(c, 0, 6, (i) => ({ estimate: i < 5 ? 1000 : 5000, published: "2026-10-01T00:00:00Z" }));
+    const now = Temporal.Instant.from("2026-12-18T09:00:00Z");
+    const built = (await report.build(c, { u: p }, now, { u: 4 })).u;
+    const doc = market.MARKET.parse(JSON.parse(JSON.stringify(built.doc))); // what the database gives back
+    assert.equal(doc.profile_version, 4);
+    assert.deepEqual(doc.segments.map((s) => s.key), ["all", "scale"]); // no region in the profile: no region segment
+    const all = doc.segments[0];
+    assert.equal(all.work.per_month.n, 6); // the six contract notices of 2026-01, inside the 12 months
+    assert.equal(all.competition.offers_median.value, 3);
+    assert.equal(doc.segments[1].competition.offers_median.n, 5); // ≤ 2 000 zł: five lots
+    assert.deepEqual(built.inputs.all.cn.length, 6);
+    assert.deepEqual(built.inputs.scale.lots.length, 5);
+    assert.equal(report.toMarkdown(doc.tables), (await report.render(c, { u: p })).u);
+  });
+});
+
+test("build: the region segment names the person's provinces and counts only them", async () => {
+  await withConn(async (c) => {
+    const p = { ...example(), region: { provinces: ["PL14"], outside: "lower" as const } };
+    await seedMany(c, 0, 6, (i) => ({ province: i < 4 ? "PL14" : "PL02" }));
+    const doc = (await report.build(c, { u: p }, Temporal.Instant.from("2026-12-18T09:00:00Z"))).u.doc;
+    const region = doc.segments.find((s) => s.key === "region")!;
+    assert.equal(region.label, "Twój region: mazowieckie");
+    assert.equal(region.competition.offers_median.n, 4);
+    assert.equal(region.competition.offers_median.value, null); // below MIN_N
+  });
 });

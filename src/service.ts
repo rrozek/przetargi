@@ -17,6 +17,7 @@ import * as docs from "./docs.ts";
 import { PROFILE_EXAMPLE, WEB } from "./paths.ts";
 import * as prof from "./profile.ts";
 import type { Dossier, Feedback, Folded, Pool, Profile } from "./profile.ts";
+import * as market from "./market.ts";
 import * as report from "./report.ts";
 import { counts, mostCommon } from "./stats.ts";
 import * as store from "./store.ts";
@@ -322,6 +323,26 @@ function table(rows: report.HistoryLot[]): Record<string, string> {
 }
 
 const day = (t: string) => db.iso(t)!.slice(0, 10);
+
+/** The latest market report (ADR 0006 § 7) of one segment as data: the questions of the panel's „Rynek” tab, every
+ * number with its source, window, n and estimate flag; the markdown's tables stay in the panel. */
+export async function marketReport(c: Call, a: { segment?: string | null }): Promise<Reply> {
+  const row = await c.store.market();
+  if (!row)
+    return { text: "Raportu rynku jeszcze nie ma: powstaje raz na dobę dla zapisanego profilu. Wróć jutro albo użyj niche_stats." };
+  const key = a.segment ?? "all";
+  const seg = row.doc.segments.find((s) => s.key === key);
+  if (!seg)
+    throw new Refused(`segment: jeden z ${row.doc.segments.map((s) => s.key).join(", ")} ` +
+      "(all = wszystkie przetargi, scale = do Twojego limitu, region = Twój region; scale i region tylko, gdy profil je ma).");
+  return {
+    text: market.summary(row.doc, seg.key) +
+      (row.profile_version !== (await c.store.profile())?.version
+        ? " Raport liczono dla starszej wersji profilu: nowy będzie jutro." : ""),
+    untrusted: { raport: { schema: row.doc.schema, wygenerowano: row.doc.generated_at, dane_do: row.doc.data_as_of,
+      wersja_profilu: row.doc.profile_version, segment: seg } },
+  };
+}
 
 /** History of a niche: every result of the last 24 months with the same CPV (4 digits, else 2), optionally the same
  * order type; with `buyer_id` also that buyer's own results, any CPV, next to the niche. */
@@ -1055,7 +1076,7 @@ export async function panelRule(c: Call, a: { card_id: string; kind: prof.Chip; 
 }
 
 export async function panel(c: Call) {
-  const [sets, rep] = [await c.store.cardSets(2), await c.store.report()];
+  const [sets, rep, mkt] = [await c.store.cardSets(2), await c.store.report(), await c.store.market()];
   const rows = await c.store.feedback();
   const latest = _.keyBy(rows, "card_id"); // one stored line per card
   const set = sets[0]?.doc as StoredSet | undefined;
@@ -1080,6 +1101,7 @@ export async function panel(c: Call) {
       }
       : null,
     report: rep ? { md: rep.md, profile_version: rep.profile_version, at: db.iso(rep.at)! } : null,
+    market: mkt ? _.omit(mkt.doc, ["tables", "pool"]) : null,
     recording: await c.store.recording(),
   };
 }

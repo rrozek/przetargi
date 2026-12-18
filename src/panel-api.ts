@@ -2,6 +2,7 @@
 // and answer, as zod schemas. The panel app (panel/) builds against these types; server.ts serves them and its tests
 // parse every answer with them. Times are ISO strings (UTC); the panel shows them in Europe/Warsaw.
 import { z } from "zod";
+import { Segment } from "./market.ts";
 import { CAN_BID, CHIPS, PROVINCES, REGION_OUTSIDE, VERDICTS } from "./profile.ts";
 
 /** One value with its source (cards.Num as stored). */
@@ -104,8 +105,17 @@ export const PanelState = z.object({
       cards: z.array(PanelCard),
     })
     .nullable(),
-  /** The latest niche report, markdown (escape before rendering). */
+  /** The latest niche report, markdown (escape before rendering): the rendering of `market`'s tables. */
   report: z.object({ md: z.string(), profile_version: z.number(), at: z.string() }).nullable(),
+  /** The latest market report as data (ADR 0006 § 7, market.MARKET without its tables): the „Rynek” tab's questions per
+   * segment, every number with its source, window, n and estimate flag. BZP text in it (names, titles): escape. */
+  market: z.object({
+    schema: z.number(),
+    generated_at: z.string(),
+    data_as_of: z.string().nullable(),
+    profile_version: z.number(),
+    segments: z.array(Segment),
+  }).nullable(),
   /** Whether the account's conversations are recorded in full: on unless the person switched it off. */
   recording: z.boolean(),
 });

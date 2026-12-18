@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as db from "../src/db.ts";
+import * as market from "../src/market.ts";
 import { SQL } from "../src/paths.ts";
 import * as store from "../src/store.ts";
 import * as telemetry from "../src/telemetry.ts";
@@ -249,7 +250,8 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
       await s.addFeedback(line("bzp:X", { verdict: "bad" }));
       await s.saveAssessment("X", "sha", BASIS, { fit: 1 }, "client", "v1");
       await s.saveCardSet("2026-12-10", { cards: [] }, {});
-      await s.saveReport(1, "raport");
+      await s.saveMarket(market.report({ generatedAt: Temporal.Instant.from(NOW), dataAsOf: null, profileVersion: 1,
+        segments: [market.segment("all", "Wszystkie", [], [], Temporal.Instant.from(NOW))], tables: {} as never }), {}, "raport");
       await s.saveDossier({ firma: { nazwa: "Firma", nip: "5270010985" } });
       await s.addBidLine("ocds-x", { rodzaj: "status", status: "rozwazana" });
       await telemetry.record(c, { user: u, at: NOW, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
@@ -259,14 +261,15 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
     }
     const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
       "column_name = 'user_id'")).map((r) => r.table_name);
-    assert.equal(tables.length, 11);
+    assert.equal(tables.length, 12);
     const count = async (u: string) => {
       let n = 0;
       for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
       return n;
     };
-    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 11);
-    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 11]); // app.shared_conversation, app.terms_acceptance too
+    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 12);
+    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 12]); // app.shared_conversation, app.terms_acceptance,
+    // app.market_report (ADR 0006 § 7) too
     assert.deepEqual([await store.deleted(c, "user-a"), await store.deleted(c, "user-b")], [true, false]);
     await assert.rejects(new store.UserStore(c, "user-a", AT).saveProfile({}), store.Deleted); // a token issued before
   });
@@ -312,5 +315,23 @@ test("profile versions name their author (ADR 0006 § 2); a row from before read
     await telemetry.record(c, { user: "user-a", at: AT.add({ minutes: 9 }).toString(), client: "panel", tool: "get_profile",
       ms: 1, outcome: "ok", args: {}, fullArgs: {}, context: null });
     assert.equal(await s.agentReadAt("panel", ["get_profile"]), AT.add({ minutes: 1 }).toString());
+  });
+});
+
+test("market reports append with their inputs; the latest of this schema is read back, its markdown kept as the report", async () => {
+  await withConn(async (c) => {
+    const s = (at: string) => new store.UserStore(c, "user-a", Temporal.Instant.from(at));
+    const seg = market.segment("all", "Wszystkie przetargi", [], [], Temporal.Instant.from(NOW));
+    const doc = (v: number) => market.report({ generatedAt: Temporal.Instant.from(NOW), dataAsOf: null, profileVersion: v,
+      segments: [seg], tables: {} as never });
+    assert.equal(await s(NOW).market(), undefined);
+    await s(NOW).saveMarket(doc(1), { all: { cn: ["C1"], lots: [] } }, "# raport 1");
+    await s("2026-12-18T10:00:00Z").saveMarket(doc(2), { all: { cn: [], lots: [] } }, "# raport 2");
+    assert.equal((await s(NOW).market())!.doc.profile_version, 2);
+    assert.equal((await s(NOW).report())!.md, "# raport 2");
+    const rows = await db.rows<{ inputs: unknown }>(c, "SELECT inputs FROM app.market_report WHERE user_id = 'user-a' ORDER BY id");
+    assert.deepEqual(rows.map((r) => r.inputs), [{ all: { cn: ["C1"], lots: [] } }, { all: { cn: [], lots: [] } }]); // nothing replaced
+    await c.query("UPDATE app.market_report SET schema = 0"); // an older document: not served as this version
+    assert.equal(await s(NOW).market(), undefined);
   });
 });

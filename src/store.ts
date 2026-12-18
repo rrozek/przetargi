@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import * as db from "./db.ts";
 import { logFailure } from "./log.ts";
+import { MARKET, type Market, MARKET_SCHEMA } from "./market.ts";
 import { type Feedback, type Folded, foldFeedback, mergeFeedback, type Profile } from "./profile.ts";
 
 export const USER_LOCK = 0x75736572; // pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete`
@@ -56,6 +57,9 @@ export interface Mail {
   text: string;
   html: string;
 }
+
+const REPORT_UPSERT = "INSERT INTO app.report(user_id, profile_version, md, at) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) " +
+  "DO UPDATE SET profile_version = EXCLUDED.profile_version, md = EXCLUDED.md, at = EXCLUDED.at";
 
 /** The queued auth mails to send now, oldest first, deleted in the same statement (`przetargi mail-outbox`, contract
  * in deploy/mail-outbox.sh): a row another run holds is skipped, a row older than one hour at `now` (its reset link
@@ -340,11 +344,27 @@ export class UserStore {
   }
 
   async saveReport(profileVersion: number, md: string): Promise<void> {
-    await this.write(
-      "INSERT INTO app.report(user_id, profile_version, md, at) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) " +
-        "DO UPDATE SET profile_version = EXCLUDED.profile_version, md = EXCLUDED.md, at = EXCLUDED.at",
-      [profileVersion, md, this.at],
-    );
+    await this.write(REPORT_UPSERT, [profileVersion, md, this.at]);
+  }
+
+  /** The latest market report (ADR 0006 § 7), or undefined; a document of another schema version is left out. */
+  async market(): Promise<{ profile_version: number; doc: Market; at: string } | undefined> {
+    const row = await db.one<{ profile_version: number; doc: unknown; at: string }>(this.conn,
+      "SELECT profile_version, doc, at FROM app.market_report WHERE user_id = $1 AND schema = $2 ORDER BY id DESC LIMIT 1",
+      [this.userId, MARKET_SCHEMA]);
+    return row && { profile_version: row.profile_version, doc: MARKET.parse(row.doc), at: db.iso(row.at)! };
+  }
+
+  /** Appends a market report with its inputs' keys and writes its markdown rendering as the niche report. */
+  async saveMarket(doc: Market, inputs: unknown, md: string): Promise<void> {
+    await db.tx(this.conn, async () => {
+      await this.alive();
+      await this.conn.query(
+        "INSERT INTO app.market_report(user_id, at, profile_version, schema, doc, inputs) VALUES ($1, $2, $3, $4, $5, $6)",
+        [this.userId, this.at, doc.profile_version, doc.schema, JSON.stringify(doc), JSON.stringify(inputs)],
+      );
+      await this.conn.query(REPORT_UPSERT, [this.userId, doc.profile_version, md, this.at]);
+    });
   }
 
   /** Whether this user's calls are recorded in full: on unless the person switched it off (owner decision 2026-12-18:

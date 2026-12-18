@@ -1,8 +1,11 @@
 /// <reference lib="esnext.temporal" />
-// Niche statistics („wspólny klucz”), `comparables`, the niche report (docs/architecture.md). Reads the DB only.
+// Niche statistics („wspólny klucz”), `comparables`, the niche report (docs/architecture.md). Reads the DB only. The
+// report is data (ADR 0006 § 7): `build` gives each profile its market.Market document, whose `tables` hold every
+// number of the markdown; `toMarkdown` renders the markdown from them.
 import _ from "lodash";
 import * as db from "./db.ts";
 import { logFailure } from "./log.ts";
+import * as market from "./market.ts";
 import { capOf, type Folded, matches, POOLS, type Pool, PROVINCES, pyRegex, screen } from "./profile.ts";
 import { counts, fixed, median, mostCommon, roundHalfEven } from "./stats.ts";
 
@@ -23,7 +26,8 @@ export const CHUNK = 1; // profiles screened per pass over result_lot in `render
 const FETCH = 200; // rows per cursor fetch: a CN description runs up to 300 KB
 // the columns the report's tables read: a pool row keeps only these (risk 2)
 const POOL_COLUMNS = ["outcome", "offers", "cancel_reason", "winning_pln", "lowest_pln", "estimate_pln", "price_weight",
-  "winner_id", "winner_name", "criteria", "order_type", "main_cpv", "province", "buyer_id", "buyer_name"] as const;
+  "winner_id", "winner_name", "criteria", "order_type", "main_cpv", "province", "buyer_id", "buyer_name", "published_at",
+  "bzp_number", "part_no"] as const;
 // the columns of a comparable or a buyer's lot its consumers read (cards' metrics, niche_stats' table via `stats`)
 const COLUMNS = ["published_at", "buyer_id", "outcome", "offers", "cancel_reason", "winning_pln", "lowest_pln",
   "estimate_pln", "price_weight", "winner_id", "winner_name"] as const;
@@ -185,22 +189,55 @@ function count(t: Totals, r: Lot): void {
   }
 }
 
-type Profiles = Record<string, Pick<Folded, "limits" | "pools" | "exclude" | "rules">>;
+type Profiles = Record<string, Pick<Folded, "limits" | "pools" | "exclude" | "rules" | "region">>;
 
-/** {key: report markdown} for every effective profile of `profiles`, from one streamed pass over `result_lot` per
- * CHUNK profiles: each lot is screened against the chunk's profiles and kept only for the pools it falls in (ADR 0001
- * S5); a chunk's pools are dropped before the next pass, so the peak memory does not grow with the number of
- * profiles (risk 2). A profile that throws (screening or rendering) is left out of the result and logged: the other
- * users still get theirs. */
+/** One profile's report: the document and the keys of its raw inputs per segment (ADR 0006 § 7). */
+export interface Built {
+  doc: market.Market;
+  inputs: Record<string, { cn: string[]; lots: [string, number][] }>;
+}
+
+/** {key: report markdown} for every effective profile of `profiles`: `build`'s documents rendered (`toMarkdown`). */
 export async function render(c: db.Conn, profiles: Profiles): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const keys of _.chunk(Object.keys(profiles), CHUNK)) Object.assign(out, await renderChunk(c, _.pick(profiles, keys)));
+  return _.mapValues(await build(c, profiles), (b) => toMarkdown(b.doc.tables));
+}
+
+/** The index's newest notice (ISO), null for an empty index. */
+async function dataAsOf(c: db.Queryable): Promise<string | null> {
+  return db.iso((await db.one<{ at: string | null }>(c, "SELECT max(published_at) AS at FROM notice"))?.at ?? null);
+}
+
+/** {key: report} for every effective profile of `profiles`, from one streamed pass over `result_lot` and one over the
+ * contract notices per CHUNK profiles: each row is screened against the chunk's profiles and kept only for the pools
+ * it falls in (ADR 0001 S5); a chunk's rows are dropped before the next pass, so the peak memory does not grow with the
+ * number of profiles (risk 2). A profile that throws (screening or building) is left out of the result and logged: the
+ * other users still get theirs. `now`: the report's time (the windows, what is open), else the newest notice's;
+ * `versions`: each profile's version, written into its document. */
+export async function build(c: db.Conn, profiles: Profiles, now?: Temporal.Instant, versions: Record<string, number> = {}):
+  Promise<Record<string, Built>> {
+  const asOf = await dataAsOf(c);
+  const at = now ?? (asOf ? Temporal.Instant.from(asOf) : Temporal.Instant.fromEpochMilliseconds(0));
+  const out: Record<string, Built> = {};
+  for (const keys of _.chunk(Object.keys(profiles), CHUNK))
+    Object.assign(out, await buildChunk(c, _.pick(profiles, keys), at, asOf, versions));
   return out;
 }
 
-async function renderChunk(c: db.Conn, profiles: Profiles): Promise<Record<string, string>> {
+// the contract notices the market's questions read: published in the 24 months, or open at the report's time
+const CNS = (from: string, now: string) =>
+  "SELECT n.bzp_number, n.published_at, n.deadline_utc, n.order_type, n.main_cpv, n.cpvs, n.buyer_id, n.buyer_name, " +
+  "n.province, n.title, n.description, n.conditions_text, " +
+  "(SELECT sum(l.estimate_pln) FROM lot l WHERE l.bzp_number = n.bzp_number) AS estimate_pln FROM notice n " +
+  `WHERE n.notice_type = 'ContractNotice' AND (n.published_at >= ${from} OR n.deadline_utc > ${now}) ` +
+  "ORDER BY n.published_at, n.bzp_number";
+
+const after = (t: string, from: Temporal.Instant) => Temporal.Instant.compare(Temporal.Instant.from(db.iso(t)!), from) >= 0;
+
+async function buildChunk(c: db.Conn, profiles: Profiles, now: Temporal.Instant, asOf: string | null,
+  versions: Record<string, number>): Promise<Record<string, Built>> {
   const t = totals();
   const pools = _.mapValues(profiles, () => ({ core: [], explore: [] }) as Record<Pool, PoolRow[]>);
+  const cns = _.mapValues(profiles, () => [] as market.CnRow[]);
   const seen = new Map<string, string>(); // one string per distinct value (buyers, winners, CPVs): a third less per row
   const intern = (v: unknown) => (typeof v === "string" ? (seen.get(v) ?? (seen.set(v, v), v)) : v);
   const failed = new Set<string>(); // one user's profile that throws loses that user's report, not everyone's (review M-b)
@@ -226,16 +263,57 @@ async function renderChunk(c: db.Conn, profiles: Profiles): Promise<Record<strin
       }
     }
   });
-  const out: Record<string, string> = {};
+  const from = market.months(now)[0].toPlainDate({ day: 1 }).toZonedDateTime("Europe/Warsaw").toInstant();
+  await eachRow<market.CnRow & Lot>(c, "market_cns", CNS(c.escapeLiteral(from.toString()), c.escapeLiteral(now.toString())), (r) => {
+    let row: market.CnRow | undefined;
+    for (const [k, p] of Object.entries(profiles)) {
+      if (failed.has(k)) continue;
+      let pool: Pool | null;
+      try {
+        [pool] = screen(r, p);
+      } catch (e) {
+        fail(k, e);
+        continue;
+      }
+      if (pool !== "core") continue;
+      row ??= _.mapValues(_.pick(r, ["bzp_number", "published_at", "deadline_utc", "province", "buyer_id", "buyer_name", "title",
+        "estimate_pln"]), intern) as market.CnRow;
+      cns[k].push(row);
+    }
+  });
+  const shared = { coverage: await coverageData(c, t), names: await cpv4Names(c) };
+  const out: Record<string, Built> = {};
   for (const [k, p] of Object.entries(profiles)) {
     if (failed.has(k)) continue;
     try {
-      out[k] = await renderOne(c, p, pools[k], t);
+      const lots: market.LotRow[] = pools[k].core.filter((r) => after(r.published_at, from));
+      const [segments, inputs] = segmentsOf(p, cns[k], lots, now);
+      const tables = await tablesOne(c, p, pools[k], t, shared);
+      const doc = market.report({ generatedAt: now, dataAsOf: asOf, profileVersion: versions[k] ?? 0, segments, tables });
+      out[k] = { doc: market.MARKET.parse(doc), inputs };
     } catch (e) {
       fail(k, e);
     }
   }
   return out;
+}
+
+/** The segments of one profile's report (all; ≤ its contract limit; its region) and their inputs' keys. */
+function segmentsOf(p: Profiles[string], cns: market.CnRow[], lots: market.LotRow[], now: Temporal.Instant):
+  [market.Segment[], Built["inputs"]] {
+  const cap = capOf(p.limits);
+  const region = p.region?.provinces ?? [];
+  const parts: [market.SegmentKey, string, market.CnRow[], market.LotRow[]][] = [["all", "Wszystkie przetargi", cns, lots]];
+  if (cap !== null)
+    parts.push(["scale", `Do ${market.amount(cap)} (Twój limit)`, cns.filter((r) => r.estimate_pln !== null && r.estimate_pln <= cap),
+      lots.filter((r) => inScale(r, cap))]);
+  if (region.length)
+    parts.push(["region", `Twój region: ${region.map((x) => PROVINCES[x] ?? x).join(", ")}`,
+      cns.filter((r) => r.province !== null && region.includes(r.province)), lots.filter((r) => r.province !== null && region.includes(r.province))]);
+  return [
+    parts.map(([key, name, cs, ls]) => market.segment(key, name, cs, ls, now)),
+    Object.fromEntries(parts.map(([key, , cs, ls]) => [key, { cn: cs.map((r) => r.bzp_number), lots: ls.map((r) => [r.bzp_number, r.part_no]) }])),
+  ];
 }
 
 export interface Stats {
@@ -502,10 +580,45 @@ export function inScale(r: Pick<StatRow, "estimate_pln" | "winning_pln">, cap: n
   return r.winning_pln !== null && r.winning_pln <= cap * VAT;
 }
 
+// --- the report's tables as data (ADR 0006 § 7) and their markdown ---
+
+/** Stats as JSON (`cancel` a record, not a Map). */
+export type StatsData = Omit<Stats, "cancel"> & { cancel: Partial<Record<CancelKind, number>> };
+const toData = (s: Stats): StatsData => ({ ...s, cancel: Object.fromEntries(s.cancel) });
+const fromData = (s: StatsData): Stats => ({
+  ...s,
+  cancel: new Map(CANCEL_KINDS.filter((k) => s.cancel[k] !== undefined).map((k) => [k, s.cancel[k]!])),
+});
+type CriteriaData = { table: [string, number, number | null, boolean][]; n: number };
+const criteriaData = (rows: Pick<StatRow, "criteria">[]): CriteriaData => {
+  const [table, n] = criteriaTable(rows);
+  return { table, n };
+};
+
+/** One segment of „Wnioski”: its stats, criteria and least-contested niches (n ≥ MIN_NICHE_TIP, offers known). */
+export interface SegData {
+  name: string;
+  stats: StatsData;
+  criteria: CriteriaData;
+  niches: [string, StatsData][];
+}
+export function segData(name: string, rows: (StatRow & Keyed)[]): SegData {
+  const found = _.sortBy(
+    [byProvince, byBuyer].flatMap((key) => niches(rows, key)).filter(([, s]) => s.n >= MIN_NICHE_TIP && s.n_offers >= MIN_N),
+    [([, s]) => s.offers_median, ([, s]) => -s.one_offer / Math.max(s.n_some_offer, 1), ([, s]) => -s.n],
+  );
+  return { name, stats: toData(stats(rows)), criteria: criteriaData(rows), niches: found.slice(0, 5).map(([k, x]) => [k, toData(x)]) };
+}
+
 /** „Wnioski”: one sentence per topic over segs = [[name, rows]]; the advice („→ …”) follows the numbers of the LAST
  * segment and is given only when its numbers support it. */
 export function conclusions(segs: [string, (StatRow & Keyed)[]][], label: (k: string) => string = String): string[] {
-  const st = segs.map(([name, rows]) => [name, stats(rows)] as [string, Stats]);
+  return conclusionsFrom(segs.map(([name, rows]) => segData(name, rows)), label);
+}
+
+/** „Wnioski” from the segments' data (`segData`). */
+export function conclusionsFrom(segs: SegData[], label: (k: string) => string = String): string[] {
+  const st = segs.map((g) => [g.name, fromData(g.stats)] as [string, Stats]);
   const last = st.at(-1)![1];
   const out: string[] = [];
   const line = (topic: string, parts: string[], tip: string | null) =>
@@ -533,23 +646,19 @@ export function conclusions(segs: [string, (StatRow & Keyed)[]][], label: (k: st
 
   const parts: string[] = [];
   let top: [string, number, number][] = [];
-  for (const [n, rows] of segs) {
-    const [tab, nCrit] = criteriaTable(rows);
+  for (const g of segs) {
+    const { table: tab, n: nCrit } = g.criteria;
     top = _.orderBy(tab.filter(([, c, w, d]) => d && c >= MIN_N && w !== null).map(([k, c, w]) => [k, c, w!] as [string, number, number]),
       ([, , w]) => w, "desc").slice(0, 3);
-    parts.push(`${n}: ` + (top.map(([k, c, w]) => `${k} — mediana ${num(w, 0)} pkt (w ${c} z ${nCrit} części)`).join(", ") ||
+    parts.push(`${g.name}: ` + (top.map(([k, c, w]) => `${k} — mediana ${num(w, 0)} pkt (w ${c} z ${nCrit} części)`).join(", ") ||
       `${TOO_FEW} (kryteria znane dla ${nCrit} części)`));
   }
   line("Punkty za samą deklarację (najwięcej punktów)", parts,
     top.length ? "to tanie punkty: deklaruj maksimum, jeśli udźwigniesz kary z umowy" : null); // top = last segment's
 
-  const [name, rows] = segs.at(-1)!;
-  const nichesFound = _.sortBy(
-    [byProvince, byBuyer].flatMap((key) => niches(rows, key)).filter(([, s]) => s.n >= MIN_NICHE_TIP && s.n_offers >= MIN_N),
-    [([, s]) => s.offers_median, ([, s]) => -s.one_offer / Math.max(s.n_some_offer, 1), ([, s]) => -s.n],
-  );
+  const { name, niches: nichesFound } = segs.at(-1)!;
   line(`Obszary z najmniejszą konkurencją (${name}, CPV × województwo lub zamawiający, n ≥ ${MIN_NICHE_TIP})`,
-    [nichesFound.slice(0, 5).map(([k, s]) => `${label(k)}: mediana ofert ${num(s.offers_median)}, 1 oferta w ` +
+    [nichesFound.map(([k, s]) => `${label(k)}: mediana ofert ${num(s.offers_median)}, 1 oferta w ` +
       `${share(s.one_offer, s.n_some_offer)}, n=${s.n}`).join(", ") || TOO_FEW],
     nichesFound.length ? "zacznij szukać tutaj" : null);
 
@@ -563,14 +672,84 @@ export function conclusions(segs: [string, (StatRow & Keyed)[]][], label: (k: st
 
 // the pools in the person's words (the report is the panel's „Rynek” tab)
 const POOL_WORDS: Record<Pool, string> = { core: "Twoja specjalność", explore: "nowe obszary" };
+const NICHE_KEYS = [["CPV × województwo", byProvince, "w jednym województwie"], ["CPV × zamawiający", byBuyer, "u jednego zamawiającego"]] as const;
 
-/** The report markdown of one profile from its pool members and the shared counters. */
-async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Pool, PoolRow[]>, tot: Totals): Promise<string> {
+/** One pool × order type (× the person's scale) section: its stats, criteria and the two niche tables (top TOP rows). */
+interface SectionData {
+  name: string;
+  n: number;
+  stats: StatsData;
+  criteria: CriteriaData;
+  niches: { title: string; where: string; total: number; rows: [string, StatsData][] }[];
+}
+export interface CoverageData {
+  types: { notice_type: string; lo: string; hi: string; k: number }[];
+  rows: number;
+  joined: number;
+  check: number;
+  src_cn: number;
+  src_result: number;
+  unknown: number;
+  wad: number;
+  wad_none: number;
+}
+/** Every number of the markdown report (market.Market `tables`). */
+export interface Tables {
+  cap: number | null;
+  conclusions: SegData[];
+  coverage: CoverageData;
+  legend: { vat: number; same: number; c23: number; c08: number };
+  sections: SectionData[];
+  discovery: { keyword: string; pool: Pool; n: number; top: [string, number, boolean][] }[];
+  cpv_names: Record<string, string>;
+}
+
+/** The tables of one profile from its pool members, the shared counters and the CPV names. */
+async function tablesOne(c: db.Conn, profile: Profiles[string], pools: Record<Pool, PoolRow[]>, tot: Totals,
+  shared: { coverage: CoverageData; names: Map<string, string> }): Promise<Tables> {
   const cap = capOf(profile.limits);
-  const label = cpvLabel(await cpv4Names(c));
-  // the limit is a capacity the person set, never a minimum; without one the report has no „w Twojej skali” segments
   const scale = cap === null ? null : `w Twojej skali (≤ ${pln(cap)} zł)`;
   const core = pools.core.filter((r) => r.order_type === "Services");
+  const conclusionSegs = [segData(`${POOL_WORDS.core} — usługi`, core),
+    ...(scale === null ? [] : [segData(scale, core.filter((r) => inScale(r, cap)))])];
+  const sections: SectionData[] = [];
+  for (const p of POOLS) {
+    const prow = pools[p];
+    for (const t of types(prow)) {
+      const trow = prow.filter((r) => (r.order_type || "?") === t);
+      const kind = TYPES[t] ?? t;
+      const segs = [[`${POOL_WORDS[p]} — ${kind}`, trow] as const,
+        ...(scale === null ? [] : [[`${POOL_WORDS[p]} — ${kind}, ${scale}`, trow.filter((r) => inScale(r, cap))] as const])];
+      for (const [name, srow] of segs) {
+        sections.push({
+          name, n: srow.length, stats: toData(stats(srow)), criteria: criteriaData(srow),
+          niches: NICHE_KEYS.map(([title, key, where]) => {
+            const nf = niches(srow, key);
+            return { title, where, total: nf.length, rows: nf.slice(0, TOP).map(([k, x]) => [k, toData(x)] as [string, StatsData]) };
+          }),
+        });
+      }
+    }
+  }
+  const used = new Set([...conclusionSegs.flatMap((g) => g.niches.map(([k]) => k)),
+    ...sections.flatMap((x) => x.niches.flatMap((n) => n.rows.map(([k]) => k)))].map((k) => k.slice(0, 4)));
+  return {
+    cap,
+    conclusions: conclusionSegs,
+    coverage: shared.coverage,
+    legend: { vat: tot.vat, same: tot.same, c23: tot.c23, c08: tot.c08 },
+    sections,
+    discovery: await discovery(c, profile),
+    cpv_names: Object.fromEntries([...used].sort().flatMap((k) => (shared.names.has(k) ? [[k, shared.names.get(k)!]] : []))),
+  };
+}
+
+/** The markdown report, rendered from the tables alone (ADR 0006 § 7: the markdown is a rendering of the JSON). */
+export function toMarkdown(t: Tables): string {
+  const cap = t.cap;
+  const label = cpvLabel(new Map(Object.entries(t.cpv_names)));
+  // the limit is a capacity the person set, never a minimum; without one the report has no „w Twojej skali” segments
+  const scale = cap === null ? null : `w Twojej skali (≤ ${pln(cap)} zł)`;
   const md = ["# Rynek w Twojej branży — kto wygrywa jakie przetargi (BZP)", "", "## Wnioski", "",
     `Liczone z danych przy każdym raporcie, nie pisane ręcznie; n = liczba części (poniżej ${MIN_N}: „${TOO_FEW}”). ` +
     (cap === null
@@ -579,38 +758,26 @@ async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Po
         `udźwigniesz), a gdy szacunku brak: cena zwycięzcy ≤ ${pln(cap * VAT)} zł (limit × ${num(VAT, 2)}, bo cena jest ` +
         "zwykle brutto). ") +
     `Rada po „→” wynika z liczb segmentu ${scale ?? "wszystkich przetargów"}.`, ""];
-  md.push(...conclusions([[`${POOL_WORDS.core} — usługi`, core], ...(scale === null ? [] : [[scale, core.filter((r) => inScale(r, cap))] as [string, PoolRow[]]])], label), "");
-  md.push(...(await coverage(c, tot)));
-  md.push(...legend(tot, cap));
-  for (const p of POOLS) {
-    const prow = pools[p];
-    for (const t of types(prow)) {
-      const trow = prow.filter((r) => (r.order_type || "?") === t);
-      const kind = TYPES[t] ?? t;
-      const segs = [[`${POOL_WORDS[p]} — ${kind}`, trow] as const,
-        ...(scale === null ? [] : [[`${POOL_WORDS[p]} — ${kind}, ${scale}`, trow.filter((r) => inScale(r, cap))] as const])];
-      for (const [seg, srow] of segs) {
-        md.push(`## ${seg} (${srow.length} części)`, "",
-          "Cały ten wycinek w jednym wierszu (kolumny jak w „Jak czytać”); to punkt odniesienia dla obszarów poniżej.", "");
-        md.push(...table("wycinek", [[seg, stats(srow)]]), "");
-        md.push(...criteriaMd(srow));
-        for (const [title, key, where] of [["CPV × województwo", byProvince, "w jednym województwie"],
-          ["CPV × zamawiający", byBuyer, "u jednego zamawiającego"]] as const) {
-          const nf = niches(srow, key);
-          md.push(`### ${seg}: ${title}`, "",
-            `Jeden wiersz to jeden kod CPV (4 cyfry, z nazwą) ${where}, od największych, z co najmniej ${MIN_NICHE} ` +
-            `częściami; pokazano ${Math.min(TOP, nf.length)} z ${nf.length}.`, "");
-          md.push(...table("obszar", nf.slice(0, TOP), label), "");
-        }
-      }
+  md.push(...conclusionsFrom(t.conclusions, label), "");
+  md.push(...coverageMd(t.coverage));
+  md.push(...legend(t.legend, cap));
+  for (const x of t.sections) {
+    md.push(`## ${x.name} (${x.n} części)`, "",
+      "Cały ten wycinek w jednym wierszu (kolumny jak w „Jak czytać”); to punkt odniesienia dla obszarów poniżej.", "");
+    md.push(...table("wycinek", [[x.name, fromData(x.stats)]]), "");
+    md.push(...criteriaMd(x.criteria));
+    for (const nf of x.niches) {
+      md.push(`### ${x.name}: ${nf.title}`, "",
+        `Jeden wiersz to jeden kod CPV (4 cyfry, z nazwą) ${nf.where}, od największych, z co najmniej ${MIN_NICHE} ` +
+        `częściami; pokazano ${Math.min(TOP, nf.total)} z ${nf.total}.`, "");
+      md.push(...table("obszar", nf.rows.map(([k, s]) => [k, fromData(s)]), label), "");
     }
   }
-  md.push(...(await discovery(c, profile)));
+  md.push(...discoveryMd(t.discovery));
   return md.join("\n") + "\n";
 }
 
-function criteriaMd(rows: PoolRow[]): string[] {
-  const [tab, nCrit] = criteriaTable(rows);
+function criteriaMd({ table: tab, n: nCrit }: CriteriaData): string[] {
   const md = ["Tanie punkty poza ceną: każdy wiersz to rodzaj kryterium, w ilu częściach wystąpił i ile punktów (na 100) " +
     "zwykle daje; ✱ = punkty za samą deklarację w ofercie (np. dłuższa gwarancja, krótszy termin), czyli " +
     "punkty, które można wziąć bez przewagi jakościowej, za to z ryzykiem kar w umowie.", ""];
@@ -622,7 +789,7 @@ function criteriaMd(rows: PoolRow[]): string[] {
   return [...md, ""];
 }
 
-function legend(t: Totals, cap: number | null): string[] {
+function legend(t: Tables["legend"], cap: number | null): string[] {
   return ["## Jak czytać tabele", "",
     "- **części** — wszystkie części postępowań z ogłoszonym wynikiem w grupie: wybrany wykonawca, unieważnione " +
     "i nierozstrzygnięte. Przy mniej niż 5 piszemy „za mało danych”.",
@@ -655,29 +822,40 @@ function legend(t: Totals, cap: number | null): string[] {
 
 /** „Zakres danych”: which notices the index holds, the join check, estimate sources, wadium without a PLN amount. */
 export async function coverage(c: db.Queryable, t: Totals): Promise<string[]> {
-  const md = ["## Zakres danych", "", "Tabela mówi, jakie ogłoszenia są w bazie i z jakiego okresu.", "",
-    "| typ ogłoszenia | od | do | ogłoszeń |", "|---|---|---|---|"];
-  for (const r of await db.rows<{ notice_type: string; lo: string; hi: string; k: number }>(c, "SELECT notice_type, min(published_at) AS lo, max(published_at) AS hi, count(*) AS k " +
-    "FROM notice GROUP BY 1 ORDER BY 1"))
-    md.push(`| ${r.notice_type} | ${r.lo.slice(0, 10)} | ${r.hi.slice(0, 10)} | ${r.k} |`);
-  const { rows: n, joined, check, src } = t;
-  const unknown = src.get(null) ?? 0;
+  return coverageMd(await coverageData(c, t));
+}
+
+async function coverageData(c: db.Queryable, t: Totals): Promise<CoverageData> {
+  const types = await db.rows<{ notice_type: string; lo: string; hi: string; k: number }>(c, "SELECT notice_type, " +
+    "min(published_at) AS lo, max(published_at) AS hi, count(*) AS k FROM notice GROUP BY 1 ORDER BY 1");
   const w = (await db.one<{ wad: number; wad_none: number }>(c, "SELECT count(*) FILTER (WHERE wadium_required = 1) AS wad, count(*) FILTER (WHERE " +
     "wadium_required = 1 AND wadium_pln IS NULL AND non_pln = 0) AS wad_none FROM notice " +
     "WHERE notice_type = 'ContractNotice'"))!;
+  return {
+    types: types.map((r) => ({ notice_type: r.notice_type, lo: r.lo.slice(0, 10), hi: r.hi.slice(0, 10), k: Number(r.k) })),
+    rows: t.rows, joined: t.joined, check: t.check, src_cn: t.src.get("cn") ?? 0, src_result: t.src.get("result") ?? 0,
+    unknown: t.src.get(null) ?? 0, wad: Number(w.wad), wad_none: Number(w.wad_none),
+  };
+}
+
+function coverageMd(d: CoverageData): string[] {
+  const md = ["## Zakres danych", "", "Tabela mówi, jakie ogłoszenia są w bazie i z jakiego okresu.", "",
+    "| typ ogłoszenia | od | do | ogłoszeń |", "|---|---|---|---|"];
+  for (const r of d.types) md.push(`| ${r.notice_type} | ${r.lo} | ${r.hi} | ${r.k} |`);
+  const { rows: n, joined, check, unknown } = d;
   md.push("", `- Części z wynikiem: **${n}**; połączone z ogłoszeniem o zamówieniu: **${joined}** ` +
     `(${pct(joined, n)}) — tylko te mają wagi kryteriów.`,
   `- Kontrola połączenia: w ${check} z ${joined} (${pct(check, joined)}) numer ogłoszenia podany w wyniku ` +
     "(pkt 2.14) wskazuje ogłoszenie tego samego postępowania.",
-  `- Szacunek zamawiającego znany dla ${n - unknown} z ${n} części (${pct(n - unknown, n)}): ${src.get("cn") ?? 0} z ` +
-    `ogłoszenia o zamówieniu, ${src.get("result") ?? 0} z ogłoszenia o wyniku (gdy brak w ogłoszeniu o zamówieniu).`,
-  `- Wadium „Tak” bez kwoty w PLN: ${w.wad_none} z ${w.wad} ogłoszeń o zamówieniu z wadium ` +
+  `- Szacunek zamawiającego znany dla ${n - unknown} z ${n} części (${pct(n - unknown, n)}): ${d.src_cn} z ` +
+    `ogłoszenia o zamówieniu, ${d.src_result} z ogłoszenia o wyniku (gdy brak w ogłoszeniu o zamówieniu).`,
+  `- Wadium „Tak” bez kwoty w PLN: ${d.wad_none} z ${d.wad} ogłoszeń o zamówieniu z wadium ` +
     "(kwota tylko w SWZ albo zapis, którego nie umiemy odczytać; waluty obce liczone osobno).", "");
   return md;
 }
 
 /** Profile keywords over the titles of all contract notices → which main CPV4 such tenders use. */
-async function discovery(c: db.Conn, profile: Pick<Folded, "pools">): Promise<string[]> {
+async function discovery(c: db.Conn, profile: Pick<Folded, "pools">): Promise<Tables["discovery"]> {
   const kws = new Map(POOLS.flatMap((p) => profile.pools[p].keywords.map((k) => [k, [p, new Map<string, number>()]] as const)));
   const poolCpv = POOLS.flatMap((p) => profile.pools[p].cpv);
   // streamed, not 730k titles at once
@@ -689,14 +867,21 @@ async function discovery(c: db.Conn, profile: Pick<Folded, "pools">): Promise<st
         cnt.set(c4, (cnt.get(c4) ?? 0) + 1);
       }
     });
+  return [...kws].map(([k, [p, cnt]]) => ({
+    keyword: k, pool: p, n: _.sum([...cnt.values()]),
+    top: mostCommon(cnt, 5).map(([c4, m]) => [c4, m, poolCpv.some((x) => c4.startsWith(x))] as [string, number, boolean]),
+  }));
+}
+
+function discoveryMd(rows: Tables["discovery"]): string[] {
   const md = ["## Odkrywanie CPV", "",
     "Tabela mówi, pod jakimi kodami CPV zamawiający publikują przetargi, których tytuł zawiera słowo z Twojego " +
     "profilu; ✱ = kod już jest w Twoim profilu, reszta to kandydaci do dodania (albo do świadomego pominięcia). " +
     "n = liczba ogłoszeń o zamówieniu.", "",
     "| słowo (gdzie w profilu) | n | najczęstsze CPV (4 cyfry, n) |", "|---|---|---|"];
-  for (const [k, [p, cnt]] of kws) {
-    const top = mostCommon(cnt, 5).map(([c4, m]) => `${c4}${poolCpv.some((x) => c4.startsWith(x)) ? "✱" : ""} (${m})`).join(", ");
-    md.push(`| ${k} (${POOL_WORDS[p]}) | ${_.sum([...cnt.values()])} | ${top || "–"} |`);
+  for (const r of rows) {
+    const top = r.top.map(([c4, m, mine]) => `${c4}${mine ? "✱" : ""} (${m})`).join(", ");
+    md.push(`| ${r.keyword} (${POOL_WORDS[r.pool]}) | ${r.n} | ${top || "–"} |`);
   }
   return [...md, ""];
 }
