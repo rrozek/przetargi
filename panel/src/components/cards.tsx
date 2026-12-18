@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircleIcon, ArrowLeftIcon, CheckCircle2Icon, ChevronDownIcon, ChevronUpIcon, CircleIcon, ExternalLinkIcon, LinkIcon, RefreshCwIcon, SparklesIcon, XCircleIcon } from "lucide-react";
+import { AlertCircleIcon, ArrowLeftIcon, CheckCircle2Icon, ChevronDownIcon, ChevronUpIcon, CircleIcon, ExternalLinkIcon, KeyboardIcon, LinkIcon, RefreshCwIcon, SparklesIcon, XCircleIcon } from "lucide-react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -9,14 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { postFeedback, postRecommendations, type FeedbackBody, type PanelCard, type PanelState } from "@/lib/api.ts";
 import { CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, num, platformName, safeUrl, say, when } from "@/lib/format.ts";
 import { TAB_PATH, cardPath } from "@/lib/deep-link.ts";
-import { DECISION_TONE, ELIGIBILITY_TONE, FILTERS, deadlineTile, groups, isRated, nextUnrated, opinionSummary, step, tone, type Filter, type Tone } from "@/lib/inbox.ts";
+import { DECISION_TONE, ELIGIBILITY_TONE, FILTERS, deadlineTile, displayTitle, groups, isRated, nextUnrated, opinionSummary, step, tone, type Filter, type Tone } from "@/lib/inbox.ts";
 import { cn } from "@/lib/utils.ts";
 
 type Verdict = NonNullable<FeedbackBody["verdict"]>;
@@ -31,6 +31,8 @@ const ICON: Record<Tone, typeof CheckCircle2Icon> = { ok: CheckCircle2Icon, warn
 // what can be clicked has a visible edge; a chosen rating is filled with the opinion's blue, in light and dark
 const CONTROL = "min-h-11 border border-control px-4";
 const PRESSED = "data-[pressed]:border-opinion-fill data-[pressed]:bg-opinion-fill data-[pressed]:text-opinion-fill-foreground";
+// the filter: one segmented row on a muted track (two by two in a narrow list), the chosen one filled like a rating
+const SEGMENT = "min-h-11 min-w-0 flex-auto gap-1 rounded-md px-1.5 text-[0.8125rem] text-muted-foreground hover:bg-card hover:text-foreground lg:min-h-9";
 
 // below lg the list and a tender's details are two views; at lg and above they sit side by side
 const WIDE = "(min-width: 1024px)";
@@ -252,7 +254,7 @@ function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arri
   const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, set.cards.filter(f.keep).length]));
   const rated = set.cards.filter(isRated).length;
   const row = (c: PanelCard) => (
-    <li key={c.card_id}>
+    <li key={c.card_id} className="min-w-0">
       {/* one card the panel cannot draw (an older stored format) never blanks the whole list */}
       <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś Claude o nowe przetargi.</p>}>
         <Row
@@ -279,57 +281,51 @@ function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arri
           <AlertDescription>Link prowadzi do przetargu z wcześniejszej listy. Zapytaj o niego Claude albo wybierz przetarg z listy poniżej.</AlertDescription>
         </Alert>
       )}
-    <div ref={top} className="grid scroll-mt-4 items-start gap-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+    <div ref={top} className="grid scroll-mt-4 items-start gap-6 lg:grid-cols-[minmax(22rem,5fr)_minmax(0,7fr)]">
       <section
         aria-label="Lista przetargów"
-        className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 lg:sticky lg:top-4 lg:h-[calc(100svh-2rem)]", detailOpen && "max-lg:hidden")}
+        className={cn("@container flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 shadow-xs lg:sticky lg:top-4 lg:h-[calc(100svh-2rem)]", detailOpen && "max-lg:hidden")}
       >
-        <div className="flex items-baseline justify-between gap-2 px-1">
+        <div className="flex items-center justify-between gap-2 px-1">
           <h3 className="font-semibold">Do przejrzenia</h3>
-          <span className="text-sm text-muted-foreground">
-            z Twoją opinią: {rated} z {set.cards.length}
+          <span className="flex items-center gap-1 text-sm text-muted-foreground">
+            opinia: {rated} z {set.cards.length}
+            <Shortcuts />
           </span>
         </div>
         <ToggleGroup
-          variant="outline"
           value={[filter]}
           onValueChange={(v) => v[0] && setFilter(v[0] as Filter)}
           aria-label="Filtr przetargów"
-          className="w-full flex-wrap"
+          spacing={1}
+          className="grid w-full grid-cols-2 rounded-lg bg-muted p-1 @[26rem]:flex"
         >
           {Object.entries(FILTERS).map(([k, f]) => (
-            <ToggleGroupItem key={k} value={k} className={cn(CONTROL, "px-3", PRESSED)}>
-              {f.label} <span className="tabular-nums">{counts[k]}</span>
+            <ToggleGroupItem key={k} value={k} className={cn(SEGMENT, PRESSED)}>
+              <span className="truncate">{f.label}</span>
+              <span className="tabular-nums opacity-75">{counts[k]}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <p className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground max-lg:hidden" aria-label="Skróty klawiszowe">
-          <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> przejdź</span>
-          <span><Kbd>I</Kbd> interesuje</span>
-          <span><Kbd>N</Kbd> nie interesuje</span>
-          <span><Kbd>1</Kbd> <Kbd>2</Kbd> <Kbd>3</Kbd> mogę startować: tak, nie, nie wiem</span>
-          <span><Kbd>C</Kbd> komentarz</span>
-        </p>
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="grid gap-3 p-1">
-            {todo.length > 0 && (
-              <div className="grid gap-1">
-                <h4 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Do decyzji · {todo.length}</h4>
-                <ul className="grid gap-1">{todo.map(row)}</ul>
-              </div>
-            )}
-            {done.length > 0 && (
-              <div className="grid gap-1">
-                <h4 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Z Twoją opinią · {done.length}</h4>
-                <ul className="grid gap-1">{done.map(row)}</ul>
-              </div>
-            )}
-            {order.length === 0 && <p className="p-2 text-sm text-muted-foreground">Brak przetargów w tym filtrze.</p>}
-          </div>
-        </ScrollArea>
+        {/* the list scrolls inside the sticky column at lg; its rows wrap to the column's width, never wider */}
+        <div className="-mx-2 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-2 pb-1">
+          {todo.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h4 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Do decyzji · {todo.length}</h4>
+              <ul className="flex flex-col gap-1">{todo.map(row)}</ul>
+            </div>
+          )}
+          {done.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h4 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Z Twoją opinią · {done.length}</h4>
+              <ul className="flex flex-col gap-1">{done.map(row)}</ul>
+            </div>
+          )}
+          {order.length === 0 && <p className="p-2 text-sm text-muted-foreground">Brak przetargów w tym filtrze.</p>}
+        </div>
       </section>
       {current && (
-        <div className={cn(!detailOpen && "max-lg:hidden")}>
+        <div className={cn("min-w-0", !detailOpen && "max-lg:hidden")}>
           <ErrorBoundary
             resetKeys={[current.card_id]}
             fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{current.title}: nie udało się pokazać szczegółów tej karty. Poproś Claude o nowe przetargi.</p>}
@@ -359,6 +355,43 @@ function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arri
       )}
     </div>
     </div>
+  );
+}
+
+/** The keyboard, behind a small button (lg only, where the keys work beside the list). */
+function Shortcuts() {
+  const keys: { what: string; k: string[]; or?: string[] }[] = [
+    { what: "poprzedni, następny", k: ["↑", "↓"], or: ["K", "J"] },
+    { what: "interesuje mnie", k: ["I"] },
+    { what: "nie interesuje", k: ["N"] },
+    { what: "mogę startować: tak, nie, nie wiem", k: ["1", "2", "3"] },
+    { what: "komentarz", k: ["C"] },
+  ];
+  const kbds = (ks: string[]) => ks.map((x) => <Kbd key={x}>{x}</Kbd>);
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={<Button variant="ghost" size="icon-sm" className="max-lg:hidden" aria-label="Skróty klawiszowe" title="Skróty klawiszowe" />}
+      >
+        <KeyboardIcon />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80">
+        <p className="text-sm font-semibold">Skróty klawiszowe</p>
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
+          {keys.map(({ what, k, or }) => (
+            <div key={what} className="contents">
+              <dt className="flex items-center gap-1">
+                {kbds(k)}
+                {or && <span className="px-0.5 text-xs text-muted-foreground">lub</span>}
+                {or && kbds(or)}
+              </dt>
+              <dd className="text-muted-foreground">{what}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-muted-foreground">Nie działają, gdy piszesz w polu komentarza.</p>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -402,16 +435,20 @@ function Row({ card, selected, implicit, highlight, arrived, onPick, ref }: {
       onClick={onPick}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "flex min-h-11 w-full scroll-my-2 gap-3 rounded-lg border border-transparent p-3 text-left outline-none transition-shadow hover:border-border hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring",
+        "flex min-h-11 w-full min-w-0 scroll-my-2 gap-3.5 rounded-xl border border-transparent px-3 py-3 text-left outline-none transition-shadow hover:border-border hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring",
         selected && !implicit && "border-opinion bg-opinion-soft hover:border-opinion hover:bg-opinion-soft",
         selected && implicit && "lg:border-opinion lg:bg-opinion-soft lg:hover:border-opinion lg:hover:bg-opinion-soft",
         highlight && "ring-3 ring-opinion ring-offset-2 ring-offset-card",
       )}
     >
-      <DayTile left={left} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="line-clamp-2 text-sm leading-snug font-semibold break-words">{card.title ?? card.bzp_number}</span>
-        <span className="truncate text-sm text-muted-foreground">{card.buyer.name ?? "—"}</span>
+      <DayTile left={left} className="self-start" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="line-clamp-3 text-sm leading-snug font-semibold break-words" title={card.title ?? undefined}>
+          {card.title ? displayTitle(card.title) : card.bzp_number}
+        </span>
+        <span className="truncate text-[0.8125rem] text-muted-foreground" title={card.buyer.name ?? undefined}>
+          {card.buyer.name ?? "—"}
+        </span>
         <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs font-semibold">
           <Signal t={req} icon={ICON[req]}>{say(ELIGIBILITY, card.kwalifikacja?.werdykt ?? "niejasne")}</Signal>
           <span className={cn("inline-flex items-center gap-1", TEXT[ai])}>
@@ -490,7 +527,7 @@ function Detail(p: DetailProps) {
           {card.ocena ? "Otwarty z linku" : "Otwarty z linku: ten przetarg czeka na Twoją opinię"}
         </p>
       )}
-      <div className="grid gap-5 p-4 sm:p-6">
+      <div className="grid gap-6 p-4 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" className={cn(CONTROL, "lg:hidden")} onClick={p.onBack}>
             <ArrowLeftIcon data-icon="inline-start" />
@@ -499,22 +536,28 @@ function Detail(p: DetailProps) {
           <span className="min-w-0 flex-1 text-sm text-muted-foreground max-lg:order-last max-lg:basis-full">
             Przetarg {p.position} z {p.total} · {bk ? "Baza Konkurencyjności" : "BZP"} {card.bzp_number}
           </span>
-          <Button variant="outline" className={CONTROL} onClick={p.onPrev} disabled={p.position <= 1} aria-keyshortcuts="ArrowUp K">
+          <Button variant="ghost" className="min-h-11 px-3 text-opinion lg:min-h-9" onClick={p.onPrev} disabled={p.position <= 1} aria-keyshortcuts="ArrowUp K">
             <ChevronUpIcon data-icon="inline-start" />
             <span className="max-sm:sr-only">Poprzedni</span>
           </Button>
-          <Button variant="outline" className={CONTROL} onClick={p.onNext} disabled={p.position >= p.total} aria-keyshortcuts="ArrowDown J">
+          <Button variant="ghost" className="min-h-11 px-3 text-opinion lg:min-h-9" onClick={p.onNext} disabled={p.position >= p.total} aria-keyshortcuts="ArrowDown J">
             <ChevronDownIcon data-icon="inline-start" />
             <span className="max-sm:sr-only">Następny</span>
           </Button>
-          <Button variant="outline" className={cn(CONTROL, "px-3")} onClick={() => void copy()} aria-label="Kopiuj link do tego przetargu">
+          <Button variant="ghost" className="min-h-11 px-3 text-opinion lg:min-h-9" onClick={() => void copy()} aria-label="Kopiuj link do tego przetargu" title="Kopiuj link do tego przetargu">
             <LinkIcon />
           </Button>
         </div>
 
-        <div className="grid gap-1.5">
-          <h3 id="przetarg-tytul" ref={p.heading} tabIndex={-1} className="text-xl leading-snug font-bold break-words outline-none sm:text-2xl">
-            {card.title ?? card.bzp_number}
+        <div className="grid gap-2">
+          <h3
+            id="przetarg-tytul"
+            ref={p.heading}
+            tabIndex={-1}
+            title={card.title ?? undefined}
+            className="text-xl leading-snug font-bold text-pretty break-words outline-none sm:text-[1.375rem]"
+          >
+            {card.title ? displayTitle(card.title) : card.bzp_number}
           </h3>
           <p className="text-muted-foreground break-words">
             {card.buyer.name ?? "—"}

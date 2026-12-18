@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PanelState } from "../src/panel-api.ts";
-import { DECISION_TONE, ELIGIBILITY_TONE, deadlineTile, groups, nextUnrated, opinionSummary, step, tone } from "../panel/src/lib/inbox.ts";
+import { DECISION_TONE, ELIGIBILITY_TONE, deadlineTile, displayTitle, groups, nextUnrated, opinionSummary, step, tone } from "../panel/src/lib/inbox.ts";
 
 type PanelCard = NonNullable<PanelState["card_set"]>["cards"][number];
 
@@ -57,4 +57,23 @@ test("the deadline tile turns orange at five days, says „po terminie” after 
 test("the opinion's summary names both ratings in words and is empty without an opinion", () => {
   assert.equal(opinionSummary(card("a", { verdict: "good", can_bid: "nie_wiem" }).ocena), "Interesuje mnie · Nie wiem, czy mogę");
   assert.equal(opinionSummary(null), "");
+});
+
+test("an ALL-CAPS BZP title is shown in sentence case with its acronyms, Polish letters and numbers kept", () => {
+  assert.equal(
+    displayTitle("SZKOLENIE - WYKORZYSTANIE GENERATYWNEJ SZTUCZNEJ INTELIGENCJI W DYDAKTYCE AKADEMICKIEJ DLA 60 OSÓB"),
+    "Szkolenie - wykorzystanie generatywnej sztucznej inteligencji w dydaktyce akademickiej dla 60 osób",
+  );
+  assert.equal(displayTitle("BUDOWA PORTALU BIP I SYSTEMU CMS ZGODNEGO Z WCAG DLA IT ORAZ AI – CZĘŚĆ II"), "Budowa portalu BIP i systemu CMS zgodnego z WCAG dla IT oraz AI – część II");
+  assert.equal(displayTitle("KR-01/16/26, DOSTAWA ODCZYNNIKÓW ŻRĄCYCH"), "KR-01/16/26, dostawa odczynników żrących");
+  assert.equal(displayTitle("„REMONT BUDYNKU PRZY UL. MIEJSKIEJ 10D/12”. CZĘŚĆ 2"), "„Remont budynku przy ul. miejskiej 10D/12”. Część 2");
+  assert.equal(displayTitle("DOSTAWA 20 SZT. LAPTOPÓW, NP. DO 5000 ZŁ, DLA SZPITALA ŚW. RODZINY NR 2"), "Dostawa 20 szt. laptopów, np. do 5000 zł, dla szpitala św. rodziny nr 2");
+  assert.equal(displayTitle("MODERNIZACJA SIECI PWiK W GMINIE"), "Modernizacja sieci PWiK w gminie");
+});
+
+test("a title already in mixed case, or a short one, is shown as written", () => {
+  const mixed = "Usługa wsparcia IT dla systemów SWD PRM Karny/Oskarżyciel Publiczny";
+  assert.equal(displayTitle(mixed), mixed);
+  assert.equal(displayTitle("BIP UM"), "BIP UM");
+  assert.equal(displayTitle(""), "");
 });

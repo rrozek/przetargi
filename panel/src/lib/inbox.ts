@@ -21,7 +21,7 @@ export const isRated = (c: PanelCard) => Boolean(c.ocena?.verdict || c.ocena?.ca
 
 export const FILTERS = {
   all: { label: "Wszystkie", keep: (c: PanelCard) => c !== null },
-  todo: { label: "Bez Twojej opinii", keep: (c: PanelCard) => !isRated(c) },
+  todo: { label: "Bez opinii", keep: (c: PanelCard) => !isRated(c) },
   good: { label: "Interesujące", keep: (c: PanelCard) => c.ocena?.verdict === "good" },
   can: { label: "Mogę startować", keep: (c: PanelCard) => c.ocena?.can_bid === "tak" },
 } as const;
@@ -64,4 +64,33 @@ export function deadlineTile(left: unknown): { big: string; small: string; urgen
   if (left < 0) return { big: "!", small: "po terminie", urgent: true };
   const n = Math.floor(left);
   return { big: String(n), small: n === 1 ? "dzień" : "dni", urgent: n <= URGENT_DAYS };
+}
+
+// kept upper case when a title is shown in sentence case: acronyms with a vowel (one without reads as an acronym anyway)
+const ACRONYMS = new Set(["AI", "IT", "ICT", "BIP", "SIWZ", "UE", "EU", "API", "IP", "USB", "UPS", "ERP", "OZE", "OSP", "OPS", "MOPS",
+  "GOPS", "MOPR", "ZOZ", "SPZOZ", "ZUS", "KRUS", "GUS", "NFZ", "RODO", "WCAG", "ZIT", "MOF", "SOR", "OIOM", "ITS", "LED", "HVAC", "IOD",
+  "AGH", "UAM", "PUP", "PGE", "KNF", "SAP", "AWS", "UX", "UI", "PIB", "ONZ", "NATO", "ISO", "EN", "PN"]);
+// Polish abbreviations without a vowel that are ordinary words, lower case in a sentence
+const WORDS = new Set(["ZŁ", "TJ", "NP", "NR", "PKT", "SZT", "MLN", "MLD", "WW", "ŚW", "PŁD", "PŁN", "WSCH", "ZACH", "ST", "TZW", "PPKT"]);
+const ROMAN = /^(?=[IVX]{2})X{0,3}(?:IX|IV|V?I{0,3})$/u;
+const PL = "pl-PL";
+
+/** Keep this word of an upper-case title as written: a known acronym, a roman numeral, a word with no vowel (CMS, SWZ,
+ * BHP) or one already in mixed case (PWiK). */
+const keepsCase = (w: string) =>
+  ACRONYMS.has(w) || ROMAN.test(w) || (w.length > 1 && !WORDS.has(w) && !/[AEIOUYĄĘÓ]/u.test(w)) || w !== w.toLocaleUpperCase(PL);
+
+/** A title as shown: one written mostly in capitals („SZKOLENIE - WYKORZYSTANIE AI…”) in sentence case, its acronyms
+ * kept („Szkolenie - wykorzystanie AI…”); any other title as it is. Only for display: the data, links and copies keep
+ * the original. A token with a digit (KR-01/16/26, 10D/12) is kept whole. */
+export function displayTitle(title: string): string {
+  const letters = title.match(/\p{L}/gu) ?? [];
+  const upper = letters.filter((ch) => ch !== ch.toLocaleLowerCase(PL)).length;
+  if (letters.length < 8 || upper < letters.length * 0.7) return title;
+  const lowered = title
+    .split(/(\s+)/u)
+    .map((tok) => (/\d/u.test(tok) ? tok : tok.replace(/\p{L}+/gu, (w) => (keepsCase(w) ? w : w.toLocaleLowerCase(PL)))))
+    .join("");
+  // a capital to begin the title and each sentence in it; a full stop after a short word is an abbreviation (ul., np.)
+  return lowered.replace(/(^|[^\s.]{4,}[.!?]\s+)(\P{L}*)(\p{L})/gu, (_, before: string, gap: string, ch: string) => before + gap + ch.toLocaleUpperCase(PL));
 }
