@@ -51,7 +51,7 @@ export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the card
 export const CONTEXT = "Prośba osoby jej słowami i po co to wywołanie (pomiń, gdy get_profile podaje: zapis przebiegu wyłączony).";
 export const INSTRUCTIONS = `Przetargi: polskie przetargi publiczne (BZP) dopasowane do profilu tej osoby; Ty robisz analizę AI
 przetargów z jej listy.
-- Zacznij od get_profile. Bez profilu dostaniesz kilka pytań na start (trzy): zadaj je, zapisz profil przez
+- Zacznij od get_profile. Bez profilu dostaniesz kilka pytań na start (dwa): zadaj je, zapisz profil przez
   update_profile i od razu pokaż przetargi na dziś; resztę profilu uzupełniasz później, po jednym pytaniu.
 - recommendations daje listę na dziś, a gdy są na niej przetargi „do_oceny”, raz zadanie oceny z listą tych przetargów
   i schemat odpowiedzi, wspólne dla wszystkich: przeanalizuj każdy z nich. tender_details(card_id) daje dane
@@ -71,6 +71,11 @@ przetargów z jej listy.
   Gdy \`documents\` podaje „Dokumenty i składanie ofert: <platforma>”, dokumenty są tylko na tej platformie: osoba
   otwiera je tam sama (link do postępowania z ogłoszenia BZP) i może wkleić albo opisać, co w nich ważne; nie pobieraj
   ich, nie otwieraj platformy i nie wywołuj fetch_documents.
+- Wartość przetargu: limits.max_contract_pln to największy kontrakt, jaki osoba sama uznała, że udźwignie (brak = bez
+  limitu), nigdy minimum. Nie mów, że przetarg z BZP wymaga oferty co najmniej 130 000 zł: 130 000 zł to próg szacunku
+  zamawiającego dla całego zamówienia (często na rok, dzielonego na części), a oferty schodzą poniżej szacunku; ponad
+  połowę części z BZP wygrywa się poniżej 100 000 zł. Gdy osoba mówi, że przetarg jest dla niej za duży, zapytaj, jaki
+  największy kontrakt realnie udźwignie, i zapisz to jako limit.
 - Czy warto (rynek w branży: konkurencja i ceny): niche_stats(cpv, buyer_id). Twoja firma: get_dossier.
   Oferta: bid_plan, track_bid, add_letter, my_bids.
   Niczego nie wysyłasz zamawiającemu ani na platformę: projekty pism pokazujesz osobie, ona podpisuje i wysyła.

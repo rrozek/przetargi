@@ -200,13 +200,34 @@ test("republished CN with the same buyer and title carded once", async () => {
   });
 });
 
-test("estimate above the cap excluded", async () => {
+test("estimate above a stored profile's cap of 100000 excluded, worded as the person's own limit", async () => {
+  // a profile saved before the cap became optional keeps its value and its filter (owner feedback 2026-12-18)
   await withConn(async (c) => {
     const b = await cn(c, EXPLORE, null, OPEN);
     await c.query("UPDATE lot SET estimate_pln = 100000.01 WHERE bzp_number = $1", [b]);
-    const [doc, reasons] = await run(c, example());
+    const stored = profile.validate(JSON.parse(JSON.stringify(profile.example())));
+    assert.equal(stored.limits.max_contract_pln, 100000);
+    const [doc, reasons] = await run(c, profile.foldFeedback(stored, []));
     assert.deepEqual(doc.cards, []);
-    assert.equal(reasons[b], "szacunek > 100000 zł netto");
+    assert.equal(reasons[b], "szacunek ponad Twój limit kontraktu (100000 zł netto, ustawiony w profilu)");
+    assert.doesNotMatch(reasons[b], /minimum|co najmniej|od \d/);
+  });
+});
+
+test("a profile with the start limits filters nothing by value: no cap, no limit words on the card", async () => {
+  // the onboarding default read as a floor and hid that BZP parts are mostly won below 130 000 zł
+  await withConn(async (c) => {
+    const b = await cn(c, EXPLORE, null, OPEN);
+    await c.query("UPDATE lot SET estimate_pln = 5000000 WHERE bzp_number = $1", [b]);
+    const start = profile.starter().limits;
+    assert.ok(!("max_contract_pln" in start));
+    const [doc, reasons] = await run(c, { ...example(), limits: start });
+    assert.deepEqual(ids(doc), [b]);
+    assert.equal(reasons[b], undefined);
+    assert.ok(doc.cards[0].parts.every((x: { above_cap: boolean }) => !x.above_cap));
+    assert.equal(doc.cards[0].metrics.estimate.value, 5000000);
+    const nulled = await run(c, { ...example(), limits: { ...start, max_contract_pln: null } });
+    assert.deepEqual(ids(nulled[0]), [b]);
   });
 });
 
@@ -345,7 +366,7 @@ test("one part within the cap keeps the card and shows the parts", async () => {
     assert.equal(x.metrics.duration.value, 30);
     assert.equal(x.metrics.margin_pct.value, Number((((20000 - 60 * 150) / 20000) * 100).toFixed(1)));
     await c.query("UPDATE lot SET estimate_pln = 150000 WHERE bzp_number = $1", [b]);
-    assert.equal((await run(c, example(), ANSWER, { name: "x" }))[1][b], "szacunek > 100000 zł netto"); // no part fits
+    assert.equal((await run(c, example(), ANSWER, { name: "x" }))[1][b], cards.aboveCap(100000)); // no part fits
   });
 });
 
@@ -508,7 +529,7 @@ test("band without the user's size history is rozwaz", async () => {
     const x = (await run(c, example()))[0].cards[0];
     assert.equal(x.metrics.price_band.value, null);
     assert.equal(x.decision.value, "rozwaz");
-    assert.ok(x.decision.reasons[0].startsWith("historia tego CPV to kontrakty powyżej limitu: 3 z 8"));
+    assert.ok(x.decision.reasons[0].startsWith("historia tego CPV to kontrakty ponad Twój limit: 3 z 8"));
   });
 });
 
@@ -657,7 +678,7 @@ test("band starting above the cap is rozwaz; offers from the user's size", async
     for (let i = 6; i < 16; i++) await result(c, i, 900000, 800000, "73000000-2", 6);
     const x = (await run(c, example()))[0].cards[0];
     assert.equal(x.decision.value, "rozwaz");
-    assert.ok(x.decision.reasons[0].startsWith("przedział ceny zaczyna się od 136 842 zł > 123 000 zł brutto (limit)"), x.decision.reasons[0]);
+    assert.ok(x.decision.reasons[0].startsWith("przedział ceny zaczyna się od 136 842 zł > 123 000 zł brutto (Twój limit)"), x.decision.reasons[0]);
     assert.equal(x.metrics.offers_expected.value, 1);
     assert.ok(x.metrics.offers_expected.src.includes("6 części w Twojej skali"));
   });

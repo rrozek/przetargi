@@ -6,7 +6,9 @@
 # (profile.QUESTIONS). Keep it when you save the profile; drop an id once its question is answered or declined.
 
 [limits]
-max_contract_pln = 100000   # net value per contract (= per part); notices with every part above it are dropped
+max_contract_pln = 100000   # optional: the largest contract (net, per part) the firm can take on, never a minimum;
+                            # notices with every part's estimate above it are dropped; leave it out = no limit (a start
+                            # profile has none; the person sets it later, e.g. after „ten przetarg jest dla mnie za duży”)
 rate_pln_h = 150            # your hourly rate; only used to price the agent's hour estimate, never to filter
 hours_per_month = 160       # your capacity; more estimated hours than this per month of the contract → „rozwaz”
 min_days_left = 3           # fewer days to the offer deadline → no card (no time to prepare an offer)

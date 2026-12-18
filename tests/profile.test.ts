@@ -1,8 +1,10 @@
 // profile.ts on the tracked profile.example.toml. Each test name says the regression it catches.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import _ from "lodash";
 import { z } from "zod";
+import { WEB } from "../src/paths.ts";
 import * as profile from "../src/profile.ts";
 import { example } from "./helpers/profile.ts";
 
@@ -360,6 +362,25 @@ test("the starter profile is valid and carries nothing of the example company", 
   assert.ok(profile.POOLS.every((p) => !s.pools[p].cpv.length && !s.pools[p].keywords.length));
   assert.ok(Object.values(s.rank).every((v) => !v.length) && s.pools.explore.share === 0);
   assert.deepEqual(s.domyslne, profile.QUESTION_IDS);
+});
+
+test("onboarding asks no contract value; the limit is a later question, asked at once on „za duży”", () => {
+  // owner feedback 2026-12-18: „Do jakiej wartości … chcesz startować?” with 100 000 zł read like a floor
+  const md = readFileSync(`${WEB}onboarding.md`, "utf8");
+  const start = md.slice(md.indexOf("| pytanie |"), md.indexOf("## 2."));
+  assert.doesNotMatch(start, /max_contract_pln \||wartości netto|startować\?/);
+  assert.equal([...start.matchAll(/^\| (?!pytanie|---)/gmu)].length, 2);
+  assert.match(md, /co najmniej 130 000 zł/); // the agent is told never to say it
+  const s = profile.starter();
+  profile.validate(s);
+  assert.ok(!("max_contract_pln" in s.limits));
+  const q = profile.QUESTIONS.find((x) => x.id === "limit_kontraktu")!;
+  assert.equal(q.pytanie, "Jaki największy kontrakt realnie udźwigniesz? (nie wpływa na mniejsze przetargi)");
+  assert.deepEqual(q.klucze, ["limits.max_contract_pln"]);
+  assert.ok(s.domyslne!.includes("limit_kontraktu"));
+  const tooBig = [verdict("bzp:1", "bad", "ten przetarg jest dla mnie za duży")];
+  assert.equal(profile.nextQuestion(s, tooBig.map(profile.checkFeedback))?.id, "limit_kontraktu");
+  assert.equal(profile.validate({ ...s, limits: { ...s.limits, max_contract_pln: null } }).limits.max_contract_pln, null);
 });
 
 for (const bad of [["nieznane"], ["min_dni", "min_dni"], "min_dni", [1]]) {

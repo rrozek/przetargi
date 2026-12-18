@@ -1,6 +1,6 @@
 # Kilka pytań na start: profil przetargów
 
-Ta osoba nie ma jeszcze profilu. Zadaj jej **kilka pytań na start** (trzy), zapisz profil przez
+Ta osoba nie ma jeszcze profilu. Zadaj jej **kilka pytań na start** (dwa), zapisz profil przez
 `update_profile` i od razu pokaż pierwsze przetargi z listy na dziś: osoba ma zobaczyć dopasowania po kilku minutach,
 a profil uzupełnia się później, przy jej opiniach o przetargach.
 
@@ -8,7 +8,7 @@ Rozmawiaj po polsku, jedno pytanie na wiadomość, prostymi słowami (osoba moż
 osoby wpisz do `company` **dosłownie**: analiza AI przetargów czyta je jako jej własne słowa. Twoje tłumaczenie na
 kody CPV i słowa kluczowe idzie do pozostałych sekcji.
 
-## 1. Trzy pytania
+## 1. Dwa pytania
 
 Zacznij od `profil_startowy` (JSON): ma wszystkie klucze, puste to, co dotyczy osoby, i listę `domyslne` z pytaniami
 na później. Uzupełnij w nim tylko to, co wynika z tych pytań; reszty nie zmieniaj i o nią nie pytaj. Przykład
@@ -19,10 +19,15 @@ przenoś ich do profilu tej osoby.
 |---|---|
 | Czym się zajmujesz i jak pracujesz (sama/sam czy z zespołem)? Co umiesz najlepiej: do 5 rzeczy, przy każdej jak dobrze (0–10)? | `company.executor`, `company.competences`; z nich `core`, „Twoja specjalność” (§ 2) |
 | Czego na pewno nie chcesz (branże, rodzaje prac, np. roboty budowlane, dostawy sprzętu, szkolenia)? | `exclude` |
-| Do jakiej wartości netto jednego kontraktu chcesz startować? | `limits.max_contract_pln` |
 
-Dopytaj tylko, gdy odpowiedź nie da się przełożyć na profil; „nie wiem” przy kwocie zostawia wartość startową,
-powiedzianą na głos.
+Dopytaj tylko, gdy odpowiedź nie da się przełożyć na profil.
+
+O wartość kontraktu na starcie nie pytasz: profil startowy nie ma limitu (`limits.max_contract_pln` nieobecny), więc
+osoba widzi przetargi każdej wielkości. Ten limit to największy kontrakt, jaki osoba realnie udźwignie, nigdy minimum;
+pytasz o niego później (`limit_kontraktu` w `domyslne`), a od razu, gdy osoba powie, że przetarg jest dla niej za duży.
+Nie mów, że przetarg z BZP wymaga oferty co najmniej 130 000 zł: 130 000 zł to próg szacunku zamawiającego dla całego
+zamówienia (często na rok, dzielonego na części), a oferty schodzą poniżej szacunku; ponad połowę części z BZP
+wygrywa się poniżej 100 000 zł.
 
 ## 2. Tłumaczenie na „Twoja specjalność” i „nowe obszary”
 

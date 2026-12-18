@@ -3,7 +3,7 @@
 import _ from "lodash";
 import * as db from "./db.ts";
 import { logFailure } from "./log.ts";
-import { type Folded, matches, POOLS, type Pool, pyRegex, screen } from "./profile.ts";
+import { capOf, type Folded, matches, POOLS, type Pool, pyRegex, screen } from "./profile.ts";
 import { counts, fixed, median, mostCommon, roundHalfEven } from "./stats.ts";
 
 export const MIN_N = 5; // below this a statistic is „za mało danych” (architecture.md decision 4)
@@ -499,8 +499,10 @@ function types(rows: PoolRow[]): string[] {
   return [...known, ...[...present].filter((t) => !(t && t in TYPES)).map((t) => t || "?").sort()];
 }
 
-/** The user's contract size: netto estimate ≤ cap, or without an estimate a (brutto) winning price ≤ cap × VAT. */
-export function inScale(r: Pick<StatRow, "estimate_pln" | "winning_pln">, cap: number): boolean {
+/** The user's contract size: netto estimate ≤ cap, or without an estimate a (brutto) winning price ≤ cap × VAT; no
+ * cap (the person set no limit): every part. */
+export function inScale(r: Pick<StatRow, "estimate_pln" | "winning_pln">, cap: number | null): boolean {
+  if (cap === null) return true;
   if (r.estimate_pln !== null) return r.estimate_pln <= cap;
   return r.winning_pln !== null && r.winning_pln <= cap * VAT;
 }
@@ -569,16 +571,20 @@ const POOL_WORDS: Record<Pool, string> = { core: "Twoja specjalność", explore:
 
 /** The report markdown of one profile from its pool members and the shared counters. */
 async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Pool, PoolRow[]>, tot: Totals): Promise<string> {
-  const cap = profile.limits.max_contract_pln;
+  const cap = capOf(profile.limits);
   const label = cpvLabel(await cpv4Names(c));
-  const scale = `w Twojej skali (≤ ${pln(cap)} zł)`;
+  // the limit is a capacity the person set, never a minimum; without one the report has no „w Twojej skali” segments
+  const scale = cap === null ? null : `w Twojej skali (≤ ${pln(cap)} zł)`;
   const core = pools.core.filter((r) => r.order_type === "Services");
   const md = ["# Rynek w Twojej branży — kto wygrywa jakie przetargi (BZP)", "", "## Wnioski", "",
     `Liczone z danych przy każdym raporcie, nie pisane ręcznie; n = liczba części (poniżej ${MIN_N}: „${TOO_FEW}”). ` +
-    `„${scale}” = szacunek zamawiającego ≤ ${pln(cap)} zł netto (limit z profilu), a gdy szacunku brak: ` +
-    `cena zwycięzcy ≤ ${pln(cap * VAT)} zł (limit × ${num(VAT, 2)}, bo cena jest zwykle brutto). Rada po „→” wynika ` +
-    "z liczb segmentu w Twojej skali.", ""];
-  md.push(...conclusions([[`${POOL_WORDS.core} — usługi`, core], [scale, core.filter((r) => inScale(r, cap))]], label), "");
+    (cap === null
+      ? "W profilu nie masz limitu wartości kontraktu, więc liczymy przetargi każdej wielkości. "
+      : `„${scale}” = szacunek zamawiającego ≤ ${pln(cap)} zł netto (Twój limit z profilu: największy kontrakt, jaki ` +
+        `udźwigniesz), a gdy szacunku brak: cena zwycięzcy ≤ ${pln(cap * VAT)} zł (limit × ${num(VAT, 2)}, bo cena jest ` +
+        "zwykle brutto). ") +
+    `Rada po „→” wynika z liczb segmentu ${scale ?? "wszystkich przetargów"}.`, ""];
+  md.push(...conclusions([[`${POOL_WORDS.core} — usługi`, core], ...(scale === null ? [] : [[scale, core.filter((r) => inScale(r, cap))] as [string, PoolRow[]]])], label), "");
   md.push(...(await coverage(c, tot)));
   md.push(...legend(tot, cap));
   for (const p of POOLS) {
@@ -586,7 +592,9 @@ async function renderOne(c: db.Conn, profile: Profiles[string], pools: Record<Po
     for (const t of types(prow)) {
       const trow = prow.filter((r) => (r.order_type || "?") === t);
       const kind = TYPES[t] ?? t;
-      for (const [seg, srow] of [[`${POOL_WORDS[p]} — ${kind}`, trow], [`${POOL_WORDS[p]} — ${kind}, ${scale}`, trow.filter((r) => inScale(r, cap))]] as const) {
+      const segs = [[`${POOL_WORDS[p]} — ${kind}`, trow] as const,
+        ...(scale === null ? [] : [[`${POOL_WORDS[p]} — ${kind}, ${scale}`, trow.filter((r) => inScale(r, cap))] as const])];
+      for (const [seg, srow] of segs) {
         md.push(`## ${seg} (${srow.length} części)`, "",
           "Cały ten wycinek w jednym wierszu (kolumny jak w „Jak czytać”); to punkt odniesienia dla obszarów poniżej.", "");
         md.push(...table("wycinek", [[seg, stats(srow)]]), "");
@@ -619,7 +627,7 @@ function criteriaMd(rows: PoolRow[]): string[] {
   return [...md, ""];
 }
 
-function legend(t: Totals, cap: number): string[] {
+function legend(t: Totals, cap: number | null): string[] {
   return ["## Jak czytać tabele", "",
     "- **części** — wszystkie części postępowań z ogłoszonym wynikiem w grupie: wybrany wykonawca, unieważnione " +
     "i nierozstrzygnięte. Przy mniej niż 5 piszemy „za mało danych”.",
@@ -642,9 +650,10 @@ function legend(t: Totals, cap: number): string[] {
     "- **mediana wagi ceny** — ile punktów na 100 daje cena (100 = liczy się tylko cena).",
     "- **CPV** — pierwsze 4 cyfry kodu głównego przedmiotu zamówienia, z nazwą taką, jak w BZP; województwo i " +
     "zamawiający pochodzą z ogłoszenia o wyniku.",
-    `- **w Twojej skali** — tylko części z szacunkiem ≤ ${pln(cap)} zł netto, a bez szacunku z ceną ` +
-    `zwycięzcy ≤ ${pln(cap * VAT)} zł; części bez szacunku i bez ceny (np. unieważnione) tu nie wchodzą, ` +
-    "więc „unieważnione” jest w tym segmencie zaniżone.",
+    ...(cap === null ? [] : [`- **w Twojej skali** — tylko części z szacunkiem ≤ ${pln(cap)} zł netto (Twój limit: ` +
+      `największy kontrakt, jaki udźwigniesz; mniejsze przetargi są zawsze), a bez szacunku z ceną ` +
+      `zwycięzcy ≤ ${pln(cap * VAT)} zł; części bez szacunku i bez ceny (np. unieważnione) tu nie wchodzą, ` +
+      "więc „unieważnione” jest w tym segmencie zaniżone."]),
     "- Tabele są osobno dla usług i dostaw: dostawy w IT to zwykle odsprzedaż sprzętu i licencji, usługi to " +
     "programowanie i wdrożenia.", ""];
 }

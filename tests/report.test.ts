@@ -310,6 +310,18 @@ test("the report: Wnioski first, the scale section from the profile's cap, no re
   });
 });
 
+test("the report without a contract limit: no „w Twojej skali” segment, never a minimum", async () => {
+  await withConn(async (c) => {
+    const p = example();
+    p.limits = _.omit(p.limits, "max_contract_pln");
+    await seedMany(c, 0, 6, (i) => ({ estimate: i < 5 ? 1000 : 5000 }));
+    const md = (await report.render(c, { u: p })).u;
+    assert.ok(md.includes("## Twoja specjalność — usługi (6 części)"));
+    assert.ok(!md.includes("w Twojej skali"));
+    assert.ok(md.includes("nie masz limitu wartości kontraktu"));
+  });
+});
+
 test("one profile that throws while screening loses only its own report (review M-b)", async (t) => {
   const errors = t.mock.method(console, "error", () => {});
   await withConn(async (c) => {

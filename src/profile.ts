@@ -46,6 +46,9 @@ export const QUESTIONS = [
   { id: "referencje", after: 1, good: 1, klucze: ["company.references"],
     pytanie: "Jakie podobne zlecenia już zrealizowałaś/eś: dla kogo, co dokładnie (wykonanie, wdrożenie, " +
       "utrzymanie)? Bez kwot. Z tego ocenimy, czy spełniasz warunek doświadczenia." },
+  // asked at once when the person says a tender is too big for them (`when` on a feedback reason)
+  { id: "limit_kontraktu", after: 4, good: 0, klucze: ["limits.max_contract_pln"], when: /za (duż|wielk)|nie udźwig/iu,
+    pytanie: "Jaki największy kontrakt realnie udźwigniesz? (nie wpływa na mniejsze przetargi)" },
   { id: "godziny_stawka", after: 3, good: 0, klucze: ["limits.hours_per_month", "limits.rate_pln_h"],
     pytanie: "Ile godzin w miesiącu możesz poświęcić na zlecenia z przetargów i jaka jest Twoja stawka godzinowa?" },
   { id: "nowe_obszary", after: 5, good: 0, klucze: ["pools.explore", "pools.core.share"],
@@ -56,6 +59,9 @@ export const QUESTIONS = [
 ] as const;
 export type Question = (typeof QUESTIONS)[number];
 export const QUESTION_IDS = QUESTIONS.map((q) => q.id);
+
+/** The person's contract limit (netto), or null: no limit set. */
+export const capOf = (limits: Pick<Profile["limits"], "max_contract_pln">): number | null => limits.max_contract_pln ?? null;
 
 // --- Python regex semantics for the phrases a person stores (and the report's reason patterns) ---
 
@@ -282,7 +288,9 @@ export const PROFILE = z
         ctx.addIssue(raw(`domyslne: lista bez powtórzeń z wartości ${QUESTION_IDS.join(", ")}`));
     }).optional(),
     limits: section({
-      max_contract_pln: num(0, 1e10),
+      // the largest contract the person can take on; absent (or null) = no limit: a start profile has none, because a
+      // default read as a floor and hid that most BZP parts are won below 130 000 zł (owner feedback 2026-12-18)
+      max_contract_pln: num(0, 1e10).nullable().optional(),
       rate_pln_h: num(0, 100_000),
       hours_per_month: num(0, 10_000),
       min_days_left: int(0, 365),
@@ -324,7 +332,7 @@ export interface PoolConfig {
 /** What `validate` guarantees; other keys pass through. */
 export interface Profile {
   domyslne?: string[];
-  limits: { max_contract_pln: number; rate_pln_h: number; hours_per_month: number; min_days_left: number; max_cards: number };
+  limits: { max_contract_pln?: number | null; rate_pln_h: number; hours_per_month: number; min_days_left: number; max_cards: number };
   pools: Record<Pool, PoolConfig>;
   rank: { penalty_cpv: string[]; penalty_order_types: string[]; penalty_title_keywords: string[]; penalty_unless_title_keywords: string[] };
   exclude: { order_types: string[]; order_types_unless_main_cpv_in_pool: string[]; main_cpv: string[]; phrases: Record<string, string> };
@@ -472,6 +480,7 @@ export function starter(): Profile {
   const p = example();
   const blank = { share: 0, main_cpv_only: true, cpv: [], keywords: [] };
   p.limits.max_cards = STARTER_CARDS;
+  delete p.limits.max_contract_pln; // no limit until the person names one (QUESTIONS limit_kontraktu)
   p.pools = { ...p.pools, core: { ...blank, share: 1 }, explore: { ...blank } };
   for (const k of Object.keys(p.rank) as (keyof Profile["rank"])[]) p.rank[k] = [];
   p.exclude = { order_types: [], order_types_unless_main_cpv_in_pool: [], main_cpv: [], phrases: p.exclude.phrases };
@@ -480,15 +489,18 @@ export function starter(): Profile {
   return p;
 }
 
-/** The first question of QUESTIONS the profile still lists in `domyslne` and the person's ratings have made due, else
- * null. `rows`: their feedback lines (a card rated twice counts once, by its latest verdict; a line without a verdict
+/** The first question of QUESTIONS the profile still lists in `domyslne` whose `when` a feedback reason matches, else
+ * the first the person's ratings have made due, else null. `rows`: their feedback lines (a card rated twice counts once, by its latest verdict; a line without a verdict
  * counts for nothing, I15). */
 export function nextQuestion(p: { domyslne?: string[] }, rows: Feedback[]): Question | null {
   const latest = latestBy(rows, (v) => v.verdict !== undefined);
   const rated = latest.size;
   const good = _.sumBy([...latest.values()], (v) => +(v.verdict === "good"));
   const open = new Set(p.domyslne ?? []);
-  return QUESTIONS.find((q) => open.has(q.id) && rated >= q.after && good >= q.good) ?? null;
+  const said = (q: Question) => "when" in q && rows.some((v) => q.when.test(v.reason));
+  // a question the person's own words call for comes before the ones their count of ratings made due
+  return QUESTIONS.find((q) => open.has(q.id) && said(q)) ??
+    QUESTIONS.find((q) => open.has(q.id) && rated >= q.after && good >= q.good) ?? null;
 }
 
 // --- screening ---

@@ -22,7 +22,7 @@ const KEY: Record<string, string> = {
   main_cpv_only: "Tylko główny kod CPV",
   cpv: "Kody CPV",
   keywords: "Słowa kluczowe",
-  max_contract_pln: "Maks. wartość części (zł netto)",
+  max_contract_pln: "Największy kontrakt, jaki udźwigniesz (zł netto)",
   rate_pln_h: "Stawka (zł/h)",
   hours_per_month: "Godzin w miesiącu",
   min_days_left: "Min. dni do terminu",
@@ -39,6 +39,14 @@ const KEY: Record<string, string> = {
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+// no max_contract_pln = no limit: say so, so the panel never reads as if a value were required (src/profile.ts)
+const NO_CAP = "bez limitu (mniejsze przetargi widzisz zawsze)";
+
+/** A section as the panel shows it: the limits always name the contract limit, set or not. */
+function shown(name: string, v: unknown): unknown {
+  if (name !== "limits" || !isRecord(v)) return v;
+  return { max_contract_pln: NO_CAP, ...Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null)) };
+}
 
 function Value({ k, v }: { k?: string; v: unknown }) {
   if (Array.isArray(v)) {
@@ -100,7 +108,7 @@ export function Profile({ profile }: { profile: PanelState["profile"] }) {
             <CardTitle>{SECTIONS[name] ?? say(KEY, name)}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
-            <Value k={name} v={doc[name]} />
+            <Value k={name} v={shown(name, doc[name])} />
           </CardContent>
         </Card>
       ))}

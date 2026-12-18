@@ -138,8 +138,13 @@ function dupKey(n: { buyer_id: string | null; title: string | null }): string | 
   return n.buyer_id && n.title ? JSON.stringify([n.buyer_id, n.title.toLowerCase().split(/\s+/u).filter(Boolean).join(" ")]) : null;
 }
 
-/** A part is a contract the user can take unless its known estimate is above the cap (unknown counts as within). */
-const inCap = (lot: { estimate_pln: number | null }, cap: number) => lot.estimate_pln === null || lot.estimate_pln <= cap;
+/** A part is a contract the user can take unless its known estimate is above the cap they set (unknown counts as
+ * within; no cap: every part). */
+const inCap = (lot: { estimate_pln: number | null }, cap: number | null) =>
+  cap === null || lot.estimate_pln === null || lot.estimate_pln <= cap;
+
+/** „Co odpadło” when every part's estimate is above the person's own limit: a capacity they set, never a minimum. */
+export const aboveCap = (cap: number) => `szacunek ponad Twój limit kontraktu (${cap} zł netto, ustawiony w profilu)`;
 
 export type Score = [boost: number, mainInPool: boolean, priceUnder100: boolean, deadline: string];
 type Scored = prof.Screened & { lots: { price_weight: number | null }[]; deadline_utc: string };
@@ -194,7 +199,8 @@ export async function select(c: db.Queryable, profile: Folded, now: Temporal.Ins
     const n: Candidate = { ...row, lots: lots[row.bzp_number] ?? [] };
     const k = dupKey(n);
     let why: string | null = null;
-    if (n.lots.length && !n.lots.some((x) => inCap(x, lim.max_contract_pln))) why = `szacunek > ${lim.max_contract_pln} zł netto`;
+    const cap = prof.capOf(lim);
+    if (cap !== null && n.lots.length && !n.lots.some((x) => inCap(x, cap))) why = aboveCap(cap);
     else if (k && newest.has(k)) why = DUPLICATE;
     else if (daysUntil(n.deadline_utc, now) < lim.min_days_left) why = `za mało czasu (< ${lim.min_days_left} dni)`;
     if (why) reasons[n.bzp_number] = why;
@@ -522,22 +528,23 @@ export function metricsFromHistory(
   est: number | null,
   comp: Comparables | null,
   srcEst: string,
-  cap: number,
+  cap: number | null,
   nParts = 1,
 ): [Num, Num, string | null] {
   if (!comp) {
     const none = "brak: mniej niż 5 porównywalnych rozstrzygnięć";
     return [num(null, "count", none, true), num(null, "PLN", none, true), null];
   }
-  const top = roundHalfEven(cap * report.VAT);
+  const top = cap === null ? null : roundHalfEven(cap * report.VAT);
   const priced = comp.lots.filter((r) => r.winning_pln);
   const small = priced.filter((r) => report.inScale(r, cap));
-  const size =
-    `${small.length} z ${priced.length} wygranych z ceną w Twojej skali (szacunek ≤ ${show(cap)} zł netto, bez ` +
-    `szacunku wygrana ≤ ${show(top)} zł brutto)`;
+  const size = top === null
+    ? `${priced.length} wygranych z ceną, wszystkie rozmiary (bez limitu kontraktu w profilu)`
+    : `${small.length} z ${priced.length} wygranych z ceną w Twojej skali (szacunek ≤ ${show(cap!)} zł netto, bez ` +
+      `szacunku wygrana ≤ ${show(top)} zł brutto)`;
   const offersOf = (rs: HistoryLot[]) => rs.map((r) => r.offers).filter((x): x is number => x !== null);
   let offers = offersOf(small);
-  let srcOff = `mediana ofert, ${offers.length} części w Twojej skali; ${comp.src}`;
+  let srcOff = `mediana ofert, ${offers.length} części ${top === null ? "(wszystkie rozmiary)" : "w Twojej skali"}; ${comp.src}`;
   if (offers.length < report.MIN_N) {
     offers = offersOf(comp.lots);
     srcOff = `mediana ofert, wszystkie rozmiary (w Twojej skali mniej niż ${report.MIN_N}); ${comp.src}`;
@@ -548,10 +555,10 @@ export function metricsFromHistory(
     .map((r) => r.winning_pln! / r.estimate_pln!)
     .filter((x) => report.RATIO_OK[0] <= x && x <= report.RATIO_OK[1]);
   let band: Num;
-  let limit: number;
+  let limit: number | null;
   if (est && ratios.length >= report.MIN_N) {
     const [lo, hi] = q(ratios);
-    limit = top * nParts; // this band prices the sum of the parts, each a contract ≤ cap
+    limit = top === null ? null : top * nParts; // this band prices the sum of the parts, each a contract ≤ cap
     band = num([round(est * lo, 2), round(est * hi, 2)], "PLN",
       `${srcEst} × p25/p75 wygrana brutto/szacunek netto (${ratios.length} części, ${size}; ${comp.src})`, true);
   } else if (small.length >= report.MIN_N) {
@@ -563,12 +570,12 @@ export function metricsFromHistory(
     return [
       off,
       num(null, "PLN", `brak: mniej niż 5 porównywalnych w Twoim rozmiarze (${size})` as const, true),
-      priced.length >= report.MIN_N ? `historia tego CPV to kontrakty powyżej limitu: ${size}` : null,
+      top !== null && priced.length >= report.MIN_N ? `historia tego CPV to kontrakty ponad Twój limit: ${size}` : null,
     ];
   }
   const start = (band.value as [number, number])[0];
-  const warn = start > limit
-    ? `przedział ceny zaczyna się od ${show(start)} zł > ${show(limit)} zł brutto (limit` + (limit !== top ? ` × ${nParts} części)` : ")")
+  const warn = limit !== null && start > limit
+    ? `przedział ceny zaczyna się od ${show(start)} zł > ${show(limit)} zł brutto (Twój limit` + (limit !== top ? ` × ${nParts} części)` : ")")
     : null;
   return [off, band, warn];
 }
@@ -645,7 +652,7 @@ export function build(n: Candidate, pool: Pool, profile: Folded, answer: Assessm
   [Card, string | null] {
   const b = n.bzp_number;
   const lim = profile.limits;
-  const cap = lim.max_contract_pln;
+  const cap = prof.capOf(lim);
   const parts = n.lots.map((x) => ({
     part: x.part_no,
     above_cap: !inCap(x, cap),
@@ -656,7 +663,7 @@ export function build(n: Candidate, pool: Pool, profile: Folded, answer: Assessm
   const fit = parts.filter((x) => !x.above_cap && x.estimate.value !== null);
   const ests = fit.map((x) => x.estimate.value as number);
   const srcEst = parts.length > 1
-    ? `${b} §Wartość części ${fit.map((x) => x.part).join(", ")} (suma części ≤ ${cap} zł)`
+    ? `${b} §Wartość części ${fit.map((x) => x.part).join(", ")} (suma części` + (cap === null ? ")" : ` w Twoim limicie ${cap} zł)`)
     : `${b} §Wartość zamówienia`;
   const estimate = ests.length ? round(_.sum(ests), 2) : null;
   const mode = new Map(n.lots.map((x) => [x.part_no, x.weight_mode]));
@@ -935,7 +942,8 @@ export function prompt(n: Candidate, profile: Folded, card: Card, comp: Comparab
       `PLN (${m.price_band.src})`
     : "brak (mniej niż 5 porównywalnych)";
   const parts = card.parts
-    .map((x) => `${x.part}: ${x.estimate.value || "brak"} PLN (${x.above_cap ? "powyżej limitu" : "w limicie"})`)
+    .map((x) => `${x.part}: ${x.estimate.value || "brak"} PLN` +
+      (prof.capOf(profile.limits) === null ? "" : ` (${x.above_cap ? "ponad limit osoby" : "w limicie osoby"})`))
     .join("; ");
   const updatesText = cut([...card.updates].reverse().map((u) => `- ${u.published_at.slice(0, 10)} (${u.bzp_number}): ${u.text}`).join("\n"), 3000);
   const t = _.mapValues(

@@ -23,7 +23,8 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
 4. **Report** = CPV4 × province and CPV4 × buyer, with n, offers, winner-is-lowest rate by price-weight bucket,
    winning/estimate with its own n, criteria weights; n<5 suppressed. Opens with „Wnioski”: one computed sentence per
    topic (offers, cheapest wins, winning/estimate, declared criteria, 5 least-contested niches n≥10, top-winner share) for
-   core services and its „w Twojej skali” segment (estimate ≤ `max_contract_pln` netto, else winning ≤ cap × 1,23).
+   core services and its „w Twojej skali” segment (estimate ≤ `max_contract_pln` netto, else winning ≤ cap × 1,23; no
+   such segment when the profile sets no limit).
 5. **Cards** for open contract notices in two pools, core and explore, split by `share`, at most `max_cards`. The
    judgement on a card (fit, interest, hours, risks, the experience condition) is the person's own agent's stored
    answer; no LLM call. Whether the person's references meet the condition is decided by the server
@@ -65,6 +66,9 @@ social integration, so titles only); core is checked first. Screen order: `bad` 
 phrase → „uprawnienia: <label>” (so that count holds only notices that would otherwise be shown).
 Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1, `penalty_order_types` −1,
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
+`limits.max_contract_pln` is optional: the largest contract the person says they can take on, never a minimum. A start
+profile has none (every size shown); it is asked later (`limit_kontraktu`, at once when a feedback reason says a tender
+is too big), and a stored profile keeps the value it has.
 Quota = share × max_cards; an underfull pool hands its slots to the other. A stored phrase or keyword is written in
 Python `re` syntax (Unicode `\w`, `\b`). A licence phrase (`exclude.phrases`, the person's agent writes it) runs on
 RE2 (`re2js`, linear time in the text whatever the pattern): `profile.re2Source` gives it Python's meaning as far as
@@ -281,7 +285,7 @@ with unit `data` (`bid_plan`'s dates).
    "kwalifikacja": {"werdykt": "brak_warunku|spelniasz|niejasne|brakuje", "powod": str, "warunki": str},  // I16
    "wadium": {"required": bool|null, "text": str|null, "amount": Num|null},
    "criteria": [{"part": int, "name": str, "weight": Num, "is_price": bool}],
-   "parts": [{"part": int, "estimate": Num, "above_cap": bool}],   // above_cap: netto estimate > max_contract_pln
+   "parts": [{"part": int, "estimate": Num, "above_cap": bool}],   // above_cap: netto estimate > max_contract_pln (never without a limit)
    "updates": [{"bzp_number": str, "published_at": str, "text": str}],  // the tender's update notices, oldest first;
                                                                     // text = change rows, ≤ 2000 chars; also in the brief
    "metrics": {"days_left": Num, "estimate": Num, "duration": Num, "fit": Num, "interest": Num, "offers_expected": Num,
@@ -317,8 +321,8 @@ counts only as `zamowienie` or `podwykonawstwo`, with a protocol or a contract, 
 **Decision** (deterministic, `cards.decide`; a missing reference or a weak fit is still worth a cheap try, so nothing soft blocks a card): no agent answer → `do_oceny`; else a soft item → `rozwaz` — fit < 6, hours high > `hours_per_month` × duration
 months (duration unknown → 1 month), `kwalifikacja` `brakuje` (the reason names art. 118 Pzp, a consortium and
 subcontracting as the ways around it), a deterministic warning (band, resale); else `go`. `no_go` is kept in the schema for a future hard blocker but is not produced
-now: licence, every part's estimate > `max_contract_pln` netto and days_left < `min_days_left` exclude the notice before
-any card. The agent's hours are for the executor described in `[company] executor`; a team larger than the executor's goes to
+now: licence, every part's estimate > `max_contract_pln` netto (only when the profile sets one) and days_left <
+`min_days_left` exclude the notice before any card. The agent's hours are for the executor described in `[company] executor`; a team larger than the executor's goes to
 `risks`, not into the hours. Reasons list every hit. The price
 band is information only, never a reason. **Order** (`cards.order`): the eligibility tier first (`brak_warunku`,
 `spelniasz`, `niejasne`, `brakuje`), then `do_oceny` last, then fit + interest descending (go/rozwaz is only a label),
