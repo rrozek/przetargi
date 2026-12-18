@@ -170,7 +170,7 @@ export async function select(c: db.Queryable, profile: Folded, now: Temporal.Ins
   const reasons: Record<string, string> = {};
   const badIds = Object.entries(profile.feedback.verdicts).filter(([, v]) => v === "bad").map(([card]) => card.replace(/^bzp:/, ""));
   const bad = new Set<string>(); // I10: a bad verdict hides its tender and any republished copy (same buyer + title)
-  for (const r of await db.rows(c, "SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number = ANY($1)", [badIds])) {
+  for (const r of await db.rows<{ tender_id: string; buyer_id: string | null; title: string | null }>(c, "SELECT tender_id, buyer_id, title FROM notice WHERE bzp_number = ANY($1)", [badIds])) {
     bad.add(r.tender_id);
     const k = dupKey(r);
     if (k) bad.add(k);
@@ -661,7 +661,7 @@ export function build(n: Candidate, pool: Pool, profile: Folded, answer: Assessm
   const status = n.conditions_status ?? "none";
   const conditions = excerpt(n.conditions_text, MAX_CONDITIONS);
   const a = answer?.answer as AgentAnswer | undefined;
-  const e = elig.eligibility(status, a?.warunek_doswiadczenia ?? null, ctx.dossier ? (ctx.dossier.referencje ?? []) : null, n.order_type, now);
+  const e = elig.eligibility(status, a?.warunek_doswiadczenia ?? null, ctx.dossier ? (ctx.dossier.referencje ?? []) : null, n.order_type, instant(n.deadline_utc));
   const kwalifikacja: Eligibility = { werdykt: e.verdict, powod: e.why, warunki: conditionsLine(status, conditions) };
   const days = daysUntil(n.deadline_utc, now);
   const metrics: Record<MetricName, Num> = {

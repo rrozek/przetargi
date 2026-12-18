@@ -1,9 +1,9 @@
 // The panel's one door to the server: the app's JSON API (src/panel-api.ts is the contract, imported as types only:
 // its zod schemas stay on the server) and Better Auth's sign-out and Google linking. Every request goes through
 // `request`; components never call fetch (the lint config refuses it outside this file).
-import type { FeedbackBody, PanelState } from "../../../src/panel-api.ts";
+import type { FeedbackBody, PanelConnection, PanelState } from "../../../src/panel-api.ts";
 
-export type { FeedbackBody, PanelState };
+export type { FeedbackBody, PanelConnection, PanelState };
 export type PanelCard = NonNullable<PanelState["card_set"]>["cards"][number];
 export type Rating = NonNullable<PanelCard["ocena"]>;
 export type Client = PanelState["clients"][number];
@@ -52,6 +52,9 @@ async function request<T>(path: string, init: { method?: "GET" | "POST"; body?: 
 
 /** `GET /panel/api/state`: everything the panel shows. */
 export const getState = () => request<PanelState>("/panel/api/state");
+
+/** `GET /panel/api/connection`: the connect step's live status alone (clients, connected), cheap to poll. */
+export const getConnection = () => request<PanelConnection>("/panel/api/connection");
 
 /** `POST /panel/api/feedback`: one rating of a card (`verdict` and/or `can_bid`, the comment). */
 export const postFeedback = (body: FeedbackBody) =>

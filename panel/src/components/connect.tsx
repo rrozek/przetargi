@@ -137,7 +137,7 @@ function Status({ state }: { state: PanelState }) {
       <div className="grid gap-3">
         <p className="flex items-center gap-2" role="status">
           <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
-          Czekam na pierwsze wywołanie Twojego Claude… Sprawdzam co kilka sekund.
+          Czekam na pierwsze wywołanie Twojego Claude… Sprawdzam co chwilę.
         </p>
         {agents.length > 0 && (
           <p>

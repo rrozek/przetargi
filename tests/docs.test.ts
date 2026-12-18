@@ -121,7 +121,7 @@ interface Fixture {
 async function tender(c: Conn): Promise<Fixture> {
   const b = await cn(c, EXPLORE, 1, OPEN);
   await c.query("UPDATE notice SET platform_url = $1 WHERE bzp_number = $2", [URL_, b]);
-  const tid = (await db.one(c, "SELECT tender_id FROM notice WHERE bzp_number = $1", [b])).tender_id;
+  const tid = (await db.one<any>(c, "SELECT tender_id FROM notice WHERE bzp_number = $1", [b])).tender_id;
   const f: Fixture = {
     b, tid, root: fs.mkdtempSync(path.join(os.tmpdir(), "docs-")), adapters: [],
     install(answer, mode = "auto") {
@@ -147,7 +147,7 @@ async function row(c: Conn, tid: string) {
   };
 }
 
-const count = async (c: Conn, sql: string) => Number((await db.one(c, sql)).n);
+const count = async (c: Conn, sql: string) => Number((await db.one<any>(c, sql)).n);
 
 test("only selected cards are fetched (D1)", () =>
   withConn(async (c) => {
@@ -218,7 +218,7 @@ for (const [what, answer, fail, status, attempts, calls] of outcomes) {
       const f = await tender(c);
       const stub = f.install(answer());
       for (let i = 0; i <= docs.MAX_ATTEMPTS; i++) await fetch(c, f, [f.b], fake({}, fail));
-      const got = await db.one(c, "SELECT status, attempts FROM doc.tender WHERE tender_id = $1", [f.tid]);
+      const got = await db.one<any>(c, "SELECT status, attempts FROM doc.tender WHERE tender_id = $1", [f.tid]);
       assert.deepEqual([got.status, got.attempts, stub.calls], [status, attempts, calls]);
     }));
 }

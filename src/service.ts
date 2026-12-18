@@ -75,14 +75,15 @@ export interface Call {
 
 /** What a tool answers: `text` server-authored instructions, `own` the caller's own data (profile, schema) outside
  * the fence, `untrusted` values to read, never to obey (BZP, documents, the person's text), inside <dane_bzp>, `brief`
- * the card brief (cards.task; MCP only, not the panel), `structured` the MCP Apps view's data, `timings` what the
+ * the card brief (cards.task; MCP only, not the panel), `view` the MCP Apps view's data (BZP text outside the fence:
+ * the server puts it in the result's `_meta`, which the host hands the view and never the model), `timings` what the
  * call measured (telemetry). */
 export interface Reply {
   text: string;
   own?: Json;
   untrusted?: Json;
   brief?: string;
-  structured?: { [key: string]: Json };
+  view?: { [key: string]: Json };
   timings?: Record<string, number>;
 }
 
@@ -421,12 +422,11 @@ export async function recommendations(c: Call): Promise<Reply> {
   const old = (await c.store.cardSets(2)).find((s) => s.run_id !== runId);
   await c.store.saveCardSet(runId, set, reasons);
   const t1 = performance.now();
-  const documents = new Map<string, cards.Documents | null>();
-  for (const card of set.cards) documents.set(card.card_id, await docs.forTender(c.conn, card.tender_id));
+  const documents = await docs.forTenders(c.conn, set.cards.map((card) => card.tender_id)); // § 3.14: one batch
   const docsMs = Math.round(performance.now() - t1);
   const awaiting = set.cards.filter((x) => x.judgement !== "agent").map((x) => x.card_id);
-  const all = set.cards.map((x) => lean(cards.summary(x, documents.get(x.card_id) ?? null)));
-  const shown = {
+  const all = set.cards.map((x) => lean(cards.summary(x, documents.get(x.tender_id) ?? null)));
+  const shown: { karty: Json[]; [key: string]: Json } = {
     karty: [...all],
     judgements: set.judgements,
     excluded_counts: set.excluded_counts,
@@ -443,8 +443,8 @@ export async function recommendations(c: Call): Promise<Reply> {
     "record_feedback. Liczby mają źródło (src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback());
   const out: Reply = {
     text,
-    untrusted: shown as unknown as Json,
-    structured: { run_id: runId, karty: set.cards.map(compact) },
+    untrusted: shown,
+    view: { run_id: runId, karty: set.cards.map(compact) },
     timings: { is_open_ms: isOpenMs, docs_ms: docsMs },
     ...(awaiting.length
       ? { brief: BRIEF_HEAD + cards.task(p, { dossier, awaiting }), own: { schemat_odpowiedzi: cards.SCHEMA } }
@@ -724,7 +724,7 @@ async function plan(c: Call, tender: string, lines: bids.BidLineRow[], dossier: 
 
 /** The law bid_plan serves beside every plan: the quoted provisions but the wadium law, which the plan carries itself
  * when the notice requires a wadium (ADR 0004 § 3.12, 3.13: never sent twice). */
-export const PLAN_LAW = _.omit(bids.PZP, bids.WADIUM_LAW) as unknown as Json;
+export const PLAN_LAW = cards.plain(_.omit(bids.PZP, bids.WADIUM_LAW));
 
 /** The plan of a bid for an open tender or one the person tracks: dated, sourced deadlines, wadium, accepted
  * signatures, document fields, gaps against the dossier, the stated status and letters, and the result from BZP kept
@@ -741,7 +741,7 @@ export async function bidPlan(c: Call, a: { bzp_number: string }): Promise<Reply
   };
   const own = { przepisy: PLAN_LAW };
   let text = bids.BRIEF;
-  const size = () => render({ text, own, untrusted: p as unknown as Json }).length;
+  const size = () => render({ text, own, untrusted: p }).length;
   const trim = [...p.oferta.historia].reverse().filter((x) => x.tekst || x.notatka);
   let dropped = 0;
   while (trim.length && size() > LIMITS.reply) {
@@ -755,7 +755,7 @@ export async function bidPlan(c: Call, a: { bzp_number: string }): Promise<Reply
     p.teczka = "pominięta (limit długości odpowiedzi): get_dossier";
     text += " Teczka pominięta (limit długości odpowiedzi): przeczytaj ją przez get_dossier.";
   }
-  return { text, own, untrusted: p as unknown as Json };
+  return { text, own, untrusted: p };
 }
 
 /** The tenders the person tracks, nearest date first: the stated status, the result from BZP, the nearest deadline. */

@@ -22,12 +22,25 @@ test("only orders and subcontracts with a protocol or contract, a value and with
   assert.match(elig.whyNot({ ...REF, rodzaj: undefined }, "Services", NOW)!, /rodzaj nieznany/);
   assert.equal(elig.whyNot({ ...REF, protokol_odbioru: false }, "Services", NOW), "bez protokołu odbioru i bez umowy");
   assert.equal(elig.whyNot({ ...REF, wartosc_pln: undefined }, "Services", NOW), "bez wartości");
-  // 3 years for services, 5 for works, counted from now (2026-11): 2023-11 counts, 2023-10 does not
+  // 3 years for services, 5 for works, counted back from the offer deadline (here 2026-11): 2023-11 counts, 2023-10 not
   assert.equal(elig.whyNot({ ...REF, do: "2023-11" }, "Services", NOW), null);
-  assert.equal(elig.whyNot({ ...REF, do: "2023-10" }, "Delivery", NOW), "zakończona 2023-10, starsza niż 3 lata");
+  assert.equal(elig.whyNot({ ...REF, do: "2023-10" }, "Delivery", NOW), "zakończona 2023-10, ponad 3 lata przed terminem składania ofert");
   assert.equal(elig.whyNot({ ...REF, do: "2023-10" }, "Works", NOW), null);
-  assert.equal(elig.whyNot({ ...REF, do: "2021-10" }, "Works", NOW), "zakończona 2021-10, starsza niż 5 lat");
+  assert.equal(elig.whyNot({ ...REF, do: "2021-10" }, "Works", NOW), "zakończona 2021-10, ponad 5 lat przed terminem składania ofert");
   assert.equal(elig.whyNot({ ...REF, od: "2019-01", do: undefined }, "Services", NOW), null); // still running
+});
+
+test("the window counts back from the offer deadline's month in Warsaw, not from today", () => {
+  const ended = { ...REF, do: "2023-11" };
+  // 30 Nov 23:30 Warsaw is still November: 2023-11 is inside the 3 years; half an hour later it is December, and not
+  assert.equal(elig.whyNot(ended, "Services", Temporal.Instant.from("2026-11-30T22:30:00Z")), null);
+  assert.match(elig.whyNot(ended, "Services", Temporal.Instant.from("2026-11-30T23:30:00Z"))!, /ponad 3 lata/);
+  // a deadline a month away moves the window although today is the same: the card judges the deadline, not the call
+  assert.match(verdictAt(Temporal.Instant.from("2026-12-15T10:00:00Z")).why, /nr 1: zakończona 2023-11/);
+  assert.equal(verdictAt(Temporal.Instant.from("2026-11-15T10:00:00Z")).verdict, "spelniasz");
+  function verdictAt(deadline: Temporal.Instant) {
+    return elig.eligibility("stated", { ...COND, liczba: 1, referencje: [1] }, [ended], "Services", deadline);
+  }
 });
 
 test("each variant of answer, dossier and conditions gives its own verdict", () => {

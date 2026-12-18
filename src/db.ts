@@ -73,12 +73,12 @@ export async function tx<T>(c: Queryable, fn: () => Promise<T>): Promise<T> {
 let savepoints = 0;
 
 /** Rows of one statement. */
-export async function rows<T = any>(c: Queryable, sql: string, params: unknown[] = []): Promise<T[]> {
+export async function rows<T = unknown>(c: Queryable, sql: string, params: unknown[] = []): Promise<T[]> {
   return (await c.query(sql, params)).rows as T[];
 }
 
 /** The first row of one statement, or undefined. */
-export async function one<T = any>(c: Queryable, sql: string, params: unknown[] = []): Promise<T | undefined> {
+export async function one<T = unknown>(c: Queryable, sql: string, params: unknown[] = []): Promise<T | undefined> {
   return (await c.query(sql, params)).rows[0] as T | undefined;
 }
 

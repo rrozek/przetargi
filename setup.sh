@@ -62,6 +62,8 @@ say "Zależności (npm ci: aplikacja, usługa kont auth/, panel/)"
 for dir in . auth panel; do
   (cd "$dir" && npm ci --no-audit --no-fund --loglevel=error)
 done
+say "Panel i lista kart MCP Apps (vite build: panel/dist, panel/karty/dist; testy serwera czytają listę kart)"
+(cd panel && npm run build --silent >/dev/null)
 
 if git rev-parse --git-dir >/dev/null 2>&1; then
   git config core.hooksPath tools/hooks   # pre-commit/pre-push privacy and secret scan; inert without private/denylist.txt

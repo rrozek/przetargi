@@ -78,20 +78,33 @@ export async function record(c: db.Conn, call: Call): Promise<void> {
       );
     });
   } catch (e) {
-    console.warn(`tool_call not recorded for ${call.tool}:`, e); // telemetry is never worth a failed call
+    logFailure(`tool_call record for ${call.tool}`, e); // telemetry is never worth a failed call
   }
 }
 
 /** The latest recorded call of `user` per client (the agent's `azp`, or „panel”), newest first: the panel's
  * „Połączony Claude” status (ADR 0004 § 3.3, 3.4). */
-export async function lastCalls(c: db.Queryable, user: string): Promise<{ client: string; tool: string; at: string }[]> {
-  const rows = await db.rows<{ client: string; tool: string; at: string }>(
+export interface LastCall {
+  client: string;
+  tool: string;
+  at: string;
+}
+export async function lastCalls(c: db.Queryable, user: string): Promise<LastCall[]> {
+  const rows = await db.rows<LastCall>(
     c,
     `SELECT * FROM (SELECT DISTINCT ON (client) client, tool, at FROM app.tool_call WHERE user_id = $1
        ORDER BY client, at DESC, id DESC) x ORDER BY at DESC`,
     [user],
   );
   return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
+}
+
+/** One line on stderr for a failed call: where, the error's class and code (a SQLSTATE, a node errno), never its
+ * message, detail or stack, which can quote a row's values or the caller's arguments (review M7). */
+export function logFailure(where: string, e: unknown): void {
+  const kind = e instanceof Error ? e.constructor.name : typeof e;
+  const code = (e as { code?: unknown } | null)?.code;
+  console.error(`${where} failed: ${kind}${typeof code === "string" || typeof code === "number" ? ` (${code})` : ""}`);
 }
 
 /** Deletes the rows older than RETENTION_DAYS at `now`; returns how many. */
@@ -104,7 +117,8 @@ export async function prune(c: db.Queryable, now: string): Promise<number> {
  * first: what the agent was asked (`kontekst`), sent and got (`przetargi transcript`). Only calls recorded with
  * consent. */
 export async function transcript(c: db.Queryable, now: string, days = 7, user: string | null = null): Promise<string[]> {
-  const rows = await db.rows(
+  const rows = await db.rows<{ user_id: string; at: string; client: string; tool: string; ms: number; outcome: Outcome;
+    refusal: string | null; context: string | null; full_args: unknown; reply: string | null }>(
     c,
     `SELECT user_id, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"') AS at, client, tool, ms, outcome,
        refusal, context, full_args, reply FROM app.tool_call

@@ -1,10 +1,9 @@
 // Pages the app server serves as they are, apart from the values only the deployment knows: the landing, /privacy,
 // the invite e-mail, the copy-button script, the fonts, and the card list the MCP host shows (ADR 0004 § 3.9).
-import { readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import _ from "lodash";
 import { ConfigError } from "./config.ts";
-import { WEB } from "./paths.ts";
+import { CARDS_VIEW, WEB } from "./paths.ts";
 
 export const PRIVACY_KEYS = { controller: "PRZETARGI_CONTROLLER", contact: "PRZETARGI_CONTACT" } as const;
 
@@ -54,14 +53,9 @@ export const FONTS: Map<string, Buffer> = new Map(
   readdirSync(WEB + "fonts").filter((n) => n.endsWith(".woff2")).map((n) => [n, readFileSync(WEB + "fonts/" + n)]),
 );
 
-const require = createRequire(import.meta.url);
-
-/** The card list (`ui://przetargi/karty`): one self-contained page, its App bridge the ext-apps package's prebuilt
- * bundle inlined into the page's module script (the bundle names `App` under a minified local name, read from its
- * export clause). */
-export function cardsApp(): string {
-  const bundle = readFileSync(require.resolve("@modelcontextprotocol/ext-apps/app-with-deps"), "utf8");
-  const local = /export\s*\{[^}]*?\b([\w$]+) as App\b/.exec(bundle)?.[1];
-  if (!local || bundle.includes("</script")) throw new Error("ext-apps bundle: no App export, or it cannot be inlined");
-  return read("karty.html").replace("/*APP_BRIDGE*/", () => `${bundle}\nconst App = ${local};`);
-}
+/** The card list (`ui://przetargi/karty`): the self-contained page Vite builds from `panel/karty` (vite-plugin-singlefile,
+ * the ext-apps App bridge bundled in). Read once; a missing build throws, naming the command that makes it. */
+export const cardsApp = _.memoize((): string => {
+  if (!existsSync(CARDS_VIEW)) throw new ConfigError(`przetargi: ${CARDS_VIEW} missing: npm --prefix panel run build`);
+  return readFileSync(CARDS_VIEW, "utf8");
+});

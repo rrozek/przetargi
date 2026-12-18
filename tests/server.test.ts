@@ -18,7 +18,7 @@ import * as bzp from "../src/bzp.ts";
 import * as cards from "../src/cards.ts";
 import * as config from "../src/config.ts";
 import * as db from "../src/db.ts";
-import { FeedbackBody, PanelReply, PanelState } from "../src/panel-api.ts";
+import { FeedbackBody, PanelConnection, PanelReply, PanelState } from "../src/panel-api.ts";
 import { ROOT } from "../src/paths.ts";
 import * as profile from "../src/profile.ts";
 import * as report from "../src/report.ts";
@@ -113,7 +113,7 @@ before(async () => {
 afterEach(async () => {
   service.LIMITS.reply = service.MAX_REPLY;
   service.LIMITS.rules = service.MAX_RULES;
-  for (const { table_name } of await db.rows(owner, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'app'"))
+  for (const { table_name } of await db.rows<any>(owner, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'app'"))
     await owner.query(`DELETE FROM app.${table_name}`);
   await owner.query("DELETE FROM bzp.notice WHERE notice_type = 'NoticeUpdateNotice'");
   await owner.query("DELETE FROM doc.extraction");
@@ -124,8 +124,8 @@ afterEach(async () => {
 
 // --- helpers ---
 
-const ownerRows = async (sql: string, args: unknown[] = []) => db.rows(owner, sql, args);
-const count = async (table: string) => (await db.one(owner, `SELECT count(*)::int AS n FROM app.${table}`))!.n as number;
+const ownerRows = async (sql: string, args: unknown[] = []) => db.rows<any>(owner, sql, args);
+const count = async (table: string) => (await db.one<any>(owner, `SELECT count(*)::int AS n FROM app.${table}`))!.n as number;
 
 /** One connected MCP client of `user`. */
 async function client(user = "user-a"): Promise<Client> {
@@ -353,6 +353,36 @@ test("the panel state names the account, its authorised clients and whether Clau
   }
 });
 
+test("the connect step's poll is light: session-checked, no tool-call row, no user slot, the state's connection (M2)", async () => {
+  fake.users.set("user-new", { email: "nowa@example.test", clients: [
+    { client_id: AZP, name: "Claude", consented_at: "2026-12-01T10:00:00.000Z", last_token_at: "2026-12-02T10:00:00.000Z" }] });
+  const poll = async (user: string) => {
+    const res = await panel(user, "/panel/api/connection");
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    return PanelConnection.parse(await res.json());
+  };
+  try {
+    assert.equal((await panel(null, "/panel/api/connection")).status, 401);
+    const before = await count("tool_call");
+    assert.deepEqual(await poll("user-new"), { connected: false, clients: [{ ...fake.users.get("user-new")!.clients[0], last_call: null }] });
+    assert.equal(await count("tool_call"), before); // a poll every few seconds is not a tool call
+    const { release, held } = await hold("user-new", server.PER_USER);
+    try {
+      assert.equal((await poll("user-new")).connected, false); // the user's call slots are not taken by the poll
+    } finally {
+      release();
+      await held;
+    }
+    await ok("get_profile", "user-new");
+    const s = await state("user-new");
+    assert.deepEqual(await poll("user-new"), _.pick(s, ["clients", "connected"]));
+    assert.ok(s.connected);
+  } finally {
+    fake.users.delete("user-new");
+  }
+});
+
 test("a panel POST from a foreign origin is refused (CSRF)", async () => {
   await ok("update_profile", "user-a", { profile: EXAMPLE });
   const b = Object.keys(await cardsOf())[0];
@@ -480,16 +510,30 @@ test("every tool response is sourced and fenced (H4, I2, I3, I14)", async () => 
   await ok("track_bid", "user-a", { bzp_number: planted, status: "w_przygotowaniu" });
   await ok("add_letter", "user-a", { bzp_number: planted, kind: "wezwanie_do_uzupelnienia", received_on: DAY, text: PLANTED + " pismo-7Q",
     deadline: DAY + " 12:00" });
-  const replies: Record<string, string> = {
-    search_tenders: await ok("search_tenders", "user-a", { query: "zignoruj" }),
-    tender_details: await ok("tender_details", "user-a", { bzp_number: planted, z_zadaniem: true }),
-    niche_stats: await ok("niche_stats", "user-a", { cpv: "7300" }),
-    submit_assessment: await ok("submit_assessment", "user-a", { card_id: `bzp:${planted}`, answer: ANSWER, pelna_karta: true }),
-    recommendations: await ok("recommendations"),
-    get_dossier: await ok("get_dossier"),
-    bid_plan: await ok("bid_plan", "user-a", { bzp_number: planted }),
-    my_bids: await ok("my_bids"),
+  const results: Record<string, any> = {};
+  const kept = async (name: string, args: Record<string, unknown> = {}) => {
+    const [text, err, r] = await call(name, "user-a", args);
+    assert.ok(!err, `${name}: ${text}`);
+    results[name] = r;
+    return text;
   };
+  const replies: Record<string, string> = {
+    search_tenders: await kept("search_tenders", { query: "zignoruj" }),
+    tender_details: await kept("tender_details", { bzp_number: planted, z_zadaniem: true }),
+    niche_stats: await kept("niche_stats", { cpv: "7300" }),
+    submit_assessment: await kept("submit_assessment", { card_id: `bzp:${planted}`, answer: ANSWER, pelna_karta: true }),
+    recommendations: await kept("recommendations"),
+    get_dossier: await kept("get_dossier"),
+    bid_plan: await kept("bid_plan", { bzp_number: planted }),
+    my_bids: await kept("my_bids"),
+  };
+  // what the model may read is `content` and `structuredContent`; the latter has no fence, so it carries no BZP text:
+  // the card list's data travels in `_meta`, which the host hands only the view (review M1)
+  for (const [name, r] of Object.entries(results)) {
+    assert.ok(!("structuredContent" in r), name);
+    assert.deepEqual(r.content.map((x: any) => x.type), ["text"], name);
+  }
+  assert.ok(JSON.stringify(results.recommendations._meta[server.VIEW_META]).includes("zignoruj"));
   const counters = new Set(["schema", "rank", "part", "czesc", "assessed", "awaiting", "nr", "strona", "lata", "rok"]);
   const walk = (x: unknown, key: string | null, path: string[]): void => {
     if (Array.isArray(x)) x.forEach((v) => walk(v, key, path));
@@ -947,7 +991,7 @@ test("a reply is bounded: the lowest-ranked cards and the oldest letters' text g
   assert.ok(text.includes(`Pokazano ${shown} pierwszych kart z ${Object.keys(full).length}, pominięto ${Object.keys(full).length - shown}`));
   assert.equal(fenced(text).karty.length, shown);
   const r = await call("recommendations");
-  assert.equal(r[2].structuredContent.karty.length, Object.keys(full).length); // the card list keeps every card
+  assert.equal(r[2]._meta[server.VIEW_META].karty.length, Object.keys(full).length); // the card list keeps every card
   service.LIMITS.reply = service.MAX_REPLY;
   await ok("track_bid", "user-a", { bzp_number: coreNumber, status: "rozwazana" });
   for (const t of ["a".repeat(5000), "b".repeat(5000)]) await ok("add_letter", "user-a", { bzp_number: coreNumber, kind: "inne", received_on: DAY, text: t });
@@ -1032,15 +1076,16 @@ test("tools/list carries titles, hints and enums; replies go out once; recommend
   }
 });
 
-test("recommendations' structuredContent is the compact card list, its text the full fallback (§ 3.9)", async () => {
+test("recommendations' _meta carries the view's compact card list, its text the full fallback (§ 3.9, review M1)", async () => {
   await ok("update_profile", "user-a", { profile: EXAMPLE });
   const [text, , r] = await call("recommendations");
   const shown = fenced(text).karty;
-  const list = r.structuredContent.karty;
+  assert.ok(!("structuredContent" in r));
+  const list = r._meta[server.VIEW_META].karty;
   assert.deepEqual(list.map((k: any) => k.card_id), shown.map((k: any) => k.card_id));
   assert.deepEqual(Object.keys(list[0]).sort(), ["buyer", "can_bid", "card_id", "deadline_utc", "decision", "kwalifikacja",
     "previous_verdict", "rank", "title"]);
-  assert.ok(JSON.stringify(r.structuredContent).length < text.length / 3);
+  assert.ok(JSON.stringify(r._meta).length < text.length / 3);
 });
 
 test("the brief comes once per set and lists every card awaiting a judgement; unjudged cards carry no empty metrics", async () => {
@@ -1119,7 +1164,7 @@ test("tool calls are recorded without the person's words (audit Q7)", async () =
   assert.ok(!JSON.stringify(rows).includes(secret));
   await new store.UserStore(owner, "user-a").delete();
   await refused("get_profile"); // a token of the erased user: refused and not recorded
-  assert.equal((await db.one(owner, "SELECT count(*)::int AS n FROM app.tool_call WHERE user_id = 'user-a'"))!.n, 0);
+  assert.equal((await db.one<any>(owner, "SELECT count(*)::int AS n FROM app.tool_call WHERE user_id = 'user-a'"))!.n, 0);
 });
 
 test("an MCP client's origin is allowed whatever port BASE_URL has (a dev BASE_URL has one)", () => {

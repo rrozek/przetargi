@@ -82,7 +82,9 @@ web templates keep their place until the Python is removed, then move with one c
 7. **Eligibility** — dossier references gain optional `rodzaj` (zamowienie|podwykonawstwo|wlasny_produkt|pro_bono),
    `protokol_odbioru`, `umowa` (bool). `eligibility.ts` is the one implementation: a reference counts only as
    zamowienie/podwykonawstwo, with a protocol or a contract, a value, and within 3 years (deliveries, services) or 5
-   (works). The agent's answer gains `warunek_doswiadczenia {jest: tak|nie|niejasne, cytat, min_wartosc_pln|null,
+   (works) before the offer deadline (its month in Warsaw, `Temporal.PlainYearMonth`; the rozporządzenie counts the
+   period back from „upływ terminu składania ofert”, not from the day the card is made). The agent's answer
+   gains `warunek_doswiadczenia {jest: tak|nie|niejasne, cytat, min_wartosc_pln|null,
    liczba|null, referencje: [idx]}` (what the condition says and which references match its subject); the server
    decides `spelniasz | brakuje: <what> | niejasne | brak_warunku`. Before an answer: `conditions_status = none` →
    brak_warunku, `pointer_only` → niejasne (I11). Order: brak_warunku, spelniasz, niejasne/awaiting, brakuje; inside a
@@ -101,8 +103,9 @@ web templates keep their place until the Python is removed, then move with one c
 12. **Wadium law** — art. 97 and 98 Pzp quoted verbatim in `bids.PZP` and served by `bid_plan` when wadium applies.
 13. **bid_plan crash** — the reply payload type is JSON-only (no `Date`); `docs.forTender` gives `fields_at` as ISO.
 14. **Slow first recommendations** — comparables for all cards of a set in one query per distinct CPV key, criteria
-    and updates in one `= ANY` query each, `isOpen` for the whole set at once; a test pins the statement count
-    independent of the number of cards; timed on the dev index before and after.
+    and updates in one `= ANY` query each, `isOpen` for the whole set at once, the set's documents in one
+    `docs.forTenders` batch (three `= ANY` statements); tests pin the statement count of `cards.make` and of the whole
+    `service.recommendations` independent of the number of cards; timed on the dev index (§ As built).
 15. **niche_stats** — one constant feeds the input check and the description.
 
 ### 4. Stored formats
@@ -171,13 +174,34 @@ result.
   without a running service (`npm run test:auth` on the test stack), the converters' in the `convert-test` image
   (`npm run test:convert`), the S3 sync's with `npm run test:s3`.
 
+- **Stored phrases on RE2 (review B1):** the earlier rejection of `re2` („the profile check already refuses
+  catastrophic patterns”) was wrong: the check refuses only a quantified group, and `\w*\w*\w*\w*!` (no group) on a
+  3000-character description is polynomial on a backtracking engine and held the shared event loop, so every user's
+  calls, for minutes. Licence phrases now run on `re2js` 2.11.0 (pure JS: no native build in the image, no node-gyp
+  for Node 26; its lookbehinds are linear too, and `\b` needs them), the rest of the regexes stay JS. The phrase keeps
+  Python syntax; what changes against Python, listed in `profile.ts`: lookahead, backreferences and atomic groups are
+  refused as „zły regex” when the profile is saved (a stored profile that used them would fail its next save, none in
+  the example or the interview), and `\b`/`\B` keep Python's Unicode meaning next to a token that always consumes a word
+  or a non-word character, at an alternative's end and before a group, elsewhere (before `.`, a class, an optional
+  token) RE2's ASCII one. The quantified-group rule stays as the profile's rule. Cost on the dev index: +0.1 s on a
+  40-card set (a loose, boundary-free pattern rules a notice out on RE2's DFA before the exact one runs on its NFA).
+- **First recommendations, timed (§ 3.14, review M3):** on the dev index, now 2026-11-25, 40 cards, the read path of
+  `recommendations` (`cards.make`, `isOpen`, the documents batch) in a new process: 13 statements, 1.2 s (0.8 s of it
+  SQL); warm 0.95 s; Python: 125 statements, 3.0 s first, 1.1 s warm. The whole `service.recommendations` call
+  (profile, feedback, answers, the stored set) is 24 statements for 2 cards or 8 (`tests/cards.test.ts`).
+- **MCP Apps data (review M1):** the card list's data travels in the result's `_meta["przetargi/karty"]`, which the
+  host hands the view, never in `structuredContent`, which a host may give the model and which has no `<dane_bzp>`
+  fence. The view is built by Vite with `vite-plugin-singlefile` from `panel/karty/` (as the ext-apps examples build
+  theirs), not inlined by finding `App` in the prebuilt bundle with a regex.
+- **Panel connect step (review M2):** it polls `GET /panel/api/connection` (one telemetry query, outside the worker, no
+  `app.tool_call` row) from 2 s doubling to 30 s, instead of the whole state every 4 s through the worker.
+
 ## Rejected
 
 - Line-by-line port with hand-written helpers (HTML escaping, routing, schema checks): owner's library rule.
 - Hono instead of express: the MCP SDK's auth middleware is express.
 - ajv beside zod: two schema libraries.
 - Python-compatible JSON hashes (`pyDumps`): the schema changes anyway (§ 4).
-- `re2` for stored phrase regexes: the profile check already refuses catastrophic patterns.
 - A `bid` verdict value: it would break I10 and `next_question` (designer C).
 
 ## Backlog (out of scope, brief)
@@ -189,4 +213,10 @@ Subcontracting offers to bidders after bid opening; sending a new invite; invite
 - Google sign-up with the invite cookie depends on Better Auth 1.7.30 passing the callback's headers to the hook.
 - claude.ai's support for MCP Apps is unverified until a live test; the text fallback carries everything.
 - The wadium law text must come from ISAP verbatim.
-- The 23 s cause is inferred until measured on the dev index.
+- The 23 s of the live test are not reproduced on the dev index (1.2 s for the read path in a new process; 5.2 s on
+  the very first run after the database started, its cache cold): the rest is unmeasured (the host's VPS disk, the
+  reply's size, the client).
+- `file-type` for `convert.ts`'s magic bytes and `p-retry` for `fetch.ts`'s backoff were not adopted (review): the
+  sniffing also pins 7-Zip's handler per RAR version and tells an office ZIP from an archive, and the backoff keeps a
+  numeric Retry-After as its floor with the jitter the tests drive through `io`; both would need wrappers around the
+  libraries.

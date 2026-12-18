@@ -6,11 +6,14 @@ import { test } from "node:test";
 import _ from "lodash";
 import * as bzp from "../src/bzp.ts";
 import * as cards from "../src/cards.ts";
+import * as config from "../src/config.ts";
 import * as db from "../src/db.ts";
 import { ROOT } from "../src/paths.ts";
 import * as profile from "../src/profile.ts";
 import type { Dossier, Folded } from "../src/profile.ts";
 import * as report from "../src/report.ts";
+import * as service from "../src/service.ts";
+import * as store from "../src/store.ts";
 import { withConn } from "./helpers/db.ts";
 import { example } from "./helpers/profile.ts";
 
@@ -73,7 +76,7 @@ const isOpen = async (c: Conn, b: string, now = NOW) => (await cards.isOpen(c, [
 /** Cards with every CN of the index assessed with `answer` (null: no assessment at all), as stored and served. */
 async function run(c: Conn, p: Folded, answer: object | null = ANSWER, o: { now?: Temporal.Instant; name?: string; dossier?: Dossier } = {}) {
   await db.refresh(c); // result_lot as ingest leaves it
-  const cns = (await db.rows(c, "SELECT bzp_number FROM notice WHERE notice_type = 'ContractNotice'")).map((r) => r.bzp_number);
+  const cns = (await db.rows<any>(c, "SELECT bzp_number FROM notice WHERE notice_type = 'ContractNotice'")).map((r) => r.bzp_number);
   const answers = answer ? Object.fromEntries(cns.map((b) => [b, assessed(answer)])) : {};
   const [doc, reasons] = await cards.make(c, p, answers, o.now ?? NOW, o.name ?? "20261107T1800Z", o.dossier ?? null);
   return [cards.plain(doc) as any, reasons] as const;
@@ -637,7 +640,7 @@ test("multi-part band compared with the cap per part, not once", async () => {
   await withConn(async (c) => {
     const b = await cn(c, MULTI, null, OPEN);
     await c.query("UPDATE lot SET estimate_pln = 90000 WHERE bzp_number = $1", [b]);
-    const { main_cpv: cpv } = (await db.one(c, "SELECT main_cpv FROM notice WHERE bzp_number = $1", [b]))!;
+    const { main_cpv: cpv } = (await db.one<any>(c, "SELECT main_cpv FROM notice WHERE bzp_number = $1", [b]))!;
     for (let i = 0; i < 6; i++) await result(c, i, 99900 + i, 90000, cpv); // ratio ≈ 1.11
     const [x] = (await run(c, example()))[0].cards;
     assert.ok(x.metrics.price_band.value[0] > 123000);
@@ -826,5 +829,32 @@ test("make runs a fixed number of statements whatever the number of cards (ADR 0
     assert.deepEqual([few, many], [2, 8]);
     assert.equal(a, b);
     assert.ok(a <= 8, `${a} statements`);
+  });
+});
+
+test("recommendations as a whole runs a fixed number of statements whatever the number of cards (§ 3.14, review M3)", async () => {
+  // the card documents were read with three statements per card after make's batch (docs.forTender in a loop)
+  await withConn(async (c) => {
+    const title = rec(CORE).orderObject;
+    for (let i = 0; i < 6; i++) await result(c, i, 60000, null, "72000000-5");
+    await new store.UserStore(c, "user-a").saveProfile(example());
+    const statements = async (n: number) => {
+      for (let i = 0; i < n; i++) await cn(c, CORE, i, { orderObject: `${title} ${i}`, ...OPEN });
+      await db.refresh(c);
+      // every tender looked at, half with an extraction: the documents batch reads rows of each kind
+      await c.query(`INSERT INTO doc.tender (tender_id, bzp_number, status, set_sha, checked_at)
+        SELECT tender_id, bzp_number, 'fetched', 's', now() FROM notice ON CONFLICT DO NOTHING`);
+      await c.query(`INSERT INTO doc.extraction (tender_id, set_sha, model, status, schema_id, fields, usd, at)
+        SELECT tender_id, 's', $1, 'ok', 'x', '{}', 0, now() FROM doc.tender WHERE right(tender_id, 1) IN ('0', '2', '4', '6', '8')
+        ON CONFLICT DO NOTHING`, [config.extractModel()]);
+      const q = counting(c);
+      const conn = q as unknown as db.Conn;
+      const reply = await service.recommendations({ conn, store: new store.UserStore(conn, "user-a"), client: "test", now: NOW });
+      return [(reply.view!.karty as unknown[]).length, q.n];
+    };
+    const [few, a] = await statements(2);
+    const [many, b] = await statements(8);
+    assert.deepEqual([few, many], [2, 8]);
+    assert.equal(a, b, `${a} statements for 2 cards, ${b} for 8`);
   });
 });

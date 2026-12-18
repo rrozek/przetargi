@@ -24,7 +24,7 @@ import * as auth from "./auth.ts";
 import * as bids from "./bids.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
-import { FeedbackBody, type PanelState } from "./panel-api.ts";
+import { FeedbackBody, type PanelConnection, type PanelState } from "./panel-api.ts";
 import { PANEL_DIST } from "./paths.ts";
 import { CAN_BID, VERDICTS } from "./profile.ts";
 import * as service from "./service.ts";
@@ -46,6 +46,7 @@ export const MAX_MCP_BODY = 256 * 1024; // the proxy's bound on /mcp
 export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [BUSY_USER]: 429, [BUSY]: 503, [TOO_LONG]: 503 };
 export const PANEL_CLIENT = "panel"; // Call.client of panel calls
 export const CARDS_URI = "ui://przetargi/karty"; // the card list the MCP host shows (ADR 0004 § 3.9)
+export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the card list reads its cards from
 
 export const CONTEXT = "Tylko gdy zapis przebiegu jest włączony (get_profile): prośba osoby jej słowami i po co to wywołanie.";
 export const INSTRUCTIONS = `Przetargi: polskie przetargi publiczne (BZP) dopasowane do profilu tej osoby; Ty oceniasz karty.
@@ -70,8 +71,6 @@ export const INSTRUCTIONS = `Przetargi: polskie przetargi publiczne (BZP) dopaso
 // --- the tools ---
 
 type Op = (c: Call, args: Record<string, unknown>) => Promise<Reply>;
-const op = <A,>(f: (c: Call, a: A) => Promise<Reply>) => f as unknown as Op;
-const none = (f: (c: Call) => Promise<Reply>): Op => (c) => f(c);
 
 // A hint is a promise to the client about effects the person sees (audit Q2, Q8): reads are read-only and
 // closed-world; recommendations stores the set it serves (what the panel shows), which the person never edits, so it
@@ -91,13 +90,23 @@ interface Tool {
   hints: ToolAnnotations;
   description: string;
   input: Record<string, z.ZodType>;
+  ui?: string; // the MCP Apps view the host shows with the result (`_meta.ui.resourceUri`)
   run: Op;
+}
+
+/** A tool whose operation takes the arguments its input schema gives (parsed again here: the SDK validated them, this
+ * gives the operation their type). */
+function tool<S extends Record<string, z.ZodType>>(
+  t: Omit<Tool, "input" | "run"> & { input: S; run: (c: Call, a: z.output<z.ZodObject<S>>) => Promise<Reply> },
+): Tool {
+  const schema = z.object(t.input);
+  return { ...t, run: (c, args) => t.run(c, schema.parse(args)) };
 }
 
 /** Per tool its Polish title, hints, Polish description (the person's and the agent's words, which a client's tool
  * search matches), input schema, and service operation. */
 export const TOOLS: Record<string, Tool> = {
-  search_tenders: {
+  search_tenders: tool({
     title: "Szukaj przetargów",
     hints: READ,
     description:
@@ -110,9 +119,9 @@ export const TOOLS: Record<string, Tool> = {
       province: maybe(),
       limit: hint(z.int(), { minimum: 1, maximum: service.MAX_SEARCH }).nullish(),
     },
-    run: op(service.searchTenders),
-  },
-  tender_details: {
+    run: service.searchTenders,
+  }),
+  tender_details: tool({
     title: "Szczegóły przetargu",
     hints: READ,
     description:
@@ -120,9 +129,9 @@ export const TOOLS: Record<string, Tool> = {
       "(SWZ), zmiany ogłoszenia, historia podobnych zamówień. Zadanie oceny i schemat odpowiedzi daje raz " +
       "recommendations; z_zadaniem=true dołącza je tutaj.",
     input: { bzp_number: text(), z_zadaniem: z.boolean().nullish() },
-    run: op(service.tenderDetails),
-  },
-  niche_stats: {
+    run: service.tenderDetails,
+  }),
+  niche_stats: tool({
     title: "Statystyki niszy",
     hints: READ,
     description:
@@ -131,45 +140,46 @@ export const TOOLS: Record<string, Tool> = {
       "liczbie wyników po 2), opcjonalnie tego samego rodzaju (Services, Delivery, Works): konkurencja (liczba ofert), " +
       "ceny wobec szacunków, unieważnienia, najczęstsi zwycięzcy; z buyer_id także historia tego zamawiającego.",
     input: { cpv: text(), buyer_id: maybe(), order_type: maybe() },
-    run: op(service.nicheStats),
-  },
-  get_profile: {
+    run: service.nicheStats,
+  }),
+  get_profile: tool({
     title: "Pokaż profil",
     hints: READ,
     description:
       "Konto i profil firmy tej osoby (czego szukają karty: CPV, słowa, województwa, limity, kompetencje) oraz reguły " +
       "wykluczeń z jej ocen kart; bez profilu krótki wywiad, który go zapisuje. Wywołaj na początku rozmowy.",
     input: {},
-    run: none(service.getProfile),
-  },
-  update_profile: {
+    run: service.getProfile,
+  }),
+  update_profile: tool({
     title: "Zapisz profil",
     hints: WRITE(false, true),
     description:
       "Zapisuje cały profil jako nową wersję (obiekt JSON o kluczach przykładowego profilu, z `domyslne`, dopóki zostały " +
       "pytania: zachowaj je, jak pokazuje get_profile). Niepoprawny profil jest odrzucany, obowiązuje poprzedni.",
     input: { profile: object() },
-    run: op(service.updateProfile),
-  },
-  recommendations: {
+    run: service.updateProfile,
+  }),
+  recommendations: tool({
     title: "Dzisiejsze karty",
     hints: READ,
     description:
       "Dzisiejsze karty przetargów dla profilu (rekomendacje), najlepsze pierwsze, ze zmianami od poprzedniego zestawu; " +
       "gdy są karty „do_oceny”, także zadanie oceny z listą tych kart i schemat odpowiedzi, jedne dla wszystkich kart.",
     input: {},
-    run: none(service.recommendations),
-  },
-  submit_assessment: {
+    ui: CARDS_URI,
+    run: service.recommendations,
+  }),
+  submit_assessment: tool({
     title: "Zapisz ocenę karty",
     hints: WRITE(false, true),
     description:
       "Twoja ocena jednej karty z zestawu (obiekt JSON zgodny ze schematem z recommendations): karta zostaje przeliczona, " +
       "zestaw ułożony na nowo. Odpowiedź: decyzja, powody, miejsce; pelna_karta=true dołącza całą kartę.",
     input: { card_id: text(), answer: object(), pelna_karta: z.boolean().nullish() },
-    run: op(service.submitAssessment),
-  },
-  record_feedback: {
+    run: service.submitAssessment,
+  }),
+  record_feedback: tool({
     title: "Zapisz opinię o karcie",
     hints: WRITE(false, true),
     description:
@@ -185,52 +195,52 @@ export const TOOLS: Record<string, Tool> = {
       exclude: object().nullish(),
       boost: object().nullish(),
     },
-    run: op(service.recordFeedback),
-  },
-  fetch_documents: {
+    run: service.recordFeedback,
+  }),
+  fetch_documents: tool({
     title: "Pobierz dokumenty przetargu",
     hints: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
     description:
       "Tylko na prośbę osoby: pobiera teraz i odczytuje dokumenty (SWZ, załączniki) jednego otwartego przetargu, którego " +
       "wyciągu nie ma w tender_details. Platformy, których operator się nie zgadza, są odmawiane.",
     input: { bzp_number: text() },
-    run: op(service.fetchDocuments),
-  },
-  get_dossier: {
+    run: service.fetchDocuments,
+  }),
+  get_dossier: tool({
     title: "Pokaż teczkę firmy",
     hints: READ,
     description:
       "Teczka firmy (NIP, REGON, referencje, osoby według ról, obroty, polisa OC, podpis, wadium), z którą bid_plan " +
       "porównuje warunki przetargu; bez teczki krótki wywiad, który ją zapisuje.",
     input: {},
-    run: none(service.getDossier),
-  },
-  update_dossier: {
+    run: service.getDossier,
+  }),
+  update_dossier: tool({
     title: "Zapisz teczkę firmy",
     hints: WRITE(false, true),
     description:
       "Zapisuje całą teczkę firmy jako nową wersję (obiekt JSON zgodny z `schemat_teczki` z get_dossier); niepoprawna " +
       "jest odrzucana, obowiązuje poprzednia.",
     input: { dossier: object() },
-    run: op(service.updateDossier),
-  },
-  delete_dossier: {
+    run: service.updateDossier,
+  }),
+  delete_dossier: tool({
     title: "Usuń teczkę firmy",
     hints: WRITE(true, true),
     description: "Usuwa wszystkie wersje teczki firmy. Tylko na wyraźną prośbę osoby.",
     input: {},
-    run: none(service.deleteDossier),
-  },
-  track_bid: {
+    run: service.deleteDossier,
+  }),
+  track_bid: tool({
     title: "Śledź ofertę",
     hints: WRITE(false, false),
     description:
       "Śledzi przetarg (dowolny numer jego ogłoszenia, otwarty albo zamknięty) ze statusem, który podaje osoba, i notatką " +
       "jej słowami. Każde wywołanie dodaje wpis.",
     input: { bzp_number: text(), status: hint(z.string(), { enum: [...bids.STATUSES] }), note: maybe() },
-    run: op(service.trackBid),
-  },
-  add_letter: {
+    run: service.trackBid,
+  }),
+  add_letter: tool({
     title: "Dodaj pismo zamawiającego",
     hints: WRITE(false, false),
     description:
@@ -243,9 +253,9 @@ export const TOOLS: Record<string, Tool> = {
       text: text(),
       deadline: maybe(),
     },
-    run: op(service.addLetter),
-  },
-  bid_plan: {
+    run: service.addLetter,
+  }),
+  bid_plan: tool({
     title: "Plan oferty",
     hints: READ,
     description:
@@ -253,35 +263,35 @@ export const TOOLS: Record<string, Tool> = {
       "zamawiającego, wadium, ważność dokumentów), czego brakuje w teczce wobec warunków, status i pisma osoby, wynik z " +
       "BZP osobno.",
     input: { bzp_number: text() },
-    run: op(service.bidPlan),
-  },
-  my_bids: {
+    run: service.bidPlan,
+  }),
+  my_bids: tool({
     title: "Moje oferty",
     hints: READ,
     description: "Śledzone przetargi tej osoby, najbliższy termin pierwszy: jej status, wynik z BZP, najbliższy termin.",
     input: {},
-    run: none(service.myBids),
-  },
-  forget_bid: {
+    run: service.myBids,
+  }),
+  forget_bid: tool({
     title: "Przestań śledzić przetarg",
     hints: WRITE(true, true),
     description:
       "Przestaje śledzić przetarg: usuwa statusy i pisma osoby do niego. `bzp_number`: dowolny numer jego ogłoszenia albo " +
       "`tender_id` z my_bids.",
     input: { bzp_number: text() },
-    run: op(service.forgetBid),
-  },
+    run: service.forgetBid,
+  }),
   // destructive: zgoda=false deletes the recorded content
-  set_recording: {
+  set_recording: tool({
     title: "Zgoda na zapis przebiegu",
     hints: WRITE(true, true),
     description:
       "Zapisuje decyzję osoby, czy serwis ma zapisywać pełną treść wywołań narzędzi do ulepszania serwisu. Tylko na jej " +
       "wyraźną prośbę; zgoda=false usuwa też dotychczasowy zapis.",
     input: { zgoda: z.boolean() },
-    run: op(service.setRecording),
-  },
-  session_note: {
+    run: service.setRecording,
+  }),
+  session_note: tool({
     title: "Uwaga o przebiegu rozmowy",
     hints: WRITE(false, false),
     description:
@@ -289,8 +299,8 @@ export const TOOLS: Record<string, Tool> = {
       "(jej słowami), co się udało, co było niejasne, czego zabrakło w narzędziach i jak osoba zareagowała. Najwyżej " +
       `${service.MAX_NOTE} znaków.`,
     input: { text: text() },
-    run: op(service.sessionNote),
-  },
+    run: service.sessionNote,
+  }),
 };
 
 // --- the worker: every call's bounds and record ---
@@ -384,10 +394,10 @@ const verifier: OAuthTokenVerifier = {
   },
 };
 
-type Rendered = { text: string; structured?: Reply["structured"]; timings?: Reply["timings"] };
+type Rendered = { text: string; view?: Reply["view"]; timings?: Reply["timings"] };
 
 /** One stateless MCP server: the tools of TOOLS, recommendations with the card list (MCP Apps), its resource. */
-function mcpServer(worker: Worker, cardsHtml: string): McpServer {
+function mcpServer(worker: Worker): McpServer {
   const server = new McpServer({ name: "przetargi", version: "2.0.0" }, { instructions: INSTRUCTIONS });
   for (const [name, t] of Object.entries(TOOLS)) {
     const callback = async (args: Record<string, unknown>, extra: { authInfo?: { clientId: string; extra?: Record<string, unknown> } }) => {
@@ -399,14 +409,16 @@ function mcpServer(worker: Worker, cardsHtml: string): McpServer {
       try {
         out = await worker(user, extra.authInfo!.clientId, name, async (c) => {
           const r = await t.run(c, given);
-          return { text: render(r), structured: r.structured, timings: r.timings }; // rendered in the call: its size is recorded
+          return { text: render(r), view: r.view, timings: r.timings }; // rendered in the call: its size is recorded
         }, { args: given, context: (kontekst as string | undefined) ?? null, reply: (o) => o.text, timings: (o) => o.timings });
       } catch (e) {
         if (e instanceof Refused) throw e; // the SDK answers isError with its message
-        console.error(`tool ${name} failed:`, e);
+        telemetry.logFailure(`tool ${name}`, e);
         throw new Error(FAILED, { cause: e });
       }
-      return { content: [{ type: "text" as const, text: out.text }], ...(out.structured ? { structuredContent: out.structured } : {}) };
+      // the model reads `content` (and a host may hand it structuredContent too, which has no fence): the view's data,
+      // titles and buyers as BZP gives them, travels only in `_meta` (review M1)
+      return { content: [{ type: "text" as const, text: out.text }], ...(out.view ? { _meta: { [VIEW_META]: out.view } } : {}) };
     };
     const config = {
       title: t.title,
@@ -414,12 +426,12 @@ function mcpServer(worker: Worker, cardsHtml: string): McpServer {
       inputSchema: { ...t.input, kontekst: z.string().nullish().describe(CONTEXT) },
       annotations: { title: t.title, ...t.hints },
     };
-    if (name === "recommendations") registerAppTool(server, name, { ...config, _meta: { ui: { resourceUri: CARDS_URI } } }, callback);
+    if (t.ui) registerAppTool(server, name, { ...config, _meta: { ui: { resourceUri: t.ui } } }, callback);
     else server.registerTool(name, config, callback);
   }
   registerAppResource(server, "Karty przetargów", CARDS_URI,
     { description: "Lista dzisiejszych kart z przyciskami ocen (interesuje mnie, mogę startować, komentarz)." } as McpUiAppResourceConfig,
-    async () => ({ contents: [{ uri: CARDS_URI, mimeType: RESOURCE_MIME_TYPE, text: cardsHtml }] }));
+    async () => ({ contents: [{ uri: CARDS_URI, mimeType: RESOURCE_MIME_TYPE, text: web.cardsApp() }] }));
   return server;
 }
 
@@ -464,7 +476,6 @@ export function createServer(o: ServerOptions = {}) {
   const s = config.settings();
   const privacy = web.privacyPage(); // rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
   const landing = web.landingPage(s.MCP_RESOURCE_URL);
-  const cardsHtml = web.cardsApp();
   const pool = o.pool ?? db.pool(POOL);
   const worker = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000);
   const allowed = origins(s);
@@ -490,7 +501,7 @@ export function createServer(o: ServerOptions = {}) {
   app.use("/.well-known/oauth-protected-resource", prm);
   const bearer = requireBearerAuth({ verifier, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
   app.post(resource.pathname, bearer, express.json({ limit: MAX_MCP_BODY }), async (req, res) => {
-    const server = mcpServer(worker, cardsHtml);
+    const server = mcpServer(worker);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => {
       void transport.close();
@@ -551,6 +562,14 @@ export function createServer(o: ServerOptions = {}) {
     res.set("cache-control", "no-store");
     next();
   });
+  /** The authorised clients with their latest call, and whether any agent of the account has called. */
+  const connection = (clients: Awaited<ReturnType<typeof auth.clients>>, calls: telemetry.LastCall[]): PanelConnection => ({
+    clients: clients.map((x) => {
+      const last = calls.find((k) => k.client === x.client_id);
+      return { ...x, last_call: last ? { tool: last.tool, at: last.at } : null };
+    }),
+    connected: calls.some((k) => k.client !== PANEL_CLIENT),
+  });
   api.get("/state", async (req, res) => {
     const user = await sessionUser(req, res);
     if (!user) {
@@ -566,17 +585,39 @@ export function createServer(o: ServerOptions = {}) {
       const { calls, ...rest } = view;
       const state: PanelState = {
         account: { email: account?.email ?? null, google: account?.google ?? { enabled: false, linked: false } },
-        clients: clients.map((x) => {
-          const last = calls.find((k) => k.client === x.client_id);
-          return { ...x, last_call: last ? { tool: last.tool, at: last.at } : null };
-        }),
-        connected: calls.some((k) => k.client !== PANEL_CLIENT),
+        ...connection(clients, calls),
         mcp_url: s.MCP_RESOURCE_URL,
         ...(rest as Omit<PanelState, "account" | "clients" | "connected" | "mcp_url">),
       };
       res.json(state);
     } catch (e) {
       refused(res, e);
+    }
+  });
+  // the connect step's poll: one telemetry query on a pooled connection, outside the worker (no user slot, no tool-call
+  // row, no card state); one poll of an account at a time
+  const polling = new Set<string>();
+  api.get("/connection", async (req, res) => {
+    const user = await sessionUser(req, res);
+    if (!user) {
+      res.status(401).json({ error: "Zaloguj się ponownie." });
+      return;
+    }
+    if (polling.has(user)) {
+      res.status(429).json({ error: BUSY_USER });
+      return;
+    }
+    polling.add(user);
+    try {
+      const clients = await auth.clients(user);
+      const conn = await pool.connect();
+      try {
+        res.json(connection(clients, await telemetry.lastCalls(conn, user)));
+      } finally {
+        conn.release();
+      }
+    } finally {
+      polling.delete(user);
     }
   });
   api.post("/feedback", express.json({ limit: MAX_BODY }), async (req, res) => {
@@ -623,7 +664,7 @@ export function createServer(o: ServerOptions = {}) {
     if (err.type === "entity.too.large") res.status(413).json({ error: "Za duże żądanie." });
     else if (err.type === "entity.parse.failed") res.status(400).json({ error: "Oczekiwany obiekt JSON." });
     else {
-      console.error("request failed:", err);
+      telemetry.logFailure("request", err);
       res.status(500).json({ error: FAILED });
     }
   });
@@ -633,6 +674,7 @@ export function createServer(o: ServerOptions = {}) {
 /** `przetargi serve`: the app on `host:port` behind the host's proxy. */
 export function serve(host: string, port: number): Promise<ReturnType<express.Express["listen"]>> {
   const { app } = createServer();
+  web.cardsApp(); // the built card list: a missing build stops the start, not the first host that opens it
   return new Promise((resolve) => {
     const server = app.listen(port, host, () => resolve(server));
   });

@@ -20,7 +20,8 @@ export function years(orderType: string | null | undefined): 3 | 5 {
   return orderType === "Works" ? 5 : 3;
 }
 
-export const MAX_REFERENCES = 30; // profile.DOSSIER: referencje .max(30)
+export const MAX_REFERENCES = 30;
+const WARSAW = "Europe/Warsaw"; // profile.DOSSIER: referencje .max(30)
 
 /** The agent's reading of the experience condition (part of the answer schema, cards.ANSWER): what the condition
  * says and which dossier references match its subject; the server decides whether they suffice. */
@@ -35,17 +36,19 @@ export type Condition = z.infer<typeof CONDITION>;
 
 export type Reference = NonNullable<Dossier["referencje"]>[number];
 
-/** Why one reference does not count for a notice of `orderType` at `now` (kind, a protocol or a contract, a value, the
- * 3/5-year window up to its end month; no end month = still running), or null when it counts. */
-export function whyNot(ref: Reference, orderType: string | null | undefined, now: Temporal.Instant): string | null {
+/** Why one reference does not count for a notice of `orderType` whose offers are due at `deadline` (kind, a protocol
+ * or a contract, a value, and the 3/5-year window, which the rozporządzenie counts back from the offer deadline: its
+ * end month no earlier than the deadline's month in Warsaw less 3/5 years; no end month = still running), or null when
+ * it counts. */
+export function whyNot(ref: Reference, orderType: string | null | undefined, deadline: Temporal.Instant): string | null {
   if (ref.rodzaj === undefined) return "rodzaj nieznany (zamówienie czy podwykonawstwo? uzupełnij w teczce)";
   if (!COUNTED_KINDS.includes(ref.rodzaj)) return KIND_LABEL[ref.rodzaj];
   if (!ref.protokol_odbioru && !ref.umowa) return "bez protokołu odbioru i bez umowy";
   if (ref.wartosc_pln === undefined) return "bez wartości";
   const y = years(orderType);
-  const month = now.toString().slice(0, 7);
-  const since = `${Number(month.slice(0, 4)) - y}${month.slice(4)}`;
-  if ((ref.do ?? month) < since) return `zakończona ${ref.do}, starsza niż ${y} ${y === 5 ? "lat" : "lata"}`;
+  const since = deadline.toZonedDateTimeISO(WARSAW).toPlainDate().toPlainYearMonth().subtract({ years: y });
+  if (ref.do !== undefined && Temporal.PlainYearMonth.compare(Temporal.PlainYearMonth.from(ref.do), since) < 0)
+    return `zakończona ${ref.do}, ponad ${y} ${y === 5 ? "lat" : "lata"} przed terminem składania ofert`;
   return null;
 }
 
@@ -56,8 +59,8 @@ export interface Eligibility {
 
 const quoted = (cytat: string) => (cytat ? ` (warunek: „${cytat}”)` : "");
 
-/** The verdict on one card from the notice's `conditionsStatus`, the agent's `condition` (null: no answer yet) and the
- * dossier's references (`references` null: no dossier). Before an answer: no conditions → brak_warunku, otherwise
+/** The verdict on one card from the notice's `conditionsStatus`, the agent's `condition` (null: no answer yet), the
+ * dossier's references (`references` null: no dossier) and the offer `deadline` (the references' window). Before an answer: no conditions → brak_warunku, otherwise
  * niejasne (pointer-only conditions are never „no conditions”, I11). After it: no experience condition → brak_warunku
  * (never for pointer-only conditions: the SWZ is unread there); unclear → niejasne; a condition → spelniasz when at
  * least `liczba` (1 if not given) of the references the agent names count and reach `min_wartosc_pln`, else
@@ -68,7 +71,7 @@ export function eligibility(
   condition: Condition | null,
   references: Reference[] | null,
   orderType: string | null | undefined,
-  now: Temporal.Instant,
+  deadline: Temporal.Instant,
 ): Eligibility {
   const status = conditionsStatus ?? "none";
   if (condition === null) {
@@ -97,7 +100,7 @@ export function eligibility(
   for (const i of named.filter((x) => x <= references.length)) {
     const ref = references[i - 1];
     const why =
-      whyNot(ref, orderType, now) ??
+      whyNot(ref, orderType, deadline) ??
       (min !== null && ref.wartosc_pln! < min ? `wartość ${pln(ref.wartosc_pln!)} zł < ${pln(min)} zł` : null);
     if (why) rejected.push(`nr ${i}: ${why}`);
     else ok.push(i);

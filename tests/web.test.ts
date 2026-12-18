@@ -54,10 +54,9 @@ test("the landing names this deployment's MCP endpoint, escaped", () => {
   assert.ok(page.includes("<pre>https://przetargi.example.test/mcp?a=&lt;b&gt;</pre>"));
 });
 
-test("the card list page carries the ext-apps App bridge inline and no placeholder", () => {
+test("the card list page is the self-contained Vite build: the App bridge inlined, the cards read from _meta", () => {
   const page = web.cardsApp();
-  assert.ok(!page.includes("/*APP_BRIDGE*/") && /const App = [\w$]+;/.test(page));
-  assert.ok(page.includes("callServerTool") && page.includes("record_feedback"));
-  assert.ok(!/<script[^>]+src=/.test(page)); // self-contained: a host's sandbox loads nothing else
+  assert.ok(page.includes("callServerTool") && page.includes("record_feedback") && page.includes("przetargi/karty"));
+  assert.ok(!/<script[^>]+src=/.test(page) && !/<link[^>]+href=/.test(page)); // a host's sandbox loads nothing else
   assert.equal(page.split("</script>").length, 2); // the bundle never ends the script early
 });

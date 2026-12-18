@@ -62,7 +62,7 @@ async function connect(dsn: string): Promise<pg.Client> {
 
 test("schema applies and times keep microseconds", async () => {
   await withConn(async (c) => {
-    const r = await db.one(c, "SELECT '2026-08-12 10:15:30.123456+00'::timestamptz AS t, 449519.49::numeric AS m, count(*) AS n FROM notice");
+    const r = await db.one<any>(c, "SELECT '2026-08-12 10:15:30.123456+00'::timestamptz AS t, 449519.49::numeric AS m, count(*) AS n FROM notice");
     assert.equal(db.iso(r.t), "2026-08-12T10:15:30.123456Z");
     assert.equal(r.m, 449519.49);
     assert.equal(r.n, 0);
@@ -455,7 +455,7 @@ test("a changed schema rebuilds the index", async () => {
   page(root, "ContractNotice", "2026-08-12", [rec(CN)]);
   page(root, "TenderResultNotice", "2026-11-02", [rec(RESULT)]);
   assert.equal((await db.ingest(c, root)).rebuild, false);
-  const before = await db.rows(c, "SELECT * FROM result_lot");
+  const before = await db.rows<any>(c, "SELECT * FROM result_lot");
   const changed = path.join(root, "schema.sql");
   const sql = fs.readFileSync(db.SCHEMA_FILE, "utf8");
   assert.ok(sql.includes("SELECT r.bzp_number, r.tender_id,"));
@@ -464,7 +464,7 @@ test("a changed schema rebuilds the index", async () => {
   const stats = await db.ingest(c, root, { files });
   assert.ok(stats.rebuild && stats.files === 2);
   assert.match((await q(c, "SELECT pg_get_viewdef('result_lot')"))[0][0], /changed_column/);
-  const after = await db.rows(c, "SELECT * FROM result_lot");
+  const after = await db.rows<any>(c, "SELECT * FROM result_lot");
   assert.deepEqual(after.map(({ changed_column, ...r }) => (assert.equal(changed_column, 1), r)), before);
   assert.equal((await db.ingest(c, root, { files })).rebuild, false);
   await c.query("COMMENT ON SCHEMA bzp IS NULL");

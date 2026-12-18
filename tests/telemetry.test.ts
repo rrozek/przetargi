@@ -11,7 +11,7 @@ const call = (user: string, extra: Partial<telemetry.Call> = {}): telemetry.Call
   user, client: "claude-ai", tool: "search_tenders", ms: 12, outcome: "ok", replyChars: 100, args: {}, ...extra,
 });
 const content = (c: db.Queryable, user: string) =>
-  db.rows(c, "SELECT tool, full_args, reply, context FROM app.tool_call WHERE user_id = $1 ORDER BY id", [user]);
+  db.rows<any>(c, "SELECT tool, full_args, reply, context FROM app.tool_call WHERE user_id = $1 ORDER BY id", [user]);
 
 test("arguments are stored without the person's words or documents (audit Q7)", () => {
   const dossier = { firma: { nazwa: "F" }, referencje: [] };
@@ -42,7 +42,7 @@ test("full content is kept only with the person's consent, and withdrawing it er
     assert.deepEqual(JSON.parse(rated.full_args), { reason: "powód łódź" });
     assert.deepEqual([rated.reply, rated.context], ["Zapisano ocenę", "osoba: „biorę”"]);
     assert.deepEqual([refused.reply, refused.context], [null, "k".repeat(telemetry.MAX_CONTEXT)]);
-    const r = await db.one(c, "SELECT refusal FROM app.tool_call WHERE tool = 'tender_details'");
+    const r = await db.one<any>(c, "SELECT refusal FROM app.tool_call WHERE tool = 'tender_details'");
     assert.equal(r.refusal.length, telemetry.MAX_REFUSAL);
     await a.setRecording(false);
     assert.ok((await content(c, "user-a")).every((x) => x.full_args === null && x.reply === null && x.context === null));
@@ -56,7 +56,7 @@ test("transcript lists only consented calls of the last days, per user, oldest f
     await telemetry.record(c, call("user-a", { tool: "get_profile", fullArgs: {}, reply: "Konto", context: "start" }));
     await telemetry.record(c, call("user-a", { tool: "session_note", fullArgs: { text: "czegoś zabrakło" }, reply: "Dziękujemy" }));
     await telemetry.record(c, call("user-b", { tool: "get_profile", fullArgs: {} })); // no consent
-    const now = (await db.one(c, "SELECT now()::text AS t")).t;
+    const now = (await db.one<any>(c, "SELECT now()::text AS t")).t;
     const lines = (await telemetry.transcript(c, now)).map((x) => JSON.parse(x));
     assert.deepEqual(lines.map((x) => [x.user, x.tool, x.kontekst]), [["user-a", "get_profile", "start"],
       ["user-a", "session_note", null]]);
@@ -79,7 +79,7 @@ test("usage summarises tools, refusals and steps; prune drops rows past the rete
   await withConn(async (c) => {
     for (const ms of [10, 20, 30, 40]) await telemetry.record(c, call("user-a", { ms }));
     await telemetry.record(c, call("user-a", { tool: "tender_details", outcome: "refused", refusal: "nie jest otwartym" }));
-    const now = (await db.one(c, "SELECT now()::text AS t")).t;
+    const now = (await db.one<any>(c, "SELECT now()::text AS t")).t;
     const out = await telemetry.usage(c, now);
     assert.match(out, /^tool calls, last 7 days: 5 by 1 users$/m);
     // p50 of 10..40 is 25 (Python's inclusive quantiles), p95 38.5 → 38 (round half to even)
@@ -90,4 +90,14 @@ test("usage summarises tools, refusals and steps; prune drops rows past the rete
     assert.equal(await telemetry.prune(c, now), 1);
     assert.equal(await telemetry.prune(c, now), 0);
   });
+});
+
+test("a failed call is logged by class, code and place only: a pg error's message and detail quote row values (M7)", (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const e = Object.assign(new Error('duplicate key value violates unique constraint "x"'), {
+    code: "23505", detail: "Key (email)=(osoba@example.test) already exists.",
+  });
+  telemetry.logFailure("tool update_profile", e);
+  telemetry.logFailure("request", "napis z wartością");
+  assert.deepEqual(logged.mock.calls.map((c) => c.arguments), [["tool update_profile failed: Error (23505)"], ["request failed: string"]]);
 });

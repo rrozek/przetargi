@@ -458,7 +458,7 @@ const byBuyer = (r: Keyed) => (r.main_cpv && r.buyer_id ? `${r.main_cpv.slice(0,
 /** CPV4 → name as BZP spells it: the name of the lowest code with that prefix (`xxxx0000` when it was seen). */
 export async function cpv4Names(c: db.Queryable): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  for (const { code, name } of await db.rows(c, "SELECT code, name FROM cpv ORDER BY code"))
+  for (const { code, name } of await db.rows<{ code: string; name: string }>(c, "SELECT code, name FROM cpv ORDER BY code"))
     if (!names.has(code.slice(0, 4))) names.set(code.slice(0, 4), name);
   return names;
 }
@@ -629,12 +629,12 @@ function legend(t: Totals, cap: number): string[] {
 export async function coverage(c: db.Queryable, t: Totals): Promise<string[]> {
   const md = ["## Zakres danych", "", "Tabela mówi, jakie ogłoszenia są w bazie i z jakiego okresu.", "",
     "| typ ogłoszenia | od | do | ogłoszeń |", "|---|---|---|---|"];
-  for (const r of await db.rows(c, "SELECT notice_type, min(published_at) AS lo, max(published_at) AS hi, count(*) AS k " +
+  for (const r of await db.rows<{ notice_type: string; lo: string; hi: string; k: number }>(c, "SELECT notice_type, min(published_at) AS lo, max(published_at) AS hi, count(*) AS k " +
     "FROM notice GROUP BY 1 ORDER BY 1"))
     md.push(`| ${r.notice_type} | ${r.lo.slice(0, 10)} | ${r.hi.slice(0, 10)} | ${r.k} |`);
   const { rows: n, joined, check, src } = t;
   const unknown = src.get(null) ?? 0;
-  const w = (await db.one(c, "SELECT count(*) FILTER (WHERE wadium_required = 1) AS wad, count(*) FILTER (WHERE " +
+  const w = (await db.one<{ wad: number; wad_none: number }>(c, "SELECT count(*) FILTER (WHERE wadium_required = 1) AS wad, count(*) FILTER (WHERE " +
     "wadium_required = 1 AND wadium_pln IS NULL AND non_pln = 0) AS wad_none FROM notice " +
     "WHERE notice_type = 'ContractNotice'"))!;
   md.push("", `- Części z wynikiem: **${n}**; połączone z ogłoszeniem o zamówieniu: **${joined}** ` +

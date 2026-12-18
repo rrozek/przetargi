@@ -1,4 +1,4 @@
-// The panel's HTTP API (ADR 0004 § 3.3, 3.4, 3.6): what `GET /panel/api/state` answers and what the two POSTs take
+// The panel's HTTP API (ADR 0004 § 3.3, 3.4, 3.6): what `GET /panel/api/state` and `/connection` answer and what the two POSTs take
 // and answer, as zod schemas. The panel app (panel/) builds against these types; server.ts serves them and its tests
 // parse every answer with them. Times are ISO strings (UTC); the panel shows them in Europe/Warsaw.
 import { z } from "zod";
@@ -86,6 +86,11 @@ export const PanelState = z.object({
   recording: z.boolean().nullable(),
 });
 export type PanelState = z.infer<typeof PanelState>;
+
+/** `GET /panel/api/connection`: the connect step's live status alone (one telemetry query and the auth service's client
+ * list, no tool-call row), which the panel polls with a growing interval until `connected` (review M2). */
+export const PanelConnection = PanelState.pick({ clients: true, connected: true });
+export type PanelConnection = z.infer<typeof PanelConnection>;
 
 /** `POST /panel/api/feedback` (JSON, ≤ 16 KB): one rating of a card of the latest sets; `verdict` and/or `can_bid`.
  * `run_id` and `at` are the server's; other keys are ignored. */

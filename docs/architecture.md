@@ -64,7 +64,12 @@ phrase → „uprawnienia: <label>” (so that count holds only notices that wou
 Rank inside a pool: boosts (feedback +1 each, `[rank] penalty_cpv` main CPV −1, `penalty_order_types` −1,
 `penalty_title_keywords` title stem −1), then main CPV in the pool, then price weight < 100, then later deadline.
 Quota = share × max_cards; an underfull pool hands its slots to the other. A stored phrase or keyword is written in
-Python `re` syntax (Unicode `\w`, `\b`); `profile.pyRegex` compiles it to a JS `RegExp` with the `u` flag.
+Python `re` syntax (Unicode `\w`, `\b`). A licence phrase (`exclude.phrases`, the person's agent writes it) runs on
+RE2 (`re2js`, linear time in the text whatever the pattern): `profile.re2Source` gives it Python's meaning as far as
+RE2 says it (Unicode `\w \d \s`; `\b` as a lookbehind next to a word or non-word token, consuming the next character at
+an alternative's end, moved into a following group, else RE2's ASCII one), and a phrase RE2 cannot compile (lookahead,
+backreference, atomic group) is refused when the profile is saved. Keywords (escaped) and the report's own patterns
+stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 
 ## Modules (`src/`, TypeScript run directly by Node 26.15.0; libraries in `package.json`, ADR 0004 § 1)
 
@@ -75,30 +80,30 @@ Python `re` syntax (Unicode `\w`, `\b`); `profile.pyRegex` compiles it to a JS `
 | `fetch.ts` | BZP endpoint URL, curl argv (`curlArgv`), retry/backoff, day loop (`fetchDay`), `.done` rule, page file layout, the fetch lock (flock(1)), the remembered `since` | 230 |
 | `bzp.ts` | all BZP knowledge: record → metadata (zod `BzpRecord`, CPV regex, ids), `htmlBody` linearizer (htmlparser2), verbatim label table, `parseCn`, `parseResult`, `parseUpdate`, PL money (`parsePln`, deadline from JSON, already UTC), `namesCompany` (a winner id against a NIP or REGON, I12) | 570 |
 | `db.ts` | the one `pg` importer: `connect`, `pool`, `tx` (nests as a savepoint), `rows`/`one`, `iso` (times as Postgres sends them, µs kept), `applySchema` (`schema.sql`, then `app.sql`, then `docs.sql`), `exclusive` (the one writer lock), `refresh`, `ingest(rawRoot, {rebuildAll})` (rebuild into `bzp_next`, then swap) | 320 |
-| `profile.ts` | the profile's zod schema and `validate`, `FEEDBACK` + `checkFeedback`, `mergeFeedback`, `foldFeedback(profile, rows)`, `screen(notice) → [pool, null] \| [null, reason]`, `starter`, `nextQuestion`; the company dossier's schema `DOSSIER` (references with `rodzaj`, `protokol_odbioru`, `umowa`), `nipOk`, `regonOk`, `SIGNATURES` (ADR 0003) | 540 |
-| `eligibility.ts` | which dossier references count (`whyNot`: kind, protocol or contract, value, 3/5-year window) and the card's verdict (`eligibility` → `brak_warunku \| spelniasz \| niejasne \| brakuje`); `CONDITION`, the answer's `warunek_doswiadczenia` (I16) | 110 |
+| `profile.ts` | the profile's zod schema and `validate`, `FEEDBACK` + `checkFeedback`, `mergeFeedback`, `foldFeedback(profile, rows)`, `screen(notice) → [pool, null] \| [null, reason]` (licence phrases through `phraseRegex`, RE2), `starter`, `nextQuestion`; the company dossier's schema `DOSSIER` (references with `rodzaj`, `protokol_odbioru`, `umowa`), `nipOk`, `regonOk`, `SIGNATURES` (ADR 0003) | 540 |
+| `eligibility.ts` | which dossier references count (`whyNot`: kind, protocol or contract, value, the 3/5-year window counted back from the offer deadline's month in Warsaw) and the card's verdict (`eligibility` → `brak_warunku \| spelniasz \| niejasne \| brakuje`); `CONDITION`, the answer's `warunek_doswiadczenia` (I16) | 110 |
 | `store.ts` | schema `app`, the per-user data: `UserStore(conn, userId)` (profile and dossier versions per user under the user lock, bid lines with their caps, feedback one line per card, assessments, card sets, reports, recording, `delete`), `invite`, `revokeInvite`, `revokeInvitesOf`, `drainMailOutbox`, `users`, `effectiveProfiles` | 360 |
-| `telemetry.ts` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only, `argsOf`; with the person's consent in `app.recording` also the full arguments, the reply and the agent's `kontekst`), `lastCalls` (the panel's connection status), `transcript` (`przetargi transcript`), `prune` (90 days, in `reports`), `usage` (`przetargi usage`) | 170 |
+| `telemetry.ts` | `app.tool_call`: `record` (one row per MCP or panel call: tool, agent, ms, reply size, outcome, refusal, arguments with the person's text and whole documents as their size only, `argsOf`; with the person's consent in `app.recording` also the full arguments, the reply and the agent's `kontekst`), `lastCalls` (the panel's connection status), `logFailure` (a failed call on stderr as place, error class and code only: a pg error's message and detail quote row values), `transcript` (`przetargi transcript`), `prune` (90 days, in `reports`), `usage` (`przetargi usage`) | 170 |
 | `report.ts` | niche statistics (cancellations by `cancelKind`), `comparables(c, key, now, awarded)` and `comparablesMany` (one statement for a card set's keys; consumers: report, cards, `niche_stats`), `buyerLots`, `inScale`, `render` (every user's niche report, one streamed pass per `CHUNK` profiles) | 670 |
 | `stats.ts` | the statistics the report and `usage` print with Python's results (round half to even, `mostCommon`, `median`, inclusive `quantiles`), so the numbers did not move with the rewrite | 50 |
 | `cards.ts` | `Num` (`num`), `openCns` + `isOpen` (one `OPEN` statement, with the notice that set the deadline, `deadline_src`), `updates`, `wadium`, `select` + quota, `contexts` (criteria, updates and comparables of a whole set in one statement each), the agent's brief (`task`, `prompt`) and answer schema (`ANSWER`, `SCHEMA`, `SCHEMA_ID`), `build`, `decide`, `order` (eligibility tier first), `summary`, `plain`, `fence`/`fenceJson`, `changesMd` | 1030 |
 | `bids.ts` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`, `WADIUM_LAW`, `WADIUM_CAP`), the bid brief (`BRIEF`), `questionDay`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status; JSON only), `nearest` | 260 |
 | `service.ts` | the per-user operations behind the MCP tools and the panel: `searchTenders`, `tenderDetails`, `nicheStats` (one `NICHE_CPV` bound for the check and the description), `getProfile` (opens with `Konto: <email>`), `updateProfile`, `recommendations` (one served `card_set` per UTC day; `isOpen` once for the set, timed), `submitAssessment` (zod `ANSWER`, served-set membership, validity key), `recordFeedback` (`checkFeedback`, chips of the card, server-set `at`/`run_id`, `mergeFeedback`), `fetchDocuments` (ADR 0002 § 11), `setRecording`, `sessionNote`; ADR 0003: `getDossier`, `updateDossier`, `deleteDossier`, `trackBid`, `addLetter`, `bidPlan`, `myBids`, `forgetBid`; `panel` (the panel's view); `Reply` + `render` (the `<dane_bzp>` fence), every reply ≤ `MAX_REPLY` | 840 |
-| `server.ts` | the app server (express 5 + helmet): MCP at `/mcp` (stateless streamable HTTP, `requireBearerAuth` with the `auth.verifyToken` verifier, protected-resource metadata; `TOOLS`: Polish title, description, hints and zod input per tool, plus `kontekst`; `recommendations` registered as an MCP App with `ui://przetargi/karty`), the worker (caller only from the token or session, `PER_USER` calls in flight, `POOL` connections, `SLOT_WAIT_S`, the deleted-user refusal, every call recorded by `telemetry`), the Origin check, `/`, `/privacy`, `/copy.js`, `/fonts/:name`, the panel app and its API | 640 |
-| `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `FeedbackBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
-| `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list with the ext-apps App bridge inlined) | 70 |
+| `server.ts` | the app server (express 5 + helmet): MCP at `/mcp` (stateless streamable HTTP, `requireBearerAuth` with the `auth.verifyToken` verifier, protected-resource metadata; `TOOLS`: Polish title, description, hints, zod input (which also types the service operation's arguments) and optional `ui` view per tool, plus `kontekst`; a tool with `ui` (`recommendations`: `ui://przetargi/karty`) registered as an MCP App), the worker (caller only from the token or session, `PER_USER` calls in flight, `POOL` connections, `SLOT_WAIT_S`, the deleted-user refusal, every call recorded by `telemetry`), the Origin check, `/`, `/privacy`, `/copy.js`, `/fonts/:name`, the panel app and its API | 640 |
+| `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `PanelConnection`, `FeedbackBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
+| `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
 | `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `deleteUser` | 130 |
 | `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`; `index.ts`: `ADAPTERS`, `normalise`, `adapterFor`), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
-| `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` (fields and extraction status, `fields_at` as ISO) | 500 |
+| `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
 | `cli.ts` | `przetargi fetch\|ingest\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 `src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql` and `docs.sql` (forward-only); `src/web/` holds
-the landing page, `/privacy`, the copy-button script, the fonts, the card list (`karty.html`), the invite e-mail and
-the two interviews (`onboarding.md`, `teczka.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a
-platform case for the replay tests) are developer tools outside `src/`.
+the landing page, `/privacy`, the copy-button script, the fonts, the invite e-mail and the two interviews
+(`onboarding.md`, `teczka.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
+the replay tests) are developer tools outside `src/`.
 
 Where every variation lives: notice type → `bzp.ts` parsers only (shared code reads `notice_type` column); what the person wants
 → the user's stored profile + feedback, folded only by `profile.ts`; the agent's answer or none → the `answer` argument of `cards.build`;
@@ -374,7 +379,9 @@ metrics that only say „brak oceny agenta”; the stored set keeps them; the st
 `client` = the agent's id, `at`) enters `cards.build(n, pool, profile, answer, now, ctx)`, which computes cost, margin,
 scope, eligibility and sources from it before `cards.decide`; no answer → `do_oceny`, `judgement=awaiting_agent`. `cards.make(c,
 profile, answers, now, runId, dossier)` takes the answers keyed by `bzp_number` and runs a fixed number of statements
-whatever the number of cards. The answer is checked against `cards.ANSWER` (zod)
+whatever the number of cards, and so does the whole `service.recommendations` (the open check once, the documents of
+the set through `docs.forTenders`; `tests/cards.test.ts` pins both). On the dev index (now 2026-11-25, 40 cards) the
+read path (`make`, `isOpen`, the documents) is 13 statements, 1.2 s in a new process and 0.95 s warm. The answer is checked against `cards.ANSWER` (zod)
 where it is stored (`service.submitAssessment`); a stored answer that no longer parses (another `SCHEMA_ID`) counts as none.
 Schema: `fit` int 0–10 (skills, not references), `fit_why` str (quotes the notice), `interest` int 0–10 + `interest_why` (from `[company] interests`, the person's own words), `scope` [str ≤3], `hours_low`, `hours_high` int 0–10 000,
 `hours_assumptions` str, `nonprice_advice` [{criterion, how}], `risks` [str], `requires_license` {value bool, quote str},
@@ -417,9 +424,12 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `https://<host>` of an `ALLOWED_CLIENT_HOSTS` entry gets 403. Every tool has a Polish title, description, hints
   (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) and a zod input with an optional `kontekst`.
   **MCP Apps** (ADR 0004 § 3.9): `recommendations` carries `_meta.ui.resourceUri = ui://przetargi/karty`; that
-  resource is `src/web/karty.html` with the ext-apps App bridge inlined (`web.cardsApp`), and the reply's
-  `structuredContent` is the compact card list (`run_id`, per card id, rank, title, buyer, deadline, decision,
-  `kwalifikacja`, `previous_verdict`, `can_bid`). Its buttons („Interesuje mnie”/„Nie interesuje”, „Mogę
+  resource is one self-contained page Vite builds from `panel/karty/` with `vite-plugin-singlefile` (the ext-apps App
+  bridge bundled in; `web.cardsApp` serves `panel/karty/dist/index.html`, the Dockerfile's panel stage builds it), and
+  the reply's `_meta["przetargi/karty"]` is the compact card list (`run_id`, per card id, rank, title, buyer, deadline,
+  decision, `kwalifikacja`, `previous_verdict`, `can_bid`): `_meta` goes to the view and not to the model, while
+  `structuredContent` (which a host may give the model, and which has no fence) is never set. A tool says which view
+  it has in its `ui` field of `TOOLS`. Its buttons („Interesuje mnie”/„Nie interesuje”, „Mogę
   startować”/„Nie mogę”, a comment as the reason) call `record_feedback` through the host. The text content stays the
   full fallback for a host without MCP Apps.
 - **Backups**: nightly `pg_dump -Fc` of schemas `app`, `auth` and `doc` (never `bzp`: it is rebuilt from the raw store), run
@@ -485,7 +495,10 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   extends gets its new cookie): `GET /panel/api/state` → the account's e-mail and Google state, the OAuth clients it
   authorised with each client's latest tool call, `connected` (any agent of this account made a call: the connect
   step's live status), `mcp_url`, the profile (read-only), the latest card set with the person's latest rating per
-  card, the niche report (markdown) and the recording answer; `POST /panel/api/feedback` (JSON, ≤ 16 KB, `verdict`
+  card, the niche report (markdown) and the recording answer; `GET /panel/api/connection` → only the clients and
+  `connected` (one `telemetry.lastCalls` query on a pooled connection, outside the worker: no user slot, no
+  `app.tool_call` row; one poll per account at a time, else 429), which the connect step polls from 2 s, doubling up
+  to 30 s, until the first call, then the panel reloads the state; `POST /panel/api/feedback` (JSON, ≤ 16 KB, `verdict`
   and/or `can_bid`, `run_id` and `at` set by the server) → `service.recordFeedback`; `POST
   /panel/api/recommendations` → `service.recommendations`. Without a session the API answers 401. Cross-site requests:
   a foreign `Origin` gets 403 (the one Origin middleware), and Better Auth's session cookie is `SameSite=Lax`. Panel

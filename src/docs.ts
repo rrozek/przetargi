@@ -476,30 +476,42 @@ export async function extract(c: db.Queryable, o: ExtractOptions): Promise<Stats
  * extracted); null when the tender was never looked at. */
 export async function forTender(c: db.Queryable, tenderId: string, model = config.extractModel()):
   Promise<cards.Documents | null> {
-  const row = await db.one<{ status: string; reason: string | null; page_url: string | null; docs: DocRow[] | null }>(
-    c, "SELECT status, reason, page_url, docs FROM doc.tender WHERE tender_id = $1", [tenderId]);
-  if (!row) return null;
-  const fields = await db.one<{ fields: cards.Documents["fields"]; at: string; current: boolean }>(
+  return (await forTenders(c, [tenderId], model)).get(tenderId) ?? null;
+}
+
+/** `forTender` for many tenders in three statements, whatever their number (ADR 0004 § 3.14): a tender never looked at
+ * has no entry. */
+export async function forTenders(c: db.Queryable, tenderIds: string[], model = config.extractModel()):
+  Promise<Map<string, cards.Documents>> {
+  const ids = [...new Set(tenderIds)];
+  const rows = await db.rows<{ tender_id: string; status: string; reason: string | null; page_url: string | null; docs: DocRow[] | null }>(
+    c, "SELECT tender_id, status, reason, page_url, docs FROM doc.tender WHERE tender_id = ANY($1)", [ids]);
+  if (!rows.length) return new Map();
+  const fields = _.keyBy(await db.rows<{ tender_id: string; fields: cards.Documents["fields"]; at: string; current: boolean }>(
     c,
-    `SELECT e.fields, e.at, e.set_sha = t.set_sha AS current FROM doc.extraction e JOIN doc.tender t USING (tender_id)
-     WHERE e.tender_id = $1 AND e.model = $2 AND e.status = 'ok' ORDER BY (e.set_sha = t.set_sha) DESC, e.at DESC
-     LIMIT 1`,
-    [tenderId, model],
-  );
-  const current = await db.one<{ status: string }>(
+    `SELECT DISTINCT ON (e.tender_id) e.tender_id, e.fields, e.at, e.set_sha = t.set_sha AS current
+     FROM doc.extraction e JOIN doc.tender t USING (tender_id)
+     WHERE e.tender_id = ANY($1) AND e.model = $2 AND e.status = 'ok'
+     ORDER BY e.tender_id, (e.set_sha = t.set_sha) DESC, e.at DESC`,
+    [ids, model],
+  ), "tender_id");
+  const current = _.keyBy(await db.rows<{ tender_id: string; status: string }>(
     c,
-    `SELECT e.status FROM doc.extraction e JOIN doc.tender t ON t.tender_id = e.tender_id AND t.set_sha = e.set_sha
-     WHERE e.tender_id = $1 AND e.model = $2`,
-    [tenderId, model],
-  );
-  return {
-    status: row.status,
-    reason: row.reason,
-    page_url: row.page_url,
-    docs: (row.docs ?? []).map((d) => ({ name: d.name, fetched: d.fetched })),
-    fields: fields?.fields ?? null,
-    extraction: current?.status ?? null,
-    fields_at: fields ? db.iso(fields.at) : null,
-    fields_current: !!fields?.current,
-  };
+    `SELECT e.tender_id, e.status FROM doc.extraction e JOIN doc.tender t ON t.tender_id = e.tender_id AND t.set_sha = e.set_sha
+     WHERE e.tender_id = ANY($1) AND e.model = $2`,
+    [ids, model],
+  ), "tender_id");
+  return new Map(rows.map((row) => {
+    const f = fields[row.tender_id] as (typeof fields)[string] | undefined;
+    return [row.tender_id, {
+      status: row.status,
+      reason: row.reason,
+      page_url: row.page_url,
+      docs: (row.docs ?? []).map((d) => ({ name: d.name, fetched: d.fetched })),
+      fields: f?.fields ?? null,
+      extraction: (current[row.tender_id] as (typeof current)[string] | undefined)?.status ?? null,
+      fields_at: f ? db.iso(f.at) : null,
+      fields_current: !!f?.current,
+    }];
+  }));
 }

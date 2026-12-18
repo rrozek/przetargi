@@ -10,3 +10,4 @@
 # every local build or install
 **/node_modules
 panel/dist
+panel/karty/dist

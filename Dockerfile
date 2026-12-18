@@ -24,8 +24,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY profile.example.toml ./
-# where src/server.ts serves /panel from
+# where src/server.ts serves /panel from, and the MCP Apps card list (src/web.ts cardsApp, one self-contained page)
 COPY --from=panel /app/panel/dist ./panel/dist
+COPY --from=panel /app/panel/karty/dist ./panel/karty/dist
 # `przetargi <command>` (compose services, deploy/*.sh): node runs the .ts directly, no build step (ADR 0004 § 1)
 RUN chmod +x src/cli.ts && ln -s /app/src/cli.ts /usr/local/bin/przetargi
 CMD ["przetargi", "--help"]
