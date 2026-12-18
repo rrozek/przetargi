@@ -13,6 +13,8 @@ Polish: talk to them in Polish; code, comments and commit messages stay in Engli
 `npm run check`. By hand: `nvm use`, `npm ci`, `cp .env.example .env`, `docker compose up -d db`. Every command that
 reaches the database or reads settings takes the env file (`node --env-file=.env src/cli.ts ingest`).
 The whole stack (auth service, app server on `/mcp`, `/panel`, `/privacy`): `docker compose --profile auth up -d`.
+The panel's scripts are refused unless the page's origin is `BASE_URL`: open it through a proxy built from
+`deploy/nginx-site.conf.example` on `BASE_URL`'s port (auth published on another port), not on the app's port.
 The onboarding interview the server gives to a user's agent is `src/web/onboarding.md`; the template it
 shows is `profile.example.toml`.
 
