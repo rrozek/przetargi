@@ -2,6 +2,7 @@
 // deployment's values, and the card list page of the MCP host. Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as server from "../src/server.ts";
 import * as web from "../src/web.ts";
 
 const CODE = "Zx9_k-Q2wErTyUiOp3aSdF";
@@ -56,7 +57,16 @@ test("the landing names this deployment's MCP endpoint, escaped", () => {
 
 test("the card list page is the self-contained Vite build: the App bridge inlined, the cards read from _meta", () => {
   const page = web.cardsApp();
-  assert.ok(page.includes("callServerTool") && page.includes("record_feedback") && page.includes("przetargi/karty"));
+  // the key the server writes (server.VIEW_META), not a copy of it: a renamed key leaves every card list empty
+  const quoted = ["\"", "'", "`"].some((q) => page.includes(q + server.VIEW_META + q));
+  assert.ok(quoted, `the view does not read _meta["${server.VIEW_META}"]`);
+  assert.ok(page.includes("callServerTool") && page.includes("record_feedback"));
   assert.ok(!/<script[^>]+src=/.test(page) && !/<link[^>]+href=/.test(page)); // a host's sandbox loads nothing else
-  assert.equal(page.split("</script>").length, 2); // the bundle never ends the script early
+  // the HTML parser ends a script at any `</script` (any case, then a space, / or >): only the bundle's own one
+  assert.equal(page.match(/<\/script/giu)?.length, 1);
+});
+
+test("the card list says the host passed no card list, not that there are no cards (review m4)", () => {
+  const page = web.cardsApp();
+  assert.ok(page.includes("Host nie przekazał listy kart") && page.includes("Brak kart w tym zestawie."));
 });

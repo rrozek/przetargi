@@ -4,7 +4,8 @@
 // self-contained page (vite.karty.config.ts), which the app server serves as `ui://przetargi/karty`.
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
 
-const VIEW_META = "przetargi/karty"; // src/server.ts VIEW_META
+const VIEW_META = "przetargi/karty"; // src/server.ts VIEW_META (tests/web.test.ts checks the built page carries it)
+const NO_META = "Host nie przekazał listy kart: poproś agenta, żeby wywołał recommendations jeszcze raz.";
 
 interface Karta {
   card_id: string;
@@ -81,8 +82,14 @@ function card(k: Karta): HTMLElement {
 }
 
 function show(result: { _meta?: Record<string, unknown> }) {
-  const karty = (result._meta?.[VIEW_META] as { karty?: Karta[] } | undefined)?.karty;
+  const view = result._meta?.[VIEW_META] as { karty?: Karta[] } | undefined;
+  const karty = view?.karty;
   list.replaceChildren();
+  if (view === undefined) {
+    // a host that drops the result's _meta: not an empty set, and asking again may help
+    list.append(el("p", NO_META, "muted"));
+    return;
+  }
   if (!Array.isArray(karty) || !karty.length) {
     list.append(el("p", "Brak kart w tym zestawie.", "muted"));
     return;
