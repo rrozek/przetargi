@@ -5,7 +5,7 @@
 import { AssertionError } from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
-import { DOMAINS, type Tender } from "../../src/platforms/index.ts";
+import { KNOWN_DOMAINS, type Tender } from "../../src/platforms/index.ts";
 import { Http, type Transport } from "../../src/platforms/http.ts";
 import { ROOT } from "../../src/paths.ts";
 
@@ -58,7 +58,8 @@ export class Replay {
 }
 
 /** An Http on `transport` whose clock moves only when it sleeps; `log` holds (time, url) of every request. */
-export function scripted(transport: Transport, domains: readonly string[] = DOMAINS, deadline = Infinity) {
+// a replay is offline: it reaches every known platform, a `link` one's recorded case included (ADR 0002 D11)
+export function scripted(transport: Transport, domains: readonly string[] = KNOWN_DOMAINS, deadline = Infinity) {
   const clock = { now: 0 };
   const log: [number, string][] = [];
   const http = new Http(domains, {

@@ -4,8 +4,10 @@
 import { z } from "zod";
 
 // auto: the daily job downloads; on_demand: only at a user's request for one tender (fetch_documents), past a
-// robots.txt Disallow; list: file names and the tender link only, never a download (ADR 0002 D11)
-export const MODES = ["auto", "on_demand", "list"] as const;
+// robots.txt Disallow; list: file names and the tender link only, never a download; link: no request at all to the
+// platform's domains (no robots.txt, no listing, no download, also when asked), the BZP notice's link only, its
+// `find` never called and its domains outside what Http may reach (ADR 0002 D11)
+export const MODES = ["auto", "on_demand", "list", "link"] as const;
 export type Mode = (typeof MODES)[number];
 export const REASONS = z.enum(["bad_url", "login", "captcha", "robots", "not_found", "no_documents"]);
 export type Reason = z.infer<typeof REASONS>;

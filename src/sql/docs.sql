@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS doc.request(
   bzp_number text NOT NULL,
   requested_at timestamptz NOT NULL,
   done_at timestamptz);
+-- platformazakupowa.pl's operator refused any automated retrieval (2026-12-18, ADR 0002 D11 mode `link`): what was
+-- read from it before goes, except a fetched set (its paid extraction); the next docs-fetch records its matched tenders
+-- as `listed`/`link` without a request. Idempotent: a `link` row is never deleted.
+DELETE FROM doc.tender WHERE platform = 'platformazakupowa.pl' AND status <> 'fetched' AND reason IS DISTINCT FROM 'link';
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
     GRANT USAGE ON SCHEMA doc TO serve;

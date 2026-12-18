@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { Unsupported } from "../src/platforms/index.ts";
+import { DOMAINS as REACHABLE, Unsupported } from "../src/platforms/index.ts";
 import {
   Deferred, Disallowed, GAP_S, MAX_PAGE, OffDomain, TooLarge, Transient, type Transport,
 } from "../src/platforms/http.ts";
@@ -93,6 +93,21 @@ test("a foreign host, a redirect to one, and plain http are refused (R7)", async
   const plain = client(noRobots()); // a plain-http URL on our domain, which would be answered 200
   await assert.rejects(plain.http.get("http://a.eb2b.com.pl/x"), OffDomain);
   assert.ok(!urls(plain.log).some((u) => u.startsWith("http:")));
+});
+
+test("a link platform's hosts are never reached, robots.txt included (D11 link, operator's refusal 2026-12-18)", async () => {
+  const { http, log } = scripted(async () => response(200, "ok"), REACHABLE);
+  for (const u of ["https://platformazakupowa.pl/robots.txt", "https://platformazakupowa.pl/transakcja/1",
+    "https://accounts.opennexus.com/x"]) {
+    await assert.rejects(http.get(u), OffDomain);
+    await assert.rejects(http.gapOf(u), OffDomain);
+  }
+  // a redirect from an allowed platform to it is refused before the hop
+  const hop = scripted(async (url) => (new URL(url).pathname === "/robots.txt" ? response(404)
+    : response(302, "", { location: "https://platformazakupowa.pl/file/get_new/abc" })), REACHABLE);
+  await assert.rejects(hop.http.get("https://x.logintrade.net/a"), OffDomain);
+  assert.deepEqual(log, []);
+  assert.ok(!urls(hop.log).some((u) => u.includes("platformazakupowa")));
 });
 
 test("every hop goes out with redirect: manual (R7: no hop the client follows unchecked)", async () => {

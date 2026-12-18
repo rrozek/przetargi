@@ -104,7 +104,7 @@ publish no rule against them.
 | D8 | Two requests in flight, or under 2 s apart, to one platform | `Http` gap per registrable domain | `test_http::subdomains_share_gap_and_retry_after` |
 | D9 | The API key in a tracked file, log, fixture or row | key only in the `job` service env; errors print class/status/request id | `test_extract::api_key_not_in_output_or_rows` |
 | D10 | One `(tender, document set, model)` paid twice, except a set cut short by an API error after a billed call (`api_error`: retried, its spend added up) | PK `doc.extraction(tender_id, set_sha, model)` | `test_docs::second_extract_run_pays_nothing`, `::api_error_row_keeps_its_spend_and_is_retried` |
-| D11 | A request to a URL its host's robots.txt disallows for us, or faster than its Crawl-delay; a download from a `list` platform, or from an `on_demand` one without a user's request (§11) | `Http` robots check; the adapter's `MODE` in `docs.fetch` | `test_http::robots_disallow_raises_before_request_and_crawl_delay_sets_gap`, `test_http::a_requested_download_passes_a_disallow_but_keeps_the_gap`, `test_docs::the_mode_decides_what_is_downloaded`, `test_docs::every_adapter_declares_the_owners_access_mode` |
+| D11 | A request to a URL its host's robots.txt disallows for us, or faster than its Crawl-delay; a download from a `list` platform, or from an `on_demand` one without a user's request; any request to a `link` platform (§11) | `Http` robots check and its `DOMAINS` (no `link` platform); the adapter's `MODE` in `docs.fetch` and `docs.request` | `test_http::robots_disallow_raises_before_request_and_crawl_delay_sets_gap`, `test_http::a_requested_download_passes_a_disallow_but_keeps_the_gap`, `test_docs::the_mode_decides_what_is_downloaded`, `test_docs::every_adapter_declares_the_owners_access_mode`, `docs`: „a platformazakupowa tender is recorded with its BZP link and no request at all”, `http`: „a link platform's hosts are never reached” |
 | D12 | A platform row taken as the tender when its deadline differs from the tender's current one (Warsaw minute) or its title is below `match.MIN` or not clearly ahead of another row with that deadline | `platforms.match.pick` (every list-based adapter and direct-link check) | `test_platforms::test_pick` |
 | R7 | A request or redirect hop to a host outside the adapters' domains, or not https | `Http` hop check | `test_http::foreign_host_and_redirect_refused` |
 
@@ -242,7 +242,13 @@ not a form of access authorization".
   without a user id, at most `docs.MAX_REQUESTS_DAY` a day over all users, run every 5 minutes by
   `deploy/docs-requests.sh`); a robots.txt Disallow does not stop that download, its Crawl-delay still spaces it
   (logintrade);
-- `list`: file names and the tender link only, never a download, also when asked (platformazakupowa).
+- `list`: file names and the tender link only, never a download, also when asked (no platform since 2026-12-18);
+- `link`: no request at all to the platform's domains: no robots.txt, no listing, no download, also when asked. The
+  tender is recorded `listed` with reason `link`, the BZP notice's proceeding link as its page and no documents; the
+  card says „Dokumenty i składanie ofert: <platform>” and the agent is told the person opens the documents there and
+  may paste or describe what matters; `fetch_documents` answers that they are on the platform only. The adapter's
+  domains are outside what `Http` may reach (`platforms/index.ts` `DOMAINS`; `KNOWN_DOMAINS` only recognises the link)
+  and its `find` is never called (platformazakupowa).
 
 A platform becomes `auto` only when its robots.txt allows the document paths, its terms do not forbid automated
 access, or the operator agrees in writing; otherwise at most `on_demand`, and `list` where its terms forbid automated
@@ -250,3 +256,12 @@ access. Every mode keeps GET only, the identified User-Agent, the per-domain gap
 (D10), and never a login, a user's account, a CAPTCHA, a token workaround or IP rotation. Users do not upload files
 (owner, 2026-12-11). Revisit: an operator's answer to the owner's requests (sent 2026-12-11) moves its platform to
 `auto` or keeps it.
+
+**Operator's answer, 2026-12-18 (platformazakupowa.pl, Open Nexus).** In writing: no consent to automated retrieval of
+data or attachments (scripts, robots, crawlers) beyond their published public CSV (`/strona/api`, with source
+attribution); that an interface works technically is not permission. `list` still sent requests (transaction pages,
+the buyer JSON search, robots.txt), so the owner decided zero automated requests to platformazakupowa.pl and
+opennexus.com: the platform moves to `link`. The adapter code stays, unreachable, for a future paid API. `docs.sql`
+drops what was read from it before (every row but a fetched set; the next run records `link` rows without a request).
+Revisit only with a paid API agreement with the operator. Their public CSV is a separate, allowed source
+(`docs/todo.md`).

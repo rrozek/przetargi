@@ -264,6 +264,10 @@ export const FETCH_REPLY: Record<docs.RequestAnswer, string> = {
   list:
     "Tej platformy nie pobieramy: operator nie zgadza się na automatyczne pobieranie. Pliki są pod adresem strony " +
     "postępowania w tender_details; osoba może je otworzyć sama.",
+  link:
+    "Dokumentów tego przetargu nie pobieramy i nie pobierzemy: operator platformy nie zgadza się na automatyczne " +
+    "pobieranie, a dokumenty i składanie ofert są tylko na platformie (jej nazwa i strona postępowania z ogłoszenia BZP " +
+    "są w tender_details). Osoba otwiera je tam sama i może wkleić albo opisać, co w nich ważne; nie pobieraj ich.",
   other: "Ten przetarg jest prowadzony na platformie, której nie obsługujemy; adres jest w tender_details.",
   limit: "Dzienny limit pobrań na żądanie został wyczerpany; spróbuj jutro.",
 };

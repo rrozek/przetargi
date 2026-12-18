@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { postFeedback, postRecommendations, type FeedbackBody, type PanelCard, type PanelState } from "@/lib/api.ts";
-import { CAN_BID, CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, VERDICT, days, num, safeUrl, say, when } from "@/lib/format.ts";
+import { CAN_BID, CONDITIONS, DECISION, ELIGIBILITY, ORDER_TYPE, POOL, PROVINCE, VERDICT, days, num, platformName, safeUrl, say, when } from "@/lib/format.ts";
 
 type Verdict = NonNullable<FeedbackBody["verdict"]>;
 type CanBid = NonNullable<FeedbackBody["can_bid"]>;
@@ -216,7 +216,7 @@ function TenderCard({ card }: { card: PanelCard }) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               {url ? (
                 <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4">
-                  Dokumenty i SWZ na platformie <ExternalLinkIcon className="size-3.5" aria-hidden />
+                  Dokumenty i składanie ofert: {platformName(url)} <ExternalLinkIcon className="size-3.5" aria-hidden />
                 </a>
               ) : (
                 <span>platforma: {card.platform_url ?? "brak linku"}</span>

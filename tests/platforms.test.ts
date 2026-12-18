@@ -133,7 +133,7 @@ test("Found needs documents and unique urls", () => {
 });
 
 test("every adapter has domains, a mode and find", () => {
-  assert.equal(new Set(platforms.ADAPTERS.flatMap((a) => a.DOMAINS)).size, platforms.DOMAINS.length);
+  assert.equal(new Set(platforms.ADAPTERS.flatMap((a) => a.DOMAINS)).size, platforms.KNOWN_DOMAINS.length);
   for (const a of platforms.ADAPTERS) {
     assert.ok(a.DOMAINS.length > 0 && typeof a.find === "function" && platforms.MODES.includes(a.MODE));
   }

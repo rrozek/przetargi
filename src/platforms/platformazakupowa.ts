@@ -16,7 +16,9 @@ import { all, dom, one, text } from "./html.ts";
 import * as match from "./match.ts";
 
 export const DOMAINS = ["platformazakupowa.pl", "opennexus.com"]; // the anonymous SSO bounce on a first visit
-export const MODE: Mode = "list"; // its terms forbid automated download, TDM and AI agents (ADR 0002 D11)
+// its operator refused in writing (2026-12-18) any automated retrieval beyond its public CSV: never a request; `find`
+// stays for a future paid API agreement and is unreachable in this mode (ADR 0002 D11)
+export const MODE: Mode = "link";
 
 const TRANSACTION = /^\/transakcja\/(\d+)\/?$/;
 const BUYER = /^\/pn\/([^/?#]+)/;

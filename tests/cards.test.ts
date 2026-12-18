@@ -448,6 +448,11 @@ test("documents text says why nothing was read", () => {
     "pliki dostępne tylko na platformie (robots.txt zabrania pobierania); strona postępowania: https://x.pl/t/1; pliki: SWZ.pdf");
   assert.ok(cards.documentsText(null).startsWith("nie pobrano"));
   assert.ok(cards.documentsText({ ...listed, status: "unsupported", reason: "login", docs: [] }).includes("login"));
+  // a `link` platform (D11): the operator's attribution and the BZP link, the person opens the documents there
+  const link = cards.documentsText({ ...listed, reason: "link", platform: "platformazakupowa.pl", docs: [] });
+  assert.equal(link, "Dokumenty i składanie ofert: platformazakupowa.pl. Strona postępowania z ogłoszenia BZP: " +
+    "https://x.pl/t/1. Dokumentów tego przetargu nie pobieramy (operator platformy się na to nie zgadza): osoba otwiera " +
+    "je na platformie i może wkleić albo opisać, co w nich ważne.");
 });
 
 test("documents text dates an extract whose time is a stored stamp", () => {

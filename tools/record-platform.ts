@@ -65,6 +65,8 @@ export async function main(bzpNumber: string, caseName: string): Promise<void> {
     await c.end();
   }
   const adapter = adapterFor(t.url)!;
+  // a `link` platform's operator allows no automated request (ADR 0002 D11); Http would refuse its hosts anyway
+  if (adapter.MODE === "link") throw new Error(`${bzpNumber}: ${adapter.DOMAINS[0]} is a link platform: never recorded`);
   const out = path.join(ROOT, adapter.DOMAINS[0], caseName);
   fs.mkdirSync(out, { recursive: true });
   const log: Recorded[] = [];

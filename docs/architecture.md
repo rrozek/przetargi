@@ -34,8 +34,8 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
    verdicts into the effective profile and reports what changed (`cards.changesMd`). Code never edits a profile; only
    the user's `update_profile` writes a new version.
 7. **No external writes from the app (`src/`):** its network code is a curl GET to the BZP endpoint (`fetch.ts`), GETs
-   through `platforms/http.ts` (`Http`) to the five tender platforms' domains (ADR 0002: robots.txt and Crawl-delay
-   obeyed, never past a login or CAPTCHA), one call kind to the Claude Messages API (`extract.ts`: no tools, no user
+   through `platforms/http.ts` (`Http`) to the tender platforms' domains but a `link` platform's (ADR 0002: robots.txt
+   and Crawl-delay obeyed, never past a login or CAPTCHA; none at all to platformazakupowa.pl, D11), one call kind to the Claude Messages API (`extract.ts`: no tools, no user
    data in the prompt, a monthly budget), and calls to the auth service's internal listener (`auth.ts`). The S3 copy
    and every e-mail (`aws sesv2 send-email`) are host scripts in `deploy/`.
 8. **One hosted service, many users** (ADR 0001). Each user's profile, ratings, assessments, card sets and report
@@ -95,8 +95,8 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState`, `PanelConnection`, `FeedbackBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
 | `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `termsPage`, `TERMS` (the versions), `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
 | `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `deleteUser` | 130 |
-| `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`; `index.ts`: `ADAPTERS`, `normalise`, `adapterFor`), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
-| `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`), `request`/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
+| `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`: `auto`, `on_demand`, `list`, `link`; `index.ts`: `ADAPTERS`, `KNOWN_DOMAINS` for `normalise` and `adapterFor`, `DOMAINS` = what `Http` may reach, never a `link` platform's), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
+| `docs.ts` | schema `doc`: `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`; a `link` platform's tender is written `listed`/`link` with the notice's link and no request), `request` (`link`: refused, documents on the platform only)/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
 | `cli.ts` | `przetargi fetch\|ingest\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
@@ -243,8 +243,8 @@ panel's build and lint, and every test; there is no CI, so run it before every c
   `auth.ts`.
 - **R6** (lint) no literal in `src/` matches `^\d{2,8}(-\d)?$` (CPV codes live in each user's profile); a Postgres
   SQLSTATE is a `const SQLSTATE_<CONDITION>`.
-- **R7** (test; ADR 0002, in `platforms/http.ts`) no request or redirect hop to a host outside the adapters'
-  `DOMAINS`, or not https (every hop with `redirect: manual`); with D11, no request robots.txt disallows (except an
+- **R7** (test; ADR 0002, in `platforms/http.ts`) no request or redirect hop to a host outside `platforms/index.ts`
+  `DOMAINS` (the adapters' domains but a `link` platform's: „a link platform's hosts are never reached”), or not https (every hop with `redirect: manual`); with D11, no request robots.txt disallows (except an
   `on_demand` platform's file at a user's request, ADR 0002 §11) or faster than its Crawl-delay (`http`: „a foreign
   host, a redirect to one, and plain http are refused (R7)”, „every hop goes out with redirect: manual (R7: …)”,
   „a robots.txt Disallow throws before any request and its Crawl-delay sets the gap (D11)”).
@@ -543,7 +543,9 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   8.1 change (12 tenders in 2021–2026), the update wins and the tender may show closed while BZP shows it open.
 - **Conditions often live only in the SWZ** on the buyer's platform. For tenders on users' cards the documents are
   fetched from ezamowienia.gov.pl, ezamawiajacy.pl and eb2b.com.pl and their fields extracted (ADR 0002);
-  platformazakupowa.pl and logintrade.net disallow their download paths in robots.txt, so only the file list is kept.
+  logintrade.net's are downloaded only at a user's request (robots.txt disallows them). platformazakupowa.pl's operator
+  refused any automated retrieval (2026-12-18): nothing is requested there, the card gives the BZP link with
+  „Dokumenty i składanie ofert: platformazakupowa.pl” and the person opens the documents on the platform.
   Other platforms, scanned PDFs (no OCR) and drawings stay unread; the card says „warunki tylko w SWZ” and the
   person's exclude chips are the backstop.
 - **Estimates are rare in open notices**, so price bands mostly come from the spread of winning prices and are wide; the

@@ -404,6 +404,8 @@ export type DocField = { tekst: string; cytat: string; plik: string; strona: num
 export type Documents = {
   status: string;
   reason: string | null;
+  /** doc.tender.platform: the adapter's first domain (the platform's name for the person) */
+  platform?: string | null;
   page_url: string | null;
   docs: { name: string; fetched: boolean }[];
   fields: Record<string, DocField[]> | null;
@@ -427,6 +429,14 @@ const LISTED: Record<string, string> = {
   on_demand: "pliki pobierane tylko na prośbę osoby (fetch_documents)",
 };
 
+/** A `link` platform's tender (ADR 0002 D11): the offer process runs through the platform, whose operator allows no
+ * automated retrieval; the person opens the documents there (the operator's attribution wording). */
+function linkText(d: Documents): string {
+  return `Dokumenty i składanie ofert: ${d.platform || "platforma zamawiającego"}. Strona postępowania z ogłoszenia ` +
+    `BZP: ${d.page_url || "brak"}. Dokumentów tego przetargu nie pobieramy (operator platformy się na to nie zgadza): ` +
+    "osoba otwiera je na platformie i może wkleić albo opisać, co w nich ważne.";
+}
+
 /** When and from which file set the shown extract was made (audit § 10.1): the agent can say how fresh it is. */
 function provenance(d: Documents): string {
   if (!d.fields_at) return "";
@@ -444,6 +454,7 @@ const fieldLines = (fields: Record<string, DocField[]>) =>
  * source, else what the platform listed and why nothing was read. */
 export function documentsText(d: Documents | null): string {
   if (d === null) return "nie pobrano (przetarg spoza dopasowań albo platforma nieobsługiwana)";
+  if (d.status === "listed" && d.reason === "link") return linkText(d);
   if (d.fields && !_.isEmpty(d.fields))
     return provenance(d) + (fieldLines(d.fields).join("\n") || "w dokumentach nie znaleziono żadnego z tych punktów");
   const names = d.docs.slice(0, 30).map((x) => x.name).join(", ");

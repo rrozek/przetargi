@@ -769,7 +769,8 @@ test("fetch_documents queues only platforms that allow it (D11)", async () => {
   for (const [b, u] of urls) await owner.query("UPDATE bzp.notice SET platform_url = $1 WHERE bzp_number = $2", [u, b]);
   try {
     assert.ok((await ok("fetch_documents", "user-a", { bzp_number: target })).startsWith("Przyjęte"));
-    assert.ok((await ok("fetch_documents", "user-a", { bzp_number: other })).includes("nie pobieramy"));
+    const refusal = await ok("fetch_documents", "user-a", { bzp_number: other }); // platformazakupowa: `link` (D11)
+    assert.ok(refusal.includes("nie pobieramy i nie pobierzemy") && refusal.includes("wkleić albo opisać"));
     assert.deepEqual(await ownerRows("SELECT bzp_number FROM doc.request"), [{ bzp_number: target }]);
     await refused("fetch_documents", "user-a", { bzp_number: "2020/BZP 00000000" }); // not an open notice
   } finally {

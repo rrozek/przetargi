@@ -2,6 +2,15 @@
 
 Ideas and known gaps to come back to. Not scheduled.
 
+## platformazakupowa.pl: their public CSV, and a paid API (operator's answer, 2026-12-18)
+
+The operator allows no automated retrieval but their published public CSV (ADR 0002 D11, mode `link`).
+- The CSV as an allowed source: read the terms on `platformazakupowa.pl/strona/api` first (by hand, not by a script),
+  then decide; source attribution is required wherever its data shows. It may carry below-threshold tenders that are
+  not in BZP (a new pool of tenders, not documents).
+- A paid API: when the operator sends its terms, the owner decides; only an agreement moves the platform out of
+  `link` (the adapter's `find` is kept for that).
+
 ## References and partnerships between users (owner idea, 2026-12-18)
 
 The app could help collect references and let firms that use it work together: after a tender done with another

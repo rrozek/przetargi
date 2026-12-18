@@ -102,6 +102,8 @@ interface Save {
   reason?: string | null;
   platform?: string | null;
   found?: Found | null;
+  /** A `link` platform's tender: the BZP notice's link, written as its page (no Found: nothing was requested). */
+  pageUrl?: string | null;
   docs?: DocRow[] | null;
   setSha?: string | null;
 }
@@ -119,7 +121,7 @@ async function save(c: db.Queryable, t: Tender, s: Save, now: Temporal.Instant):
        page_url = CASE WHEN $10 THEN EXCLUDED.page_url ELSE d.page_url END,
        docs = CASE WHEN $10 THEN EXCLUDED.docs ELSE d.docs END,
        set_sha = CASE WHEN $10 THEN EXCLUDED.set_sha ELSE d.set_sha END`,
-    [t.tenderId, t.bzpNumber, s.platform ?? null, s.status, s.reason ?? null, s.found?.pageUrl ?? null,
+    [t.tenderId, t.bzpNumber, s.platform ?? null, s.status, s.reason ?? null, s.pageUrl ?? s.found?.pageUrl ?? null,
       s.docs == null ? null : JSON.stringify(s.docs), s.setSha ?? null, s.status === "deferred" ? 0 : 1, ok, now.toString()],
   );
 }
@@ -215,7 +217,9 @@ export interface FetchOptions {
 }
 
 /** Lists and downloads the documents of each tender once (FINAL rows are skipped unless `force`). The adapter's MODE
- * decides what is read (D11): `list` platforms and, unless `requested`, `on_demand` ones are only listed; a requested
+ * decides what is read (D11): a `link` platform's tender is recorded `listed`/`link` with the BZP notice's link and no
+ * request at all (not even robots.txt, also when `requested` or `force`); `list` platforms and, unless `requested`,
+ * `on_demand` ones are only listed; a requested
  * tender is read again unless already fetched. Tenders are taken per politeness domain, the slowest domains last, so a
  * Crawl-delay never starves the rest; what does not fit in `runS` is `deferred`. Returns counts of statuses (and
  * reasons). */
@@ -242,6 +246,14 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
     if (!adapter) {
       await save(c, t, { status: "other_platform", reason: (raw ?? "").slice(0, 200) || "brak adresu platformy" }, now);
       add(stats, "other_platform");
+      continue;
+    }
+    if (adapter.MODE === "link") {
+      // the operator refused automated retrieval: the notice's own link is all the card gets, nothing is sent
+      const name = adapter.DOMAINS[0];
+      await save(c, t, { status: "listed", reason: "link", platform: name, pageUrl: t.url, docs: [] }, now);
+      add(stats, `${name} listed link`);
+      io.log(`docs-fetch: ${t.bzpNumber} ${name} listed link`);
       continue;
     }
     todo.push([adapter, t]);
@@ -306,10 +318,11 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
 
 const describe = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
 
-export type RequestAnswer = "queued" | "already" | "list" | "other" | "limit";
+export type RequestAnswer = "queued" | "already" | "list" | "link" | "other" | "limit";
 
 /** A user's fetch_documents (D11) for one open tender: queued for the next `docs-fetch --requested` run, or why not:
- * 'already' (its files are fetched), 'list' (its platform forbids downloads), 'other' (no adapter), 'limit'
+ * 'already' (its files are fetched), 'list' (its platform forbids downloads), 'link' (its platform's operator refused
+ * any automated request: the documents are on the platform only), 'other' (no adapter), 'limit'
  * (`maxPerDay` reached). Holds no user id: the queue is per tender. */
 export async function request(c: db.Queryable, bzpNumber: string, now: Temporal.Instant,
   { adapters = ADAPTERS, maxPerDay = MAX_REQUESTS_DAY }: { adapters?: readonly Adapter[]; maxPerDay?: number } = {}):
@@ -317,7 +330,7 @@ export async function request(c: db.Queryable, bzpNumber: string, now: Temporal.
   const got = await currentTender(c, bzpNumber, now);
   const adapter = got ? adapterFor(got[1].url, adapters) : null;
   if (!got || !adapter) return "other";
-  if (adapter.MODE === "list") return "list";
+  if (adapter.MODE === "list" || adapter.MODE === "link") return adapter.MODE;
   const tenderId = got[1].tenderId;
   const row = await db.one<{ status: string }>(c, "SELECT status FROM doc.tender WHERE tender_id = $1", [tenderId]);
   if (row?.status === "fetched") return "already";
@@ -485,8 +498,9 @@ export async function forTender(c: db.Queryable, tenderId: string, model = confi
 export async function forTenders(c: db.Queryable, tenderIds: string[], model = config.extractModel()):
   Promise<Map<string, cards.Documents>> {
   const ids = [...new Set(tenderIds)];
-  const rows = await db.rows<{ tender_id: string; status: string; reason: string | null; page_url: string | null; docs: DocRow[] | null }>(
-    c, "SELECT tender_id, status, reason, page_url, docs FROM doc.tender WHERE tender_id = ANY($1)", [ids]);
+  const rows = await db.rows<{ tender_id: string; platform: string | null; status: string; reason: string | null;
+    page_url: string | null; docs: DocRow[] | null }>(
+    c, "SELECT tender_id, platform, status, reason, page_url, docs FROM doc.tender WHERE tender_id = ANY($1)", [ids]);
   if (!rows.length) return new Map();
   const fields = _.keyBy(await db.rows<{ tender_id: string; fields: cards.Documents["fields"]; at: string; current: boolean }>(
     c,
@@ -507,6 +521,7 @@ export async function forTenders(c: db.Queryable, tenderIds: string[], model = c
     return [row.tender_id, {
       status: row.status,
       reason: row.reason,
+      platform: row.platform,
       page_url: row.page_url,
       docs: (row.docs ?? []).map((d) => ({ name: d.name, fetched: d.fetched })),
       fields: f?.fields ?? null,

@@ -185,6 +185,14 @@ Fixture contains public contact persons' names/phones/emails (personal data).
 Regulamin (`/api/regulations`, published 2026-05-13): no anti-scraping clause found; reuse beyond the Base's purpose
 requires citing the Ministry as source, date of acquisition and noting processing (Rozdz. II pkt 5.1–5.3). `robots.txt` → SPA HTML (none).
 
+## 3a. platformazakupowa.pl (Open Nexus) — no automated requests (2026-12-18)
+The operator answered in writing (2026-12-18): no consent to automated retrieval of data or attachments (scripts,
+robots, crawlers) beyond their published public CSV (`platformazakupowa.pl/strona/api`, with source attribution); an
+interface that works technically is not permission. The app sends no request to platformazakupowa.pl or
+opennexus.com (ADR 0002 D11, mode `link`): a tender there keeps only the BZP notice's 3.1 link, shown as „Dokumenty i
+składanie ofert: platformazakupowa.pl”. Not read yet: the public CSV and its terms (`docs/todo.md`); a paid API is
+offered on request.
+
 ## 4. Open unknowns
 - BZP: `SortingDirection`/`SortingColumnName` valid values; whether more filters exist (no Swagger); stability of `SearchAfter` when records are inserted mid-backfill (they arrive in time order, so past days should be stable).
 - BZP: no way to fetch by `bzpNumber`/`tenderId` directly — result→CN join needs either local index of all CNs or day binary search.

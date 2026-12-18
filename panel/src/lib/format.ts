@@ -66,3 +66,8 @@ export const say = (map: Record<string, string>, v: string | null | undefined) =
 export function safeUrl(url: string | null): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null;
 }
+
+/** The platform's name for the person: the link's host without „www.” (the offer process runs there). */
+export function platformName(url: string): string {
+  return (URL.parse(url)?.hostname ?? url).replace(/^www\./, "");
+}

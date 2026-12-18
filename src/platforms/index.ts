@@ -12,7 +12,10 @@ import { hostIn, https, type Adapter } from "./core.ts";
 export * from "./core.ts";
 
 export const ADAPTERS: readonly Adapter[] = [ezamowienia, platformazakupowa, ezamawiajacy, logintrade, eb2b];
-export const DOMAINS: readonly string[] = ADAPTERS.flatMap((a) => a.DOMAINS); // every host Http may reach (R7)
+// every platform a notice may link: what `normalise` and `adapterFor` recognise
+export const KNOWN_DOMAINS: readonly string[] = ADAPTERS.flatMap((a) => a.DOMAINS);
+// every host Http may reach (R7): never a `link` platform's (ADR 0002 D11), so no code path can send it a request
+export const DOMAINS: readonly string[] = ADAPTERS.filter((a) => a.MODE !== "link").flatMap((a) => a.DOMAINS);
 
 // every URL-like token: optional (broken) scheme, a dotted host, an optional path up to a separator (a comma
 // followed by a space separates two addresses; logintrade's own paths hold commas)
@@ -28,7 +31,7 @@ export function normalise(platformUrl: string | null | undefined): string | null
   for (const m of text.matchAll(URL_TOKEN)) {
     const host = m[1].toLowerCase().replace(/\.+$/, "");
     const path = (m[2] ?? "/").replace(/\.+$/, "");
-    if (hostIn(host, DOMAINS) && !PLACEHOLDER.includes(host.split(".")[0])) found.push(https(host, path));
+    if (hostIn(host, KNOWN_DOMAINS) && !PLACEHOLDER.includes(host.split(".")[0])) found.push(https(host, path));
   }
   return _.maxBy(found, (u) => new URL(u).pathname.length) ?? null; // the first of the longest
 }

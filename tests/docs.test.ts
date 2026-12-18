@@ -503,9 +503,52 @@ test("adapter gets the deadline after an extension (I1)", () =>
 test("every adapter declares the owner's access mode (D11, owner decision 2026-12-11)", () => {
   assert.deepEqual(Object.fromEntries(ADAPTERS.map((a) => [a.DOMAINS[0], a.MODE])), {
     "ezamowienia.gov.pl": "auto", "ezamawiajacy.pl": "auto", "eb2b.com.pl": "auto", "logintrade.net": "on_demand",
-    "platformazakupowa.pl": "list",
+    "platformazakupowa.pl": "link",
   });
 });
+
+/** A Getter (and DocsHttp) that fails the test on any call: robots.txt, a page, a download. */
+const NO_NETWORK = {
+  requests: 0,
+  gapOf: async (url: string): Promise<number> => assert.fail(`robots.txt requested: ${url}`),
+  get: async (url: string): Promise<never> => assert.fail(`page requested: ${url}`),
+  download: async (url: string): Promise<never> => assert.fail(`file requested: ${url}`),
+} as unknown as docs.DocsHttp;
+
+test("a platformazakupowa tender is recorded with its BZP link and no request at all (D11 link, 2026-12-18)", () =>
+  withConn(async (c) => {
+    // the real adapters: the operator refused any automated retrieval, so no run, requested or forced, reaches it
+    const b = await cn(c, EXPLORE, 7, OPEN);
+    const link = "https://platformazakupowa.pl/transakcja/1408541";
+    await c.query("UPDATE notice SET platform_url = $1 WHERE bzp_number = $2", [link, b]);
+    const tid = (await db.one<any>(c, "SELECT tender_id FROM notice WHERE bzp_number = $1", [b])).tender_id;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "docs-"));
+    for (const o of [{}, { requested: true }, { force: true }, { requested: true, force: true }]) {
+      const stats = await docs.fetch(c, [b], { root, http: NO_NETWORK, now: NOW, ...o });
+      assert.equal(stats.requests, 0);
+    }
+    assert.equal(await docs.request(c, b, NOW), "link"); // fetch_documents: never queued
+    assert.equal(await count(c, "SELECT count(*) AS n FROM doc.request"), 0);
+    const r = await row(c, tid);
+    assert.deepEqual([r.status, r.reason, r.page_url, r.docs, r.set_sha], ["listed", "link", link, [], null]);
+    const d = await docs.forTender(c, tid);
+    assert.ok(cards.documentsText(d).startsWith("Dokumenty i składanie ofert: platformazakupowa.pl. Strona postępowania " +
+      `z ogłoszenia BZP: ${link}.`));
+    assert.deepEqual(fs.readdirSync(root), []);
+  }));
+
+test("what platformazakupowa listed before its operator's refusal is dropped on migrate; a link row stays", () =>
+  withConn(async (c) => {
+    const put = (tid: string, status: string, reason: string) => c.query(
+      `INSERT INTO doc.tender (tender_id, bzp_number, platform, status, reason, page_url, docs, checked_at)
+       VALUES ($1, $1, 'platformazakupowa.pl', $2, $3, 'https://platformazakupowa.pl/transakcja/1', '[]', $4)`,
+      [tid, status, reason, NOW.toString()]);
+    await put("old-list", "listed", "list");
+    await put("old-unsupported", "unsupported", "not_found");
+    await put("now-link", "listed", "link");
+    await db.migrate(c);
+    assert.deepEqual((await db.rows<any>(c, "SELECT tender_id FROM doc.tender")).map((x) => x.tender_id), ["now-link"]);
+  }));
 
 const modes: [Mode, boolean, string, boolean | null][] = [
   ["list", false, "listed", null], ["list", true, "listed", null], // never a download, even when asked
