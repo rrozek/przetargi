@@ -351,6 +351,13 @@ pełne argumenty, odpowiedź i `kontekst` od agenta, chyba że osoba wyłączył
 wiersz `app.recording` z `enabled = false`); wyłączenie czyści je od razu. Zapis do analizy, jeden obiekt JSON na
 wywołanie: `docker compose run --rm -T job przetargi transcript [id użytkownika] --days 7`.
 
+BZP a Baza Konkurencyjności (lejek per źródło: karty na listach i ich miejsce, analizy AI, otwarte szczegóły,
+opinie i powody, dokumenty, plan, śledzenie, wyniki wyszukiwań i otwarte po nich, podaż w profilach):
+`docker compose run --rm -T job przetargi usage-by-source --since 2026-12-18 [--by day] [--json]`. Listy, analizy i
+opinie są od początku konta; argumenty wywołań 90 dni wstecz; wyniki wyszukiwań tylko z wywołań z zapisem przebiegu.
+Konta jako id użytkownika; powody opinii to słowa osoby: kopii nie do repozytorium. `usage` kończy się jednym
+wierszem z tymi liczbami.
+
 Rozmowy, które osoby przesłały z panelu („Prześlij nam rozmowę”: link `https://claude.ai/share/…` i komentarz,
 `app.shared_conversation`, też 90 dni i z kontem): `docker compose run --rm -T job przetargi shared --days 7`, jeden
 obiekt JSON na link. To dane osobowe: nie do repozytorium, a kopię po analizie usuń.

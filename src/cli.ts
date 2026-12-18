@@ -11,6 +11,7 @@ import * as convert from "./convert.ts";
 import * as db from "./db.ts";
 import * as docs from "./docs.ts";
 import * as fetchBzp from "./fetch.ts";
+import * as funnel from "./funnel.ts";
 import { Http } from "./platforms/http.ts";
 import * as profile from "./profile.ts";
 import * as report from "./report.ts";
@@ -67,6 +68,11 @@ function day(v: string): Temporal.PlainDate {
   } catch {
     throw new InvalidArgumentError("not a date (YYYY-MM-DD)");
   }
+}
+
+function period(v: string): funnel.By {
+  if (v !== "day" && v !== "week") throw new InvalidArgumentError("day or week");
+  return v;
 }
 
 function count(v: string): number {
@@ -301,7 +307,24 @@ export function program(): Command {
   p.command("usage")
     .description("the owner's summary of the tool calls")
     .option("--days <n>", "the last N days of tool calls", count, 7)
-    .action(async (o: { days: number }) => io.out(await withConn((c) => telemetry.usage(c, io.now().toString(), o.days))));
+    .action(async (o: { days: number }) => {
+      const now = io.now();
+      const since = now.toZonedDateTimeISO("UTC").toPlainDate().subtract({ days: o.days });
+      io.out(await withConn(async (c) =>
+        (await telemetry.usage(c, now.toString(), o.days)) + "\n\n" +
+          funnel.line(await funnel.collect(c, { now, since, by: "week", supply: false }), o.days)));
+    });
+  p.command("usage-by-source")
+    .description("the owner's funnel per source (BZP vs Baza Konkurencyjności): lists, assessments, details, feedback, searches")
+    .option("--since <day>", "first UTC day (default: 28 days ago)", day)
+    .option("--by <period>", "day or week", period, "week")
+    .option("--json", "the same numbers as JSON")
+    .action(async (o: { since?: Temporal.PlainDate; by: funnel.By; json?: boolean }) => {
+      const now = io.now();
+      const since = o.since ?? now.toZonedDateTimeISO("UTC").toPlainDate().subtract({ days: 28 });
+      const r = await withConn((c) => funnel.collect(c, { now, since, by: o.by, supply: true }));
+      io.out(o.json ? JSON.stringify(r, null, 2) : funnel.render(r));
+    });
   p.command("transcript")
     .description("the recorded tool calls, one JSON object per line")
     .argument("[user]", "only this user id")
