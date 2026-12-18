@@ -1,6 +1,7 @@
 // Lint = the architecture rules of docs/architecture.md and ADR 0004, made static (owner, 2026-12-17: "pilnowali
 // ogolnych zasad architektonicznych na poziomie statycznej analizy kodu przez zasady eslint"). Each message tells the
 // next agent the fix. A rule is added when a concrete shortcut it stops has been seen or is named in ADR 0004 § Lint.
+import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 
 const BZP_URL = "https://ezamowienia.gov.pl/mo-board/api/v1/notice";
@@ -53,47 +54,105 @@ const APP_SCHEMA = [
   },
 ];
 
+// review M4: times come from the `now` parameter, not the database's clock; one `as unknown as` or `<T = any>` lifts
+// the type check it stands in. Warnings until the files below are changed (they belong to another change): then
+// "error", by moving PENDING into no-restricted-syntax. Known sites: src/store.ts, src/telemetry.ts, src/docs.ts
+// (now()); src/profile.ts, src/server.ts, src/service.ts (as unknown as).
+const SQL_NOW = /\bnow\(\)/i;
+const PENDING = [
+  {
+    selector: `Literal[value=${SQL_NOW}]`,
+    message: "no now() in SQL: take `now` as a parameter and pass it as $n (tests pin it); the clock is read only in src/cli.ts and src/server.ts",
+  },
+  {
+    selector: `TemplateElement[value.raw=${SQL_NOW}]`,
+    message: "no now() in SQL: take `now` as a parameter and pass it as $n (tests pin it); the clock is read only in src/cli.ts and src/server.ts",
+  },
+  {
+    selector: "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",
+    message: "no `as unknown as`: parse with zod, or type the value where it is made",
+  },
+  {
+    selector: "TSTypeParameter[default.type='TSAnyKeyword']",
+    message: "no `= any` type parameter default: default to `unknown` (or a row type) and let the caller name T",
+  },
+];
+
 // one home per domain concern: the module that may import a package or a node built-in
 const only = (name, where, why) => ({ name, message: `${name} only in ${where}: ${why}` });
+const IMPORTS = [
+  { ...only("pg", "src/db.ts", "take `Queryable`/`connect`/`pool` from ./db.ts"), allowTypeImports: true },
+  only("@anthropic-ai/sdk", "src/extract.ts", "the one call kind to the Claude API (ADR 0002 D9)"),
+  only("node:child_process", "src/fetch.ts and src/convert.ts", "curl GET (R3) and the converters"),
+  { name: "node:http", message: "serve HTTP through express (src/server.ts), not node:http" },
+  { name: "ajv", message: "validate with zod (one schema library)" },
+  { name: "node-fetch", message: "network reads go through src/platforms/http.ts (R7)" },
+  { name: "axios", message: "network reads go through src/platforms/http.ts (R7)" },
+];
+// a module's home lifts only its own entry: every other restriction still holds there
+const importsBut = (...names) => ["error", { paths: IMPORTS.filter((p) => !names.includes(p.name)) }];
+const FETCH = { name: "fetch", message: "network reads go through src/platforms/http.ts (R7) or src/auth.ts (the auth service)" };
+
+// The auth service (auth/src, its own package): pg only for its pool (auth.mjs), node:http only for its listeners
+// (server.mjs, Better Auth's node handler); schema app only through app.sql's functions (app.use_invite …, review M5),
+// except mail.mjs, which appends to app.mail_outbox (ADR 0004 § 3.1: the reset mails; role auth's one table grant)
+const AUTH_IMPORTS = [
+  only("pg", "auth/src/auth.mjs", "use its `pool`"),
+  only("node:http", "auth/src/server.mjs", "its two listeners"),
+  ...IMPORTS.filter((p) => !["pg", "node:http"].includes(p.name)),
+];
+const AUTH_APP = APP_SCHEMA.map((r) => ({
+  ...r,
+  message: "the auth service reaches schema app only through app.sql's functions (SELECT app.use_invite($1, $2), …); add one there, granted to role auth",
+}));
 
 export default tseslint.config(
-  { ignores: ["node_modules/**", "auth/**", "panel/dist/**", "data/**", "out/**", "private/**"] },
+  { ignores: ["node_modules/**", "auth/node_modules/**", "auth/spike/**", "panel/dist/**", "data/**", "out/**", "private/**"] },
   ...tseslint.configs.recommended,
   {
     files: ["src/**/*.ts"],
+    plugins: { arch: { rules: { pending: builtinRules.get("no-restricted-syntax") } } },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "no-console": ["error", { allow: ["error", "warn"] }],
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [
-            { ...only("pg", "src/db.ts", "take `Queryable`/`connect`/`pool` from ./db.ts"), allowTypeImports: true },
-            only("@anthropic-ai/sdk", "src/extract.ts", "the one call kind to the Claude API (ADR 0002 D9)"),
-            only("node:child_process", "src/fetch.ts and src/convert.ts", "curl GET (R3) and the converters"),
-            { name: "node:http", message: "serve HTTP through express (src/server.ts), not node:http" },
-            { name: "ajv", message: "validate with zod (one schema library)" },
-            { name: "node-fetch", message: "network reads go through src/platforms/http.ts (R7)" },
-            { name: "axios", message: "network reads go through src/platforms/http.ts (R7)" },
-          ],
-        },
-      ],
-      "no-restricted-globals": [
-        "error",
-        { name: "fetch", message: "network reads go through src/platforms/http.ts (R7) or src/auth.ts (the auth service)" },
-      ],
+      "no-restricted-imports": importsBut(),
+      "no-restricted-globals": ["error", FETCH],
       "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA],
+      "arch/pending": ["warn", ...PENDING],
     },
   },
-  // the one home of each restricted thing switches its own rule off
-  { files: ["src/db.ts"], rules: { "no-restricted-imports": "off", "@typescript-eslint/no-explicit-any": "off" } },
-  { files: ["src/extract.ts", "src/fetch.ts", "src/convert.ts"], rules: { "no-restricted-imports": "off" } },
+  // the one home of each restricted thing lifts its own entry only
+  { files: ["src/db.ts"], rules: { "no-restricted-imports": importsBut("pg"), "@typescript-eslint/no-explicit-any": "off" } },
+  { files: ["src/extract.ts"], rules: { "no-restricted-imports": importsBut("@anthropic-ai/sdk") } },
+  { files: ["src/fetch.ts", "src/convert.ts"], rules: { "no-restricted-imports": importsBut("node:child_process") } },
   { files: ["src/platforms/http.ts", "src/auth.ts"], rules: { "no-restricted-globals": "off" } },
   {
     files: ["src/cli.ts", "src/server.ts"],
     rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA] },
   },
   { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE] } },
+  // tools/ run src's modules by hand: the same imports, the network only through src/platforms/http.ts, schema app
+  // only through src/store.ts and src/telemetry.ts
+  {
+    files: ["tools/**/*.ts"],
+    rules: {
+      "no-restricted-imports": importsBut(),
+      "no-restricted-globals": ["error", FETCH],
+      "no-restricted-syntax": ["error", ...APP_SCHEMA],
+    },
+  },
+  {
+    files: ["auth/src/**/*.mjs"],
+    languageOptions: { globals: { console: "readonly", process: "readonly", URL: "readonly", Request: "readonly", Response: "readonly", Headers: "readonly" } },
+    rules: {
+      "no-restricted-imports": ["error", { paths: AUTH_IMPORTS }],
+      "no-restricted-globals": ["error", { ...FETCH, message: "the auth service makes no network call but Better Auth's own (CIMD through its fetchClientMetadataResource)" }],
+      "no-restricted-syntax": ["error", ...AUTH_APP],
+    },
+  },
+  { files: ["auth/src/auth.mjs"], rules: { "no-restricted-imports": ["error", { paths: AUTH_IMPORTS.filter((p) => p.name !== "pg") }] } },
+  { files: ["auth/src/server.mjs"], rules: { "no-restricted-imports": ["error", { paths: AUTH_IMPORTS.filter((p) => p.name !== "node:http") }] } },
+  { files: ["auth/src/mail.mjs"], rules: { "no-restricted-syntax": "off" } },
   {
     files: ["tests/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off", "@typescript-eslint/no-non-null-assertion": "off" },

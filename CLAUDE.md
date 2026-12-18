@@ -23,8 +23,8 @@ lodash, zod, express + helmet, commander, Temporal, htmlparser2, jose, p-limit).
 
 ## Tests
 
-`npm run check` = `npm run typecheck` (tsc), `npm run lint` (ESLint) and `npm test` (`node:test` over `tests/*.test.ts`
-and `tests/auth/`), on the compose Postgres: each test file creates and drops its own `przetargi_test*` database
+`npm run check` = `npm run typecheck` (tsc), `npm run lint` (ESLint), `npm run panel` (the panel's build with its
+type check, and its oxlint) and `npm test` (`node:test` over `tests/*.test.ts` and `tests/auth/`), on the compose Postgres: each test file creates and drops its own `przetargi_test*` database
 (`tests/helpers/db.ts`; never `PRZETARGI_DSN`). One file: `node --env-file-if-exists=.env --test tests/<name>.test.ts`.
 Outside `npm test`:
 

@@ -12,7 +12,8 @@
     "typecheck": "tsc -p .",
     "lint": "eslint .",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=4 'tests/*.test.ts' 'tests/auth/**/*.test.ts'",
-    "check": "npm run typecheck && npm run lint && npm test",
+    "check": "npm run typecheck && npm run lint && npm run panel && npm test",
+    "panel": "npm --prefix panel run build && npm --prefix panel run lint",
     "test:auth": "node --env-file-if-exists=.env --test --test-concurrency=2 'tests/auth/*.test.ts'",
     "test:convert": "node --test 'tests/convert/*.test.ts'",
     "test:s3": "node --env-file-if-exists=.env --test 'tests/s3/*.test.ts'"

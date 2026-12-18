@@ -10,7 +10,7 @@ import * as db from "../src/db.ts";
 import * as docs from "../src/docs.ts";
 import { ROOT as REPO } from "../src/paths.ts";
 import { adapterFor, DOMAINS, Unsupported } from "../src/platforms/index.ts";
-import { Http, type Transport } from "../src/platforms/http.ts";
+import { Http, network, type Transport } from "../src/platforms/http.ts";
 
 const ROOT = path.join(REPO, "tests/fixtures/platforms");
 // on the body's bytes as latin1, so the ASCII classes match bytes as Python's bytes patterns did
@@ -36,7 +36,7 @@ export interface Recorded {
 /** A transport that answers from the network and writes every answer into `out` (bodies scrubbed) and `log`. */
 export function recording(out: string, log: Recorded[]): Transport {
   return async (url, init) => {
-    const r = await fetch(url, init);
+    const r = await network(url, init);
     const body = Buffer.from(await r.arrayBuffer());
     let name: string | null = null;
     if (body.length) {

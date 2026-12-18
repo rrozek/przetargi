@@ -86,6 +86,10 @@ export class Answer implements Page {
 /** fetch's signature: the real one, or a test's scripted answers. */
 export type Transport = (url: string, init: RequestInit) => Promise<Response>;
 
+/** The network: the global `fetch`, which only this module calls (lint). A tool that wraps the transport (a recorder,
+ * tools/record-platform.ts) wraps this one. */
+export const network: Transport = (url, init) => fetch(url, init);
+
 /** Where a 200 download's bytes go; every attempt starts the file again. */
 interface Sink {
   reset(): Promise<void>;
@@ -134,7 +138,7 @@ export class Http implements Getter {
   constructor(domains: readonly string[], opts: Options = {}) {
     this.domains = [...domains];
     this.deadline = opts.deadline ?? Infinity;
-    this.transport = opts.transport ?? ((url, init) => fetch(url, init));
+    this.transport = opts.transport ?? network;
     this.clock = opts.clock ?? (() => performance.now() / 1000);
     this.sleep = opts.sleep ?? ((s) => timers.setTimeout(s * 1000));
   }
