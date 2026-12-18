@@ -297,7 +297,7 @@ test("changesMd names the new rule and the card it removed", async () => {
     const p = example(verdict("bzp:2026/BZP 00388815", "good", "nie B+R", { exclude: { cpv: ["73"] } }));
     const [doc, reasons] = await run(c, p, ANSWER, { name: "20261108T1800Z" });
     const md = cards.changesMd(doc, old, reasons, p);
-    assert.ok(md.includes(`wyklucz cpv = 73 (ocena bzp:2026/BZP 00388815: nie B+R) → usunęła: bzp:${b}`), md);
+    assert.ok(md.includes(`Nie pokazuj: cpv = 73 (ocena bzp:2026/BZP 00388815: nie B+R) → usunęła: bzp:${b}`), md);
     assert.ok(md.includes(`bzp:${b} `) && md.includes("excluded: ocena bzp:2026/BZP 00388815: nie B+R"));
   });
 });
@@ -453,7 +453,7 @@ test("documents text says why nothing was read", () => {
 test("documents text dates an extract whose time is a stored stamp", () => {
   const d: cards.Documents = { status: "fetched", reason: null, page_url: null, docs: [], fields_current: true,
     fields_at: "2026-11-20 10:00:00.123456+00", fields: { wadium: [{ tekst: "2 500 zł", cytat: "c", plik: "SWZ.pdf", strona: 1 }] } };
-  assert.ok(cards.documentsText(d).startsWith("(wyciąg z 2026-11-20, z bieżącego zestawu plików)\n- wadium: 2 500 zł"));
+  assert.ok(cards.documentsText(d).startsWith("(co mówią dokumenty przetargu, stan z 2026-11-20, z bieżącego zestawu plików)\n- wadium: 2 500 zł"));
 });
 
 test("conditions excerpt starts at the experience sentence", () => {
@@ -688,7 +688,7 @@ test("card without answer still lists the deterministic warnings", async () => {
   await withConn(async (c) => {
     await cn(c, CORE, 1, { orderObject: "Przedłużenie subskrypcji Veeam", ...OPEN });
     const [x] = (await run(c, example(), null))[0].cards;
-    assert.deepEqual(x.decision, { value: "do_oceny", reasons: ["brak oceny agenta", "odsprzedaż/serwis cudzego produktu? (subskrypc)"] });
+    assert.deepEqual(x.decision, { value: "do_oceny", reasons: ["czeka na analizę AI", "odsprzedaż/serwis cudzego produktu? (subskrypc)"] });
   });
 });
 

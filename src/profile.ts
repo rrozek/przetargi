@@ -658,7 +658,7 @@ export const DOSSIER = z.strictObject({
     })
     .meta({ description: "jak firma może wnieść wadium" })
     .optional(),
-});
+}).meta({ description: "Twoja firma: dane firmy, z którymi bid_plan porównuje warunki przetargu" });
 export type Dossier = z.infer<typeof DOSSIER>;
 
 const checkDigit = (digits: string, weights: number[]) => _.sum(weights.map((w, i) => Number(digits[i]) * w)) % 11;

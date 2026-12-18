@@ -31,15 +31,20 @@ export function days(n: number): string {
   return n === 1 ? "1 dzień" : `${number.format(n)} dni`;
 }
 
-export const DECISION: Record<string, string> = { go: "Idź", rozwaz: "Rozważ", do_oceny: "Do oceny", no_go: "Nie idź" };
+export const DECISION: Record<string, string> = {
+  go: "Warto startować",
+  rozwaz: "Do przemyślenia",
+  do_oceny: "Czeka na analizę AI",
+  no_go: "Odpuść",
+};
 export const ELIGIBILITY: Record<string, string> = {
-  brak_warunku: "Bez warunku doświadczenia",
-  spelniasz: "Spełniasz warunki",
-  niejasne: "Warunki niejasne",
-  brakuje: "Brakuje referencji",
+  brak_warunku: "Bez wymagań doświadczenia",
+  spelniasz: "Spełniasz wymagania",
+  niejasne: "Sprawdź wymagania",
+  brakuje: "Brakuje doświadczenia",
 };
 export const ORDER_TYPE: Record<string, string> = { Services: "usługi", Delivery: "dostawy", Works: "roboty budowlane" };
-export const POOL: Record<string, string> = { core: "główna branża", explore: "nowe obszary" };
+export const POOL: Record<string, string> = { core: "Twoja specjalność", explore: "nowe obszary" };
 export const CONDITIONS: Record<string, string> = {
   stated: "podane w ogłoszeniu",
   pointer_only: "tylko odesłanie do SWZ, niezweryfikowane",

@@ -35,23 +35,23 @@ const PRESSED = "data-[pressed]:border-primary data-[pressed]:bg-primary data-[p
 
 const FILTERS = {
   all: { label: "Wszystkie", keep: () => true },
-  todo: { label: "Nieocenione", keep: (c: PanelCard) => !c.ocena },
+  todo: { label: "Bez Twojej opinii", keep: (c: PanelCard) => !c.ocena },
   good: { label: "Interesujące", keep: (c: PanelCard) => c.ocena?.verdict === "good" },
   can: { label: "Mogę startować", keep: (c: PanelCard) => c.ocena?.can_bid === "tak" },
 } as const;
 type Filter = keyof typeof FILTERS;
 
-/** „Karty”: the latest set as clickable cards, each rated twice; „Wygeneruj rekomendacje” asks for a new set. */
+/** „Przetargi”: the latest list as clickable cards, each rated twice; „Wygeneruj rekomendacje” asks for a new set. */
 export function Cards({ state }: { state: PanelState }) {
   const set = state.card_set;
   const [filter, setFilter] = useState<Filter>("all");
   const queryClient = useQueryClient();
   const generate = useMutation({
     mutationFn: postRecommendations,
-    onMutate: () => toast.loading("Liczę karty dla Twojego profilu. To może potrwać do kilku minut; nie zamykaj strony.", { id: "generate" }),
+    onMutate: () => toast.loading("Szukam przetargów dla Twojego profilu. To może potrwać do kilku minut; nie zamykaj strony.", { id: "generate" }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["state"] });
-      toast.success("Gotowe: nowy zestaw kart.", { id: "generate" });
+      toast.success("Gotowe: nowa lista na dziś.", { id: "generate" });
     },
     onError: (e) => toast.error("Nie udało się wygenerować rekomendacji.", { id: "generate", description: e.message }),
   });
@@ -61,14 +61,14 @@ export function Cards({ state }: { state: PanelState }) {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className="text-xl font-semibold">Twoje karty</h2>
+          <h2 className="text-xl font-semibold">Przetargi dla Ciebie</h2>
           {set ? (
             <p className="text-sm text-muted-foreground">
-              Zestaw z {when(set.generated_at)} · dane BZP do {when(set.data_as_of)} · {set.cards.length} kart, ocenione przez
-              Ciebie: {rated} · ocenione przez agenta: {set.judgements.assessed}, czeka: {set.judgements.awaiting}
+              Lista z {when(set.generated_at)} · dane BZP do {when(set.data_as_of)} · przetargów na liście: {set.cards.length}, z
+              Twoją opinią: {rated} · analiza AI gotowa: {set.judgements.assessed}, czeka: {set.judgements.awaiting}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">Brak zestawu kart.</p>
+            <p className="text-sm text-muted-foreground">Nie ma jeszcze listy na dziś.</p>
           )}
         </div>
         <Button
@@ -82,7 +82,7 @@ export function Cards({ state }: { state: PanelState }) {
       </div>
       {!set && (
         <Alert>
-          <AlertTitle>{state.profile ? "Nie masz jeszcze kart" : "Najpierw profil"}</AlertTitle>
+          <AlertTitle>{state.profile ? "Nie ma jeszcze listy na dziś" : "Najpierw profil"}</AlertTitle>
           <AlertDescription>
             {state.profile
               ? "Kliknij „Wygeneruj rekomendacje” albo poproś o nie Claude."
@@ -97,7 +97,7 @@ export function Cards({ state }: { state: PanelState }) {
             size="sm"
             value={[filter]}
             onValueChange={(v) => v[0] && setFilter(v[0] as Filter)}
-            aria-label="Filtr kart"
+            aria-label="Filtr przetargów"
             className="flex-wrap"
           >
             {Object.entries(FILTERS).map(([k, f]) => (
@@ -106,7 +106,7 @@ export function Cards({ state }: { state: PanelState }) {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          {cards.length === 0 && <p className="text-sm text-muted-foreground">Brak kart w tym filtrze.</p>}
+          {cards.length === 0 && <p className="text-sm text-muted-foreground">Brak przetargów w tym filtrze.</p>}
           <ul className="grid gap-3">
             {cards.map((c) => (
               <li key={c.card_id}>
@@ -174,7 +174,7 @@ function TenderCard({ card }: { card: PanelCard }) {
         <CollapsibleContent>
           <CardContent className="grid gap-4">
             <Separator />
-            <Section title={`Kwalifikacja: ${say(ELIGIBILITY, card.kwalifikacja.werdykt)}`}>
+            <Section title={`Wymagania: ${say(ELIGIBILITY, card.kwalifikacja.werdykt)}`}>
               <p>{card.kwalifikacja.powod}</p>
               <p className="text-muted-foreground">
                 Warunki udziału ({say(CONDITIONS, card.conditions.status)}):
@@ -183,7 +183,7 @@ function TenderCard({ card }: { card: PanelCard }) {
                 {card.kwalifikacja.warunki || card.conditions.text || "—"}
               </p>
             </Section>
-            <Section title={`Decyzja: ${say(DECISION, card.decision.value)}`}>
+            <Section title={card.decision.value === "do_oceny" ? "Analiza AI" : `Analiza AI: ${say(DECISION, card.decision.value)}`}>
               {card.decision.reasons.length ? (
                 <ul className="list-disc space-y-1 pl-5">
                   {card.decision.reasons.map((r) => (
@@ -192,7 +192,7 @@ function TenderCard({ card }: { card: PanelCard }) {
                 </ul>
               ) : (
                 <p className="text-muted-foreground">
-                  {card.judgement === "awaiting_agent" ? "Czeka na ocenę Twojego Claude (poproś go o ocenę kart)." : "—"}
+                  {card.judgement === "awaiting_agent" ? "Czeka na analizę AI (poproś Claude o analizę przetargów)." : "—"}
                 </p>
               )}
             </Section>
@@ -223,7 +223,7 @@ function TenderCard({ card }: { card: PanelCard }) {
               )}
               <span>{card.bzp_number}</span>
               {card.main_cpv && <span>CPV {card.main_cpv}</span>}
-              <span>{card.judgement === "agent" ? "ocenił agent" : "czeka na ocenę agenta"}</span>
+              <span>{card.judgement === "agent" ? "Analiza AI gotowa" : "Czeka na analizę AI"}</span>
             </div>
             <Separator />
             <RatingForm card={card} />
@@ -252,9 +252,9 @@ function RatingForm({ card }: { card: PanelCard }) {
     mutationFn: postFeedback,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["state"] });
-      toast.success("Zapisano ocenę.");
+      toast.success("Zapisano opinię.");
     },
-    onError: (e) => toast.error("Nie zapisano oceny.", { description: e.message }),
+    onError: (e) => toast.error("Nie zapisano opinii.", { description: e.message }),
   });
   const verdict = card.ocena?.verdict ?? null;
   const canBid = card.ocena?.can_bid ?? null;
@@ -288,7 +288,7 @@ function RatingForm({ card }: { card: PanelCard }) {
             <ToggleGroupItem value="good" className={PRESSED}>{VERDICT.good}</ToggleGroupItem>
             <ToggleGroupItem value="bad" className={PRESSED}>{VERDICT.bad}</ToggleGroupItem>
           </ToggleGroup>
-          <p className="text-xs text-muted-foreground">„Nie interesuje”: ta karta nie wróci w kolejnych zestawach.</p>
+          <p className="text-xs text-muted-foreground">„Nie interesuje”: ten przetarg nie wróci na kolejne listy.</p>
         </fieldset>
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-medium">Czy możesz w nim startować?</legend>
@@ -303,7 +303,7 @@ function RatingForm({ card }: { card: PanelCard }) {
             <ToggleGroupItem value="nie" className={PRESSED}>{CAN_BID.nie}</ToggleGroupItem>
             <ToggleGroupItem value="nie_wiem" className={PRESSED}>{CAN_BID.nie_wiem}</ToggleGroupItem>
           </ToggleGroup>
-          <p className="text-xs text-muted-foreground">Np. czy masz wymagane referencje; tej oceny profil się nie uczy.</p>
+          <p className="text-xs text-muted-foreground">Np. czy masz wymagane referencje; z tej odpowiedzi profil się nie uczy.</p>
         </fieldset>
       </div>
       <div className="grid gap-2">
@@ -326,7 +326,7 @@ function RatingForm({ card }: { card: PanelCard }) {
             : card.ocena
               ? `Zapisano ${when(card.ocena.at)}: ${[card.ocena.verdict && VERDICT[card.ocena.verdict], card.ocena.can_bid && CAN_BID[card.ocena.can_bid]].filter(Boolean).join(" · ")}`
               : !verdict && !canBid
-                ? "Komentarz zapiszesz po wybraniu oceny."
+                ? "Komentarz zapiszesz po wybraniu opinii."
                 : null}
         </span>
       </div>

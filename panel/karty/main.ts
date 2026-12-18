@@ -5,7 +5,7 @@
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
 
 const VIEW_META = "przetargi/karty"; // src/server.ts VIEW_META (tests/web.test.ts checks the built page carries it)
-const NO_META = "Host nie przekazał listy kart: poproś agenta, żeby wywołał recommendations jeszcze raz.";
+const NO_META = "Host nie przekazał listy przetargów: poproś agenta, żeby wywołał recommendations jeszcze raz.";
 
 interface Karta {
   card_id: string;
@@ -22,9 +22,10 @@ type Key = "verdict" | "can_bid";
 
 const list = document.getElementById("karty")!;
 const app = new App({ name: "przetargi-karty", version: "1.0.0" });
-const DECISION: Record<string, string> = { go: "warto", rozwaz: "rozważ", do_oceny: "do oceny", no_go: "odpuść" };
-const KWALIFIKACJA: Record<string, string> = { brak_warunku: "brak warunku doświadczenia", spelniasz: "spełniasz warunek",
-  niejasne: "warunek niejasny", brakuje: "brakuje referencji" };
+const DECISION: Record<string, string> = { go: "Warto startować", rozwaz: "Do przemyślenia",
+  do_oceny: "Czeka na analizę AI", no_go: "Odpuść" };
+const KWALIFIKACJA: Record<string, string> = { brak_warunku: "Bez wymagań doświadczenia",
+  spelniasz: "Spełniasz wymagania", niejasne: "Sprawdź wymagania", brakuje: "Brakuje doświadczenia" };
 const when = (iso: string) =>
   new Date(iso).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "short" });
 
@@ -91,7 +92,7 @@ function show(result: { _meta?: Record<string, unknown> }) {
     return;
   }
   if (!Array.isArray(karty) || !karty.length) {
-    list.append(el("p", "Brak kart w tym zestawie.", "muted"));
+    list.append(el("p", "Nie ma przetargów na liście.", "muted"));
     return;
   }
   for (const k of karty) list.append(card(k));

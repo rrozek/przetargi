@@ -413,13 +413,13 @@ export type Documents = {
 };
 
 // why a fetched set has no fields: the extraction's status (docs.forTender's `extraction`; null: not extracted yet)
-const NOT_EXTRACTED = "pliki pobrane, wyciąg jeszcze nie gotowy";
+const NOT_EXTRACTED = "pliki pobrane, najważniejsze z dokumentów jeszcze nie gotowe";
 const NO_FIELDS: Record<string, string> = {
-  api_error: "pliki pobrane, wyciąg przerwany błędem API, ponowiony w następnym przebiegu",
-  no_text: "dokumenty to skany bez warstwy tekstowej, wyciągu nie będzie (brak OCR)",
-  invalid: "odpowiedź modelu nie przeszła walidacji, wyciągu nie będzie",
-  refusal: "model odmówił wyciągu z tych dokumentów, wyciągu nie będzie",
-  truncated: "odpowiedź modelu ucięta (za dużo do wypisania), wyciągu nie będzie",
+  api_error: "pliki pobrane, odczyt dokumentów przerwany błędem API, ponowiony w następnym przebiegu",
+  no_text: "dokumenty to skany bez warstwy tekstowej, odczytu nie będzie (brak OCR)",
+  invalid: "odpowiedź modelu nie przeszła walidacji, odczytu nie będzie",
+  refusal: "model odmówił odczytu tych dokumentów, odczytu nie będzie",
+  truncated: "odpowiedź modelu ucięta (za dużo do wypisania), odczytu nie będzie",
 };
 const LISTED: Record<string, string> = {
   robots: "pliki dostępne tylko na platformie (robots.txt zabrania pobierania)",
@@ -431,7 +431,7 @@ const LISTED: Record<string, string> = {
 function provenance(d: Documents): string {
   if (!d.fields_at) return "";
   const which = d.fields_current ? "z bieżącego zestawu plików" : "ze starszego zestawu plików; bieżący jeszcze nie odczytany";
-  return `(wyciąg z ${db.iso(d.fields_at)!.slice(0, 10)}, ${which})\n`;
+  return `(co mówią dokumenty przetargu, stan z ${db.iso(d.fields_at)!.slice(0, 10)}, ${which})\n`;
 }
 
 /** The extracted fields as lines „- label: text („quote”, file s. page)”. */
@@ -773,10 +773,10 @@ export interface DecideOptions {
 export function decide(m: Pick<Record<MetricName, Num>, "fit" | "hours" | "duration">, lim: Pick<Folded["limits"], "hours_per_month">,
   o: DecideOptions = {}): Decision {
   const soft = [...(o.warn ?? [])];
-  if (m.fit.value === null) return { value: "do_oceny", reasons: ["brak oceny agenta", ...soft] };
+  if (m.fit.value === null) return { value: "do_oceny", reasons: ["czeka na analizę AI", ...soft] };
   if (o.kwalifikacja?.werdykt === "brakuje")
     // a missing reference is worth a cheap try, not a no_go
-    soft.push(`brak pasującej referencji: ${o.kwalifikacja.powod}; opcje: doświadczenie innej firmy, która wykona tę ` +
+    soft.push(`brakuje doświadczenia: ${o.kwalifikacja.powod}; opcje: doświadczenie innej firmy, która wykona tę ` +
       "część (art. 118 Pzp), konsorcjum albo podwykonawstwo u wykonawcy, który warunek spełnia");
   if ((m.fit.value as number) < 6) soft.push(`dopasowanie ${m.fit.value}/10 < 6`);
   const days = m.duration.value as number | null;
@@ -1006,7 +1006,7 @@ export function changesMd(doc: SetLike, old: SetLike | null, reasons: Record<str
   const md = [
     `# Zmiany — ${doc.run_id}`,
     "",
-    `- Oceny przeczytane: ${v.length} (dobre ${v.filter((x) => x === "good").length}, złe ${v.filter((x) => x === "bad").length}).`,
+    `- Opinie przeczytane: ${v.length} (interesuje ${v.filter((x) => x === "good").length}, nie interesuje ${v.filter((x) => x === "bad").length}).`,
   ];
   const nowIds = new Set(doc.cards.map((c) => c.card_id));
   const gone = (old?.cards ?? []).filter((c) => !nowIds.has(c.card_id));
@@ -1015,15 +1015,15 @@ export function changesMd(doc: SetLike, old: SetLike | null, reasons: Record<str
     return r === undefined ? "closed" : r === prof.REJECTED ? "ocena: bad" : r === OUT_RANKED ? "out-ranked" : `excluded: ${r}`;
   };
   const or = (lines: string[]) => (lines.length ? lines : ["- brak"]);
-  md.push("", "## Reguły z Twoich ocen", "");
+  md.push("", "## Twoje filtry", "");
   md.push(...or(first(profile.rules.map((r) => {
     const hit = gone.filter((c) => reasons[c.bzp_number] === r.origin).map((c) => c.card_id);
-    return `- wyklucz ${r.kind} = ${r.value} (${r.origin})` + (hit.length ? ` → usunęła: ${hit.join(", ")}` : "");
+    return `- Nie pokazuj: ${r.kind} = ${r.value} (${r.origin})` + (hit.length ? ` → usunęła: ${hit.join(", ")}` : "");
   }), limit)));
-  md.push("", `## Karty, które zniknęły od ${old ? old.run_id : "—"}`, "");
+  md.push("", `## Przetargi, które zniknęły z listy od ${old ? old.run_id : "—"}`, "");
   md.push(...or(first(gone.map((c) => `- ${c.card_id} ${cut(c.title ?? "", 80)} — ${why(c)}`), limit)));
   const oldIds = new Set((old?.cards ?? []).map((c) => c.card_id));
-  md.push("", "## Nowe karty", "");
+  md.push("", "## Nowe przetargi na liście", "");
   md.push(...or(first(doc.cards.filter((c) => !oldIds.has(c.card_id)).map((c) => `- ${c.card_id} ${cut(c.title ?? "", 80)}`), limit)));
   return md.join("\n") + "\n";
 }

@@ -82,7 +82,7 @@ const BODIES = {
       const p = new URLSearchParams(q);
       return `<p>Aplikacja <b>${escape(p.get("client_id"))}</b> prosi o dostęp do Twojego konta w przetargach` +
         ` (zakres: ${escape(p.get("scope") || "domyślny")}). Po zgodzie wrócisz do <b>${escape(new URL(p.get("redirect_uri")).host)}</b>.` +
-        ` Zgoda pozwoli jej czytać i zapisywać Twój profil i oceny.</p>`;
+        ` Zgoda pozwoli jej czytać i zapisywać Twój profil i Twoje opinie o przetargach.</p>`;
     },
   },
   "/forgot-password": {

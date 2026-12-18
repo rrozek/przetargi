@@ -21,8 +21,8 @@ const CN: bids.PlanNotice = {
 };
 const DOSSIER: Dossier = { firma: { nazwa: "F", nip: "5270010985", regon: "241567740" }, podpis: ["zaufany"],
   wadium: { pieniadz: false, gwarancja: true } };
-const WADIUM = "wadium wymagane, a teczka nie przewiduje ani pieniądza, ani gwarancji";
-const SIGNATURE = "w teczce brak podpisu przyjmowanego przez art. 63 ust. 2";
+const WADIUM = "wadium wymagane, a „Twoja firma” nie przewiduje ani pieniądza, ani gwarancji";
+const SIGNATURE = "w danych „Twoja firma” brak podpisu przyjmowanego przez art. 63 ust. 2";
 const plan = (cn: bids.PlanNotice, dossier: Dossier | null, docs: cards.Documents | Record<string, never> = {}) =>
   bids.plan(cn, [cn.deadline_utc!, cn.bzp_number], [], docs, dossier, [], []);
 
@@ -33,9 +33,9 @@ test("plan gaps from the dossier", () => {
     [CN, noWadium, [WADIUM]],
     [{ ...CN, wadium_required: 0 }, noWadium, []],
     [CN, { ...DOSSIER, podpis: [] }, [SIGNATURE]],
-    [CN, { firma: DOSSIER.firma, podpis: DOSSIER.podpis }, ["wadium wymagane, a teczka nie mówi, jak je wniesiesz"]],
-    [CN, { ...DOSSIER, firma: { nazwa: "F", nip: "5270010985" } }, ["brak REGON w teczce: wynik z BZP podany REGON-em nie wskaże Twojej wygranej"]],
-    [CN, null, ["brak teczki: uzupełnij ją (get_dossier), żeby plan sprawdził wadium, podpis i wynik z BZP"]],
+    [CN, { firma: DOSSIER.firma, podpis: DOSSIER.podpis }, ["wadium wymagane, a „Twoja firma” nie mówi, jak je wniesiesz"]],
+    [CN, { ...DOSSIER, firma: { nazwa: "F", nip: "5270010985" } }, ["brak REGON w danych „Twoja firma”: wynik z BZP podany REGON-em nie wskaże Twojej wygranej"]],
+    [CN, null, ["brak danych „Twoja firma”: uzupełnij je (get_dossier), żeby plan sprawdził wadium, podpis i wynik z BZP"]],
   ];
   for (const [cn, dossier, todo] of cases) assert.deepEqual(plan(cn, dossier).do_zrobienia, todo);
 });

@@ -282,7 +282,7 @@ test("Wnioski: niches need n 10, fewest offers first", async () => {
     await seedMany(c, 0, 10, (i) => ({ province: "PL02", offers: 4, buyer: `B${i}` }));
     await seedMany(c, 10, 20, (i) => ({ province: "PL14", offers: 1, lowest: 1000, buyer: `B${i}` }));
     await seedMany(c, 20, 29, (i) => ({ province: "PL12", offers: 1, buyer: `B${i}` })); // n = 9: below MIN_NICHE_TIP
-    const line = lineOf(report.conclusions([["skala", await report.lots(c)]]), "Nisze");
+    const line = lineOf(report.conclusions([["skala", await report.lots(c)]]), "Obszary z najmniejszą");
     assert.ok(line.indexOf("mazowieckie") < line.indexOf("dolnośląskie") && !line.includes("małopolskie"), line);
     assert.ok(line.includes("7226 × mazowieckie: mediana ofert 1, 1 oferta w 100% (10 z 10), n=10"));
   });
@@ -304,8 +304,8 @@ test("the report: Wnioski first, the scale section from the profile's cap, no re
     await seedMany(c, 0, 6, (i) => ({ estimate: i < 5 ? 1000 : 5000 }));
     const md = (await report.render(c, { u: p })).u;
     assert.ok(md.indexOf("## Wnioski") < md.indexOf("## Zakres danych") && md.indexOf("## Zakres danych") < md.indexOf("## Jak czytać"));
-    assert.ok(md.includes("## Pula core — usługi (6 części)"));
-    assert.ok(md.includes("## Pula core — usługi, w Twojej skali (≤ 2 000 zł) (5 części)"));
+    assert.ok(md.includes("## Twoja specjalność — usługi (6 części)"));
+    assert.ok(md.includes("## Twoja specjalność — usługi, w Twojej skali (≤ 2 000 zł) (5 części)"));
     assert.ok(!md.includes("odpada:") && !md.includes("| waga ceny |"));
   });
 });
@@ -404,7 +404,7 @@ test("Wnioski: a niche without 5 offer counts is skipped, no crash", async () =>
   await withConn(async (c) => {
     await seedMany(c, 0, 10, (i) => ({ province: "PL02", offers: null, buyer: `B${i}` }));
     await seedMany(c, 10, 20, (i) => ({ province: "PL14", offers: 1, buyer: `B${i}` }));
-    const line = lineOf(report.conclusions([["skala", await report.lots(c)]]), "Nisze");
+    const line = lineOf(report.conclusions([["skala", await report.lots(c)]]), "Obszary z najmniejszą");
     assert.ok(line.includes("mazowieckie") && !line.includes("dolnośląskie"), line);
   });
 });
@@ -414,8 +414,8 @@ test("the report's Wnioski and tables split services from deliveries", async () 
     await seedMany(c, 0, 5, () => ({ offers: 3 }));
     await seedMany(c, 5, 11, () => ({ offers: 1, orderType: "Delivery" })); // main CPV 72*: kept by screen
     const md = (await report.render(c, { u: example() })).u;
-    assert.ok(md.includes("## Pula core — usługi (5 części)") && md.includes("## Pula core — dostawy (6 części)"));
-    assert.ok(lineOf(md.split("\n"), "Konkurencja").includes("core — usługi: mediana ofert 3 (n=5)"));
+    assert.ok(md.includes("## Twoja specjalność — usługi (5 części)") && md.includes("## Twoja specjalność — dostawy (6 części)"));
+    assert.ok(lineOf(md.split("\n"), "Konkurencja").includes("Twoja specjalność — usługi: mediana ofert 3 (n=5)"));
   });
 });
 

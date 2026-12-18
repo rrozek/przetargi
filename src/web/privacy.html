@@ -98,13 +98,13 @@ $contact.</p>
 <ul>
   <li><strong>Konto:</strong> adres e-mail, hasło (przechowujemy tylko jego skrót), sesje logowania, zgody udzielone
     agentom (klientom MCP) i ich tokeny dostępu.</li>
-  <li><strong>Profil:</strong> to, co wpisujesz lub co wpisze Twój agent: opis działalności, kompetencje, referencje,
+  <li><strong>Profil:</strong> to, co wpisujesz lub co wpisze Twój agent: opis działalności, kompetencje, Twoje referencje,
     kody CPV, słowa kluczowe, wykluczenia i limity. Każda wersja profilu jest zapisywana (20 ostatnich).</li>
-  <li><strong>Oceny kart:</strong> Twoje werdykty i uzasadnienia do proponowanych przetargów.</li>
-  <li><strong>Oceny agenta:</strong> odpowiedzi Twojego agenta AI do kart (dopasowanie, szacunek godzin, ryzyka),
+  <li><strong>Twoje opinie:</strong> Twoje opinie o proponowanych przetargach i ich uzasadnienia, także Twoje filtry.</li>
+  <li><strong>Analiza AI:</strong> odpowiedzi Twojego agenta AI do proponowanych przetargów (dopasowanie, szacunek godzin, ryzyka),
     z oznaczeniem agenta i czasu.</li>
-  <li><strong>Wyniki:</strong> zestawy kart wyliczone dla Ciebie i raport niszy.</li>
-  <li><strong>Teczka firmy:</strong> dane firmy (nazwa, NIP, REGON, adres), referencje (przedmiot, zamawiający,
+  <li><strong>Wyniki:</strong> listy przetargów wyliczone dla Ciebie i przegląd rynku w Twojej branży.</li>
+  <li><strong>Twoja firma:</strong> dane firmy (nazwa, NIP, REGON, adres), Twoje referencje (przedmiot, zamawiający,
     wartość, daty, zakres prac), osoby z kwalifikacjami (rola, kwalifikacje, np. uprawnienia, certyfikaty,
     wykształcenie, lata doświadczenia; nie zbieramy imion i nazwisk), obroty, polisa OC, rodzaj podpisu, możliwość
     wniesienia wadium z uwagami. Każda wersja jest zapisywana (5 ostatnich).</li>
@@ -113,10 +113,10 @@ $contact.</p>
   <li><strong>Dziennik wywołań narzędzi:</strong> przy każdym wywołaniu narzędzia przez Twojego agenta lub panel
     zapisujemy, które to narzędzie, który agent, kiedy, jak długo trwało, jak długa była odpowiedź, czy się udało
     (albo treść odmowy serwisu) i argumenty wywołania: zapytania wyszukiwania, numery przetargów, kody CPV, opcje.
-    Twoich tekstów (powodów ocen, notatek, pism) ani profilu, teczki i ocen agenta tu nie powtarzamy: zapisujemy tylko
+    Twoich tekstów (powodów opinii, notatek, pism) ani profilu, danych Twojej firmy i analiz AI tu nie powtarzamy: zapisujemy tylko
     ich długość. Treści odpowiedzi nie zapisujemy, chyba że zgodzisz się na zapis przebiegu (niżej).</li>
   <li><strong>Zapis przebiegu (tylko za Twoją zgodą):</strong> pełna treść wywołań narzędzi: co Twój agent wysłał i co
-    dostał, a więc także dane z profilu, ocen, teczki, notatek i pism, oraz opis Twoich próśb i przebiegu rozmowy, który
+    dostał, a więc także dane z profilu, opinii, analiz AI, danych Twojej firmy, notatek i pism, oraz opis Twoich próśb i przebiegu rozmowy, który
     agent dołącza. Samej rozmowy z agentem serwis nie widzi. Bez zgody opisu od agenta nie zapisujemy.</li>
   <li><strong>Adres IP:</strong> służy do ograniczania liczby prób logowania i rejestracji; licznik jest tylko w pamięci
     usługi kont. Adres trafia też do logów serwera: logi serwera proxy przechowujemy 14 dni, a logi usług serwisu są
@@ -125,8 +125,8 @@ $contact.</p>
 <p><strong>Czy musisz podać dane.</strong> Podanie adresu e-mail jest dobrowolne, ale bez niego nie założysz konta:
 konto zakłada się kodem zaproszenia, a adresem e-mail się logujesz. Profil wypełniasz w takim zakresie, w jakim
 chcesz.</p>
-<p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, karty, raport,
-plan oferty i projekty pism przygotowywane przez Twojego agenta z teczki i pism): art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
+<p><strong>Cel i podstawa.</strong> Prowadzenie konta i świadczenie usługi (wyszukiwanie, rekomendacje, listy przetargów, przegląd rynku,
+terminy i lista do oferty oraz projekty pism przygotowywane przez Twojego agenta z danych Twojej firmy i pism): art. 6 ust. 1 lit. b RODO. Bezpieczeństwo serwisu (limity prób logowania) i kopie zapasowe: art. 6 ust. 1 lit. f
 RODO, czyli prawnie uzasadniony interes administratora. Dziennik wywołań narzędzi służy do ulepszania serwisu
 (które narzędzia i zapytania działają źle, co jest wolne lub za długie): art. 6 ust. 1 lit. f RODO. Zapis przebiegu
 służy do tego samego, na podstawie Twojej zgody: art. 6 ust. 1 lit. a RODO. Zgoda jest dobrowolna, bez niej serwis działa
@@ -137,21 +137,21 @@ usuwamy z bazy od razu (z kopii zapasowych znika najpóźniej po 31 dniach), a w
 dane nie są przekazywane poza Europejski Obszar Gospodarczy, z jednym wyjątkiem: zapis przebiegu, jeśli się na niego
 zgodzisz, administrator analizuje także z pomocą modelu Claude (Anthropic, USA). Twoje dane przekazywane są Twojemu agentowi AI tylko
 wtedy, gdy Twój agent o nie poprosi, a dalej przetwarza je dostawca
-tego agenta na zasadach, które sam z nim ustaliłeś. Teczki, notatek i pism nie wysyłamy do modelu, który czyta dokumenty
+tego agenta na zasadach, które sam z nim ustaliłeś. Danych Twojej firmy, notatek i pism nie wysyłamy do modelu, który czyta dokumenty
 postępowań (Claude API), ani nikomu innemu; trafiają tylko do Twojego agenta, gdy o nie poprosi, do zaszyfrowanych
 kopii zapasowych i, za Twoją zgodą, do zapisu przebiegu (wyjątek wyżej). Nie sprzedajemy danych i nie używamy ich do reklam.</p>
-<p><strong>Jak długo.</strong> Dane konta, profilu, ocen i wyników: do usunięcia konta. Dziennik wywołań narzędzi
+<p><strong>Jak długo.</strong> Dane konta, profilu, opinii, analiz AI i wyników: do usunięcia konta. Dziennik wywołań narzędzi
 i zapis przebiegu: 90 dni, a najdłużej do usunięcia konta; treść zapisu przebiegu także do wycofania zgody. Po usunięciu znikają z bazy
 od razu, a z kopii zapasowych najpóźniej po 31 dniach, gdy wygasa ostatnia kopia, która je zawiera. Zostaje tylko
 losowy identyfikator usuniętego konta (bez adresu e-mail ani innych danych), dzięki któremu odtworzenie bazy z kopii
-zapasowej nie przywraca usuniętego konta. Teczkę firmy oraz śledzone przetargi i pisma możesz usunąć wcześniej sam
+zapasowej nie przywraca usuniętego konta. Dane Twojej firmy oraz śledzone przetargi i pisma możesz usunąć wcześniej sam
 (przez agenta: delete_dossier, forget_bid); ich treść w zapisie przebiegu zostaje do 90 dni albo do wycofania zgody. Z kopii zapasowych znikają najpóźniej po 31 dniach. Odtworzenie bazy z kopii zapasowej (po awarii) przywraca
-teczkę, przetargi, pisma i zapis przebiegu usunięte po wykonaniu tej kopii (usuniętego konta nie przywraca). Gdy kopie przestaną powstawać (awaria), ostatnia z nich zostaje do czasu nowej, więc dane usunięte po jej
+dane Twojej firmy, przetargi, pisma i zapis przebiegu usunięte po wykonaniu tej kopii (usuniętego konta nie przywraca). Gdy kopie przestaną powstawać (awaria), ostatnia z nich zostaje do czasu nowej, więc dane usunięte po jej
 wykonaniu zostają w niej dłużej niż 31 dni. Token dostępu wydany agentowi
 traci ważność najpóźniej 15 minut po usunięciu konta.</p>
 <p><strong>Pliki cookie.</strong> Używamy wyłącznie cookie sesji logowania, niezbędnego do działania konta. Nie ma
 cookie analitycznych ani reklamowych.</p>
-<p><strong>Decyzje automatyczne.</strong> Karty i rekomendacje są wyliczane automatycznie z Twojego profilu, ale nie
+<p><strong>Decyzje automatyczne.</strong> Listy przetargów i rekomendacje są wyliczane automatycznie z Twojego profilu, ale nie
 wywołują wobec Ciebie skutków prawnych: to podpowiedź, decyzja o udziale w przetargu jest Twoja.</p>
 
 <h2>2. Wykonawcy w danych z Biuletynu Zamówień Publicznych (art. 14 RODO)</h2>
@@ -160,7 +160,7 @@ e-Zamówienia). Ogłoszenia o wyniku postępowania zawierają dane wykonawcy, kt
 jest osoba fizyczna prowadząca działalność gospodarczą, są to jej dane osobowe.</p>
 <p><strong>Jakie dane.</strong> Nazwa (firma) wykonawcy, jego numer identyfikacyjny (NIP lub REGON), wielkość
 przedsiębiorstwa oraz cena oferty, za którą udzielono zamówienia, w powiązaniu z danym postępowaniem.</p>
-<p><strong>Cel i podstawa.</strong> Analiza rynku zamówień publicznych dla użytkowników: statystyki nisz, ceny
+<p><strong>Cel i podstawa.</strong> Analiza rynku zamówień publicznych dla użytkowników: przegląd rynku w branżach, ceny
 porównywalnych zamówień i historia konkretnego postępowania. Podstawą jest prawnie uzasadniony interes administratora
 i użytkowników (art. 6 ust. 1 lit. f RODO) w ocenie, czy i za ile startować w przetargu. Dane wykonawców pokazujemy
 tylko w zestawieniach zbiorczych i w historii danego postępowania; serwis nie ma wyszukiwarki firm ani osób.</p>
@@ -185,10 +185,10 @@ przetargu (część 1), mogą zawierać imiona, nazwiska i dane kontaktowe praco
 na koncie użytkownika i są usuwane razem z nim albo wcześniej przez niego; do Anthropic trafiają tylko w zapisie
 przebiegu, gdy użytkownik się na niego zgodził (część 1). Tekst
 dokumentów (nie pism) trafia do Anthropic (dostawcy modelu Claude z siedzibą w USA, podmiotu przetwarzającego na zlecenie
-administratora, a więc poza Europejski Obszar Gospodarczy) wyłącznie w celu tego wyciągu; nie zawiera danych
+administratora, a więc poza Europejski Obszar Gospodarczy) wyłącznie w celu wypisania z nich tych najważniejszych informacji; nie zawiera danych
 użytkowników. Pliki usuwamy po zamianie na tekst, a najpóźniej po terminie składania ofert, tekst po terminie
-składania ofert, a wyciąg przechowujemy przez czas działania serwisu, także w zaszyfrowanych kopiach zapasowych.
-Wyciągi i listy dokumentów nie są powiązane z żadnym kontem, więc nie są usuwane razem z kontem. Podstawa: art. 6 ust. 1
+składania ofert, a wypisane informacje („Co mówią dokumenty przetargu”) przechowujemy przez czas działania serwisu, także w zaszyfrowanych kopiach zapasowych.
+Wypisane informacje i listy dokumentów nie są powiązane z żadnym kontem, więc nie są usuwane razem z kontem. Podstawa: art. 6 ust. 1
 lit. f RODO, jak w punkcie 2.</p>
 
 <h2>Twoje prawa</h2>

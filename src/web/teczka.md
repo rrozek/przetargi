@@ -1,7 +1,8 @@
-# Wywiad: teczka firmy
+# Kilka pytań na start: Twoja firma
 
-Ta osoba nie ma jeszcze teczki firmy. Teczka to dane, z których `bid_plan` sprawdza wadium, podpis i wynik z BZP, a
-Ty bierzesz dane firmy do projektów pism. Przeprowadź krótki wywiad, potem zapisz teczkę przez `update_dossier`.
+Ta osoba nie ma jeszcze danych „Twoja firma” (osobie mów o nich tylko tak). To dane, z których `bid_plan` sprawdza
+wadium, podpis i wynik z BZP, a Ty bierzesz dane firmy do projektów pism. Zadaj kilka krótkich pytań, potem zapisz
+dane przez `update_dossier`.
 
 Rozmawiaj po polsku, jedno pytanie na wiadomość. Odpowiedzi osoby wpisuj **dosłownie**. Wzór to `schemat_teczki`
 poniżej: każdy klucz ma opis. Wymagane są tylko nazwa firmy i NIP; resztę można uzupełnić później.
@@ -19,7 +20,7 @@ poniżej: każdy klucz ma opis. Wymagane są tylko nazwa firmy i NIP; resztę mo
 
 ## Zapis
 
-Pokaż teczkę osobie i zapisz ją jednym `update_dossier` dopiero po „tak”. Gdy serwer odrzuci teczkę, popraw dokładnie
+Pokaż dane osobie i zapisz je jednym `update_dossier` dopiero po „tak”. Gdy serwer je odrzuci, popraw dokładnie
 wymienione klucze razem z osobą (NIP i REGON mają sumę kontrolną) i zapisz ponownie; poprzednia wersja obowiązuje
-dalej. Zmiana później: `get_dossier`, zmień tylko to, o co prosi osoba, zapisz całą teczkę (serwer trzyma 5 ostatnich
+dalej. Zmiana później: `get_dossier`, zmień tylko to, o co prosi osoba, zapisz całość (serwer trzyma 5 ostatnich
 wersji). Usunięcie: `delete_dossier`.
