@@ -203,7 +203,8 @@ offered on request.
 - **NCBR**: `GET /api/data/competition-search` is the whole list as JSON (17 open); each call's page lists its files (regulation, form, instructions).
 - **EU Funding & Tenders portal**: `POST /search-api/prod/rest/search` on `api.tech.ec.europa.eu` (multipart `query`), type 8 = cascade calls. `status` is stale: 162 „open”, 91 with a
   future deadline. Times are Brussels time written with a false `+0000` (a few entries are wrong at the source). The answer holds the whole text, in English.
-- **BGK** (`www.bgk.pl/programy-i-fundusze/fundusze/fundusze-europejskie/`, robots.txt allows all): the whole catalogue of EU products is in one page, `[data-product-item]` with `data-products-recipients|
+- **BGK** (`www.bgk.pl/programy-i-fundusze/fundusze/fundusze-europejskie/`, robots.txt allows all; but Cloudflare answers a challenge, HTTP 403, robots.txt included, to a server in a data centre:
+  read from a home connection on 2026-12-19, refused from the hosted service the same day, so the source stays empty there until BGK lets its address in): the whole catalogue of EU products is in one page, `[data-product-item]` with `data-products-recipients|
   provinces|purpose|categories` as ids of the filters' options; class `unavailable-hidden` = not offered now (1 of 102). A product's page: `h2` parts („O produkcie”, „Ogłoszenie o konkursie”, „Dokumenty”), files in
   `a.file-list__item__link`, finished calls under an `h3` „… - zakończony”. 63 requests, ≈ 2 min. FENG calls have their regulation and form here, not on the portal.
 - Not read: PARP's own site (bot protection), PFR's sites (a CAPTCHA before every page and robots.txt: HTTP 403), labour offices (KFS), WFOŚiGW, regional non-EU programmes.
