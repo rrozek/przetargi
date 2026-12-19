@@ -899,7 +899,7 @@ test("recommendations as a whole runs a fixed number of statements whatever the 
       const q = counting(c);
       const conn = q as unknown as db.Conn;
       const reply = await service.recommendations({ conn, store: new store.UserStore(conn, "user-a", NOW), client: "test", now: NOW });
-      return [(reply.view!.karty as unknown[]).length, q.n];
+      return [(reply.untrusted as any).karty.length, q.n];
     };
     const [few, a] = await statements(2);
     const [many, b] = await statements(8);

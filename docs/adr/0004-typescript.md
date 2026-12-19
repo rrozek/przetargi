@@ -96,7 +96,9 @@ web templates keep their place until the Python is removed, then move with one c
    `submit_assessment` each.
 9. **Clickable cards** — `recommendations` carries `_meta.ui.resourceUri = ui://przetargi/karty` (ext-apps
    `registerAppTool`/`registerAppResource`); its buttons ("interesuje mnie" / "nie", "mogę startować", comment) call
-   `record_feedback` through the host. The text content stays the full fallback.
+   `record_feedback` through the host. The text content stays the full fallback. *Changed 2026-12-19 (owner: 15 cards and
+   a panel link with every reply stood in front of the agent's own answer):* the view belongs to `rating_cards`, which the
+   agent calls for at most 5 tenders the person wants to rate, and only that reply gives the panel's address.
 10. **Fonts** — panel and auth pages use the system UI stack (shadcn defaults); Fraunces/Plex stay on the landing.
 11. **Profile version per user** — a migration renumbers `app.profile` (and `app.dossier`, **proposal**) per user
     and remaps `app.report.profile_version`; new versions are `max + 1` under the user's advisory lock.

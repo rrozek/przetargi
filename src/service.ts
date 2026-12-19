@@ -215,7 +215,6 @@ function basics(n: cards.NoticeRow) {
     main_cpv: n.main_cpv,
     deadline_utc: db.iso(n.deadline_utc),
     platform_url: n.platform_url,
-    panel_url: panelLink(cards.cardId(n.bzp_number)),
   };
 }
 
@@ -263,7 +262,7 @@ export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem
   const ctx = (await cards.contexts(c.conn, [n], c.now, dossier)).get(n.bzp_number)!;
   const [card] = cards.build(n, pool, p, null, c.now, ctx);
   const [task, tender] = cards.prompt(n, p, card, ctx.comparables, await docs.forTender(c.conn, n.tender_id), { dossier });
-  const untrusted = { karta: lean({ ...card, panel_url: panelLink(card.card_id) }), przetarg: tender };
+  const untrusted = { karta: lean(card), przetarg: tender };
   if (a.z_zadaniem)
     return {
       text:
@@ -402,7 +401,6 @@ async function fromPanel(c: Call): Promise<{ note: string; ratings: Json[] } | n
       can_bid: l.can_bid ?? null,
       komentarz: l.reason,
       at: l.at,
-      panel_url: panelLink(l.card_id),
     })),
   };
 }
@@ -506,7 +504,7 @@ export async function updateProfile(c: Call, a: { profile: unknown }): Promise<R
   return { text: `Zapisano profil, wersja ${await c.store.saveProfile(a.profile, c.client)}. Nowa lista na dziś: recommendations.` };
 }
 
-/** What the MCP Apps card list shows of one card (ADR 0004 § 3.9). */
+/** What the clickable cards show of one card (ADR 0004 § 3.9). */
 function compact(card: cards.Card): Json {
   return cards.plain({
     card_id: card.card_id,
@@ -521,11 +519,27 @@ function compact(card: cards.Card): Json {
   });
 }
 
-/** How recommendations offers the panel's list (the link follows). */
-const PANEL_OFFER =
-  "Panel to cała lista do przejrzenia, porównania i szybkiego oznaczania (interesuje mnie, mogę startować, komentarz): " +
-  "zaproponuj go w naturalnym momencie, nie w każdej wiadomości (po pokazaniu listy, gdy osoba chce porównać albo ocenić " +
-  "wiele przetargów), np. „Całą listę z możliwością oceniania masz w panelu: <link>”. Link do listy: ";
+export const MAX_RATING_CARDS = 5; // more is a wall of cards in front of the agent's own answer (owner 2026-12-19)
+/** Up to MAX_RATING_CARDS served tenders as clickable cards, only when the person wants to rate them. The one reply with
+ * the panel's address: in every reply, agents ended every message with it (owner 2026-12-19). */
+export async function ratingCards(c: Call, a: { card_ids: string[] }): Promise<Reply> {
+  const ids = _.uniq(a.card_ids);
+  if (!ids.length || ids.length > MAX_RATING_CARDS) throw new Refused(`card_ids: od 1 do ${MAX_RATING_CARDS} przetargów z listy na dziś.`);
+  for (const card_id of ids) short({ card_id });
+  const rated = _.keyBy(await c.store.feedback(), "card_id"); // given since the list was made, too
+  const shown: Json[] = [];
+  for (const id of ids) {
+    const card = (await served(c, id))[1].cards.find((x) => x.card_id === id)!;
+    shown.push({ ...(compact(card) as { [key: string]: Json }), previous_verdict: rated[id]?.verdict ?? null, can_bid: rated[id]?.can_bid ?? null });
+  }
+  return {
+    text:
+      `Osoba widzi karty do kliknięcia (${shown.length}): interesuje mnie, mogę startować, komentarz; kliknięcia zapisują się same. Nie opisuj ich ` +
+      `drugi raz. Jeśli kart nie widać, zapytaj o opinię w rozmowie (record_feedback). Panel w przeglądarce${ids.length === 1 ? ", ten przetarg" : ", cała lista"}: ` +
+      `${panelLink(ids.length === 1 ? ids[0] : undefined)} (podaj tylko, gdy osoba chce go otworzyć albo ocenić więcej niż ${MAX_RATING_CARDS}).`,
+    view: { karty: shown },
+  };
+}
 
 /** Today's cards for the profile (up to max_cards), best first, with what changed since the previous set; the brief
  * names every card awaiting a judgement (ADR 0004 § 3.8). A reply over MAX_REPLY loses its lowest-ranked cards and says
@@ -555,7 +569,7 @@ export async function recommendations(c: Call): Promise<Reply> {
   const documents = await docs.forTenders(c.conn, set.cards.map((card) => card.tender_id)); // § 3.14: one batch
   const docsMs = Math.round(performance.now() - t1);
   const awaiting = set.cards.filter((x) => x.judgement !== "agent").map((x) => x.card_id);
-  const all = set.cards.map((x) => lean({ ...cards.summary(x, documents.get(x.tender_id) ?? null), panel_url: panelLink(x.card_id) }));
+  const all = set.cards.map((x) => lean(cards.summary(x, documents.get(x.tender_id) ?? null)));
   const shown: { karty: Json[]; [key: string]: Json } = {
     karty: [...all],
     judgements: set.judgements,
@@ -579,12 +593,11 @@ export async function recommendations(c: Call): Promise<Reply> {
         "zapisuje analizę. "
       : "") +
     "Opinia osoby o przetargu (interesuje mnie: verdict good/bad; mogę startować: can_bid; powód, co wykluczyć): " +
-    "record_feedback. " + PANEL_OFFER + panelLink() + " (przy jednym przetargu jego `panel_url`). Liczby mają źródło " +
+    "record_feedback. Osobie odpowiadasz swoimi słowami na to, o co pyta, najwyżej 5 przetargów naraz. Liczby mają źródło " +
     "(src); „estimate: true” to szacunek." + ask(doc, await c.store.feedback(), listedOf(set.cards));
   const out: Reply = {
     text,
     untrusted: shown,
-    view: { run_id: runId, karty: set.cards.map(compact) },
     timings: { is_open_ms: isOpenMs, docs_ms: docsMs },
     ...(awaiting.length
       ? { brief: BRIEF_HEAD + cards.task(p, { dossier, awaiting }), own: { schemat_odpowiedzi: cards.SCHEMA } }

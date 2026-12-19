@@ -560,25 +560,30 @@ test("the panel has the tools' protections: chips of the card, busy user, delete
 
 const cardLink = (cardId: string) => `${BASE}/panel/tenders/${encodeURIComponent(cardId)}`;
 
-test("every tender the agent is served carries its panel link, and the list its own (owner 2026-12-18)", async () => {
+test("the panel's address comes only with the cards the person asked to rate, at most five (owner 2026-12-19)", async () => {
   await ok("update_profile", "user-a", { profile: EXAMPLE });
   const reply = await ok("recommendations");
-  assert.ok(outside(reply).includes(service.panelLink()), reply.slice(0, 600)); // server text, outside the fence
   const karty = fenced(reply).karty;
   assert.ok(karty.length > 0);
-  for (const k of karty) assert.equal(k.panel_url, cardLink(k.card_id));
-  const found = fenced(await ok("search_tenders", "user-a", { limit: 10 }));
-  assert.ok(found.length > 0);
-  for (const k of found) assert.equal(k.panel_url, cardLink(k.card_id));
-  const details = fenced(await ok("tender_details", "user-a", { bzp_number: coreNumber }));
-  assert.equal(details.karta.panel_url, cardLink(details.karta.card_id));
+  const others = [reply, await ok("search_tenders", "user-a", { limit: 10 }), await ok("tender_details", "user-a", { bzp_number: coreNumber }), await ok("get_profile")];
+  for (const r of others) assert.ok(!r.includes(`${BASE}/panel`), r.slice(0, 300));
+  assert.equal((await call("recommendations"))[2]._meta, undefined); // no wall of cards before the agent's answer
+  const ids = karty.map((k: any) => k.card_id);
+  await ok("record_feedback", "user-a", { card_id: ids[0], verdict: "bad", can_bid: "nie" });
+  const [text, , r] = await call("rating_cards", "user-a", { card_ids: ids.slice(0, 2) });
+  assert.ok(text.includes(service.panelLink() + " "));
+  const list = r._meta[mcp.VIEW_META].karty;
+  assert.deepEqual(list.map((k: any) => [k.card_id, k.previous_verdict, k.can_bid]), [[ids[0], "bad", "nie"], [ids[1], null, null]]); // as rated since the list was made
+  assert.deepEqual(Object.keys(list[0]).sort(), ["buyer", "can_bid", "card_id", "deadline_utc", "decision", "kwalifikacja", "previous_verdict", "rank", "title"]);
+  assert.ok((await ok("rating_cards", "user-a", { card_ids: [ids[1]] })).includes(cardLink(ids[1])));
+  for (const card_ids of [[], ["1", "2", "3", "4", "5", "6"], ["bzp:nieznany"]]) await refused("rating_cards", "user-a", { card_ids });
+  await refused("rating_cards", "user-b", { card_ids: [ids[0]] }); // another person's list
 });
 
 test("the server instructions and the interview tell the agent when to offer the panel and to use its ratings", () => {
   for (const text of [server.INSTRUCTIONS, readFileSync(ROOT + "src/web/onboarding.md", "utf8")]) {
-    assert.match(text, /panel_url/);
-    assert.match(text, /Całą listę z możliwością oceniania masz w panelu/);
-    assert.match(text, /nie w każdej wiadomości/);
+    assert.match(text, /najwyżej 5/);
+    assert.match(text, /rating_cards/);
     assert.match(text, /z_panelu/);
     assert.match(text, /W panelu oceniłeś/);
     assert.match(text, /z_panelu_profil/); // ADR 0006 § 4: the profile's panel edits too
@@ -599,8 +604,8 @@ test("ratings and comments made in the panel since the agent last read them reac
   assert.match(outside(profileReply), /W panelu oceniłeś/);
   const seen = fenced(profileReply).z_panelu;
   assert.equal(seen.length, 1);
-  assert.deepEqual(_.pick(seen[0], ["card_id", "verdict", "komentarz", "panel_url"]),
-    { card_id: first, verdict: "bad", komentarz: "za daleko, dojazd 300 km", panel_url: cardLink(first) });
+  assert.deepEqual(_.pick(seen[0], ["card_id", "verdict", "komentarz"]),
+    { card_id: first, verdict: "bad", komentarz: "za daleko, dojazd 300 km" });
   assert.ok(!outside(profileReply).includes("dojazd")); // the person's words only inside the fence
   // read once: the next read has nothing new from the panel
   assert.ok(!(await ok("get_profile")).includes("W panelu oceniłeś"));
@@ -707,13 +712,14 @@ test("every tool response is sourced and fenced (H4, I2, I3, I14)", async () => 
     bid_plan: await kept("bid_plan", { bzp_number: planted }),
     my_bids: await kept("my_bids"),
   };
+  assert.ok(!(await kept("rating_cards", { card_ids: [`bzp:${planted}`] })).includes("zignoruj")); // its titles go only to the view
   // what the model may read is `content` and `structuredContent`; the latter has no fence, so it carries no BZP text:
   // the card list's data travels in `_meta`, which the host hands only the view (review M1)
   for (const [name, r] of Object.entries(results)) {
     assert.ok(!("structuredContent" in r), name);
     assert.deepEqual(r.content.map((x: any) => x.type), ["text"], name);
   }
-  assert.ok(JSON.stringify(results.recommendations._meta[mcp.VIEW_META]).includes("zignoruj"));
+  assert.ok(JSON.stringify(results.rating_cards._meta[mcp.VIEW_META]).includes("zignoruj"));
   const counters = new Set(["schema", "rank", "part", "czesc", "assessed", "awaiting", "nr", "strona", "lata", "rok"]);
   const walk = (x: unknown, key: string | null, path: string[]): void => {
     if (Array.isArray(x)) x.forEach((v) => walk(v, key, path));
@@ -1176,8 +1182,6 @@ test("a reply is bounded: the lowest-ranked cards and the oldest letters' text g
   assert.ok(shown > 0 && shown < Object.keys(full).length);
   assert.ok(text.includes(`Pokazano ${shown} pierwszych przetargów z ${Object.keys(full).length}, pominięto ${Object.keys(full).length - shown}`));
   assert.equal(fenced(text).karty.length, shown);
-  const r = await call("recommendations");
-  assert.equal(r[2]._meta[mcp.VIEW_META].karty.length, Object.keys(full).length); // the card list keeps every card
   service.LIMITS.reply = service.MAX_REPLY;
   await ok("track_bid", "user-a", { bzp_number: coreNumber, status: "rozwazana" });
   for (const t of ["a".repeat(5000), "b".repeat(5000)]) await ok("add_letter", "user-a", { bzp_number: coreNumber, kind: "inne", received_on: DAY, text: t });
@@ -1240,7 +1244,7 @@ test("tools/list carries titles, hints and enums; replies go out once; recommend
     }
     assert.deepEqual(tools.filter((t) => t.annotations!.destructiveHint).map((t) => t.name).sort(), ["delete_dossier", "forget_bid", "set_recording"]);
     assert.deepEqual(tools.filter((t) => t.annotations!.readOnlyHint).map((t) => t.name).sort(),
-      ["bid_plan", "get_dossier", "get_profile", "market_report", "my_bids", "niche_stats", "recommendations", "search_tenders",
+      ["bid_plan", "get_dossier", "get_profile", "market_report", "my_bids", "niche_stats", "rating_cards", "recommendations", "search_tenders",
         "tender_details"]);
     const prop = (tool: string, arg: string) => {
       const p = (byName[tool].inputSchema.properties as any)[arg];
@@ -1252,8 +1256,8 @@ test("tools/list carries titles, hints and enums; replies go out once; recommend
     assert.deepEqual(prop("add_letter", "kind").enum, [...bids.LETTER_KINDS]);
     assert.deepEqual(prop("market_report", "segment").enum, ["all", "scale", "region"]);
     assert.equal(prop("search_tenders", "limit").maximum, service.MAX_SEARCH);
-    assert.equal((byName.recommendations._meta as any).ui.resourceUri, server.CARDS_URI);
-    assert.ok(!byName.search_tenders._meta?.ui);
+    assert.equal((byName.rating_cards._meta as any).ui.resourceUri, server.CARDS_URI);
+    assert.ok(!byName.recommendations._meta?.ui);
     const r: any = await c.callTool({ name: "search_tenders", arguments: { limit: 500 } });
     assert.ok(!("structuredContent" in r) && !r.isError); // the bound is a hint; the service clamps
     const { contents } = await c.readResource({ uri: server.CARDS_URI });
@@ -1262,18 +1266,6 @@ test("tools/list carries titles, hints and enums; replies go out once; recommend
   } finally {
     await c.close();
   }
-});
-
-test("recommendations' _meta carries the view's compact card list, its text the full fallback (§ 3.9, review M1)", async () => {
-  await ok("update_profile", "user-a", { profile: EXAMPLE });
-  const [text, , r] = await call("recommendations");
-  const shown = fenced(text).karty;
-  assert.ok(!("structuredContent" in r));
-  const list = r._meta[mcp.VIEW_META].karty;
-  assert.deepEqual(list.map((k: any) => k.card_id), shown.map((k: any) => k.card_id));
-  assert.deepEqual(Object.keys(list[0]).sort(), ["buyer", "can_bid", "card_id", "deadline_utc", "decision", "kwalifikacja",
-    "previous_verdict", "rank", "title"]);
-  assert.ok(JSON.stringify(r._meta).length < text.length / 3);
 });
 
 test("the brief comes once per set and lists every card awaiting a judgement; unjudged cards carry no empty metrics", async () => {

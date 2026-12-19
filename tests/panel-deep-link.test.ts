@@ -1,4 +1,4 @@
-// The panel's addresses (panel/src/lib/deep-link.ts): each view's path, the tender's path the agent's `panel_url`
+// The panel's addresses (panel/src/lib/deep-link.ts): each view's path, the tender's path the agent's link
 // carries, and the hash links given before the paths. Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { test } from "node:test";

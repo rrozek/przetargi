@@ -80,7 +80,7 @@ It never submits anything, and never promises money: every condition is quoted w
    your profile and your niche report, with one-click ratings. The panel also shows which account you are signed in
    with, which Claude it is connected to and whether that Claude has called the service yet.
 
-The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`,
+The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`, `rating_cards`,
 `submit_assessment`, `record_feedback`, `fetch_documents`, `set_recording`, `session_note`, and for a bid
 `get_dossier`, `update_dossier`, `delete_dossier`, `track_bid`, `add_letter`, `bid_plan`, `my_bids`, `forget_bid`. The
 server records every tool call (tool, agent, time, outcome, arguments without your own text) for 90 days to improve

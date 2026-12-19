@@ -12,7 +12,7 @@ import { type Call, Refused, render, type Reply } from "./service.ts";
 import * as telemetry from "./telemetry.ts";
 
 export const FAILED = "Błąd serwera; spróbuj za chwilę.";
-export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the card list reads its cards from
+export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the clickable cards are read from
 /** The `kontekst` argument's description; `start` is the tool that says whether calls are recorded in full. */
 export const contextHint = (start: string) =>
   `Prośba osoby jej słowami i po co to wywołanie (pomiń, gdy ${start} podaje: zapis przebiegu wyłączony).`;

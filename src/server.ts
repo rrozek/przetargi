@@ -59,10 +59,10 @@ przetargów z jej listy.
   przetargu, submit_assessment(card_id, answer) zapisuje analizę. Opinię osoby o przetargu zapisz przez
   record_feedback: verdict (interesuje mnie: good albo bad) i/lub can_bid (mogę startować: tak, nie, nie_wiem). Twoje
   filtry (reguly_z_ocen, exclude) pokazuje get_profile; cofasz je przez record_feedback tego samego przetargu.
-- Panel: osoba widzi w nim całą listę na dziś, porównuje przetargi i szybko oznacza „interesuje mnie”, „mogę startować”
-  i komentarz. Zaproponuj go z linkiem w naturalnym momencie, nie w każdej wiadomości: po pokazaniu listy, gdy osoba
-  chce porównać albo ocenić wiele przetargów, np. „Całą listę z możliwością oceniania masz w panelu: <link>” (link do
-  listy podaje recommendations; przy jednym przetargu jego panel_url).
+- Najpierw odpowiedz osobie na to, o co pyta, swoimi słowami i pod jej firmę; z listy pokazuj najwyżej 5 przetargów naraz.
+- rating_cards pokazuje osobie klikalne karty (najwyżej ${service.MAX_RATING_CARDS}) i daje Ci adres panelu w przeglądarce. Wywołaj je tylko, gdy osoba chce
+  ocenić albo porównać kilka przetargów lub pyta o panel; nie po każdej liście. Linku do panelu nie dopisuj do
+  odpowiedzi, o które osoba pytała w innej sprawie, i nie powtarzaj go w tej samej rozmowie.
 - Co osoba oceniła i napisała w panelu od Twojego ostatniego odczytu, dostajesz w get_profile i recommendations (pole
   z_panelu): powiedz jej, że to widzisz („W panelu oceniłeś…”), i wykorzystaj (filtr albo zmiana profilu po jej „tak”);
   nigdy nie pomijaj tego po cichu i nie zapisuj tych ocen ponownie.
@@ -175,8 +175,17 @@ export const TOOLS: Record<string, Tool> = {
       "na niej przetargi „do_oceny” (czekają na analizę AI), także zadanie oceny z listą tych przetargów i schemat " +
       "odpowiedzi, jedne dla wszystkich.",
     input: {},
-    ui: CARDS_URI,
     run: service.recommendations,
+  }),
+  rating_cards: tool({
+    title: "Karty do oceny",
+    hints: READ,
+    description:
+      `Pokazuje osobie klikalne karty wybranych przetargów z listy na dziś (\`card_ids\`, najwyżej ${service.MAX_RATING_CARDS}) i podaje adres panelu. ` +
+      "Tylko gdy osoba chce je ocenić albo porównać lub pyta o panel; sama lista i odpowiedź na pytanie tego nie potrzebują.",
+    input: { card_ids: hint(z.array(z.string()), { minItems: 1, maxItems: service.MAX_RATING_CARDS }) },
+    ui: CARDS_URI,
+    run: service.ratingCards,
   }),
   submit_assessment: tool({
     title: "Zapisz analizę AI przetargu",
@@ -392,8 +401,8 @@ const TENDERS: Product = {
   start: "get_profile",
   recordAs: "",
   resources: (server) => {
-    registerAppResource(server, "Przetargi na dziś", CARDS_URI,
-      { description: "Lista przetargów na dziś z przyciskami opinii (interesuje mnie, mogę startować, komentarz)." } as McpUiAppResourceConfig,
+    registerAppResource(server, "Karty do oceny", CARDS_URI,
+      { description: "Wybrane przetargi z przyciskami opinii (interesuje mnie, mogę startować, komentarz)." } as McpUiAppResourceConfig,
       async () => ({ contents: [{ uri: CARDS_URI, mimeType: RESOURCE_MIME_TYPE, text: web.cardsApp() }] }));
   },
 };

@@ -1,11 +1,11 @@
-// The card list of `recommendations` (ADR 0004 § 3.9): the cards the server puts in the tool result's `_meta` (never in
+// The clickable cards of `rating_cards` (ADR 0004 § 3.9): the cards the server puts in the tool result's `_meta` (never in
 // structuredContent, which a host may hand the model unfenced: review M1), rendered with textContent only; each button
 // sends one rating through the host (record_feedback), with the comment as its reason. Built by Vite into one
 // self-contained page (vite.karty.config.ts), which the app server serves as `ui://przetargi/karty`.
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
 
 const VIEW_META = "przetargi/karty"; // src/server.ts VIEW_META (tests/web.test.ts checks the built page carries it)
-const NO_META = "Host nie przekazał listy przetargów: poproś agenta, żeby wywołał recommendations jeszcze raz.";
+const NO_META = "Host nie przekazał listy przetargów: poproś agenta, żeby pokazał karty jeszcze raz.";
 
 interface Karta {
   card_id: string;
