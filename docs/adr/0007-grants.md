@@ -105,7 +105,7 @@ before it). Consent is asked for each server.
 
 The server exists only when `GRANTS_MCP_RESOURCE_URL` is set. `serve` refuses to start when it is set, `BASE_URL` is not localhost and the
 privacy page has no section `id="dotacje"`. So nothing new about a person is collected on a public host before the owner approved the
-text. `grants-fetch` reads public data only and is not gated.
+text (approved 2026-12-19, with the consent screen's sentence for this server). `grants-fetch` reads public data only and is not gated.
 
 ## 10. Invariants and tests
 
@@ -138,6 +138,5 @@ Known limits: a file replaced under the same address is not read again (the repl
 a new call whose page cannot be read is seen only in the job's exit code. Search is by words, not meaning: „robotyzacja” finds nothing
 when no text says it. An excluding condition is seen only once the agent has read the regulation; saved size and legal form do not filter the list.
 
-For the owner: (1) the POST exception to R7; (2) before a public host: the privacy section, the terms, the consent screen (it names only
-tenders), each approved on its own; (3) re-use terms of gov.pl text (CC BY-SA 4.0): a lawyer's view; (4) „Odłącz” in the panel
+For the owner: (1) the POST exception to R7; (2) the terms name only tenders (the privacy section and the consent screen were approved on 2026-12-19); (3) re-use terms of gov.pl text (CC BY-SA 4.0): a lawyer's view; (4) „Odłącz” in the panel
 ends both servers for that app.

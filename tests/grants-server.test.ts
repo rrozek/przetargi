@@ -13,6 +13,7 @@ import * as calls from "../src/grants/calls.ts";
 import type { Grant } from "../src/grants/core.ts";
 import { PanelState } from "../src/panel-api.ts";
 import * as server from "../src/server.ts";
+import * as web from "../src/web.ts";
 import { fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts";
 import { testDsn } from "./helpers/db.ts";
 
@@ -97,13 +98,12 @@ test("a grants call keeps the source's text inside the fence and leaves the tend
   assert.equal((await state()).connected, true);
 });
 
-test("a public host never serves the grants server before the privacy page describes it (ADR 0007 § 9)", () => {
+test("a public host serves the grants server, because the privacy page describes it (ADR 0007 § 9)", () => {
   settings("https://przetargi.example.test", fake.url);
   enable("https://przetargi.example.test/mcp/grants");
   try {
-    assert.throws(() => server.createServer({ pool }), /id="dotacje"/);
-    enable("");
-    server.createServer({ pool }); // without it the tenders server starts as before
+    assert.match(web.privacyPage(), /<p id="dotacje"><strong>Dotacje\.<\/strong>.*delete_grants_data/s); // createServer refuses to start without it
+    server.createServer({ pool });
   } finally {
     settings(BASE, fake.url);
     enable(GRANTS);
