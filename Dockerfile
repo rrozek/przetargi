@@ -1,7 +1,10 @@
 # Node as in package.json's engines and auth/Dockerfile (pinned by digest); dependencies from package-lock.json.
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
-# curl: the app's healthcheck (compose.yaml); util-linux: flock(1), the fetch lock deploy/sync_raw.sh shares
-RUN apt-get update && apt-get install -y --no-install-recommends curl util-linux && rm -rf /var/lib/apt/lists/*
+# curl: src/fetch.ts (BZP over HTTPS) and the app's healthcheck (compose.yaml); ca-certificates: only a recommendation
+# of curl's library, without it every HTTPS fetch fails (curl 77); util-linux: flock(1), the fetch lock
+# deploy/sync_raw.sh shares
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl util-linux \
+    && rm -rf /var/lib/apt/lists/* && test -s /etc/ssl/certs/ca-certificates.crt
 
 # the panel (React + shadcn, ADR 0004 § 1): built here, only its static files reach the app image
 FROM base AS panel
