@@ -151,8 +151,12 @@ function consentText(p, consent) {
   const host = (s) => { try { return new URL(s).host; } catch { return s; } };
   const app = consent?.name || host(p.get("client_id") ?? "");
   const account = consent?.email ? `: <b>${escape(consent.email)}</b>` : "";
-  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta przetargi${account}. Będzie mógł czytać przetargi` +
-    ` oraz zapisywać profil Twojej firmy i Twoje oceny.</p>` +
+  // the two MCP servers read and write different things (ADR 0007); both sentences approved by the owner
+  const grants = config.GRANTS_MCP_RESOURCE_URL && p.getAll("resource").some((r) => r.replace(/\/+$/, "") === config.GRANTS_MCP_RESOURCE_URL);
+  const may = grants
+    ? "czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski"
+    : "czytać przetargi oraz zapisywać profil Twojej firmy i Twoje oceny";
+  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta przetargi${account}. Będzie mógł ${may}.</p>` +
     `<p class="hint consent-to">Po zgodzie wrócisz do ${escape(host(p.get("redirect_uri") ?? ""))}.</p>`;
 }
 

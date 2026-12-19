@@ -145,7 +145,7 @@ const REDIRECT = "http://localhost/callback";
 /** One MCP connection of the signed-in person, as Claude Code makes it: authorize for `resource`, the consent page (accepted),
  * the code exchanged with PKCE. `asked` says whether the consent page was shown, `refresh` the status of a token refresh. */
 export async function connect(cookie: string, resource: string):
-  Promise<{ asked: boolean; token: string; claims: { aud: string | string[] }; refresh: () => Promise<number> }> {
+  Promise<{ asked: boolean; said: string; token: string; claims: { aud: string | string[] }; refresh: () => Promise<number> }> {
   const verifier = randomBytes(32).toString("base64url");
   const query = new URLSearchParams({ response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, state: "s", resource,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256" });
@@ -155,6 +155,7 @@ export async function connect(cookie: string, resource: string):
     new URL(r.headers.get("location") ?? ((await r.json().catch(() => ({}))) as { url?: string }).url ?? `/none-${r.status}`, publicUrl());
   let to = await next(await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`, { headers: { cookie, ...who }, redirect: "manual" }));
   const asked = to.pathname === "/consent";
+  const said = asked ? await (await fetch(to, { headers: { cookie, ...who } })).text() : "";
   if (asked) to = await next(await postForm("/consent", { accept: "tak", oauth_query: to.search.slice(1) }, { cookie, ...who }));
   const code = to.searchParams.get("code");
   if (!code) throw new Error(`no code for ${resource}: ${to.href}`);
@@ -163,6 +164,6 @@ export async function connect(cookie: string, resource: string):
   const token = await ask({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier });
   const body = (await token.json()) as { access_token?: string; refresh_token?: string };
   if (!body.access_token) throw new Error(`no token for ${resource}: ${token.status} ${JSON.stringify(body)}`);
-  return { asked, token: body.access_token, refresh: () => ask({ grant_type: "refresh_token", refresh_token: body.refresh_token ?? "" }).then((r) => r.status),
+  return { asked, said, token: body.access_token, refresh: () => ask({ grant_type: "refresh_token", refresh_token: body.refresh_token ?? "" }).then((r) => r.status),
     claims: JSON.parse(Buffer.from(body.access_token.split(".")[1], "base64url").toString()) };
 }

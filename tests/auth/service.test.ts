@@ -105,9 +105,10 @@ test("one client connects to both MCP servers: consent is asked for each, and a 
   const refreshes: (() => Promise<number>)[] = [];
   for (const key of ["MCP_RESOURCE_URL", "GRANTS_MCP_RESOURCE_URL"]) {
     const resource = setting(key, "the auth test block in deploy/README.md");
-    const { asked, claims, refresh } = await connect(cookie, resource);
+    const { asked, said, claims, refresh } = await connect(cookie, resource);
     const aud = [claims.aud].flat().filter((x) => !x.endsWith("/oauth2/userinfo")); // Better Auth's own, with scope openid
     assert.deepEqual([asked, aud], [true, [resource]], key);
+    assert.match(said, key === "MCP_RESOURCE_URL" ? /czytać przetargi oraz zapisywać profil/ : /czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski\./);
     refreshes.push(refresh);
   }
   // connecting the second server must not cut the first one off when its 15-minute token ends
