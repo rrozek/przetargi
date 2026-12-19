@@ -283,7 +283,27 @@ test("a body over its cap is TooLarge", async () => {
   await assert.rejects(http.get("https://a.eb2b.com.pl/page"), TooLarge);
 });
 
-test("every request is a GET (architecture decision 7: the platform boundary only reads)", async () => {
+test("search posts only to a declared address and never follows a redirect (ADR 0007: a form cannot leave the source)", async () => {
+  const seen: [string | undefined, unknown, string][] = [];
+  const search = "https://a.eb2b.com.pl/search";
+  const transport: Transport = async (url, init) => {
+    const u = new URL(url);
+    if (u.pathname === "/robots.txt") return response(404);
+    seen.push([init.method, init.body, url]);
+    return u.search ? response(302, "", { location: "https://b.eb2b.com.pl/other" }) : response(200, "wyniki");
+  };
+  const none = scripted(transport, DOMAINS);
+  await assert.rejects(none.http.search(search, new URLSearchParams()), OffDomain);
+  assert.equal(none.http.requests, 0);
+  const { http } = scripted(transport, DOMAINS, Infinity, { searches: [search] });
+  const form = new URLSearchParams({ strona: "1" });
+  assert.equal((await http.search(search, form)).text, "wyniki");
+  await assert.rejects(http.search(search + "/inny", form), OffDomain);
+  await assert.rejects(http.search(search + "?x=1", form), OffDomain);
+  assert.deepEqual(seen, [["POST", form, search], ["POST", form, search + "?x=1"]]);
+});
+
+test("every request but a declared search is a GET (architecture decision 7: the platform boundary only reads)", async () => {
   const methods: (string | undefined)[] = [];
   const transport: Transport = async (url, init) => {
     methods.push(init.method);
@@ -291,4 +311,11 @@ test("every request is a GET (architecture decision 7: the platform boundary onl
   };
   await scripted(transport, DOMAINS).http.get("https://a.eb2b.com.pl/x");
   assert.deepEqual(methods, ["GET", "GET"]);
+});
+
+test("a robots.txt Disallow stops a search before its form is sent", async () => {
+  const search = "https://a.eb2b.com.pl/search";
+  const { http, log } = scripted(async () => response(200, "User-agent: *\nDisallow: /search\n"), DOMAINS, Infinity, { searches: [search] });
+  await assert.rejects(http.search(search, new URLSearchParams()), Disallowed);
+  assert.equal(log.length, 1); // robots.txt only
 });

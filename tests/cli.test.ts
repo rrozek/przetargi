@@ -13,6 +13,8 @@ import { ROOT } from "../src/paths.ts";
 import * as profile from "../src/profile.ts";
 import * as store from "../src/store.ts";
 import { withConn } from "./helpers/db.ts";
+import { SOURCES } from "../src/grants/calls.ts";
+import { response, scripted } from "./helpers/platforms.ts";
 
 type Conn = Parameters<Parameters<typeof withConn>[0]>[0];
 
@@ -170,4 +172,20 @@ test("check-phrases lists the stored phrases RE2 refuses and exits 1; reports ru
     await cli.main(["check-phrases"]);
     assert.equal(out.at(-1), "check-phrases: every stored phrase compiles");
   });
+});
+
+test("grants-fetch exits with an error for a page off its template and for an incomplete list, after storing the rest", async () => {
+  const list = fs.readFileSync(ROOT + "fixtures/grants/ncbr-list.json", "utf8");
+  for (const [body, page] of [[list, 404], [list.replace(/"totalElements":\s*3/, '"totalElements": 4'), 200]] as const) {
+    await withConn(async (c) => {
+      onConn(c);
+      mock.method(cli.io, "now", () => Temporal.Instant.from("2026-12-19T12:00:00Z"));
+      mock.method(cli.io, "grantsHttp", () => scripted(async (url) => (url.endsWith("/robots.txt") ? response(404) : url.includes("/api/") ? response(200, body) : response(page)), ["www.gov.pl"]).http);
+      await assert.rejects(cli.main(["grants-fetch", "--source", "ncbr"]), /incomplete: ncbr/);
+    }).finally(() => mock.restoreAll());
+  }
+});
+
+test("grants-fetch may ask each source's own search address", () => {
+  for (const s of SOURCES) assert.deepEqual((cli.io.grantsHttp(s) as any).searches, s.SEARCHES);
 });

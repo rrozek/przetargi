@@ -10,6 +10,7 @@ import { AZP, fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts
 
 const BASE = "https://auth.example.test";
 let fake: FakeAuth;
+const verify = (t: string) => auth.verifyToken(t, BASE + "/mcp");
 
 before(async () => {
   fake = await fakeAuth();
@@ -19,8 +20,8 @@ before(async () => {
 after(() => fake.close());
 
 test("a valid token passes with its audience as a list or a string", async () => {
-  assert.equal((await auth.verifyToken(await token(fake.key)))?.azp, AZP); // a list when the client asked for openid
-  assert.equal((await auth.verifyToken(await token(fake.key, "user-1", { aud: BASE + "/mcp" })))?.sub, "user-1");
+  assert.equal((await verify(await token(fake.key)))?.azp, AZP); // a list when the client asked for openid
+  assert.equal((await verify(await token(fake.key, "user-1", { aud: BASE + "/mcp" })))?.sub, "user-1");
 });
 
 test("an invalid token is refused, whatever is wrong with it", async () => {
@@ -38,14 +39,14 @@ test("an invalid token is refused, whatever is wrong with it", async () => {
     "alg none": Promise.resolve(new jose.UnsecuredJWT({ sub: "user-1", azp: AZP }).encode()),
     opaque: Promise.resolve("opaque-token-without-resource"),
   };
-  for (const [why, t] of Object.entries(bad)) assert.equal(await auth.verifyToken(await t), null, why);
+  for (const [why, t] of Object.entries(bad)) assert.equal(await verify(await t), null, why);
 });
 
 test("an unknown kid refetches the JWKS at most once per REFETCH_S", async () => {
   auth.resetKeys();
-  await auth.verifyToken(await token(fake.key)); // the first fetch
+  await verify(await token(fake.key)); // the first fetch
   const fetched = fake.jwksFetches;
-  for (let i = 0; i < 5; i++) await auth.verifyToken(await token(fake.key, "u", {}, { kid: `k-${i}` }));
+  for (let i = 0; i < 5; i++) await verify(await token(fake.key, "u", {}, { kid: `k-${i}` }));
   assert.equal(fake.jwksFetches, fetched); // unauthenticated requests cannot drive the auth service (N7)
 });
 

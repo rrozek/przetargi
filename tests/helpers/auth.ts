@@ -90,6 +90,7 @@ export function settings(base: string, authUrl: string, hosts = "client.example.
   Object.assign(process.env, {
     BASE_URL: base,
     MCP_RESOURCE_URL: base + "/mcp",
+    GRANTS_MCP_RESOURCE_URL: "",
     AUTH_INTERNAL_URL: authUrl,
     AUTH_INTERNAL_TOKEN: INTERNAL_TOKEN,
     ALLOWED_CLIENT_HOSTS: hosts,

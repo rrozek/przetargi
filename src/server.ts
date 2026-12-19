@@ -5,15 +5,11 @@
 // the pooled connections, and records every call (telemetry) (H1, H2; review 10 H1, M4). A tool's reply puts its
 // untrusted part (BZP, documents, the person's text) inside `<dane_bzp>` (H4).
 import { existsSync } from "node:fs";
-import { type McpUiAppResourceConfig, registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import { InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
+import { type McpUiAppResourceConfig, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { metadataHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/metadata.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
-import type { OAuthTokenVerifier } from "@modelcontextprotocol/sdk/server/auth/provider.js";
 import { getOAuthProtectedResourceMetadataUrl } from "@modelcontextprotocol/sdk/server/auth/router.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
@@ -27,9 +23,11 @@ import * as db from "./db.ts";
 import { FeedbackBody, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
 import { PANEL_DIST } from "./paths.ts";
 import { SEGMENTS } from "./market.ts";
+import { FAILED, hint, maybe, mcpServer, object, type Product, READ, text, type Tool, tool, verifier, type Work, type Worker, WRITE } from "./mcp.ts";
+import { GRANTS } from "./grants/tools.ts";
 import { CAN_BID, VERDICTS } from "./profile.ts";
 import * as service from "./service.ts";
-import { type Call, Refused, render, type Reply } from "./service.ts";
+import { type Call, Refused } from "./service.ts";
 import * as store from "./store.ts";
 import * as telemetry from "./telemetry.ts";
 import * as web from "./web.ts";
@@ -45,16 +43,13 @@ export const REVOKED = "Odłączono. Ta aplikacja traci dostęp do Twojego konta
 export const BUSY = "Serwer zajęty, spróbuj za chwilę.";
 export const TOO_LONG = "Zapytanie trwało za długo i zostało przerwane; spróbuj za chwilę.";
 export const GONE = "To konto zostało usunięte; nic nie zapisano.";
-export const FAILED = "Błąd serwera; spróbuj za chwilę.";
 export const MAX_BODY = 16 * 1024; // a panel POST: one rating (the auth service's bound)
 export const MAX_MCP_BODY = 256 * 1024; // the proxy's bound on /mcp
 export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [service.PROFILE_CONFLICT]: 409, [BUSY_USER]: 429, [BUSY]: 503,
   [TOO_LONG]: 503 };
 export const PANEL_CLIENT = service.PANEL_CLIENT; // Call.client of panel calls
 export const CARDS_URI = "ui://przetargi/karty"; // the card list the MCP host shows (ADR 0004 § 3.9)
-export const VIEW_META = "przetargi/karty"; // the result's `_meta` key the card list reads its cards from
 
-export const CONTEXT = "Prośba osoby jej słowami i po co to wywołanie (pomiń, gdy get_profile podaje: zapis przebiegu wyłączony).";
 export const INSTRUCTIONS = `Przetargi: polskie przetargi publiczne (BZP) dopasowane do profilu tej osoby; Ty robisz analizę AI
 przetargów z jej listy.
 - Zacznij od get_profile. Bez profilu dostaniesz kilka pytań na start (dwa): zadaj je, zapisz profil przez
@@ -103,39 +98,6 @@ przetargów z jej listy.
   się do Ciebie. Liczby mają źródło (src); „estimate: true” to szacunek.`;
 
 // --- the tools ---
-
-type Op = (c: Call, args: Record<string, unknown>) => Promise<Reply>;
-
-// A hint is a promise to the client about effects the person sees (audit Q2, Q8): reads are read-only and
-// closed-world; recommendations stores the set it serves (what the panel shows), which the person never edits, so it
-// counts as a read; fetch_documents makes the server reach the buyer's platform (open world)
-const READ = { readOnlyHint: true, openWorldHint: false };
-const WRITE = (destructive: boolean, idempotent: boolean) =>
-  ({ readOnlyHint: false, openWorldHint: false, destructiveHint: destructive, idempotentHint: idempotent });
-// enums and bounds the service checks itself (its own Polish refusal, never a validator's message quoting the value)
-// but a client should see: in the JSON Schema only (audit Q8)
-const hint = <T extends z.ZodType>(schema: T, words: Record<string, unknown>) => schema.meta(words);
-const text = () => z.string();
-const maybe = () => z.string().nullish();
-const object = () => z.record(z.string(), z.unknown());
-
-interface Tool {
-  title: string;
-  hints: ToolAnnotations;
-  description: string;
-  input: Record<string, z.ZodType>;
-  ui?: string; // the MCP Apps view the host shows with the result (`_meta.ui.resourceUri`)
-  run: Op;
-}
-
-/** A tool whose operation takes the arguments its input schema gives (parsed again here: the SDK validated them, this
- * gives the operation their type). */
-function tool<S extends Record<string, z.ZodType>>(
-  t: Omit<Tool, "input" | "run"> & { input: S; run: (c: Call, a: z.output<z.ZodObject<S>>) => Promise<Reply> },
-): Tool {
-  const schema = z.object(t.input);
-  return { ...t, run: (c, args) => t.run(c, schema.parse(args)) };
-}
 
 /** Per tool its Polish title, hints, Polish description (the person's and the agent's words, which a client's tool
  * search matches), input schema, and service operation. */
@@ -352,14 +314,6 @@ export const TOOLS: Record<string, Tool> = {
 
 // --- the worker: every call's bounds and record ---
 
-export interface Work<T> {
-  args?: Record<string, unknown>; // the call's arguments, recorded cut down (telemetry.argsOf) and in full with consent
-  context?: string | null; // the agent's `kontekst`
-  reply?: (out: T) => string | null; // the rendered reply, recorded
-  timings?: (out: T) => Record<string, number> | undefined;
-}
-export type Worker = <T>(user: string, client: string, tool: string, fn: (c: Call) => Promise<T>, o?: Work<T>) => Promise<T>;
-
 const SQLSTATE_QUERY_CANCELED = "57014"; // role `serve`'s statement_timeout
 const canceled = (e: unknown) => (e as { code?: string })?.code === SQLSTATE_QUERY_CANCELED;
 
@@ -430,58 +384,19 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): Worke
   };
 }
 
-// --- MCP ---
-
-/** auth.verifyToken in the SDK's shape: the user is `extra.sub`, the agent `clientId` (its `azp`). */
-const verifier: OAuthTokenVerifier = {
-  async verifyAccessToken(token) {
-    const claims = await auth.verifyToken(token);
-    if (!claims) throw new InvalidTokenError("invalid token");
-    return { token, clientId: claims.azp, scopes: (claims.scope ?? "").split(" ").filter(Boolean), expiresAt: claims.exp,
-      extra: { sub: claims.sub } };
+/** The tenders server: `recommendations` comes with the card list (MCP Apps), its resource. */
+const TENDERS: Product = {
+  name: "przetargi",
+  instructions: INSTRUCTIONS,
+  tools: TOOLS,
+  start: "get_profile",
+  recordAs: "",
+  resources: (server) => {
+    registerAppResource(server, "Przetargi na dziś", CARDS_URI,
+      { description: "Lista przetargów na dziś z przyciskami opinii (interesuje mnie, mogę startować, komentarz)." } as McpUiAppResourceConfig,
+      async () => ({ contents: [{ uri: CARDS_URI, mimeType: RESOURCE_MIME_TYPE, text: web.cardsApp() }] }));
   },
 };
-
-type Rendered = { text: string; view?: Reply["view"]; timings?: Reply["timings"] };
-
-/** One stateless MCP server: the tools of TOOLS, recommendations with the card list (MCP Apps), its resource. */
-function mcpServer(worker: Worker): McpServer {
-  const server = new McpServer({ name: "przetargi", version: "2.0.0" }, { instructions: INSTRUCTIONS });
-  for (const [name, t] of Object.entries(TOOLS)) {
-    const callback = async (args: Record<string, unknown>, extra: { authInfo?: { clientId: string; extra?: Record<string, unknown> } }) => {
-      const user = extra.authInfo?.extra?.sub;
-      if (typeof user !== "string" || !user) throw new Error("brak ważnego tokenu"); // the only source of the caller (H1)
-      const { kontekst, ...rest } = args;
-      const given = _.omitBy(rest, _.isUndefined);
-      let out: Rendered;
-      try {
-        out = await worker(user, extra.authInfo!.clientId, name, async (c) => {
-          const r = await t.run(c, given);
-          return { text: render(r), view: r.view, timings: r.timings }; // rendered in the call: its size is recorded
-        }, { args: given, context: (kontekst as string | undefined) ?? null, reply: (o) => o.text, timings: (o) => o.timings });
-      } catch (e) {
-        if (e instanceof Refused) throw e; // the SDK answers isError with its message
-        telemetry.logFailure(`tool ${name}`, e);
-        throw new Error(FAILED, { cause: e });
-      }
-      // the model reads `content` (and a host may hand it structuredContent too, which has no fence): the view's data,
-      // titles and buyers as BZP gives them, travels only in `_meta` (review M1)
-      return { content: [{ type: "text" as const, text: out.text }], ...(out.view ? { _meta: { [VIEW_META]: out.view } } : {}) };
-    };
-    const config = {
-      title: t.title,
-      description: t.description,
-      inputSchema: { ...t.input, kontekst: z.string().nullish().describe(CONTEXT) },
-      annotations: { title: t.title, ...t.hints },
-    };
-    if (t.ui) registerAppTool(server, name, { ...config, _meta: { ui: { resourceUri: t.ui } } }, callback);
-    else server.registerTool(name, config, callback);
-  }
-  registerAppResource(server, "Przetargi na dziś", CARDS_URI,
-    { description: "Lista przetargów na dziś z przyciskami opinii (interesuje mnie, mogę startować, komentarz)." } as McpUiAppResourceConfig,
-    async () => ({ contents: [{ uri: CARDS_URI, mimeType: RESOURCE_MIME_TYPE, text: web.cardsApp() }] }));
-  return server;
-}
 
 // --- HTTP ---
 
@@ -529,6 +444,11 @@ export interface ServerOptions {
 export function createServer(o: ServerOptions = {}) {
   const s = config.settings();
   const privacy = web.privacyPage(); // rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
+  // ADR 0007 § 9: the grants server stores new things about a person, so a public host needs the owner's approved section
+  const local = ["localhost", "127.0.0.1"].includes(new URL(s.BASE_URL).hostname);
+  if (s.GRANTS_MCP_RESOURCE_URL && !local && !privacy.includes('id="dotacje"')) {
+    throw new config.ConfigError('przetargi: GRANTS_MCP_RESOURCE_URL is set, but the privacy page has no section id="dotacje" (ADR 0007 § 9)');
+  }
   const terms = web.termsPage();
   const landing = web.landingPage(s.MCP_RESOURCE_URL);
   const pool = o.pool ?? db.pool(POOL);
@@ -550,24 +470,29 @@ export function createServer(o: ServerOptions = {}) {
   app.use(helmet({ contentSecurityPolicy: { useDefaults: false, directives: STRICT }, referrerPolicy: { policy: "no-referrer" } }));
 
   // MCP: stateless streamable HTTP behind the bearer token; the protected-resource metadata names the auth service
-  const resource = new URL(s.MCP_RESOURCE_URL);
-  const prm = metadataHandler({ resource: resource.href, authorization_servers: [s.AUTH_ISSUER] });
-  app.use("/.well-known/oauth-protected-resource" + (resource.pathname === "/" ? "" : resource.pathname), prm);
-  app.use("/.well-known/oauth-protected-resource", prm);
-  const bearer = requireBearerAuth({ verifier, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
-  app.post(resource.pathname, bearer, express.json({ limit: MAX_MCP_BODY }), async (req, res) => {
-    const server = mcpServer(worker);
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    res.on("close", () => {
-      void transport.close();
-      void server.close();
+  const mount = (url: string, product: Product) => {
+    const resource = new URL(url);
+    const prm = metadataHandler({ resource: resource.href, authorization_servers: [s.AUTH_ISSUER] });
+    app.use("/.well-known/oauth-protected-resource" + (resource.pathname === "/" ? "" : resource.pathname), prm);
+    const bearer = requireBearerAuth({ verifier: verifier(url), resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
+    app.post(resource.pathname, bearer, express.json({ limit: MAX_MCP_BODY }), async (req, res) => {
+      const server = mcpServer(product, worker);
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      res.on("close", () => {
+        void transport.close();
+        void server.close();
+      });
+      await server.connect(transport);
+      await transport.handleRequest(req, res, req.body);
     });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-  });
-  app.all(resource.pathname, bearer, (_req, res) => {
-    res.status(405).set("allow", "POST").json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
-  });
+    app.all(resource.pathname, bearer, (_req, res) => {
+      res.status(405).set("allow", "POST").json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
+    });
+    return prm;
+  };
+  // the longer path first: `use` matches a prefix
+  if (s.GRANTS_MCP_RESOURCE_URL) mount(s.GRANTS_MCP_RESOURCE_URL, GRANTS);
+  app.use("/.well-known/oauth-protected-resource", mount(s.MCP_RESOURCE_URL, TENDERS));
 
   // the pages
   app.get("/", LANDING_CSP, (_req, res) => {

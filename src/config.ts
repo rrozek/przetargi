@@ -39,6 +39,7 @@ export type Settings = {
   AUTH_INTERNAL_TOKEN: string;
   ALLOWED_CLIENT_HOSTS: string[];
   AUTH_ISSUER: string;
+  GRANTS_MCP_RESOURCE_URL: string | null; // the grants server (ADR 0007), on only when set
 };
 
 let cached: Settings | undefined;
@@ -53,6 +54,7 @@ export function settings(): Settings {
   cached = {
     ...s,
     ALLOWED_CLIENT_HOSTS: s.ALLOWED_CLIENT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+    GRANTS_MCP_RESOURCE_URL: process.env.GRANTS_MCP_RESOURCE_URL?.replace(/\/+$/, "") || null,
     AUTH_ISSUER: s.BASE_URL + "/api/auth", // Better Auth's issuer = its baseURL + basePath
   };
   return cached;

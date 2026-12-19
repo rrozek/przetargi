@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The `przetargi` command line: the daily job's steps, invites, account deletion, the app server and the owner's
 // reports on tool calls. The one place besides server.ts that reads the clock: every step gets `now` from here.
-import { Command, InvalidArgumentError } from "commander";
+import { Command, InvalidArgumentError, Option } from "commander";
 import stringify from "fast-json-stable-stringify";
 import * as bk from "./bk.ts";
 import * as cards from "./cards.ts";
@@ -12,6 +12,9 @@ import * as db from "./db.ts";
 import * as docs from "./docs.ts";
 import * as fetchBzp from "./fetch.ts";
 import * as funnel from "./funnel.ts";
+import * as calls from "./grants/calls.ts";
+import * as grants from "./grants/core.ts";
+import * as grantDocs from "./grants/docs.ts";
 import { Http } from "./platforms/http.ts";
 import * as profile from "./profile.ts";
 import * as report from "./report.ts";
@@ -41,6 +44,8 @@ export const io = {
   docsExtract: docs.extract,
   bkFetch: bk.fetch,
   bkHttp: (): Http => new Http(bk.DOMAINS),
+  grantsHttp: (s: grants.Source): Http => new Http(s.DOMAINS, { searches: s.SEARCHES, purpose: "nabory wnioskow o dotacje" }),
+  grantsConverted: grantDocs.run,
 };
 
 const seconds = (t0: number) => ((performance.now() - t0) / 1000).toFixed(0);
@@ -188,6 +193,37 @@ async function bkFetch(o: { maxDetails?: number; pageSize?: number }): Promise<v
   });
 }
 
+const sourcesOf = (ids?: string[]): grants.Source[] => {
+  const unknown = ids?.find((id) => !calls.SOURCES.some((s) => s.id === id));
+  if (unknown) throw new Exit(`unknown source ${unknown}: ${calls.SOURCES.map((s) => s.id).join(", ")}`);
+  return calls.SOURCES.filter((s) => !ids || ids.includes(s.id));
+};
+
+/** The calls for applications of every grant source (ADR 0007). A source that failed, was not listed whole or has a page off its
+ * template fails the command after the others are stored. */
+async function grantsFetch(o: { source?: string[] }): Promise<void> {
+  const r = await withConn((c) => calls.fetch(c, sourcesOf(o.source), io.grantsHttp, io.now(), io.out));
+  for (const [id, s] of Object.entries(r)) io.out(`grants-fetch: ${id}: ${typeof s === "string" ? s : stringify({ ...s })}`);
+  const bad = Object.entries(r).filter(([, s]) => typeof s === "string" || !s.complete || s.failed > 0).map(([id]) => id);
+  if (bad.length) throw new Exit(`grants-fetch: incomplete: ${bad.join(", ")} (has the source changed?)`);
+}
+
+async function grantsDocs(): Promise<void> {
+  io.out("grants-docs: " + stringify(await withConn((c) => io.grantsConverted(c, calls.SOURCES, io.grantsHttp, io.now()))));
+}
+
+/** The open and planned calls as the owner reads them: what the rule on companies decided, and why. */
+async function grantsList(o: { source?: string[]; company?: grants.Company; json?: boolean }): Promise<void> {
+  const ids = sourcesOf(o.source).map((s) => s.id);
+  const [all, runs] = await withConn(async (c) => [await calls.open(c, io.now()), await calls.sourceRuns(c)] as const);
+  const shown = all.filter((k) => ids.includes(k.source) && (!o.company || k.company === o.company));
+  if (o.json) return io.out(JSON.stringify(shown, null, 2));
+  for (const k of shown) {
+    io.out([k.company, k.planned ? "planned" : "open", k.deadline?.slice(0, 10) ?? "-", (k.regions ?? ["?"]).join(","), k.key, k.title, k.company_why].join("\t"));
+  }
+  for (const r of runs) io.out(`# ${r.source}: listed whole ${r.listed_at ?? "never"}, last run ${r.tried_at}: ${r.outcome}`);
+}
+
 /** The invite e-mail with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with `--text` the
  * subject and the plain text (deploy/invite.sh --dry-run). It names no address (the code works under any e-mail) and no
  * one who invites. */
@@ -295,6 +331,19 @@ export function program(): Command {
     .option("--max-details <n>", `detail requests at most (default ${bk.MAX_DETAILS})`, count)
     .option("--page-size <n>", `listing page size (default ${bk.PAGE_SIZE})`, count)
     .action(bkFetch);
+  p.command("grants-fetch")
+    .description("read the calls for grant applications (ADR 0007): the EU funds portal, NCBR, the EU cascade calls")
+    .option("--source <ids...>", "only these sources")
+    .action(grantsFetch);
+  p.command("grants-docs")
+    .description("load the converted documents of the grant calls for companies, then download the new ones")
+    .action(grantsDocs);
+  p.command("grants")
+    .description("the open and planned grant calls, with whether a company may apply and why")
+    .option("--source <ids...>", "only these sources")
+    .addOption(new Option("--company <answer>", "only calls with this answer").choices(grants.COMPANY))
+    .option("--json", "every field")
+    .action(grantsList);
   p.command("docs-convert")
     .description("convert the downloaded documents to page text (in the convert container)")
     .action(async () => {

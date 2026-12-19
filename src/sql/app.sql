@@ -249,3 +249,18 @@ END $$;
 -- ADR 0006 § 2: who wrote a profile version: `panel` (the panel's form) or the agent's OAuth client id
 -- (`update_profile`); NULL for the versions written before (only update_profile could write them)
 ALTER TABLE app.profile ADD COLUMN IF NOT EXISTS author text;
+-- ADR 0007 § 7: what a person saved for grant applications: the company's size and plans (versioned like app.dossier),
+-- one row per application and one per form question or requirement. Deleted with the account (UserStore.delete: every
+-- app table with a user_id). call_key joins grants.call by value: `snapshot` keeps the title, link and deadline when the
+-- call is gone
+CREATE TABLE IF NOT EXISTS app.grant_company(user_id text NOT NULL, version bigint NOT NULL, doc jsonb NOT NULL,
+  at timestamptz NOT NULL, PRIMARY KEY (user_id, version));
+CREATE TABLE IF NOT EXISTS app.grant_application(user_id text NOT NULL, call_key text NOT NULL, snapshot jsonb NOT NULL,
+  status text NOT NULL, form jsonb, at timestamptz NOT NULL, PRIMARY KEY (user_id, call_key));
+CREATE TABLE IF NOT EXISTS app.grant_item(user_id text NOT NULL, call_key text NOT NULL, key text NOT NULL,
+  doc jsonb NOT NULL, at timestamptz NOT NULL, PRIMARY KEY (user_id, call_key, key));
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON app.grant_company, app.grant_application, app.grant_item TO serve;
+  END IF;
+END $$;

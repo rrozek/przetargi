@@ -30,6 +30,7 @@ export const SCHEMA_FILE = SQL + "schema.sql";
 const APP_FILE = SQL + "app.sql"; // schema `app`: never rebuilt, so not in the fingerprint
 const DOCS_FILE = SQL + "docs.sql"; // schema `doc` (ADR 0002): never rebuilt either
 const BK_FILE = SQL + "bk.sql"; // schema `bk` (ADR 0005): re-fetched, never rebuilt from pages
+const GRANTS_FILE = SQL + "grants.sql"; // schema `grants` (ADR 0007): the same
 
 export type Conn = pg.Client | pg.PoolClient;
 export type Queryable = Pick<pg.Client, "query" | "getTransactionStatus">;
@@ -120,32 +121,37 @@ export interface SchemaFiles {
   app: string;
   docs: string;
   bk: string;
+  grants: string;
 }
-export const FILES: SchemaFiles = { schema: SCHEMA_FILE, app: APP_FILE, docs: DOCS_FILE, bk: BK_FILE };
+export const FILES: SchemaFiles = { schema: SCHEMA_FILE, app: APP_FILE, docs: DOCS_FILE, bk: BK_FILE, grants: GRANTS_FILE };
 
 export function fingerprint(file = SCHEMA_FILE): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
-/** app.sql, docs.sql and bk.sql together: stored as schema app's comment, so `migrate` skips them when unchanged. */
+/** The files that never rebuild the index, in the order they are applied. */
+const unfingerprinted = (f: SchemaFiles) => [f.app, f.docs, f.bk, f.grants];
+async function applyRest(c: Queryable, files: SchemaFiles): Promise<void> {
+  for (const f of unfingerprinted(files)) await c.query(readFileSync(f, "utf8"));
+}
+
+/** app.sql, docs.sql, bk.sql and grants.sql together: stored as schema app's comment, so `migrate` skips them when unchanged. */
 export function sqlFingerprint(files = FILES): string {
   const h = createHash("sha256");
-  for (const f of [files.app, files.docs, files.bk]) h.update(readFileSync(f));
+  for (const f of unfingerprinted(files)) h.update(readFileSync(f));
   return h.digest("hex");
 }
 
 const ident = (s: string) => `"${s.replaceAll('"', '""')}"`;
 
-/** schema.sql with its fingerprint as the schema's comment, then app.sql, docs.sql and bk.sql (forward-only,
- * idempotent). */
+/** schema.sql with its fingerprint as the schema's comment, then app.sql, docs.sql, bk.sql and grants.sql
+ * (forward-only, idempotent). */
 export async function applySchema(c: Queryable, schema = "bzp", files = FILES): Promise<void> {
   await tx(c, async () => {
     await c.query(`CREATE SCHEMA IF NOT EXISTS ${ident(schema)}; SET LOCAL search_path TO ${ident(schema)}`);
     await c.query(readFileSync(files.schema, "utf8"));
     await c.query("SELECT pg_advisory_xact_lock($1)", [APP_LOCK]);
-    await c.query(readFileSync(files.app, "utf8"));
-    await c.query(readFileSync(files.docs, "utf8"));
-    await c.query(readFileSync(files.bk, "utf8"));
+    await applyRest(c, files);
     await c.query(`COMMENT ON SCHEMA app IS '${sqlFingerprint(files)}'`);
     await c.query(`COMMENT ON SCHEMA ${ident(schema)} IS '${fingerprint(files.schema)}'`);
   });
@@ -289,9 +295,7 @@ export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPen
     await tx(c, async () => {
       await c.query("SELECT pg_advisory_xact_lock($1)", [APP_LOCK]);
       await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
-      await c.query(readFileSync(files.app, "utf8"));
-      await c.query(readFileSync(files.docs, "utf8"));
-      await c.query(readFileSync(files.bk, "utf8"));
+      await applyRest(c, files);
       await c.query(`COMMENT ON SCHEMA app IS '${sqlFingerprint(files)}'`);
     });
     return { rebuildPending: false };
@@ -303,9 +307,7 @@ export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPen
     }
     await tx(c, async () => {
       await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
-      await c.query(readFileSync(files.app, "utf8"));
-      await c.query(readFileSync(files.docs, "utf8"));
-      await c.query(readFileSync(files.bk, "utf8"));
+      await applyRest(c, files);
     });
     return { rebuildPending: true };
   });

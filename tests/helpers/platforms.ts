@@ -59,10 +59,12 @@ export class Replay {
 
 /** An Http on `transport` whose clock moves only when it sleeps; `log` holds (time, url) of every request. */
 // a replay is offline: it reaches every known platform, a `link` one's recorded case included (ADR 0002 D11)
-export function scripted(transport: Transport, domains: readonly string[] = KNOWN_DOMAINS, deadline = Infinity) {
+export function scripted(transport: Transport, domains: readonly string[] = KNOWN_DOMAINS, deadline = Infinity,
+  opts: { searches?: readonly string[] } = {}) {
   const clock = { now: 0 };
   const log: [number, string][] = [];
   const http = new Http(domains, {
+    ...opts,
     deadline,
     transport: (url, init) => {
       log.push([clock.now, url]);

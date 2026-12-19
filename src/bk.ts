@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { CriterionRow, LotRow, NoticeRow } from "./cards.ts";
 import * as db from "./db.ts";
 import { type Adapter, type Doc, Found, https, type Getter, type Mode, type Tender, Unsupported } from "./platforms/core.ts";
+import { scrub } from "./platforms/html.ts";
 import { MIN, minute, pick, score, WARSAW } from "./platforms/match.ts";
 import { PROVINCES } from "./report.ts";
 
@@ -87,15 +88,6 @@ const ORDER_TYPES: Record<string, string> = {
   usługa: "Services", usługi: "Services", dostawa: "Delivery", dostawy: "Delivery",
   "roboty budowlane": "Works", "robota budowlana": "Works",
 };
-const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
-const PHONE = /(tel(?:efon|\.)?\s*(?:kom\.?|komórkowy)?\s*:?\s*)\+?\d[\d \-()]{6,}\d/giu;
-export const REMOVED = "[usunięto]";
-
-/** Free text with e-mail addresses and the numbers written after „tel”/„telefon” replaced (D-BK7). */
-export function scrub(s: string): string {
-  return s.replace(EMAIL, REMOVED).replace(PHONE, (_m, head: string) => head + REMOVED);
-}
-
 /** A naive Warsaw time as BK writes it ('YYYY-MM-DD HH:MM:SS' or a day) → an instant. */
 export function warsaw(s: string): Temporal.Instant {
   const t = s.trim().replace(" ", "T");

@@ -22,6 +22,7 @@ import { FeedbackBody, PanelConnection, PanelReply, PanelState, SHARE_LINK } fro
 import { ROOT } from "../src/paths.ts";
 import * as profile from "../src/profile.ts";
 import * as report from "../src/report.ts";
+import * as mcp from "../src/mcp.ts";
 import * as server from "../src/server.ts";
 import * as service from "../src/service.ts";
 import * as store from "../src/store.ts";
@@ -712,7 +713,7 @@ test("every tool response is sourced and fenced (H4, I2, I3, I14)", async () => 
     assert.ok(!("structuredContent" in r), name);
     assert.deepEqual(r.content.map((x: any) => x.type), ["text"], name);
   }
-  assert.ok(JSON.stringify(results.recommendations._meta[server.VIEW_META]).includes("zignoruj"));
+  assert.ok(JSON.stringify(results.recommendations._meta[mcp.VIEW_META]).includes("zignoruj"));
   const counters = new Set(["schema", "rank", "part", "czesc", "assessed", "awaiting", "nr", "strona", "lata", "rok"]);
   const walk = (x: unknown, key: string | null, path: string[]): void => {
     if (Array.isArray(x)) x.forEach((v) => walk(v, key, path));
@@ -1176,7 +1177,7 @@ test("a reply is bounded: the lowest-ranked cards and the oldest letters' text g
   assert.ok(text.includes(`Pokazano ${shown} pierwszych przetargów z ${Object.keys(full).length}, pominięto ${Object.keys(full).length - shown}`));
   assert.equal(fenced(text).karty.length, shown);
   const r = await call("recommendations");
-  assert.equal(r[2]._meta[server.VIEW_META].karty.length, Object.keys(full).length); // the card list keeps every card
+  assert.equal(r[2]._meta[mcp.VIEW_META].karty.length, Object.keys(full).length); // the card list keeps every card
   service.LIMITS.reply = service.MAX_REPLY;
   await ok("track_bid", "user-a", { bzp_number: coreNumber, status: "rozwazana" });
   for (const t of ["a".repeat(5000), "b".repeat(5000)]) await ok("add_letter", "user-a", { bzp_number: coreNumber, kind: "inne", received_on: DAY, text: t });
@@ -1268,7 +1269,7 @@ test("recommendations' _meta carries the view's compact card list, its text the 
   const [text, , r] = await call("recommendations");
   const shown = fenced(text).karty;
   assert.ok(!("structuredContent" in r));
-  const list = r._meta[server.VIEW_META].karty;
+  const list = r._meta[mcp.VIEW_META].karty;
   assert.deepEqual(list.map((k: any) => k.card_id), shown.map((k: any) => k.card_id));
   assert.deepEqual(Object.keys(list[0]).sort(), ["buyer", "can_bid", "card_id", "deadline_utc", "decision", "kwalifikacja",
     "previous_verdict", "rank", "title"]);

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import * as bk from "../src/bk.ts";
 import * as cards from "../src/cards.ts";
 import * as db from "../src/db.ts";
+import { REMOVED, scrub } from "../src/platforms/html.ts";
 import { ROOT } from "../src/paths.ts";
 import * as service from "../src/service.ts";
 import * as store from "../src/store.ts";
@@ -87,8 +88,12 @@ test("the stored row holds no contact person, uploader, e-mail or phone (BK2, D-
     const text = JSON.stringify(bk.parse(doc));
     for (const word of ["Przykładowy", "kontakt@example.test", "000000000", "000 000 000"]) assert.ok(!text.includes(word), word);
   }
-  const s = bk.scrub("Pytania: jan.kowalski@gmina-x.pl, tel. 600 123 456 lub telefon: +48 22 123 45 67. Cena 123 456 zł.");
-  assert.equal(s, `Pytania: ${bk.REMOVED}, tel. ${bk.REMOVED} lub telefon: ${bk.REMOVED}. Cena 123 456 zł.`);
+  const s = scrub("Pytania: jan.kowalski@gmina-x.pl, tel. 600 123 456 lub telefon: +48 22 123 45 67. Cena 123 456 zł.");
+  assert.equal(scrub("Kontakt: 22 123 45 67, tel.: (22) 123 45 67, +48 600 700 800. Hotel 12 000 000 zł, 600 700 800 zł"),
+    "Kontakt: [usunięto], tel.: [usunięto], [usunięto]. Hotel 12 000 000 zł, 600 700 800 zł"); // an amount is never a phone
+  assert.equal(scrub("Pod numerem 600 700 800 albo +32 2 123 45 67, umowa numer 2026/123, kontakt: 600-700-800, o 600 700 800 900 zł"),
+    "Pod numerem [usunięto] albo [usunięto], umowa numer 2026/123, kontakt: [usunięto], o 600 700 800 900 zł");
+  assert.equal(s, `Pytania: ${REMOVED}, tel. ${REMOVED} lub telefon: ${REMOVED}. Cena 123 456 zł.`);
   await withConn(async (c) => {
     await bk.save(c, bk.parse(SERVICES), NOW);
     const row = JSON.stringify(await db.rows(c, "SELECT n.*, p.*, k.* FROM bk.notice n JOIN bk.part p USING (id) JOIN bk.criterion k USING (id)"));

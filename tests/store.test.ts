@@ -254,6 +254,8 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
         segments: [market.segment("all", "Wszystkie", [], [], Temporal.Instant.from(NOW))], tables: {} as never }), {}, "raport");
       await s.saveDossier({ firma: { nazwa: "Firma", nip: "5270010985" } });
       await s.addBidLine("ocds-x", { rodzaj: "status", status: "rozwazana" });
+      await s.saveGrantCompany(() => ({ zatrudnienie: 12 }));
+      await s.saveGrantApplication("fe:x", () => ({ application: { snapshot: {}, status: "rozwazam", form: null }, items: new Map([["p-1", {}]]) }));
       await telemetry.record(c, { user: u, at: NOW, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
       await s.setRecording(true);
       await s.shareConversation("https://claude.ai/share/abc-12345678", "komentarz");
@@ -261,14 +263,14 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
     }
     const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
       "column_name = 'user_id'")).map((r) => r.table_name);
-    assert.equal(tables.length, 12);
+    assert.equal(tables.length, 15);
     const count = async (u: string) => {
       let n = 0;
       for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
       return n;
     };
-    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 12);
-    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 12]); // app.shared_conversation, app.terms_acceptance,
+    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 15);
+    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 15]); // app.shared_conversation, app.terms_acceptance,
     // app.market_report (ADR 0006 § 7) too
     assert.deepEqual([await store.deleted(c, "user-a"), await store.deleted(c, "user-b")], [true, false]);
     await assert.rejects(new store.UserStore(c, "user-a", AT).saveProfile({}), store.Deleted); // a token issued before

@@ -44,11 +44,11 @@ const ESCAPE = [
 ];
 const APP_SCHEMA = [
   {
-    selector: "Literal[value=/\\bapp\\.(profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance)\\b/]",
+    selector: "Literal[value=/\\bapp\\.(profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance|grant_company|grant_application|grant_item)\\b/]",
     message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
   {
-    selector: "TemplateElement[value.raw=/\\bapp\\.(profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance)\\b/]",
+    selector: "TemplateElement[value.raw=/\\bapp\\.(profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance|grant_company|grant_application|grant_item)\\b/]",
     message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
 ];
@@ -65,6 +65,11 @@ const BK_SCHEMA = [
     message: "schema bk is read and written only in src/bk.ts (ADR 0005: the open rule BK1 and the rows cards.ts reads); add a function there",
   },
 ];
+// ADR 0007: schema grants has one home, src/grants/calls.ts: its open rule (G1), the run that fills it and its reads
+const GRANTS_SCHEMA = ["Literal[value=%]", "TemplateElement[value.raw=%]"].map((s) => ({
+  selector: s.replace("%", "/\\bgrants\\.(call|document|source_run)\\b/"),
+  message: "schema grants is read and written only in src/grants/calls.ts (ADR 0007: the open rule G1); add a function there",
+}));
 
 // review M4: times come from the `now` parameter, not the database's clock; one `as unknown as` or `<T = any>` lifts
 // the type check it stands in
@@ -126,10 +131,11 @@ export default tseslint.config(
       "no-console": ["error", { allow: ["error", "warn"] }],
       "no-restricted-imports": importsBut(),
       "no-restricted-globals": ["error", FETCH],
-      "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...M4],
+      "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...GRANTS_SCHEMA, ...M4],
     },
   },
-  { files: ["src/bk.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...M4] } },
+  { files: ["src/bk.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...GRANTS_SCHEMA, ...M4] } },
+  { files: ["src/grants/calls.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...M4] } },
   // the one home of each restricted thing lifts its own entry only
   { files: ["src/db.ts"], rules: { "no-restricted-imports": importsBut("pg"), "@typescript-eslint/no-explicit-any": "off" } },
   { files: ["src/extract.ts"], rules: { "no-restricted-imports": importsBut("@anthropic-ai/sdk") } },
@@ -137,9 +143,9 @@ export default tseslint.config(
   { files: ["src/platforms/http.ts", "src/auth.ts"], rules: { "no-restricted-globals": "off" } },
   {
     files: ["src/cli.ts", "src/server.ts"],
-    rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...M4] },
+    rules: { "no-console": "off", "no-restricted-syntax": ["error", ...URL_CPV, ...ESCAPE, ...APP_SCHEMA, ...BK_SCHEMA, ...GRANTS_SCHEMA, ...M4] },
   },
-  { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...BK_SCHEMA, ...M4] } },
+  { files: ["src/store.ts", "src/telemetry.ts"], rules: { "no-restricted-syntax": ["error", ...URL_CPV, ...CLOCK, ...ESCAPE, ...BK_SCHEMA, ...GRANTS_SCHEMA, ...M4] } },
   // tools/ run src's modules by hand: the same imports, the network only through src/platforms/http.ts, schema app
   // only through src/store.ts and src/telemetry.ts
   {
@@ -147,7 +153,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": importsBut(),
       "no-restricted-globals": ["error", FETCH],
-      "no-restricted-syntax": ["error", ...APP_SCHEMA, ...BK_SCHEMA],
+      "no-restricted-syntax": ["error", ...APP_SCHEMA, ...BK_SCHEMA, ...GRANTS_SCHEMA],
     },
   },
   {

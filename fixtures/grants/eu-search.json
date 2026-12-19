@@ -1,0 +1,399 @@
+{
+ "totalResults": 3,
+ "results": [
+  {
+   "apiVersion": "2.161",
+   "reference": "17461COMPETITIVE_CALLen",
+   "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46827222",
+   "contentType": "text/plain",
+   "language": "en",
+   "databaseLabel": "SEDIA",
+   "database": "SEDIA",
+   "summary": "FARM360TECH Open Call for Innovative Agritech SMEs",
+   "weight": 3.0,
+   "groupById": "1",
+   "content": "FARM360TECH Open Call for Innovative Agritech SMEs",
+   "accessRestriction": false,
+   "checksum": "3233D092C0CC55A4C707CC4478F57B561CB83094ED971CCE1CCB4D4314DD4BB0",
+   "metadata": {
+    "es_SortDate": [
+     "2026-11-17T00:00:00.000+0000"
+    ],
+    "beneficiaryAdministration": [
+     "<p>Apply in English via the FARM360TECH <a href=\"https://share.hsforms.com/1ljojhXHhRkuXbR_HcYR3nAf4os\" rel=\"noopener noreferrer\" target=\"_blank\">online form</a> by 29 January 2027, 17:00 CET, with Annexes 1-3. After admissibility and eligibility checks, evaluators score proposals on Excellence (35), Integration & deployment (20), Impact (30) and Implementation (15). Thresholds: 60/100 overall and 50% per criterion. At least 75% of places go to SMEs in less developed regions. Results by 14 March 2027; appeals within 5 working days. Full rules in the <a href=\"https://farm360tech.eu/wp-content/uploads/FARM360TECH_Open_call_document_Final.pdf\" rel=\"noopener noreferrer\" target=\"_blank\">Open Call document</a>.</p>"
+    ],
+    "sortStatus": [
+     "1"
+    ],
+    "description": [
+     "<p>Besides funding, selected SMEs receive: a 2-day Bootcamp in Greece; mentoring, technical alignment and stakeholder engagement with LSDs and consortium partners (Growth: 5+ workshops, 1 matchmaking, 18h 1-to-1 advice; Harvest: 5+ workshops, 2 matchmakings, 21h 1-to-1 advice); access to the FARM360 Platform and LSDs for testing; investor and corporate matchmaking; and visibility at the FARM360TECH SUSTAIN Gala.</p>"
+    ],
+    "language": [
+     "en"
+    ],
+    "title": [
+     "Interregional Innovation Investments Strand 2a"
+    ],
+    "type": [
+     "8"
+    ],
+    "esST_checksum": [
+     "3233D092C0CC55A4C707CC4478F57B561CB83094ED971CCE1CCB4D4314DD4BB0"
+    ],
+    "duration": [
+     "Selected applicants will run the GROWTH phase for 12 months, from 15 March 2027 to 14 March 2028. The HARVEST phase for selected applicants will run for 6 months, until 14 September 2028. "
+    ],
+    "destinationDetails": [
+     "<p>Apply in English via the FARM360TECH <a href=\"https://share.hsforms.com/1ljojhXHhRkuXbR_HcYR3nAf4os\" rel=\"noopener noreferrer\" target=\"_blank\">online form</a> by 29 January 2027, 17:00 CET, with Annexes 1-3. After admissibility and eligibility checks, evaluators score proposals on Excellence (35), Integration & deployment (20), Impact (30) and Implementation (15). Thresholds: 60/100 overall and 50% per criterion. At least 75% of places go to SMEs in less developed regions. Results by 14 March 2027; appeals within 5 working days. Full rules in the <a href=\"https://farm360tech.eu/wp-content/uploads/FARM360TECH_Open_call_document_Final.pdf\" rel=\"noopener noreferrer\" target=\"_blank\">Open Call document</a>.</p>"
+    ],
+    "esST_FileName": [
+     "file.txt"
+    ],
+    "ccm2Id": [
+     "46827222"
+    ],
+    "callccm2Id": [
+     "17461"
+    ],
+    "DATASOURCE": [
+     "SEDIA"
+    ],
+    "REFERENCE": [
+     "17461COMPETITIVE_CALLen"
+    ],
+    "projectAcronym": [
+     "FARM360TECH"
+    ],
+    "callTitle": [
+     "FARM360TECH Open Call for Innovative Agritech SMEs"
+    ],
+    "frameworkProgramme": [
+     "44416173"
+    ],
+    "budget": [
+     "2.12"
+    ],
+    "identifier": [
+     "I3-2024-INV2a"
+    ],
+    "furtherInformation": [
+     "<p>Growth Phase (12 months, from 15 March 2027): up to 41 SMEs receive EUR 43,000 each to take their solution from TRL 6 to TRL 7, first in a test bed, then on real farms with real users. Harvest Phase (6 months, from 15 March 2028): up to 21 best-performing SMEs receive a further EUR 17,000 to reach TRL 8-9 through real-world pilots, including in the Large-Scale Demonstrators. Progression is not automatic. Max support: EUR 60,000 per SME.</p>"
+    ],
+    "caName": [
+     "FARM360TECH Open Call for Innovative Agritech SMEs"
+    ],
+    "es_ContentType": [
+     "text/plain"
+    ],
+    "esDA_FirstIngestDate": [
+     "2026-11-17T15:45:48.233+0100"
+    ],
+    "programmePeriod": [
+     "2021 - 2027"
+    ],
+    "deadlineDate": [
+     "2027-01-29T17:00:00.000+0000"
+    ],
+    "esDA_IngestDate": [
+     "2026-11-17T15:45:48.233+0100"
+    ],
+    "closingDate": [
+     "2026-11-17T00:00:00Z"
+    ],
+    "url": [
+     "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46827222"
+    ],
+    "es_Combine": [
+     "1"
+    ],
+    "esST_URL": [
+     "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46827222"
+    ],
+    "esDA_QueueDate": [
+     "2026-11-17T15:45:48.226+0100"
+    ],
+    "projectName": [
+     "A 360-degree Digital Approach to Sustainable Agriculture"
+    ],
+    "projectId": [
+     "101228421"
+    ],
+    "startDate": [
+     "2026-11-17T00:00:00.000+0000"
+    ],
+    "deadlineModel": [
+     "single-stage"
+    ],
+    "status": [
+     "31094502"
+    ]
+   },
+   "enrichedMetadata": {},
+   "children": [],
+   "highlightedFragments": [],
+   "citation": "Interregional Innovation Investments Strand 2a. Available at: https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46827222"
+  },
+  {
+   "apiVersion": "2.161",
+   "reference": "13301COMPETITIVE_CALLen",
+   "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46813062",
+   "contentType": "text/plain",
+   "language": "en",
+   "databaseLabel": "SEDIA",
+   "database": "SEDIA",
+   "summary": "InnoEnergy Masters+ Scholarship — MSc in Advanced Energy Systems and AI (AI4GreenDeal)",
+   "weight": 3.0,
+   "groupById": "1",
+   "content": "InnoEnergy Masters+ Scholarship — MSc in Advanced Energy Systems and AI (AI4GreenDeal)",
+   "accessRestriction": false,
+   "checksum": "53DFFE6D184D0C53623150C846F87135693856126A3EE86D615AE991A98CE814",
+   "metadata": {
+    "es_SortDate": [
+     "2026-09-21T00:00:00.000+0000"
+    ],
+    "beneficiaryAdministration": [
+     "<p>The AI4GreenDeal project delivers a 120-ECTS Master’s double-degree programme combining energy-domain knowledge with data and AI skills and with innovation and entrepreneurship training, complemented by flexible, stackable self-standing modules. Through this call, the consortium offers to students (Financial Support to Third Parties (FSTP)) in the form of full or partial scholarships to attract highly qualified candidates and to widen access to the programme, in line with the project’s target of at least 30% participation from women and/or individuals from lower socio-economic backgrounds.</p><p>Two scholarship schemes are offered under this call:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span><strong>Energy Impact Scholarships</strong> — awarded to applicants who demonstrate strong academic preparation and potential to contribute to the energy transition.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span><strong>Diversity, Entrepreneurship and Digital Champions (DED) Scholarships</strong>&nbsp;— awarded across three strands (DEI; Entrepreneurship; Digital Champions) to promote diversity and recognise entrepreneurial or digital-innovation excellence.</li></ol><p>Applications are submitted through the InnoEnergy Masters+ online application tool within the published application window:&nbsp;</p><p><a href=\"https://apply.innoenergy.com/courses/course/55-masters-advanced-energy-systems-and-ai\" rel=\"noopener noreferrer\" target=\"_blank\">https://apply.innoenergy.com/courses/course/55-masters-advanced-energy-systems-and-ai</a>.</p><p>The MSc in Advanced Energy Systems and AI operates a rolling intake with five application rounds between 21 September 2026 and 30 May 2027; scholarship decisions are taken after each round within the overall framework and budget communicated for the intake.</p><div class=\"quill-better-table-wrapper\"><table class=\"quill-better-table\" style=\"width: 400px;\"><colgroup><col width=\"100\"><col width=\"100\"><col width=\"100\"><col width=\"100\"></colgroup><tbody><tr data-row=\"1\"><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Round</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">Application window</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Results announced</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">Allocation of budget</p></td></tr><tr data-row=\"2\"><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">1</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">21 Sep 2026 – 1 Nov 2026</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Early December 2026</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~30%</p></td></tr><tr data-row=\"3\"><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">&nbsp;2</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">5 Nov 2026 – 19 Jan 2027</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Early February 2027</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~30%</p></td></tr><tr data-row=\"4\"><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">3</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">25 Jan 2027 – 9 Mar 2027</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Early April 2027</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~20%</p></td></tr><tr data-row=\"5\"><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">4</p></td><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">15 Mar 2027 – 20 Apr 2027</p></td><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Mid-May 2027</p></td><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~10%</p></td></tr><tr data-row=\"6\"><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">5</p></td><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">23 Apr 2027 – 30 May 2027</p></td><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Mid-June 2027</p></td><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~10%</p></td></tr></tbody></table></div><p><br></p><p>No separate scholarship application is required: every applicant admitted to the programme is automatically considered for an Energy Impact Scholarship and admitted applicants who submit a 1–2 minute motivation video and pay the registration fee may in addition be considered for a DED Scholarship.</p><p>Each application is assessed in three stages. The Admissions Office first verifies document validity, general admissibility, recipient eligibility, and exclusion criteria. The Programme Steering Committee — composed of academic representatives of the partner universities acting as independent experts — then confirms programme-specific eligibility, evaluates, and ranks eligible applicants against the published award criteria.( <a href=\"https://eur04.safelinks.protection.outlook.com/?url=https%3A%2F%2Fai4greendeal.com%2Fcontent%2Fuploads%2F2026%2F09%2FAI4GreenDeal_Indicative_Evaluation_Rubrics_070926.pdf&data=05%7C02%7Ceylem.tasdemir%40innoenergy.com%7C4c382ef1dc814603190808df0d7e9422%7C435e0b8676ae4629aa04b81daf18c473%7C0%7C0%7C639244509446739596%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&amp;sdata=o1mP55vPy1eT9bs3C6NsTkK0F4I%2BJt%2F3b39%2Bcv8ujXU%3D&amp;reserved=0\" rel=\"noopener noreferrer\" target=\"_blank\">https://ai4greendeal.com/content/uploads/2026/09/AI4GreenDeal_Indicative_Evaluation_Rubrics_070926.pdf</a> ) The programme-independent DED Selection Committee additionally evaluates DED applicants. </p><p>Before scoring, every evaluator signs a declaration of confidentiality and absence of conflict of interest. Committee decisions require a quorum, and each round is closed with a signed selection-confirmation report. Scholarship awards are approved by the FSTP Management Office and communicated by official acceptance letter issued by the Admissions Office and signed by the Programme Director. Applicants must confirm participation within five working days of the acceptance letter.</p><p>Applicants may appeal decisions on general admissibility or programme-specific eligibility within the period stated in the rejection communication. Scholarship and ranking outcomes are not subject to academic appeal but may be reviewed for procedural compliance.</p><p>In case students decline their offer for a scholarship or scholarship funding cannot be allocated because of applicants not fulfilling the minimum thresholds, the remaining budget will move to the next available cut-off moment. If after the fifth cut-off moment, budget is remaining, it may be allocated to students from previous rounds in the order of scoring (highest to lowest). </p><p><strong>Eligible countries</strong></p><p>Scholarship recipients must be natural persons holding the nationality of one of the DEP eligible countries, which for the intake 2027 is the list of countries below Should the list of DEP eligible countries change, then other nationalities may become eligible. </p><p><strong>EU Member States and Associated Digital Europe Programme (DEP) Countries</strong>: Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden, Iceland, Norway, Liechtenstein, Switzerland.</p><p><strong>Other Eligible Non-EU Countries:</strong>&nbsp;Albania, Algeria, Armenia, Argentina, Australia, Azerbaijan, Bosnia and Herzegovina, Brazil, Canada, Egypt, Georgia, India, Israel, Japan, Jordan, Kosovo, Lebanon, Libya, Mexico, Moldova, Montenegro, Morocco, North Macedonia, Palestine, Serbia, Singapore, South Korea, Syria, Taiwan, Tunisia, Ukraine, United States.</p><p><strong>Common eligibility and exclusion grounds</strong></p><p>The conditions in this section apply to both the Energy Impact Scholarships and the DED Scholarships. Scheme-specific eligibility conditions are set out under each scholarship.</p><p><strong>Common eligibility conditions</strong></p><p>To be eligible for a scholarship under this call, an applicant must:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>hold the nationality of one of the countries listed in eligible countries.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>be admitted to the MSc in Advanced Energy Systems and AI; and</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>accept the InnoEnergy Student Code of Conduct.</li></ol><p><strong>Exclusion grounds</strong></p><p>An applicant is excluded from consideration for any scholarship under this call, and any scholarship already awarded may be withdrawn, where the applicant:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>has previously received an InnoEnergy scholarship.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>has submitted false or materially misleading information at any point in the application process.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>is receiving other EU funding covering the same participation costs (no double funding); or</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>is subject to EU restrictive measures.</li></ol><p>The Admissions Office verifies these conditions on the basis of documentary evidence and records the outcome in the application tool. Applicants who do not meet the common eligibility conditions or who fall under an exclusion ground are excluded from scholarship support, with the reason recorded.</p><p><strong>1. Energy Impact Scholarships</strong></p><p>The Energy Impact Scholarships are awarded to applicants who demonstrate strong academic preparation and potential to contribute to the energy transition. Both full and partial scholarships are available. Selection is intrinsically linked to admission: every applicant admitted to the MSc is automatically considered, and no separate scholarship application is required.</p><p><strong>Who is considered?</strong></p><p>An application is admissible where the applicant has:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>submitted the complete online application within the published deadline and in the required certified format.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>obtained (or will obtain before enrolment) a Bachelor’s degree of at least 180 ECTS, or an equivalent academic qualification from an internationally recognised university, or qualifies for conditional admission; and</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>demonstrated English-language proficiency through an accepted test (IELTS Academic overall ≥ 6.5 with no section below 5.5; TOEFL iBT ≥ 92 with writing ≥ 22; or Cambridge CAE/CPE grades A–C), or through a documented exemption. Where the Year-2 host university requires it, a valid test result must be submitted by 15 July (intermediate) and 30 July (final) before the academic year starts.</li></ol><p>The Admissions Office verifies admissibility. Late or incomplete applications are not admissible and are not grounds for appeal.</p><p><strong>Programme-specific eligibility.</strong></p><p>In addition to the common eligibility conditions, applicants for an Energy Impact Scholarship must hold a completed Bachelor’s degree of 180 ECTS or equivalent in engineering (mechanical, electronic, electrical, civil) or a related science, with prior coverage of the fundamentals of electrical and mechanical engineering. The Programme Steering Committee confirms programme-specific eligibility.</p><p><strong>Scholarship values</strong></p><div class=\"quill-better-table-wrapper\"><table class=\"quill-better-table\" style=\"width: 300px;\"><colgroup><col width=\"100\"><col width=\"100\"><col width=\"100\"></colgroup><tbody><tr data-row=\"1\"><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Category</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">Student pays (per year)</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Scholarship value (per year)</p></td></tr><tr data-row=\"2\"><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Full scholarship — non-EU students</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 19 000</p></td></tr><tr data-row=\"3\"><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Full scholarship — EU/EEA students</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 9 000</p></td></tr><tr data-row=\"4\"><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Partial scholarship — non-EU students</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 15 000</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 4 000</p></td></tr></tbody></table></div><p><br></p><p>The Full scholarship for EU students is reserved for applicants holding the nationality of an EU/EEA country.</p><p><br></p><p><strong>2. Diversity, Entrepreneurship and Digital Champions (DED) Scholarships</strong></p><p>The DED Scholarships promote diversity and inclusion and recognise entrepreneurial achievement or excellence in digital innovation for energy and sustainability. The scheme comprises three strands — Diversity, Equity, and Inclusion (DEI); Entrepreneurship; and Digital Champions — and is evaluated by the programme-independent DED Selection Committee, composed of representatives of InnoEnergy and the partner universities, and not linked to any specific MSc programme. Full and partial scholarships are available.</p><p><strong>Who is considered?</strong></p><p>An application to the DED scheme is admissible only where the applicant has:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>been admitted to the MSc in Advanced Energy Systems and AI following the standard admissions process.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>paid the non-refundable registration fee of EUR 295 within the published deadline; and</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>submitted a motivation video of 1 to 2 minutes indicating one DED strand, uploaded through the InnoEnergy Masters+ online application tool. Videos exceeding the two-minute limit are excluded. </li></ol><p>The Admissions Office transmits the list of admissible and eligible applicants to the DED Selection Committee after the registration-fee deadline for each round.</p><p><strong>Strand-specific eligibility</strong></p><p>In addition to the common eligibility conditions, applicants for a DED Scholarship must meet the strand-specific profile requirements: relevant D&amp;I engagement, gender-balance contribution, entrepreneurial experience, or digital-innovation project experience, as applicable to the selected strand.</p><p><strong>Scholarship values</strong></p><div class=\"quill-better-table-wrapper\"><table class=\"quill-better-table\" style=\"width: 300px;\"><colgroup><col width=\"100\"><col width=\"100\"><col width=\"100\"></colgroup><tbody><tr data-row=\"1\"><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Category</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">Student pays (per year)</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Scholarship value (per year)</p></td></tr><tr data-row=\"2\"><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">DED Full scholarship — non-EU students</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 19 000</p></td></tr><tr data-row=\"3\"><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">DED Full scholarship — EU/EEA students</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 9 000</p></td></tr><tr data-row=\"4\"><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">DED Partial scholarship — non-EU students</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 14 000</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 5 000</p></td></tr></tbody></table></div><p><br></p><p><strong>Scholarship coverage and associated rights</strong></p><p>What follows in this section — on scholarship coverage, associated rights, and the items covered and not covered — applies equally to the Energy Impact Scholarships and the DED Scholarships. The scholarship — whether full or partial — is expressed as a waiver of the participation fee for the MSc in Advanced Energy Systems and AI. The sections below set out what the scholarship covers, what remains for the recipient’s own account, and how the scholarship value relates to the amount declared as Financial Support to Third Parties.</p><p><strong>Items covered by the scholarship</strong></p><p>The full and partial scholarships are intended to cover, in whole or in part, the costs associated with the following items:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Institutional enrolment at the host universities, including access to courses, exercises, and laboratory sessions (where applicable).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>ESADE Innovation &amp; Entrepreneurship Track, including accommodation and travel.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Masters+ events: Masters+ Connect — including travel and accommodation &amp; Enlit Europe — accommodation only.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>The right to attend extra-curricular activities organised within the AESAI Programme.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Examination fees.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Travel costs (such as long-distance train or flight) to and from extra-curricular activities organised by the participating schools. Minor travel costs, such as bus tickets to and from the airport, are not included.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Accommodation costs during extra-curricular activities.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Administrative services.</li></ol><p><strong>Items not covered by the scholarship</strong></p><p>The costs for the items listed below are not covered by the scholarship (non-exhaustive list). These costs are for the recipient’s own account, where applicable at the hosting university:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Travel to and from the host universities.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Travel to and from, and accommodation during, the internship (where applicable).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Accommodation (other than accommodation during extra-curricular activities).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Local transportation and parking.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Visa and residence permits.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Books.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Transcripts and degree certificates.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Recreation.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Insurance.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Re-examination fees and/or library late fees.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Costs for introduction programmes at the hosting universities.</li></ol>"
+    ],
+    "sortStatus": [
+     "1"
+    ],
+    "description": [],
+    "language": [
+     "en"
+    ],
+    "title": [
+     "Specialised Education Programmes in Key Capacity Areas"
+    ],
+    "type": [
+     "8"
+    ],
+    "esST_checksum": [
+     "53DFFE6D184D0C53623150C846F87135693856126A3EE86D615AE991A98CE814"
+    ],
+    "duration": [
+     "Up to 24 months, completing the double-degree programme"
+    ],
+    "destinationDetails": [
+     "<p>The AI4GreenDeal project delivers a 120-ECTS Master’s double-degree programme combining energy-domain knowledge with data and AI skills and with innovation and entrepreneurship training, complemented by flexible, stackable self-standing modules. Through this call, the consortium offers to students (Financial Support to Third Parties (FSTP)) in the form of full or partial scholarships to attract highly qualified candidates and to widen access to the programme, in line with the project’s target of at least 30% participation from women and/or individuals from lower socio-economic backgrounds.</p><p>Two scholarship schemes are offered under this call:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span><strong>Energy Impact Scholarships</strong> — awarded to applicants who demonstrate strong academic preparation and potential to contribute to the energy transition.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span><strong>Diversity, Entrepreneurship and Digital Champions (DED) Scholarships</strong>&nbsp;— awarded across three strands (DEI; Entrepreneurship; Digital Champions) to promote diversity and recognise entrepreneurial or digital-innovation excellence.</li></ol><p>Applications are submitted through the InnoEnergy Masters+ online application tool within the published application window:&nbsp;</p><p><a href=\"https://apply.innoenergy.com/courses/course/55-masters-advanced-energy-systems-and-ai\" rel=\"noopener noreferrer\" target=\"_blank\">https://apply.innoenergy.com/courses/course/55-masters-advanced-energy-systems-and-ai</a>.</p><p>The MSc in Advanced Energy Systems and AI operates a rolling intake with five application rounds between 21 September 2026 and 30 May 2027; scholarship decisions are taken after each round within the overall framework and budget communicated for the intake.</p><div class=\"quill-better-table-wrapper\"><table class=\"quill-better-table\" style=\"width: 400px;\"><colgroup><col width=\"100\"><col width=\"100\"><col width=\"100\"><col width=\"100\"></colgroup><tbody><tr data-row=\"1\"><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Round</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">Application window</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Results announced</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">Allocation of budget</p></td></tr><tr data-row=\"2\"><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">1</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">21 Sep 2026 – 1 Nov 2026</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Early December 2026</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~30%</p></td></tr><tr data-row=\"3\"><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">&nbsp;2</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">5 Nov 2026 – 19 Jan 2027</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Early February 2027</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~30%</p></td></tr><tr data-row=\"4\"><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">3</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">25 Jan 2027 – 9 Mar 2027</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Early April 2027</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~20%</p></td></tr><tr data-row=\"5\"><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">4</p></td><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">15 Mar 2027 – 20 Apr 2027</p></td><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Mid-May 2027</p></td><td data-row=\"5\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"5\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~10%</p></td></tr><tr data-row=\"6\"><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">5</p></td><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">23 Apr 2027 – 30 May 2027</p></td><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Mid-June 2027</p></td><td data-row=\"6\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"6\" data-cell=\"4\" data-rowspan=\"1\" data-colspan=\"1\">~10%</p></td></tr></tbody></table></div><p><br></p><p>No separate scholarship application is required: every applicant admitted to the programme is automatically considered for an Energy Impact Scholarship and admitted applicants who submit a 1–2 minute motivation video and pay the registration fee may in addition be considered for a DED Scholarship.</p><p>Each application is assessed in three stages. The Admissions Office first verifies document validity, general admissibility, recipient eligibility, and exclusion criteria. The Programme Steering Committee — composed of academic representatives of the partner universities acting as independent experts — then confirms programme-specific eligibility, evaluates, and ranks eligible applicants against the published award criteria.( <a href=\"https://eur04.safelinks.protection.outlook.com/?url=https%3A%2F%2Fai4greendeal.com%2Fcontent%2Fuploads%2F2026%2F09%2FAI4GreenDeal_Indicative_Evaluation_Rubrics_070926.pdf&data=05%7C02%7Ceylem.tasdemir%40innoenergy.com%7C4c382ef1dc814603190808df0d7e9422%7C435e0b8676ae4629aa04b81daf18c473%7C0%7C0%7C639244509446739596%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&amp;sdata=o1mP55vPy1eT9bs3C6NsTkK0F4I%2BJt%2F3b39%2Bcv8ujXU%3D&amp;reserved=0\" rel=\"noopener noreferrer\" target=\"_blank\">https://ai4greendeal.com/content/uploads/2026/09/AI4GreenDeal_Indicative_Evaluation_Rubrics_070926.pdf</a> ) The programme-independent DED Selection Committee additionally evaluates DED applicants. </p><p>Before scoring, every evaluator signs a declaration of confidentiality and absence of conflict of interest. Committee decisions require a quorum, and each round is closed with a signed selection-confirmation report. Scholarship awards are approved by the FSTP Management Office and communicated by official acceptance letter issued by the Admissions Office and signed by the Programme Director. Applicants must confirm participation within five working days of the acceptance letter.</p><p>Applicants may appeal decisions on general admissibility or programme-specific eligibility within the period stated in the rejection communication. Scholarship and ranking outcomes are not subject to academic appeal but may be reviewed for procedural compliance.</p><p>In case students decline their offer for a scholarship or scholarship funding cannot be allocated because of applicants not fulfilling the minimum thresholds, the remaining budget will move to the next available cut-off moment. If after the fifth cut-off moment, budget is remaining, it may be allocated to students from previous rounds in the order of scoring (highest to lowest). </p><p><strong>Eligible countries</strong></p><p>Scholarship recipients must be natural persons holding the nationality of one of the DEP eligible countries, which for the intake 2027 is the list of countries below Should the list of DEP eligible countries change, then other nationalities may become eligible. </p><p><strong>EU Member States and Associated Digital Europe Programme (DEP) Countries</strong>: Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden, Iceland, Norway, Liechtenstein, Switzerland.</p><p><strong>Other Eligible Non-EU Countries:</strong>&nbsp;Albania, Algeria, Armenia, Argentina, Australia, Azerbaijan, Bosnia and Herzegovina, Brazil, Canada, Egypt, Georgia, India, Israel, Japan, Jordan, Kosovo, Lebanon, Libya, Mexico, Moldova, Montenegro, Morocco, North Macedonia, Palestine, Serbia, Singapore, South Korea, Syria, Taiwan, Tunisia, Ukraine, United States.</p><p><strong>Common eligibility and exclusion grounds</strong></p><p>The conditions in this section apply to both the Energy Impact Scholarships and the DED Scholarships. Scheme-specific eligibility conditions are set out under each scholarship.</p><p><strong>Common eligibility conditions</strong></p><p>To be eligible for a scholarship under this call, an applicant must:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>hold the nationality of one of the countries listed in eligible countries.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>be admitted to the MSc in Advanced Energy Systems and AI; and</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>accept the InnoEnergy Student Code of Conduct.</li></ol><p><strong>Exclusion grounds</strong></p><p>An applicant is excluded from consideration for any scholarship under this call, and any scholarship already awarded may be withdrawn, where the applicant:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>has previously received an InnoEnergy scholarship.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>has submitted false or materially misleading information at any point in the application process.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>is receiving other EU funding covering the same participation costs (no double funding); or</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>is subject to EU restrictive measures.</li></ol><p>The Admissions Office verifies these conditions on the basis of documentary evidence and records the outcome in the application tool. Applicants who do not meet the common eligibility conditions or who fall under an exclusion ground are excluded from scholarship support, with the reason recorded.</p><p><strong>1. Energy Impact Scholarships</strong></p><p>The Energy Impact Scholarships are awarded to applicants who demonstrate strong academic preparation and potential to contribute to the energy transition. Both full and partial scholarships are available. Selection is intrinsically linked to admission: every applicant admitted to the MSc is automatically considered, and no separate scholarship application is required.</p><p><strong>Who is considered?</strong></p><p>An application is admissible where the applicant has:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>submitted the complete online application within the published deadline and in the required certified format.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>obtained (or will obtain before enrolment) a Bachelor’s degree of at least 180 ECTS, or an equivalent academic qualification from an internationally recognised university, or qualifies for conditional admission; and</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>demonstrated English-language proficiency through an accepted test (IELTS Academic overall ≥ 6.5 with no section below 5.5; TOEFL iBT ≥ 92 with writing ≥ 22; or Cambridge CAE/CPE grades A–C), or through a documented exemption. Where the Year-2 host university requires it, a valid test result must be submitted by 15 July (intermediate) and 30 July (final) before the academic year starts.</li></ol><p>The Admissions Office verifies admissibility. Late or incomplete applications are not admissible and are not grounds for appeal.</p><p><strong>Programme-specific eligibility.</strong></p><p>In addition to the common eligibility conditions, applicants for an Energy Impact Scholarship must hold a completed Bachelor’s degree of 180 ECTS or equivalent in engineering (mechanical, electronic, electrical, civil) or a related science, with prior coverage of the fundamentals of electrical and mechanical engineering. The Programme Steering Committee confirms programme-specific eligibility.</p><p><strong>Scholarship values</strong></p><div class=\"quill-better-table-wrapper\"><table class=\"quill-better-table\" style=\"width: 300px;\"><colgroup><col width=\"100\"><col width=\"100\"><col width=\"100\"></colgroup><tbody><tr data-row=\"1\"><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Category</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">Student pays (per year)</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Scholarship value (per year)</p></td></tr><tr data-row=\"2\"><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Full scholarship — non-EU students</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 19 000</p></td></tr><tr data-row=\"3\"><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Full scholarship — EU/EEA students</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 9 000</p></td></tr><tr data-row=\"4\"><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Partial scholarship — non-EU students</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 15 000</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 4 000</p></td></tr></tbody></table></div><p><br></p><p>The Full scholarship for EU students is reserved for applicants holding the nationality of an EU/EEA country.</p><p><br></p><p><strong>2. Diversity, Entrepreneurship and Digital Champions (DED) Scholarships</strong></p><p>The DED Scholarships promote diversity and inclusion and recognise entrepreneurial achievement or excellence in digital innovation for energy and sustainability. The scheme comprises three strands — Diversity, Equity, and Inclusion (DEI); Entrepreneurship; and Digital Champions — and is evaluated by the programme-independent DED Selection Committee, composed of representatives of InnoEnergy and the partner universities, and not linked to any specific MSc programme. Full and partial scholarships are available.</p><p><strong>Who is considered?</strong></p><p>An application to the DED scheme is admissible only where the applicant has:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>been admitted to the MSc in Advanced Energy Systems and AI following the standard admissions process.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>paid the non-refundable registration fee of EUR 295 within the published deadline; and</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>submitted a motivation video of 1 to 2 minutes indicating one DED strand, uploaded through the InnoEnergy Masters+ online application tool. Videos exceeding the two-minute limit are excluded. </li></ol><p>The Admissions Office transmits the list of admissible and eligible applicants to the DED Selection Committee after the registration-fee deadline for each round.</p><p><strong>Strand-specific eligibility</strong></p><p>In addition to the common eligibility conditions, applicants for a DED Scholarship must meet the strand-specific profile requirements: relevant D&amp;I engagement, gender-balance contribution, entrepreneurial experience, or digital-innovation project experience, as applicable to the selected strand.</p><p><strong>Scholarship values</strong></p><div class=\"quill-better-table-wrapper\"><table class=\"quill-better-table\" style=\"width: 300px;\"><colgroup><col width=\"100\"><col width=\"100\"><col width=\"100\"></colgroup><tbody><tr data-row=\"1\"><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">Category</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">Student pays (per year)</p></td><td data-row=\"1\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"1\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">Scholarship value (per year)</p></td></tr><tr data-row=\"2\"><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">DED Full scholarship — non-EU students</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"2\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"2\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 19 000</p></td></tr><tr data-row=\"3\"><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">DED Full scholarship — EU/EEA students</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 0</p></td><td data-row=\"3\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"3\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 9 000</p></td></tr><tr data-row=\"4\"><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"1\" data-rowspan=\"1\" data-colspan=\"1\">DED Partial scholarship — non-EU students</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"2\" data-rowspan=\"1\" data-colspan=\"1\">EUR 14 000</p></td><td data-row=\"4\" rowspan=\"1\" colspan=\"1\"><p class=\"qlbt-cell-line\" data-row=\"4\" data-cell=\"3\" data-rowspan=\"1\" data-colspan=\"1\">EUR 5 000</p></td></tr></tbody></table></div><p><br></p><p><strong>Scholarship coverage and associated rights</strong></p><p>What follows in this section — on scholarship coverage, associated rights, and the items covered and not covered — applies equally to the Energy Impact Scholarships and the DED Scholarships. The scholarship — whether full or partial — is expressed as a waiver of the participation fee for the MSc in Advanced Energy Systems and AI. The sections below set out what the scholarship covers, what remains for the recipient’s own account, and how the scholarship value relates to the amount declared as Financial Support to Third Parties.</p><p><strong>Items covered by the scholarship</strong></p><p>The full and partial scholarships are intended to cover, in whole or in part, the costs associated with the following items:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Institutional enrolment at the host universities, including access to courses, exercises, and laboratory sessions (where applicable).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>ESADE Innovation &amp; Entrepreneurship Track, including accommodation and travel.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Masters+ events: Masters+ Connect — including travel and accommodation &amp; Enlit Europe — accommodation only.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>The right to attend extra-curricular activities organised within the AESAI Programme.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Examination fees.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Travel costs (such as long-distance train or flight) to and from extra-curricular activities organised by the participating schools. Minor travel costs, such as bus tickets to and from the airport, are not included.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Accommodation costs during extra-curricular activities.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Administrative services.</li></ol><p><strong>Items not covered by the scholarship</strong></p><p>The costs for the items listed below are not covered by the scholarship (non-exhaustive list). These costs are for the recipient’s own account, where applicable at the hosting university:</p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Travel to and from the host universities.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Travel to and from, and accommodation during, the internship (where applicable).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Accommodation (other than accommodation during extra-curricular activities).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Local transportation and parking.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Visa and residence permits.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Books.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Transcripts and degree certificates.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Recreation.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Insurance.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Re-examination fees and/or library late fees.</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Costs for introduction programmes at the hosting universities.</li></ol>"
+    ],
+    "esST_FileName": [
+     "file.txt"
+    ],
+    "ccm2Id": [
+     "46813062"
+    ],
+    "callccm2Id": [
+     "13301"
+    ],
+    "DATASOURCE": [
+     "SEDIA"
+    ],
+    "REFERENCE": [
+     "13301COMPETITIVE_CALLen"
+    ],
+    "projectAcronym": [
+     "AI4GreenDeal"
+    ],
+    "callTitle": [
+     "InnoEnergy Masters+ Scholarship — MSc in Advanced Energy Systems and AI (AI4GreenDeal)"
+    ],
+    "frameworkProgramme": [
+     "43152860"
+    ],
+    "budget": [
+     "1000000"
+    ],
+    "identifier": [
+     "DIGITAL-2024-ADVANCED-DIGITAL-07-KEYCAPACITY"
+    ],
+    "furtherInformation": [
+     "<p><strong>Disclaimer</strong></p><p>This call (as well as the financial support that will be provided through it) is NOT an EU action. This call is launched solely by The Institute of Sustainable Energy Stichting (associated partner in the AI4GreenDeal project). The financial support to the selected successful applicants will be provided directly by The Institute of Sustainable Energy Stichting in its own name and under its own responsibility. The Institute of Sustainable Energy Stichting’s own responsibility includes the preparation and drafting of this call as well as the selection of successful applicants that will receive the said financial support. The publication of this call in the EU Funding & Tenders Portal is made solely for information purposes with the aim to increase the visibility of this call to the general public, including to potential applicants (i.e. students). The said publication shall not be construed as direct or indirect approval of the content and conditions of this call by the relevant EU authorities or as any form of waiver from the above-described responsibility of The Institute of Sustainable Energy Stichting.</p>"
+    ],
+    "caName": [
+     "InnoEnergy Masters+ Scholarship — MSc in Advanced Energy Systems and AI (AI4GreenDeal)"
+    ],
+    "es_ContentType": [
+     "text/plain"
+    ],
+    "esDA_FirstIngestDate": [
+     "2026-09-18T09:35:13.751+0200"
+    ],
+    "programmePeriod": [
+     "2021 - 2027"
+    ],
+    "deadlineDate": [
+     "2027-05-30T00:00:00.000+0000"
+    ],
+    "esDA_IngestDate": [
+     "2026-09-18T10:00:54.487+0200"
+    ],
+    "closingDate": [
+     "2026-09-18T00:00:00Z"
+    ],
+    "url": [
+     "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46813062"
+    ],
+    "es_Combine": [
+     "2"
+    ],
+    "esST_URL": [
+     "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46813062"
+    ],
+    "esDA_QueueDate": [
+     "2026-09-18T10:00:54.479+0200"
+    ],
+    "projectName": [
+     "Advanced Data and AI for Energy to accelerate the Green Deal"
+    ],
+    "projectId": [
+     "101226189"
+    ],
+    "startDate": [
+     "2026-09-21T00:00:00.000+0000"
+    ],
+    "deadlineModel": [
+     "single-stage"
+    ],
+    "status": [
+     "31094502"
+    ]
+   },
+   "enrichedMetadata": {},
+   "children": [],
+   "highlightedFragments": [],
+   "citation": "Specialised Education Programmes in Key Capacity Areas. Available at: https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46813062"
+  },
+  {
+   "apiVersion": "2.161",
+   "reference": "13882COMPETITIVE_CALLen",
+   "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46786367",
+   "contentType": "text/plain",
+   "language": "en",
+   "databaseLabel": "SEDIA",
+   "database": "SEDIA",
+   "summary": "Enhancing the Cybersecurity Capabilities of the Domestic SME Sector (SSNS-NCC-HU-FSTP-2026)",
+   "weight": 3.0,
+   "groupById": "1",
+   "content": "Enhancing the Cybersecurity Capabilities of the Domestic SME Sector (SSNS-NCC-HU-FSTP-2026)",
+   "accessRestriction": false,
+   "checksum": "4CD0CB7B8DBDC93F0F8F05608D631F33A0AB1C79E4FE52AB6AB76B8180167130",
+   "metadata": {
+    "es_SortDate": [
+     "2026-03-24T00:00:00.000+0000"
+    ],
+    "beneficiaryAdministration": [
+     "<p><strong>HOW TO SUBMIT A GRANT APPLICATION?</strong></p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Complete and submit your application using the online application form. Log in at https://www.palyazat.gov.hu via the \"Single sign-on Interface Login\" button to access the e-Government (EPTK) system.</li></ol><p>A user manual illustrating the use of the Unified Institutional System Interface is available at <a href=\"https://help.fair.gov.hu/node/427\" rel=\"noopener noreferrer\" target=\"_blank\">https://help.fair.gov.hu/node/427</a>.</p><p><strong>HOW ARE SUBMITTED GRANT APPLICATIONS EVALUATED? </strong></p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>continuously check the eligibility of applications received in each phase according to the eligibility criteria specified in the call.</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>submit eligible applications for content evaluation on an ongoing basis.</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>make grant decision in each phase in order of the scores achieved during the evaluation.</li></ol><p>Applicants are advised to monitor announcements and system messages. Notifications about budget monitoring are sent only to businesses that have started completing their grant application.</p><p>Details are included in the call for proposals entitled Enhancing the Cybersecurity Capabilities of the Domestic SME Sector, code SSNS-NCC-HU-FSTP-2026. The call can be downloaded from the official website of <a href=\"https://ncc.gov.hu/hirek/\" rel=\"noopener noreferrer\" target=\"_blank\">NCC-HU</a> and from the website <a href=\"https://www.palyazat.gov.hu/programok/ncc-hu\" rel=\"noopener noreferrer\" target=\"_blank\">https://www.palyazat.gov.hu</a>.</p><p>If you have any questions or comments regarding the call for proposals, please contact the NCC-HU customer service at kontakt@example.test.</p>"
+    ],
+    "sortStatus": [
+     "1"
+    ],
+    "description": [
+     "<p><strong>WHO CAN SUBMIT A GRANT APPLICATION?</strong></p><p>Micro, small and medium-sized enterprises may submit grant applications for the call if they:</p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>have at least three closed financial years (each supported by financial statements and covering full 365-day period of operation as a pre-company is not included);</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>operate in the sectors listed in Annexes 2 or 3 of the Cybersecurity Act</li></ol><p><strong>WHAT ACTIVITIES ARE ELIGIBLE FOR SUPPORT?</strong></p><ol><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Acquisition of new equipment and intangible assets resulting in the enhancement of cyber resilience</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Centralised endpoint protection solutions (traditional antivirus);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Advanced endpoint protection and incident detection solutions (EDR/XDR);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Perimeter protection solutions (firewall, Web Application Firewall, proxy, VPN gateway);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Network traffic monitoring and intrusion detection solutions (WAF, IDS/IPS, NDR);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Solutions against denial-of-service attacks (Anti-DDoS);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Data backup and recovery solutions (backup/restore);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Centralised log collection solutions (log management);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Advanced log analysis solutions;</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Security information and event management solutions (SIEM);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Mobile device management solutions (MDM);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Multi-factor authentication solutions (MFA);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Identity and access a management solutions (IAM);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Data loss prevention solutions (DLP);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Anti-spam and e-mail security solutions;</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Governance, risk and compliance management solutions (GRC);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Encryption and key management solutions;</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Replacement of hardware or software components that are no longer supported by security update (obsolete hardware/software).</li><li data-list=\"ordered\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Procurement of Services related to the enhancement of cyber resilience:</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Cybersecurity testing and assessment services (vulnerability testing);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Cybersecurity Operations Centre (SOC) services;</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Cybersecurity-related training activities;</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Subscriptions to cybersecurity training platforms;</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Integration of hardware and software tools (system design, implementation, configuration, testing and documentation);</li><li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Cybersecurity-related consulting and professional advisory services.</li></ol><p><strong><u>Details are included in the call for tenders!</u></strong></p>"
+    ],
+    "language": [
+     "en"
+    ],
+    "title": [
+     "Deploying The Network of National Coordination Centres with Member States"
+    ],
+    "type": [
+     "8"
+    ],
+    "esST_checksum": [
+     "4CD0CB7B8DBDC93F0F8F05608D631F33A0AB1C79E4FE52AB6AB76B8180167130"
+    ],
+    "duration": [
+     "WHEN IS THE CALL FOR PROPOSALS AVAILABLE?\nThe call for proposals with the code number SSNS-NCC-HU-FSTP-2026 entitled “Enhancing the Cybersecurity Capabilities of the Domestic SME Sector” was published on 2026.03.24 on the official website of NCC-HU and on the website https://www.palyazat.gov.hu.\n\nWHEN CAN THE GRANT APPLICATION BE SUBMITTED?\nGrant applications may be submitted electronically via the application system between 9:00 (CEST) on 8 April 2026 to 23:59 (CEST) on 28 May 2026"
+    ],
+    "destinationDetails": [
+     "<p><strong>HOW TO SUBMIT A GRANT APPLICATION?</strong></p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Complete and submit your application using the online application form. Log in at https://www.palyazat.gov.hu via the \"Single sign-on Interface Login\" button to access the e-Government (EPTK) system.</li></ol><p>A user manual illustrating the use of the Unified Institutional System Interface is available at <a href=\"https://help.fair.gov.hu/node/427\" rel=\"noopener noreferrer\" target=\"_blank\">https://help.fair.gov.hu/node/427</a>.</p><p><strong>HOW ARE SUBMITTED GRANT APPLICATIONS EVALUATED? </strong></p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>continuously check the eligibility of applications received in each phase according to the eligibility criteria specified in the call.</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>submit eligible applications for content evaluation on an ongoing basis.</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>make grant decision in each phase in order of the scores achieved during the evaluation.</li></ol><p>Applicants are advised to monitor announcements and system messages. Notifications about budget monitoring are sent only to businesses that have started completing their grant application.</p><p>Details are included in the call for proposals entitled Enhancing the Cybersecurity Capabilities of the Domestic SME Sector, code SSNS-NCC-HU-FSTP-2026. The call can be downloaded from the official website of <a href=\"https://ncc.gov.hu/hirek/\" rel=\"noopener noreferrer\" target=\"_blank\">NCC-HU</a> and from the website <a href=\"https://www.palyazat.gov.hu/programok/ncc-hu\" rel=\"noopener noreferrer\" target=\"_blank\">https://www.palyazat.gov.hu</a>.</p><p>If you have any questions or comments regarding the call for proposals, please contact the NCC-HU customer service at kontakt@example.test.</p>"
+    ],
+    "esST_FileName": [
+     "file.txt"
+    ],
+    "ccm2Id": [
+     "46786367"
+    ],
+    "callccm2Id": [
+     "13882"
+    ],
+    "DATASOURCE": [
+     "SEDIA"
+    ],
+    "REFERENCE": [
+     "13882COMPETITIVE_CALLen"
+    ],
+    "projectAcronym": [
+     "NCC-HU"
+    ],
+    "callTitle": [
+     "Enhancing the Cybersecurity Capabilities of the Domestic SME Sector (SSNS-NCC-HU-FSTP-2026)"
+    ],
+    "frameworkProgramme": [
+     "43152860"
+    ],
+    "budget": [
+     "2000000"
+    ],
+    "identifier": [
+     "DIGITAL-ECCC-2024-DEPLOY-NCC-06-MS-COORDINATION"
+    ],
+    "furtherInformation": [
+     "<p>The purpose of this call for proposals is to enhance the cybersecurity resilience and risk management capabilities of the domestic SME sector, thereby contributing to the objectives of the European Cybersecurity Industrial, Technology and Research Competence Centre (hereinafter: ECCC) as set out in the Digital Europe Cybersecurity 2025-2027 Work Programme.</p><p><strong><u>Under this call for proposals:</u></strong></p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Micro, small and medium-sized enterprises (SMEs) may submit grant applications without territorial restrictions;</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Applications must comply with the limitations specified in the call;</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Eligible applicants are those operating in the sectors listed in Annexes 2 or 3 of <a href=\"https://njt.hu/jogszabaly/2024-69-00-00\" rel=\"noopener noreferrer\" target=\"_blank\">Act LXIX of 2024 </a>on Cyber Security in Hungary.</li></ol><p><strong><u>Call for proposals</u></strong></p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Managing authority: NCC-HU;</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Funding source: Digital Europe Programme and the Hungarian State budget, through NCC-HU call for proposals DIGITAL-ECCC-2024-DEPLOY-NCC-06;</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>Evaluation procedure: applications will be evaluated in stages with funding decisions taken in order of the scores achieved within each stage.</li></ol><p>Rules and Regulations</p><p>The detailed rules on how the NCC-HU manages and uses the are set out in Government <a href=\"https://njt.hu/jogszabaly/2025-474-20-22\" rel=\"noopener noreferrer\" target=\"_blank\">Decree No. 474/2025. (XII. 30.) </a>on the detailed rules for the activities of the National Coordination Centre (hereinafter: Government Decree). Applicants are hereby informed that the following documents jointly contain all conditions necessary for preparing and submitting a grant application:</p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>the call for proposals,</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>the Government Decree,</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>the General Terms and Conditions (hereinafter: GTC),</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>the NCC-HU Accounting Guide (hereinafter: Accounting Guide),</li><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>the grant application form and its annexes.</li></ol><p>The managing authority reserves the right to amend the documents. Any amendments will be published and applicants are requested to regularly monitor the official website of the NCC-HU and on the palyazat.gov.hu for updates.</p><p>The managing authority may set stricter requirements in the call for proposals than those laid down in the general rules of the Accounting Guide. In the event of any discrepancy between the provisions of the call for proposals and the general provisions of the Accounting Guide, the provisions of the call for proposals shall prevail.</p><p>The financing of activities eligible under this call for proposals shall be considered State aid within the meaning of Article 107(1) of the Treaty on the Functioning of the European Union (TFEU).</p><p>Such aid maybe implemented in compliance with EU competition law under the following categories of aid and applicable rules:</p><ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span>General de minimis aid (EU) Commision Regulation 2023/2832</li></ol>"
+    ],
+    "caName": [
+     "Enhancing the Cybersecurity Capabilities of the Domestic SME Sector (SSNS-NCC-HU-FSTP-2026)"
+    ],
+    "es_ContentType": [
+     "text/plain"
+    ],
+    "esDA_FirstIngestDate": [
+     "2026-05-08T08:59:38.614+0200"
+    ],
+    "programmePeriod": [
+     "2021 - 2027"
+    ],
+    "deadlineDate": [
+     "2026-06-28T22:59:00.000+0000"
+    ],
+    "esDA_IngestDate": [
+     "2026-05-24T20:40:05.708+0200"
+    ],
+    "closingDate": [
+     "2026-05-24T00:00:00Z"
+    ],
+    "url": [
+     "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46786367"
+    ],
+    "es_Combine": [
+     "1"
+    ],
+    "esST_URL": [
+     "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46786367"
+    ],
+    "esDA_QueueDate": [
+     "2026-05-24T20:40:05.694+0200"
+    ],
+    "projectName": [
+     "National Coordination Centre - Hungary"
+    ],
+    "projectId": [
+     "101194933"
+    ],
+    "startDate": [
+     "2026-03-24T00:00:00.000+0000"
+    ],
+    "deadlineModel": [
+     "single-stage"
+    ],
+    "status": [
+     "31094502"
+    ]
+   },
+   "enrichedMetadata": {},
+   "children": [],
+   "highlightedFragments": [],
+   "citation": "Deploying The Network of National Coordination Centres with Member States. Available at: https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/competitive-calls-cs/46786367"
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import _ from "lodash";
-import * as server from "../src/server.ts";
+import * as mcp from "../src/mcp.ts";
 import * as web from "../src/web.ts";
 
 const CODE = "Zx9_k-Q2wErTyUiOp3aSdF";
@@ -116,9 +116,9 @@ test("the landing names this deployment's MCP endpoint, escaped", () => {
 
 test("the card list page is the self-contained Vite build: the App bridge inlined, the cards read from _meta", () => {
   const page = web.cardsApp();
-  // the key the server writes (server.VIEW_META), not a copy of it: a renamed key leaves every card list empty
-  const quoted = ["\"", "'", "`"].some((q) => page.includes(q + server.VIEW_META + q));
-  assert.ok(quoted, `the view does not read _meta["${server.VIEW_META}"]`);
+  // the key the server writes (mcp.VIEW_META), not a copy of it: a renamed key leaves every card list empty
+  const quoted = ["\"", "'", "`"].some((q) => page.includes(q + mcp.VIEW_META + q));
+  assert.ok(quoted, `the view does not read _meta["${mcp.VIEW_META}"]`);
   assert.ok(page.includes("callServerTool") && page.includes("record_feedback"));
   assert.ok(!/<script[^>]+src=/.test(page) && !/<link[^>]+href=/.test(page)); // a host's sandbox loads nothing else
   // the HTML parser ends a script at any `</script` (any case, then a space, / or >): only the bundle's own one

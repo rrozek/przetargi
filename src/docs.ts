@@ -13,7 +13,7 @@ import * as config from "./config.ts";
 import * as db from "./db.ts";
 import type * as extractModule from "./extract.ts";
 import { ROOT as REPO } from "./paths.ts";
-import { adapterFor, ADAPTERS, DOMAINS, type Adapter, type Found, normalise, type Tender, Unsupported } from "./platforms/index.ts";
+import { adapterFor, ADAPTERS, DOMAINS, type Adapter, type Doc, type Found, normalise, type Tender, Unsupported } from "./platforms/index.ts";
 import { Deferred, Disallowed, GAP_S, Http, OffDomain, TooLarge, Transient } from "./platforms/http.ts";
 import * as store from "./store.ts";
 
@@ -174,20 +174,22 @@ export type DocsHttp = Pick<Http, "gapOf" | "download" | "requests" | "get">;
 interface DownloadOptions {
   pastRobots: boolean;
   within: readonly string[];
+  place?: (i: number) => string; // the file's prefix in the set; default its index
 }
 
-/** Downloads every listed document into a fresh directory; returns [docs rows, set_sha or null]. */
-async function download(http: DocsHttp, t: Tender, found: Found, root: string, o: DownloadOptions):
+/** Downloads every listed document into a fresh directory of `dir` (a tender's or a grant call's, under `root`); returns
+ * [docs rows, set_sha or null]. */
+export async function download(http: Pick<Http, "download">, dir: string, docs: readonly Doc[], root: string, o: DownloadOptions):
   Promise<[DocRow[], string | null]> {
-  const tmp = path.join(root, t.tenderId, `.tmp-${process.pid}`);
+  const tmp = path.join(root, dir, `.tmp-${process.pid}`);
   await fs.rm(tmp, { recursive: true, force: true });
   await fs.mkdir(path.join(tmp, "in"), { recursive: true });
   const rows: DocRow[] = [];
   const digests: [string, string][] = [];
   try {
-    for (const [i, d] of found.docs.entries()) {
+    for (const [i, d] of docs.entries()) {
       const row: DocRow = { name: d.name, url: d.url, fetched: false, error: null };
-      const dest = path.join(tmp, "in", `${String(i).padStart(2, "0")}-${safe(d.name)}`);
+      const dest = path.join(tmp, "in", `${o.place?.(i) ?? String(i).padStart(2, "0")}-${safe(d.name)}`);
       try {
         await http.download(d.url, dest, o);
         const why = await notAFile(dest, d.name);
@@ -208,7 +210,7 @@ async function download(http: DocsHttp, t: Tender, found: Found, root: string, o
     }
     if (!digests.length) return [rows, null];
     const setSha = createHash("sha256").update(JSON.stringify(_.sortBy(digests, [0, 1]))).digest("hex");
-    const final = path.join(root, t.tenderId, setSha);
+    const final = path.join(root, dir, setSha);
     // the same set again: keep what is there (maybe already converted)
     if (!(await fs.stat(final).then(() => true, () => false))) await fs.rename(tmp, final);
     return [rows, setSha];
@@ -301,7 +303,7 @@ export async function fetch(c: db.Queryable, bzpNumbers: string[], o: FetchOptio
         io.log(`docs-fetch: ${t.bzpNumber} ${name} listed ${mode}`);
         continue;
       }
-      const [docs, setSha] = await download(h, t, found, root, { pastRobots: mode === "on_demand", within: adapter.DOMAINS });
+      const [docs, setSha] = await download(h, t.tenderId, found.docs, root, { pastRobots: mode === "on_demand", within: adapter.DOMAINS });
       if (setSha) status = "fetched";
       else if (docs.some((d) => d.error === "robots")) [status, reason] = ["listed", "robots"];
       else [status, reason] = ["failed", _.sortBy(_.uniq(docs.map((d) => d.error ?? ""))).join("; ").slice(0, 200)];
@@ -392,8 +394,8 @@ export async function prune(c: db.Queryable, now: Temporal.Instant, root = ROOT)
 }
 
 /** The converted pages of a set (convert.ts's pages.jsonl.gz), null when it is not converted yet. */
-async function pages(root: string, tenderId: string, setSha: string): Promise<extractModule.Page[] | null> {
-  const f = path.join(root, tenderId, setSha, "pages.jsonl.gz");
+export async function pages(root: string, dir: string, setSha: string): Promise<extractModule.Page[] | null> {
+  const f = path.join(root, dir, setSha, "pages.jsonl.gz");
   const gz = await fs.readFile(f).catch(() => null);
   if (gz === null) return null;
   return gunzipSync(gz).toString("utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));

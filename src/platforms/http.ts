@@ -1,4 +1,5 @@
-// The platform network boundary (ADR 0002): GET only, no credentials, one anonymous cookie jar per run.
+// The platform network boundary (ADR 0002): it only reads. GET, or a POST to a search address named in the constructor
+// (ADR 0007 § 3: some public lists answer only to a form); no credentials, one anonymous cookie jar per run.
 // Every request and redirect hop is https on a host under `domains` (R7); robots.txt is read per host before the first
 // request to it and a disallowed URL is never requested (D11); one request at a time, at least GAP_S (or the host's
 // Crawl-delay) between request starts per politeness domain (D8); 429/5xx/timeouts retried with backoff, every other
@@ -20,8 +21,8 @@ export const TIMEOUT_S = 60;
 export const MAX_PAGE = 8 * 2 ** 20; // bytes of a listing page or JSON answer
 export const MAX_FILE = 200 * 2 ** 20; // bytes of one downloaded document
 export const MAX_HOPS = 5;
-export const UA =
-  "przetargi/0.1 (dokumenty publicznych przetargow; " + (process.env.BASE_URL ?? "bez adresu") + ")";
+const uaFor = (purpose: string) => `przetargi/0.1 (${purpose}; ${process.env.BASE_URL ?? "bez adresu"})`;
+export const UA = uaFor("dokumenty publicznych przetargow");
 const LOGIN_PATH = /\/(login|logowanie|signin|sign-in)\b/i;
 const CAPTCHA = ["h-captcha", "cf-turnstile", "cf-challenge"];
 const REDIRECT = new Set([301, 302, 303, 307, 308]);
@@ -98,6 +99,8 @@ interface Sink {
 
 interface Options {
   deadline?: number; // clock() value after which no request starts
+  searches?: readonly string[]; // the exact addresses (origin and path) `search` may POST to; none by default
+  purpose?: string; // what the User-Agent says we read
   transport?: Transport;
   clock?: () => number; // seconds, monotonic
   sleep?: (s: number) => Promise<unknown>;
@@ -126,6 +129,8 @@ export class Http implements Getter {
   readonly domains: readonly string[];
   readonly deadline: number;
   requests = 0;
+  private readonly searches: readonly string[];
+  private readonly ua: string;
   private readonly transport: Transport;
   private readonly clock: () => number;
   private readonly sleep: (s: number) => Promise<unknown>;
@@ -138,6 +143,8 @@ export class Http implements Getter {
   constructor(domains: readonly string[], opts: Options = {}) {
     this.domains = [...domains];
     this.deadline = opts.deadline ?? Infinity;
+    this.searches = opts.searches ?? [];
+    this.ua = opts.purpose ? uaFor(opts.purpose) : UA;
     this.transport = opts.transport ?? network;
     this.clock = opts.clock ?? (() => performance.now() / 1000);
     this.sleep = opts.sleep ?? ((s) => timers.setTimeout(s * 1000));
@@ -153,6 +160,18 @@ export class Http implements Getter {
       const raw = r.body.toString("latin1");
       if (CAPTCHA.some((m) => raw.includes(m)) || visibleRecaptcha(r.text)) throw new Unsupported("captcha", r.url);
     }
+    return r;
+  }
+
+  /** The answer of a public list that takes its query as a form (a read: the form holds filters and a page number, never a
+   * person's data). Only to an address in `searches`; any other, also by its query, throws before a request. A redirect
+   * is refused: a form is never sent on to another address. */
+  async search(url: string, form: URLSearchParams | FormData): Promise<Answer> {
+    const u = new URL(url);
+    if (!this.searches.includes(u.origin + u.pathname)) throw new OffDomain(`${url}: not a declared search address`);
+    await this.allowed(url);
+    const r = await this.send(url, null, MAX_PAGE, form);
+    if (redirect(r) !== null) throw new OffDomain(`${url}: a search answered with a redirect`);
     return r;
   }
 
@@ -213,10 +232,10 @@ export class Http implements Getter {
       const r = await this.robotsTxt(url); // a 5xx after the retries is Transient there: nothing is crawled
       // 4xx: no rules (RFC 9309 2.3.1.3); the rules found behind a redirect apply to the host asked
       const rules = r.status === 200 ? robotsParser(new URL("/robots.txt", url).href, r.text) : null;
-      this.gap.set(d, Math.max(this.gap.get(d) ?? GAP_S, rules?.getCrawlDelay(UA) ?? 0));
+      this.gap.set(d, Math.max(this.gap.get(d) ?? GAP_S, rules?.getCrawlDelay(this.ua) ?? 0));
       this.robots.set(host, rules);
     }
-    if (this.robots.get(host)?.isDisallowed(url, UA)) throw new Disallowed(url);
+    if (this.robots.get(host)?.isDisallowed(url, this.ua)) throw new Disallowed(url);
   }
 
   /** The host's robots.txt, redirects followed (RFC 9309 2.3.1.2), every hop https on our domains (R7). A redirect
@@ -249,7 +268,7 @@ export class Http implements Getter {
     throw new Transient(`more than ${MAX_HOPS} redirects from ${url}`);
   }
 
-  private async send(url: string, sink: Sink | null, cap: number): Promise<Answer> {
+  private async send(url: string, sink: Sink | null, cap: number, form?: URLSearchParams | FormData): Promise<Answer> {
     const d = this.domain(url);
     for (let attempt = 0; ; attempt++) {
       if ((this.quiet.get(d) ?? -Infinity) > this.clock()) {
@@ -264,7 +283,7 @@ export class Http implements Getter {
       let retryAfter = "";
       let code: number | string;
       try {
-        const r = await this.one(url, sink, cap);
+        const r = await this.one(url, sink, cap, form);
         if (r.status !== 429 && r.status < 500) return r;
         retryAfter = r.headers.get("retry-after") ?? "";
         code = r.status;
@@ -282,12 +301,13 @@ export class Http implements Getter {
     }
   }
 
-  private async one(url: string, sink: Sink | null, cap: number): Promise<Answer> {
-    const headers: Record<string, string> = { "user-agent": UA };
+  private async one(url: string, sink: Sink | null, cap: number, form?: URLSearchParams | FormData): Promise<Answer> {
+    const headers: Record<string, string> = { "user-agent": this.ua };
     const cookie = await this.jar.getCookieString(url);
     if (cookie) headers.cookie = cookie;
     const r = await this.transport(url, {
-      method: "GET",
+      method: form ? "POST" : "GET",
+      body: form,
       redirect: "manual",
       headers,
       signal: AbortSignal.timeout(TIMEOUT_S * 1000),

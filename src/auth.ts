@@ -43,17 +43,17 @@ export function resetKeys(): void {
 }
 
 /** The claims of a valid access token for our MCP resource, else null (H2: any failure refuses). Valid = an `at+jwt`
- * signed EdDSA by a key of the JWKS, our issuer, our resource in `aud` (a string, or a list when the client asked for
+ * signed EdDSA by a key of the JWKS, our issuer, the resource asked for (`audience`, one per MCP server) in `aud` (a string, or a list when the client asked for
  * `openid`), `azp` and `sub` present, not expired. Better Auth's session JWTs carry no `typ` and its opaque tokens are
  * no JWT, so both are refused. */
-export async function verifyToken(token: string): Promise<Claims | null> {
+export async function verifyToken(token: string, audience: string): Promise<Claims | null> {
   const s = config.settings(); // outside the try: missing settings stop the server, they never read as a bad token
   try {
     const { payload } = await jose.jwtVerify(token, keys(), {
       algorithms: ["EdDSA"],
       typ: "at+jwt",
       issuer: s.AUTH_ISSUER,
-      audience: s.MCP_RESOURCE_URL,
+      audience,
       requiredClaims: REQUIRED,
     });
     if (typeof payload.sub !== "string" || !payload.sub || typeof payload.azp !== "string" || !payload.azp) return null;

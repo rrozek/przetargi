@@ -94,10 +94,12 @@ export interface LastCall {
   tool: string;
   at: string;
 }
+/** The grants server's tools are recorded under this prefix (ADR 0007 § 8): the panel's „połączony” is about the tenders. */
+export const GRANTS = "grants/";
 export async function lastCalls(c: db.Queryable, user: string): Promise<LastCall[]> {
   const rows = await db.rows<LastCall>(
     c,
-    `SELECT * FROM (SELECT DISTINCT ON (client) client, tool, at FROM app.tool_call WHERE user_id = $1
+    `SELECT * FROM (SELECT DISTINCT ON (client) client, tool, at FROM app.tool_call WHERE user_id = $1 AND tool NOT LIKE '${GRANTS}%'
        ORDER BY client, at DESC, id DESC) x ORDER BY at DESC`,
     [user],
   );

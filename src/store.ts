@@ -11,6 +11,8 @@ import { type Feedback, type Folded, foldFeedback, mergeFeedback, type Profile }
 export const USER_LOCK = 0x75736572; // pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete`
 export const PROFILE_VERSIONS = 20; // stored versions of one user's profile; older ones are dropped on save
 export const DOSSIER_VERSIONS = 5; // the same for the company dossier (ADR 0003)
+export const MAX_APPLICATIONS = 30; // grant applications of one user (ADR 0007)
+export const MAX_ITEMS = 300; // questions and requirements of one application
 export const MAX_BIDS = 200; // tracked tenders of one user (soft, like MAX_RATED)
 export const MAX_BID_LINES = 100; // lines of one tracked tender
 
@@ -98,6 +100,17 @@ export interface CardSet {
   reasons: unknown;
 }
 
+type Versioned = "profile" | "dossier" | "grant_company";
+
+/** A grant application as stored: `snapshot` and `form` are grants/service.ts's. */
+export interface GrantApplication {
+  call_key: string;
+  snapshot: unknown;
+  status: string;
+  form: unknown;
+  at: string;
+}
+
 export class UserStore {
   readonly conn: db.Conn;
   readonly userId: string;
@@ -127,7 +140,7 @@ export class UserStore {
     });
   }
 
-  private latest<T>(table: "profile" | "dossier"): Promise<Version<T> | undefined> {
+  private latest<T>(table: Versioned): Promise<Version<T> | undefined> {
     return db.one(this.conn, `SELECT version, doc FROM app.${table} WHERE user_id = $1 ORDER BY version DESC LIMIT 1`, [
       this.userId,
     ]);
@@ -135,9 +148,15 @@ export class UserStore {
 
   /** A new version of a versioned document: max + 1 of this user's, under the user's exclusive lock (I17: 1..n
    * without gaps); the newest `keep` stay. Returns its number. */
-  private saveVersion(table: "profile" | "dossier", doc: unknown, keep: number, author: string | null = null): Promise<number> {
+  private saveVersion(table: Versioned, doc: unknown, keep: number, author: string | null = null): Promise<number> {
+    return this.saveNext(table, async () => doc, keep, author);
+  }
+
+  /** A new version made from the stored one under the user's lock. */
+  private saveNext(table: Versioned, next: () => Promise<unknown>, keep: number, author: string | null = null): Promise<number> {
     return db.tx(this.conn, async () => {
       await this.alive(true);
+      const doc = await next();
       const r = await db.one<{ version: number }>(
         this.conn,
         table === "profile"
@@ -208,6 +227,64 @@ export class UserStore {
       "SELECT tender_id, line, at FROM app.bid WHERE user_id = $1 AND ($2::text IS NULL OR tender_id = $2) ORDER BY id",
       [this.userId, tenderId],
     );
+  }
+
+  /** What the company plans and its size (ADR 0007 § 7), or undefined. */
+  grantCompany<T = unknown>(): Promise<Version<T> | undefined> {
+    return this.latest("grant_company");
+  }
+
+  /** `change` gets the stored document, so that two calls at once keep each other's keys. */
+  saveGrantCompany(change: (old: object | undefined) => unknown): Promise<number> {
+    return this.saveNext("grant_company", async () => change((await this.grantCompany<object>())?.doc), DOSSIER_VERSIONS);
+  }
+
+  /** Every grant application (or the one for `callKey`), the latest change first. */
+  async grantApplications(callKey: string | null = null): Promise<GrantApplication[]> {
+    const rows = await db.rows<GrantApplication>(this.conn, `SELECT call_key, snapshot, status, form, at FROM app.grant_application
+      WHERE user_id = $1 AND ($2::text IS NULL OR call_key = $2) ORDER BY at DESC, call_key`, [this.userId, callKey]);
+    return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
+  }
+
+  /** The questions and requirements of one application, by key. */
+  grantItems(callKey: string): Promise<{ key: string; doc: unknown }[]> {
+    return db.rows(this.conn, "SELECT key, doc FROM app.grant_item WHERE user_id = $1 AND call_key = $2 ORDER BY key", [this.userId, callKey]);
+  }
+
+  /** One change of an application, under the user's lock, so that two conversations never lose each other's items: `change`
+   * gets what is stored and returns the application and the items to write (a null doc deletes one). Capped. */
+  saveGrantApplication(callKey: string, change: (old: GrantApplication | undefined, items: Map<string, unknown>) =>
+    { application: Pick<GrantApplication, "snapshot" | "status" | "form">; items: Map<string, unknown> }): Promise<void> {
+    return db.tx(this.conn, async () => {
+      await this.alive(true);
+      const all = await this.grantApplications();
+      const old = all.find((a) => a.call_key === callKey);
+      if (!old && all.length >= MAX_APPLICATIONS) throw new Capped(`Masz już ${all.length} wniosków, najwięcej ${MAX_APPLICATIONS}; usuń zbędny przez delete_grants_data.`);
+      const stored = new Map((await this.grantItems(callKey)).map((i) => [i.key, i.doc]));
+      const { application: a, items } = change(old, stored);
+      await this.conn.query(`INSERT INTO app.grant_application(user_id, call_key, snapshot, status, form, at) VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (user_id, call_key) DO UPDATE SET (snapshot, status, form, at) = (EXCLUDED.snapshot, EXCLUDED.status, EXCLUDED.form, EXCLUDED.at)`,
+        [this.userId, callKey, JSON.stringify(a.snapshot), a.status, a.form === null ? null : JSON.stringify(a.form), this.at]);
+      for (const [key, doc] of items) {
+        if (doc === null) await this.conn.query("DELETE FROM app.grant_item WHERE user_id = $1 AND call_key = $2 AND key = $3", [this.userId, callKey, key]);
+        else await this.conn.query(`INSERT INTO app.grant_item(user_id, call_key, key, doc, at) VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT (user_id, call_key, key) DO UPDATE SET (doc, at) = (EXCLUDED.doc, EXCLUDED.at)`, [this.userId, callKey, key, JSON.stringify(doc), this.at]);
+        if (doc === null) stored.delete(key);
+        else stored.set(key, doc);
+      }
+      if (stored.size > MAX_ITEMS) throw new Capped(`Ten wniosek miałby ${stored.size} pozycji, najwięcej ${MAX_ITEMS}.`);
+    });
+  }
+
+  /** Deletes one application, or with null every one and the company's plans; returns the number of applications deleted. */
+  deleteGrants(callKey: string | null): Promise<number> {
+    return db.tx(this.conn, async () => {
+      await this.alive(true);
+      await this.conn.query("DELETE FROM app.grant_item WHERE user_id = $1 AND ($2::text IS NULL OR call_key = $2)", [this.userId, callKey]);
+      if (callKey === null) await this.conn.query("DELETE FROM app.grant_company WHERE user_id = $1", [this.userId]);
+      const r = await this.conn.query("DELETE FROM app.grant_application WHERE user_id = $1 AND ($2::text IS NULL OR call_key = $2)", [this.userId, callKey]);
+      return r.rowCount ?? 0;
+    });
   }
 
   /** Appends `line` (valid against the bid line schema) to a tracked tender. Capped past MAX_BIDS tenders or
