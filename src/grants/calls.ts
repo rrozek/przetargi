@@ -1,5 +1,6 @@
 // The calls for applications in schema `grants` (ADR 0007): the run that fills it from every source, and what the server,
 // the commands and grants/docs.ts read and write there. No other module names the schema (lint).
+import * as config from "../config.ts";
 import * as db from "../db.ts";
 import type { Page } from "../extract.ts";
 import type { Role, Company, File, Grant, Kind, Searcher, Section, Source } from "./core.ts";
@@ -10,6 +11,13 @@ import { FE } from "./fe.ts";
 import { NCBR } from "./ncbr.ts";
 
 export const SOURCES: readonly Source[] = [FE, NCBR, EU, BGK];
+/** The sources this host reads: one switched off is not fetched, its stored calls are not shown, and the replies say it is missing. */
+export function active(): Source[] {
+  const off = config.grantSourcesOff();
+  const unknown = off.filter((id) => !SOURCES.some((s) => s.id === id));
+  if (unknown.length) throw new config.ConfigError(`przetargi: GRANTS_SOURCES_OFF names no grant source: ${unknown.join(", ")}`);
+  return SOURCES.filter((s) => !off.includes(s.id));
+}
 
 /** G1: in the source's latest complete listing and before its deadline; $1 is now. */
 const OPEN = "k.listed AND (k.deadline IS NULL OR k.deadline > $1)";
@@ -128,8 +136,8 @@ const call = (r: Raw): Call => ({ ...r, deadline: db.iso(r.deadline), changed_at
 
 /** Every open and planned call, the nearest deadline first. */
 export async function open(c: db.Queryable, now: Temporal.Instant): Promise<Call[]> {
-  return (await db.rows<Raw>(c, `SELECT ${COLUMNS} FROM grants.call k WHERE ${OPEN} ORDER BY k.planned, k.deadline NULLS LAST, k.key`,
-    [now.toString()])).map(call);
+  return (await db.rows<Raw>(c, `SELECT ${COLUMNS} FROM grants.call k WHERE ${OPEN} AND k.source = ANY($2) ORDER BY k.planned, k.deadline NULLS LAST, k.key`,
+    [now.toString(), active().map((s) => s.id)])).map(call);
 }
 
 /** One call, also a closed one. */

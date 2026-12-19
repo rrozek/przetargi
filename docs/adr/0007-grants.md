@@ -39,8 +39,8 @@ list}`; `list` yields items whose `load()` reads the whole call. `calls.fetch` r
 - **bgk** (added 2026-12-19, owner: "Tak. Buduj to"): one GET for the catalogue of EU products, where the filters say who each is for, where, and whether it is
   still offered; a page per product. Read: what a micro, small or medium company can take now (62: 59 loans, of which 3 are grants with a call, and 3 guarantees). `grants.call.kind`
   is `grant` only when the page announces a call; its dates come from the page's timetable, and a call without a last day is off shape. The lenders' lists (names, phones) are not read.
-  The hosted service is refused by BGK's bot protection (a Cloudflare challenge, 2026-12-19): the source has no calls there, every reply names it as not read, and the nightly job exits 1
-  for it. The challenge is not bypassed; how to read it from there is the owner's decision.
+  The hosted service is refused by BGK's bot protection (a Cloudflare challenge, 2026-12-19): the source is switched off there with
+  `GRANTS_SOURCES_OFF=bgk` (owner, 2026-12-19) and the replies say it is not read. The challenge is not bypassed; switch it on once BGK lets the address in.
 
 A detail is read again when it is new, its list row changed, or it is older than 20 hours (a week for calls not for companies; under a day, so a
 daily run never skips one). A

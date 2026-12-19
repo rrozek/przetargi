@@ -372,6 +372,26 @@ test("an old or missing listing is said in the replies, so silence is never read
   });
 });
 
+test("a source switched off is not read, its old calls are not shown, and the replies say it is missing, not stale", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    await run(c, [source({ loan: { kind: "loan", deadline: null } }, { id: "bgk" })]);
+    assert.ok((await keys(c)).includes("bgk:loan"));
+    process.env.GRANTS_SOURCES_OFF = "bgk";
+    try {
+      assert.deepEqual(calls.active().map((s) => s.id), ["fe", "ncbr", "eu"]);
+      assert.ok(!(await keys(c)).includes("bgk:loan"));
+      const none = (await grants.find(as(c, "user-a", NOW.add({ hours: 73 })), { query: "kosmos" })).text;
+      assert.match(none, /Bank Gospodarstwa Krajowego \(bgk\.pl\): tego źródła teraz nie odczytujemy/);
+      assert.doesNotMatch(none.slice(none.indexOf("nieaktualne źródła")), /Bank Gospodarstwa/);
+      process.env.GRANTS_SOURCES_OFF = "bkg";
+      assert.throws(() => calls.active(), /no grant source: bkg/);
+    } finally {
+      delete process.env.GRANTS_SOURCES_OFF;
+    }
+  });
+});
+
 test("a regulation is read by parts that fit a reply and searched by words, with the page", async () => {
   await withConn(async (c) => {
     await seeded(c);

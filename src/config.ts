@@ -32,6 +32,11 @@ export function extractBudgetUsd(): number {
   return usd;
 }
 
+/** The grant sources this host does not read (GRANTS_SOURCES_OFF, comma-separated ids), e.g. one whose site refuses its address. */
+export function grantSourcesOff(): string[] {
+  return (process.env.GRANTS_SOURCES_OFF ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+}
+
 export type Settings = {
   BASE_URL: string;
   MCP_RESOURCE_URL: string;

@@ -22,8 +22,8 @@ export const MAX_HITS = 12; // fragments of one search in a document
 const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whole for this long is named in the replies
 
 /** What the replies say is not in the base, so that "nothing found" is never read as "nothing exists". */
-export const GAPS =
-  "Poza bazą są m.in.: dofinansowanie szkoleń z KFS i dotacje z urzędów pracy, wojewódzkie fundusze ochrony środowiska (WFOŚiGW), " +
+export const gaps = () =>
+  "Poza bazą są m.in.: " + calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => `${s.name}: tego źródła teraz nie odczytujemy, `).join("") + "dofinansowanie szkoleń z KFS i dotacje z urzędów pracy, wojewódzkie fundusze ochrony środowiska (WFOŚiGW), " +
   "nabory ogłaszane tylko na stronie PARP, programy PFR (np. dla start-upów) i inwestycje kapitałowe, programy gmin i regionów spoza funduszy UE, " +
   "pożyczki i gwarancje inne niż unijne z BGK oraz ulgi podatkowe. " +
   "Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.";
@@ -149,7 +149,7 @@ const facts = (k: calls.Call, now: Temporal.Instant) => ({
 /** Names the sources whose list is old or was never read whole. */
 async function staleness(c: Call): Promise<string> {
   const runs = await calls.sourceRuns(c.conn);
-  const old = calls.SOURCES.flatMap((s) => {
+  const old = calls.active().flatMap((s) => {
     const at = runs.find((r) => r.source === s.id)?.listed_at;
     if (at && Temporal.Instant.compare(Temporal.Instant.from(at).add(STALE), c.now) > 0) return [];
     return [`${s.name} (${at ? `ostatnia pełna lista ${dmy(warsaw(at))}` : "jeszcze nie pobrane"})`];
@@ -269,7 +269,7 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
         (repaid ? "Gdy `rodzaj` to pożyczka albo gwarancja, powiedz to w pierwszych słowach: to nie dotacja, pożyczkę się spłaca; pokaż ją osobno, po dotacjach; same pożyczki i gwarancje: rodzaj=pozyczki. " : "") +
         (looked.length ? "`slowa_tylko_w`: słowa padają tylko w dokumencie, często mimochodem: sprawdź je tam przez szukaj. " : "") +
         (looked.length && fit.every((x) => wordsIn(x.k) === 2) ? `Żadne ogłoszenie nie mówi o tym wprost, spróbuj też innych słów. ${tips}` : "")
-      : `Nic nie pasuje do tych warunków. ${alone}${tips}${looked.length ? "Spróbuj takich słów, potem bez słów. " : ""}Jeśli nadal nic, powiedz osobie wprost, że teraz takiego naboru w bazie nie ma. ${GAPS}`;
+      : `Nic nie pasuje do tych warunków. ${alone}${tips}${looked.length ? "Spróbuj takich słów, potem bez słów. " : ""}Jeśli nadal nic, powiedz osobie wprost, że teraz takiego naboru w bazie nie ma. ${gaps()}`;
   return {
     text: count + next + (await staleness(c)),
     untrusted: cards.plain(rows.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS).map(({ k, out: reason }) => left

@@ -34,6 +34,7 @@ x-auth-client: &auth-client
   BASE_URL: ${BASE_URL:?set BASE_URL in .env}
   MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:?set MCP_RESOURCE_URL in .env}
   GRANTS_MCP_RESOURCE_URL: ${GRANTS_MCP_RESOURCE_URL:-}  # the grants server (ADR 0007), on only when set
+  GRANTS_SOURCES_OFF: ${GRANTS_SOURCES_OFF:-}  # grant sources this host does not read
   AUTH_INTERNAL_URL: http://auth:3001
   AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
   ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}  # the app's Origin check (src/server.ts)

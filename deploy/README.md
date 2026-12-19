@@ -101,6 +101,8 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   z Portalu Funduszy Europejskich, NCBR, portalu UE i BGK (`grants-fetch`, ok. 110 zapytań listy i strony nowych albo zmienionych naborów, co 2 s), potem
   dokumenty naborów dla firm: `grants-docs` → `convert` → `grants-docs` (tekst trafia do Postgresa, pliki są kasowane). Źródło, które
   nie odpowiada, oddało niepełną listę albo zmieniło szablon, kończy usługę błędem (alarm); zapisane nabory zostają.
+  Źródło, które odrzuca adres serwera (BGK z AWS), wyłącza `GRANTS_SOURCES_OFF=bgk` w `.env` (potem `docker compose --profile auth up -d --no-deps app`);
+  próba ręczna mimo wyłączenia: `docker compose run --rm job przetargi grants-fetch --source bgk`.
   Podgląd: `docker compose run --rm job przetargi grants --company yes`. Schemat `grants` nie trafia do kopii zapasowej.
   Sam serwer MCP dotacji włącza `GRANTS_MCP_RESOURCE_URL` w `.env` (potem `docker compose --profile auth up -d auth app`).
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).

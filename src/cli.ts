@@ -196,7 +196,7 @@ async function bkFetch(o: { maxDetails?: number; pageSize?: number }): Promise<v
 const sourcesOf = (ids?: string[]): grants.Source[] => {
   const unknown = ids?.find((id) => !calls.SOURCES.some((s) => s.id === id));
   if (unknown) throw new Exit(`unknown source ${unknown}: ${calls.SOURCES.map((s) => s.id).join(", ")}`);
-  return calls.SOURCES.filter((s) => !ids || ids.includes(s.id));
+  return ids ? calls.SOURCES.filter((s) => ids.includes(s.id)) : calls.active(); // a source asked for by name is read even when off
 };
 
 /** The calls for applications of every grant source (ADR 0007). A source that failed, was not listed whole or has a page off its
@@ -209,7 +209,7 @@ async function grantsFetch(o: { source?: string[] }): Promise<void> {
 }
 
 async function grantsDocs(): Promise<void> {
-  io.out("grants-docs: " + stringify(await withConn((c) => io.grantsConverted(c, calls.SOURCES, io.grantsHttp, io.now()))));
+  io.out("grants-docs: " + stringify(await withConn((c) => io.grantsConverted(c, calls.active(), io.grantsHttp, io.now()))));
 }
 
 /** The open and planned calls as the owner reads them: what the rule on companies decided, and why. */
