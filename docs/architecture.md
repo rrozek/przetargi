@@ -39,7 +39,8 @@ and notice formats: `docs/data-sources.md`. The stack (TypeScript on Node 26, th
    /panel/api/profile`, ADR 0006 § 3); each version names its author (`app.profile.author`: `panel` or the agent's
    client id). `get_profile` shows the agent what the panel changed since its last read (`z_panelu_profil`, fenced).
 7. **No external writes from the app (`src/`):** its network code is a curl GET to the BZP endpoint (`fetch.ts`), GETs
-   through `platforms/http.ts` (`Http`) to Baza Konkurencyjności's host (`bk.DOMAINS`, ADR 0005) and to the tender platforms' domains but a `link` platform's (ADR 0002: robots.txt
+   through `platforms/http.ts` (`Http`) to Baza Konkurencyjności's host (`bk.DOMAINS`, ADR 0005), to the grant sources' hosts (each source's `DOMAINS`, ADR 0007; their lists are read by a POST search form, only to the addresses a source declares in `SEARCHES`)
+   and to the tender platforms' domains but a `link` platform's (ADR 0002: robots.txt
    and Crawl-delay obeyed, never past a login or CAPTCHA; none at all to platformazakupowa.pl, D11), one call kind to the Claude Messages API (`extract.ts`: no tools, no user
    data in the prompt, a monthly budget), and calls to the auth service's internal listener (`auth.ts`). The S3 copy
    and every e-mail (`aws sesv2 send-email`) are host scripts in `deploy/`.
@@ -116,12 +117,14 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `docs.ts` | schema `doc` (BZP tenders and BK keys alike, ADR 0005 § 10): `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`; a `link` platform's tender is written `listed`/`link` with the notice's link and no request), `request` (`link`: refused, documents on the platform only)/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
-| `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
+| `mcp.ts` | what an MCP server of this app is, for both products: `tool` (title, description, hints, zod input), `Product` (`name`, `instructions`, `tools`, `start`, `recordAs`), `verifier`, `mcpServer(product, worker)`; `server.ts` mounts the tenders at `/mcp` and, when `GRANTS_MCP_RESOURCE_URL` is set, the grants at `/mcp/grants` | 120 |
+| `grants/` | ADR 0007, the grants product: `core.ts` (what a source yields, `applicants`: may a company apply), one file per source (`fe`, `ncbr`, `eu`), `calls.ts` (schema `grants`, the one module naming it; `SOURCES`, `OPEN`, the run), `docs.ts` (regulations and forms through the convert container into Postgres), `service.ts` (the operations behind the tools), `tools.ts` (the tools and the instructions) | 1440 |
+| `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|grants-fetch\|grants-docs\|grants\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
-`src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql`, `docs.sql` and `bk.sql` (forward-only); `src/web/` holds
+`src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql`, `docs.sql`, `bk.sql` and `grants.sql` (forward-only); `src/web/` holds
 the landing page, `/privacy`, `/terms`, the copy-button script, the fonts, the invite e-mail and the two interviews
-(`onboarding.md`, `teczka.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
+(`onboarding.md`, `teczka.md`) and the grants one (`dotacje.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
 the replay tests) are developer tools outside `src/`.
 
 Where every variation lives: notice type → `bzp.ts` parsers only (shared code reads `notice_type` column); what the person wants
@@ -238,7 +241,7 @@ A Baza Konkurencyjności notice (ADR 0005) is open while it was in the latest co
 not a duplicate of an open BZP notice (BK1, `bk.OPEN`); `cards.openCns` and `cards.isOpen` answer for both sources
 (`openBzp` is BZP's alone). Its invariants BK1–BK5 and their tests are in ADR 0005 § 5.
 
-Domain rules have one implementation: open-ness only in `cards.ts` `OPEN` (`openCns`; `isOpen` is its per-tender form) and `bk.ts` `OPEN` for BK, exclusion only in `profile.screen`, money only in
+Domain rules have one implementation: open-ness only in `cards.ts` `OPEN` (`openCns`; `isOpen` is its per-tender form), `bk.ts` `OPEN` for BK and `grants/calls.ts` `OPEN` for grant calls, whether a company may apply for a grant only in `grants/core.ts` `applicants`, exclusion only in `profile.screen`, money only in
 `bzp.parsePln`, comparables only in `report.comparables`/`comparablesMany`, cancellation kinds only in `report.cancelKind`, winner
 matching only in `bzp.namesCompany`, the question day only in `bids.questionDay`, eligibility only in `eligibility.ts`; `profile.screen` holds the profile's exclusions, `cards.select`
 the ones needing the DB or the open set (bad verdict, cap via `inCap`, duplicate, days left); SQL stores results, never re-implements them.
@@ -270,10 +273,12 @@ panel's build and lint, and every test; there is no CI, so run it before every c
   host, a redirect to one, and plain http are refused (R7)”, „every hop goes out with redirect: manual (R7: …)”,
   „a robots.txt Disallow throws before any request and its Crawl-delay sets the gap (D11)”). BK (ADR 0005) has its own
   `Http` on `bk.DOMAINS`, for `bk-fetch` and for the attachments in `docs-fetch` (`bk-docs`: „docs-fetch downloads a
-  BK notice's attachments only from the BK host, through its own Http”).
+  BK notice's attachments only from the BK host, through its own Http”). Each grant source (ADR 0007) has its own `Http` on its
+  `DOMAINS`. A POST goes only through `Http.search`, to an address in the `searches` the `Http` was made with (none by default), and its
+  redirect is refused (`http`: the search test); tender platforms' adapters get a type without `search`.
 - Lint also holds: no clock read (`new Date()`, `Date.now()`, `Temporal.Now`) outside `cli.ts` and `server.ts` (`now`
   is a parameter); no hand-written HTML escaping (lodash `escape`); schema `app` SQL only in `store.ts` and
-  `telemetry.ts`; schema `bk` SQL only in `bk.ts` (ADR 0005); no `any`; no `console.log` outside `cli.ts`/`server.ts`. A module's home lifts only its own import
+  `telemetry.ts`; schema `bk` SQL only in `bk.ts` (ADR 0005); schema `grants` SQL only in `grants/calls.ts` (ADR 0007); no `any`; no `console.log` outside `cli.ts`/`server.ts`. A module's home lifts only its own import
   restriction. `tools/` keep the import rules, the global `fetch` rule (`platforms/http.ts` `network`) and the schema
   `app` rule; the auth service (`auth/src`) imports `pg` only in `auth.mjs` and `node:http` only in `server.mjs`,
   calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.use_invite`, `app.invite_unused`,
@@ -462,6 +467,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   protected-resource metadata names the auth service. A request whose `Origin` is neither `BASE_URL`'s nor
   `https://<host>` of an `ALLOWED_CLIENT_HOSTS` entry gets 403. Every tool has a Polish title, description, hints
   (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) and a zod input with an optional `kontekst`.
+  `POST /mcp/grants` (ADR 0007) works the same with its own audience `GRANTS_MCP_RESOURCE_URL`; a token of one is refused on the other.
   **MCP Apps** (ADR 0004 § 3.9): `recommendations` carries `_meta.ui.resourceUri = ui://przetargi/karty`; that
   resource is one self-contained page Vite builds from `panel/karty/` with `vite-plugin-singlefile` (the ext-apps App
   bridge bundled in; `web.cardsApp` serves `panel/karty/dist/index.html`, the Dockerfile's panel stage builds it), and

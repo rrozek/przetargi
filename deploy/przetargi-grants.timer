@@ -1,0 +1,11 @@
+[Unit]
+Description=przetargi: grant calls once a day (ADR 0007)
+
+[Timer]
+# before working hours and apart from the daily job (06:30) and the backup (03:15)
+OnCalendar=*-*-* 04:10:00 Europe/Warsaw
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -67,10 +67,11 @@ sudo cp deploy/przetargi-compose.service deploy/przetargi-daily.service deploy/p
   deploy/przetargi-backup.service deploy/przetargi-backup.timer deploy/przetargi-alert@.service \
   deploy/przetargi-docs-requests.service deploy/przetargi-docs-requests.timer \
   deploy/przetargi-mail.service deploy/przetargi-mail.timer \
-  deploy/przetargi-bk.service deploy/przetargi-bk.timer /etc/systemd/system/
+  deploy/przetargi-bk.service deploy/przetargi-bk.timer \
+  deploy/przetargi-grants.service deploy/przetargi-grants.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer przetargi-backup.timer \
-  przetargi-docs-requests.timer przetargi-mail.timer przetargi-bk.timer
+  przetargi-docs-requests.timer przetargi-mail.timer przetargi-bk.timer przetargi-grants.timer
 ```
 
 - `przetargi-compose.service`: przy starcie hosta `docker compose --profile auth up -d` (cały stos); błąd, gdy
@@ -96,6 +97,12 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   odpowiedź API nie ma oczekiwanego kształtu, kończy usługę błędem (alarm) po zapisaniu pozostałych. Schemat `bk`
   nie trafia do kopii zapasowej: następny przebieg pobiera otwarte ogłoszenia od nowa. Ręcznie:
   `docker compose run --rm job przetargi bk-fetch [--max-details N]`; log: `journalctl -u przetargi-bk.service`.
+- `przetargi-grants.timer` (04:10 czasu warszawskiego, przesunięcie do 20 min) uruchamia `deploy/grants.sh` (ADR 0007): nabory
+  z Portalu Funduszy Europejskich, NCBR i portalu UE (`grants-fetch`, ok. 110 zapytań listy i strony nowych albo zmienionych naborów, co 2 s), potem
+  dokumenty naborów dla firm: `grants-docs` → `convert` → `grants-docs` (tekst trafia do Postgresa, pliki są kasowane). Źródło, które
+  nie odpowiada, oddało niepełną listę albo zmieniło szablon, kończy usługę błędem (alarm); zapisane nabory zostają.
+  Podgląd: `docker compose run --rm job przetargi grants --company yes`. Schemat `grants` nie trafia do kopii zapasowej.
+  Sam serwer MCP dotacji włącza `GRANTS_MCP_RESOURCE_URL` w `.env` (potem `docker compose --profile auth up -d auth app`).
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - `przetargi-mail.timer` (co minutę) uruchamia `deploy/mail-outbox.sh`: e-maile z `app.mail_outbox` (reset hasła,
   sekcja „Reset hasła”).
@@ -192,7 +199,8 @@ konfigurację proxy uruchom je na stosie:
 
 ```sh
 export COMPOSE_PROJECT_NAME=przetargi-authtest PRZETARGI_DB_PORT=55433 PRZETARGI_AUTH_PORT=53001 \
-  PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp
+  PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp \
+  GRANTS_MCP_RESOURCE_URL=http://localhost:53001/mcp/grants
 docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d --build --wait auth   # z nim db, dbinit i migrate
 docker compose -f compose.yaml -f compose.test.yaml --profile auth run -d --name przetargi-authtest-google \
   -p 127.0.0.1:53004:3000 -e GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com \

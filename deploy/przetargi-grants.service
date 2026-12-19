@@ -1,0 +1,15 @@
+[Unit]
+Description=przetargi: grant calls and their documents (deploy/grants.sh, ADR 0007)
+OnFailure=przetargi-alert@%n.service
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target przetargi-compose.service
+
+[Service]
+Type=oneshot
+User=przetargi
+WorkingDirectory=/opt/przetargi
+ExecStart=/opt/przetargi/deploy/grants.sh
+# the lists and the changed calls ≈ 25 min, the documents ≤ 1 h the first time, the converter ≤ 1.5 h (convert.RUN_S),
+# and the wait for the daily job's document steps
+TimeoutStartSec=8h

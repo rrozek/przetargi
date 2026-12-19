@@ -195,6 +195,16 @@ opennexus.com (ADR 0002 D11, mode `link`): a tender there keeps only the BZP not
 składanie ofert: platformazakupowa.pl”. Not read yet: the public CSV and its terms (`docs/todo.md`); a paid API is
 offered on request.
 
+## 3b. Grants (2026-12-19: ADR 0007, `src/grants/`, `przetargi grants-fetch`; recorded answers in `fixtures/grants/`)
+- **Fundusze Europejskie portal** (`www.funduszeunijne.gov.pl/strony/skorzystaj/nabory/`): GET the page for the cookie, the anti-forgery token and the
+  filters' ids, then `POST /umbraco/surface/FiltersSurface/GetNabory` (a urlencoded form) per page and filter. 190 open and 26 planned calls; a page past the last
+  answers page 1 again, so the pager ends the list. The whole list with the SME and 17 region tags: 111 requests, ≈ 6 min at 2 s. Detail pages share one
+  template (`#mainText .textBlock`, fixed headings). PARP and BGK calls link out: their regulation and form are on the institution's page.
+- **NCBR**: `GET /api/data/competition-search` is the whole list as JSON (17 open); each call's page lists its files (regulation, form, instructions).
+- **EU Funding & Tenders portal**: `POST /search-api/prod/rest/search` on `api.tech.ec.europa.eu` (multipart `query`), type 8 = cascade calls. `status` is stale: 162 „open”, 91 with a
+  future deadline. Times are Brussels time written with a false `+0000` (a few entries are wrong at the source). The answer holds the whole text, in English.
+- Not read: PARP's and BGK's own sites (bot protection), labour offices (KFS), WFOŚiGW, regional non-EU programmes.
+
 ## 4. Open unknowns
 - BZP: `SortingDirection`/`SortingColumnName` valid values; whether more filters exist (no Swagger); stability of `SearchAfter` when records are inserted mid-backfill (they arrive in time order, so past days should be stable).
 - BZP: no way to fetch by `bzpNumber`/`tenderId` directly — result→CN join needs either local index of all CNs or day binary search.

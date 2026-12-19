@@ -48,6 +48,19 @@ The service only reads the public BZP API. It never logs in anywhere or sends an
 submit every offer yourself. What it stores about you, for how long, and how to delete your account: the `/privacy`
 page of the service.
 
+## Grants
+
+The same service has a second MCP server for small and medium companies looking for grants (`/mcp/grants`, ADR 0007; the operator switches it
+on with `GRANTS_MCP_RESOURCE_URL`). It knows the open and planned calls of the Fundusze Europejskie portal, NCBR and the small grants of EU projects,
+refreshed daily. Tell Claude: „chcę kupić maszynę za 400 tys., jest na to dotacja?”. It finds the calls your company may apply to, says what it left out
+and why, reads the regulation and the form, and prepares the application question by question with you: what is missing, what to attach, what to do next.
+It never submits anything, and never promises money: every condition is quoted with its link and day.
+
+- Connect: the same steps as below with `https://<service>/mcp/grants`, or `claude mcp add --transport http dotacje https://<service>/mcp/grants`.
+- Tools: `grants_start`, `save_company`, `find_grants`, `grant_details`, `grant_document`, `save_application`, `my_application`, `delete_grants_data`.
+- For the operator: `przetargi grants-fetch`, `grants-docs` (documents), `grants --company yes` (what is in the base and why).
+- Not covered: labour offices (KFS), regional environmental funds, calls only on PARP's or BGK's own pages, non-EU regional programmes.
+
 ## Getting started
 
 1. **Get an invite.** Ask the person who runs the service. The invite code works once; you sign up under any email address.
@@ -126,7 +139,7 @@ test commands, lint rules and privacy hooks.
 
 `src/` (TypeScript, run directly by Node 26): `fetch` (BZP API), `bzp` (parsing), `db` (Postgres), `profile`,
 `eligibility`, `report`, `cards`, `bids`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web),
-`platforms/`, `docs`, `convert` and `extract` (tender documents), `auth`, `config`, `cli`. `src/sql/`: the schemas.
+`platforms/`, `docs`, `convert` and `extract` (tender documents), `grants/` (the grants product), `mcp` (both MCP servers), `auth`, `config`, `cli`. `src/sql/`: the schemas.
 `src/web/`: the landing page, `/privacy`, `/terms` (the terms, a draft), the card list shown in Claude, the invite e-mail and the interviews.
 `panel/`: the web panel (React, shadcn/ui). `auth/`: the account service. `deploy/`: the compose deploy. `tools/`:
 privacy scan, git hooks and the platform recorder. `referencje/`: how to get references that public buyers accept.
