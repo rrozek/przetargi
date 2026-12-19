@@ -26,6 +26,8 @@ if (google.filter(Boolean).length === 1) {
 
 export const config = {
   ...env,
+  // the grants server (ADR 0007), a second token audience; unset = only the tenders server exists
+  GRANTS_MCP_RESOURCE_URL: process.env.GRANTS_MCP_RESOURCE_URL?.replace(/\/+$/, "") || null,
   GOOGLE: google[0] ? { clientId: google[0], clientSecret: google[1] } : null,
   // cookies the service sets itself (the invite carried through Google sign-up) are Secure behind https
   SECURE_COOKIES: env.BASE_URL.startsWith("https://"),

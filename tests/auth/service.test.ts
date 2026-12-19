@@ -6,7 +6,7 @@ import pg from "pg";
 import * as db from "../../src/db.ts";
 import { createDatabase, setting } from "../helpers/db.ts";
 import {
-  api, client, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, serviceDsn, sessionUser, sha256,
+  api, client, connect, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, serviceDsn, sessionUser, sha256,
   signUp, skip, userId, users,
 } from "./helpers.ts";
 import { VECTOR } from "../helpers/invite.ts";
@@ -95,6 +95,23 @@ test("a signed-in user cannot create an OAuth client", { skip }, async () => {
     { redirect_uris: ["https://phish.example.test/cb"], client_name: "claude.ai" }, { cookie });
   assert.equal(res.status, 401);
   assert.equal(await count(), before);
+});
+
+test("one client connects to both MCP servers: consent is asked for each, and a token opens only its own (ADR 0007)", { skip }, async () => {
+  const conn = owner.conn();
+  const a = email("grants");
+  owner.emails.push(a);
+  const cookie = cookieOf(await signUp(a, await invite(conn, a)));
+  const refreshes: (() => Promise<number>)[] = [];
+  for (const key of ["MCP_RESOURCE_URL", "GRANTS_MCP_RESOURCE_URL"]) {
+    const resource = setting(key, "the auth test block in deploy/README.md");
+    const { asked, claims, refresh } = await connect(cookie, resource);
+    const aud = [claims.aud].flat().filter((x) => !x.endsWith("/oauth2/userinfo")); // Better Auth's own, with scope openid
+    assert.deepEqual([asked, aud], [true, [resource]], key);
+    refreshes.push(refresh);
+  }
+  // connecting the second server must not cut the first one off when its 15-minute token ends
+  assert.deepEqual([await refreshes[0](), await refreshes[1]()], [200, 200]);
 });
 
 test("only allowlisted CIMD clients, and only signed consent queries", { skip }, async () => {
