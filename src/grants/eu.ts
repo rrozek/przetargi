@@ -51,7 +51,7 @@ function grant(m: Meta, deadline: ReturnType<typeof deadlineOf>, now: Temporal.I
   const named = SME.exec(body);
   const opens_on = m.startDate.slice(0, 10) || null;
   return {
-    url: m.url, title: text(dom(title)), programme: text(dom(m.title)) || null, opens_on,
+    url: m.url, title: text(dom(title)), programme: text(dom(m.title)) || null, kind: "grant", opens_on,
     planned: opens_on !== null && opens_on > now.toZonedDateTimeISO(WARSAW).toPlainDate().toString(),
     ...deadline,
     regions: null,

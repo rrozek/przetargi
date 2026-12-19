@@ -24,7 +24,8 @@ const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whol
 /** What the replies say is not in the base, so that "nothing found" is never read as "nothing exists". */
 export const GAPS =
   "Poza bazą są m.in.: dofinansowanie szkoleń z KFS i dotacje z urzędów pracy, wojewódzkie fundusze ochrony środowiska (WFOŚiGW), " +
-  "nabory ogłaszane tylko na stronach PARP i BGK, programy gmin i regionów spoza funduszy UE oraz pożyczki i ulgi podatkowe. " +
+  "nabory ogłaszane tylko na stronie PARP, programy PFR (np. dla start-upów) i inwestycje kapitałowe, programy gmin i regionów spoza funduszy UE, " +
+  "pożyczki i gwarancje inne niż unijne z BGK oraz ulgi podatkowe. " +
   "Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.";
 
 // --- what the person saves ---
@@ -128,14 +129,17 @@ const sourceOf = (k: { source: string; fetched_at: string }) => {
   return `${s?.name ?? k.source}, stan na ${dmy(warsaw(k.fetched_at))}; ${s?.licence ?? ""}`;
 };
 
+const KIND_SAYS = { grant: "dotacja", loan: "pożyczka do spłaty; część bywa umarzana, tylko gdy mówi o tym opis", guarantee: "gwarancja spłaty kredytu z banku; bywa z dopłatą do kapitału, tylko gdy mówi o niej opis" } as const;
+
 /** The facts of a call, each in the source's words, with the link and the day (G3). */
 const facts = (k: calls.Call, now: Temporal.Instant) => ({
   grant_id: k.key,
   tytul: k.title,
   program: k.programme ?? undefined,
+  rodzaj: KIND_SAYS[k.kind],
   stan: !k.open ? "zamknięty albo zdjęty ze strony źródła" : k.planned ? "planowany, jeszcze nie przyjmuje wniosków" : "otwarty",
   nabor_od: k.opens_on ? dmy(Temporal.PlainDate.from(k.opens_on)) : undefined,
-  termin: until(k, now),
+  termin: k.kind !== "grant" && !k.deadline ? "bez podanego terminu: czy są jeszcze pieniądze, wie instytucja, która jej udziela" : until(k, now),
   gdzie: regionsOf(k),
   czy_dla_firm: `${COMPANY_SAYS[k.company]}; ${k.company_why}`,
   link: k.url,
@@ -213,7 +217,7 @@ export async function saveCompany(c: Call, a: { dane: Record<string, unknown> })
 
 /** Open and planned calls a company may apply to, in a region: a call is left out only for a reason the source gives, and every
  * reply counts what was left out and why (G2). */
-export async function find(c: Call, a: { wojewodztwo?: string | null; query?: string | null; stan?: string | null; pokaz?: string | null; strona?: number | null }):
+export async function find(c: Call, a: { wojewodztwo?: string | null; query?: string | null; stan?: string | null; rodzaj?: string | null; pokaz?: string | null; strona?: number | null }):
   Promise<Reply> {
   bounded("query", a.query, MAX_TEXT);
   bounded("wojewodztwo", a.wojewodztwo);
@@ -232,19 +236,26 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
   // the EU funds portal repeats NCBR's calls by their number; NCBR's own entry has the documents
   const otherState = (k: calls.Call) => Boolean(a.stan) && k.planned !== (a.stan === "planowane");
   const ncbr = new Set(all.filter((k) => k.source === "ncbr" && k.company !== "no" && !otherState(k)).map((k) => callNumber(k.title)));
-  const place = (k: calls.Call) => otherState(k) ? `stan inny niż ${a.stan}` : k.source === "fe" && callNumber(k.title) && ncbr.has(callNumber(k.title)) ? "ten sam nabór jest na liście jako wpis NCBR" : k.company === "no" ? "firmy nie są wśród wnioskodawców" : near(k) === 3 ? "tylko dla innego województwa" : null;
+  // and BGK's: its announcement there only links to the product's page
+  const bgk = new Set(all.filter((k) => k.source === "bgk" && !otherState(k)).map((k) => k.url));
+  const atBgk = (k: calls.Call) => k.source === "fe" && k.sections.some((s) => s.links.some((l) => bgk.has(l.url.split("#")[0])));
+  const otherKind = (k: calls.Call) => Boolean(a.rodzaj) && (k.kind === "grant") !== (a.rodzaj === "dotacje");
+  const place = (k: calls.Call) => otherState(k) ? `stan inny niż ${a.stan}` : otherKind(k) ? `nie są to ${a.rodzaj === "dotacje" ? "dotacje" : "pożyczki ani gwarancje"}` :
+    atBgk(k) ? "ten sam nabór jest na liście jako wpis BGK" : k.source === "fe" && callNumber(k.title) && ncbr.has(callNumber(k.title)) ? "ten sam nabór jest na liście jako wpis NCBR" : k.company === "no" ? "firmy nie są wśród wnioskodawców" : near(k) === 3 ? "tylko dla innego województwa" : null;
   const judged = all.map((k) => ({ k, out: place(k) ?? (looked.every((_w, i) => has(k, i)) ? null : "nie ma szukanych słów w ogłoszeniu ani w dokumentach, które mamy") }));
   const [out, fit] = _.partition(judged, "out");
   const left = a.pokaz === "pominiete";
-  // whether companies may apply, where the words are, calls meant only for companies, the place; the nearest deadline (calls.open's order) within these
-  const rows = _.sortBy(left ? out : fit, [(x) => (x.k.company === "yes" ? 0 : 1), (x) => (left ? 0 : wordsIn(x.k)), (x) => (onlyCompanies(part(x.k, /^Kto/i) ?? "") ? 0 : 1), (x) => near(x.k)]);
+  // whether companies may apply, grants before loans, where the words are, calls meant only for companies, the place; the nearest deadline (calls.open's order) within these
+  const rows = _.sortBy(left ? out : fit, [(x) => (x.k.company === "yes" ? 0 : 1), (x) => (x.k.kind === "grant" ? 0 : 1), (x) => (left ? 0 : wordsIn(x.k)), (x) => (onlyCompanies(part(x.k, /^Kto/i) ?? "") ? 0 : 1), (x) => near(x.k)]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_ROWS));
   const page = Math.min(Math.max(1, a.strona ?? 1), pages);
   const reasons = Object.entries(_.countBy(out, "out")).map(([r, n]) => `${n}: ${r}`).join("; ");
   const sure = fit.filter((x) => x.k.company === "yes");
   const planned = sure.filter((x) => x.k.planned).length;
+  const repaid = sure.filter((x) => x.k.kind !== "grant").length;
+  const within = [planned ? `planowane: ${planned}` : "", repaid ? `pożyczki i gwarancje: ${repaid}` : ""].filter(Boolean).join(", ");
   const asked = [codes.length ? codes.map((x) => PROVINCES[x!]).join(", ") : "wszystkie województwa", looked.length ? `słowa: ${looked.length}` : ""].filter(Boolean).join("; ");
-  const count = `Nabory (${asked}). Dla firm: ${sure.length}${planned ? ` (w tym planowane: ${planned})` : ""}. Niepewne, na końcu listy: ${fit.length - sure.length}. ` +
+  const count = `Nabory (${asked}). Dla firm: ${sure.length}${within ? ` (w tym ${within})` : ""}. Niepewne, na końcu listy: ${fit.length - sure.length}. ` +
     `Pominięte: ${reasons || "żadne"}${out.length ? " (lista: pokaz=pominiete)" : ""}. Strona ${page} z ${pages}. `;
   const tips = "Ogłoszenia mówią językiem funduszy: maszyna to też „środki trwałe”, eksport to „promocja”, „targi”, „internacjonalizacja”, fotowoltaika to „OZE” albo „energia”, sklep internetowy " +
     "albo program to „cyfryzacja”. ";
@@ -255,6 +266,7 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
       ? "Wybierz osobie najwyżej 5, które naprawdę pasują do jej planu, formy prawnej i wielkości; gdy żaden nie pasuje, powiedz to wprost i powiedz, co by to zmieniło. O każdym powiedz: co dostanie, " +
         "do kiedy, czy może startować i co trzeba sprawdzić. Potem zaproponuj jeden nabór i zadaj jedno pytanie. Pula to pieniądze na cały nabór, nie dla jednej firmy. „dofinansowanie_najwyzej” to górna granica: stawka " +
         "dla tej firmy i najmniejsza kwota są w regulaminie, nie licz z niej wkładu. „czy_dla_firm: tak” znaczy tylko, że firmy są wśród wnioskodawców. " +
+        (repaid ? "Gdy `rodzaj` to pożyczka albo gwarancja, powiedz to w pierwszych słowach: to nie dotacja, pożyczkę się spłaca; pokaż ją osobno, po dotacjach; same pożyczki i gwarancje: rodzaj=pozyczki. " : "") +
         (looked.length ? "`slowa_tylko_w`: słowa padają tylko w dokumencie, często mimochodem: sprawdź je tam przez szukaj. " : "") +
         (looked.length && fit.every((x) => wordsIn(x.k) === 2) ? `Żadne ogłoszenie nie mówi o tym wprost, spróbuj też innych słów. ${tips}` : "")
       : `Nic nie pasuje do tych warunków. ${alone}${tips}${looked.length ? "Spróbuj takich słów, potem bez słów. " : ""}Jeśli nadal nic, powiedz osobie wprost, że teraz takiego naboru w bazie nie ma. ${GAPS}`;
@@ -269,7 +281,8 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
           czy_dla_firm: k.company === "yes" ? COMPANY_SAYS.yes : `${COMPANY_SAYS[k.company]}; ${k.company_why}`,
           na_co: short(k, /^Na co|^Opis/i, 500),
           kto: short(k, /^Kto/i, 300),
-          dofinansowanie_najwyzej: short(k, /^Poziom/i, 200),
+          dofinansowanie_najwyzej: short(k, /^(?:Poziom|Ile można otrzymać)/i, 250),
+          warunki: k.kind === "grant" ? undefined : short(k, /^O (?:produkcie|gwarancji)/i, 450),
           pula_na_caly_nabor: short(k, /pula środków/i, 120),
           slowa_tylko_w: looked.length && wordsIn(k) === 2 ? inDocuments[k.key].filter((d) => d.has.some((yes, i) => yes && !textOf(k).includes(looked[i]))).slice(0, 3).map((d) => `${cut(d.name, 80)} (nr ${d.no})`) : undefined,
         })),
@@ -315,8 +328,10 @@ export async function details(c: Call, a: { grant_id: string }): Promise<Reply> 
       "maksymalny koszt (`kwoty_w_regulaminie` to fragmenty, które znaleźliśmy; brak nie znaczy, że progu nie ma), wkład własny, pomoc de minimis i czy projektu nie wolno zacząć przed złożeniem wniosku. " +
       "Procent z ogłoszenia to górna granica: stawka zależy od wielkości firmy, miejsca i rodzaju pomocy. Mów „z tego, co widać, spełniasz…” i czego " +
       "nie widać; nigdy „kwalifikujesz się”. " +
-      (regulations.length ? `Regulamin: grant_document, nr ${regulations.map((d) => d.no).join(" albo ")}, z szukaj= po temacie. ` : "Regulaminu nie mamy, a ogłoszenie bywa skrócone (branże, kwoty): daj osobie link z `dokumenty` albo `sekcje` i poproś o dodanie pliku do rozmowy. ") +
-      (form ? `Wzór wniosku: grant_document(nr=${form.no}). ` : "Wzoru wniosku nie mamy: gdy osoba chce startować, daj jej link i poproś o plik albo skopiowane pytania. ") +
+      (k.kind !== "grant" ? "To nie jest zwykła dotacja, tylko pożyczka albo gwarancja (`rodzaj`): powiedz to najpierw, razem z kosztem, okresem spłaty i tym, jaka część może być umorzona albo dopłacona i pod jakim warunkiem. Wniosek i wzory daje partner finansujący albo bank " +
+        "z listy na stronie BGK (`link`): osoba dzwoni tam i pyta, czy są jeszcze pieniądze. " : "") +
+      (regulations.length ? `Regulamin: grant_document, nr ${regulations.map((d) => d.no).join(" albo ")}, z szukaj= po temacie. ` : k.kind !== "grant" ? "" : "Regulaminu nie mamy, a ogłoszenie bywa skrócone (branże, kwoty): daj osobie link z `dokumenty` albo `sekcje` i poproś o dodanie pliku do rozmowy. ") +
+      (form ? `Wzór wniosku: grant_document(nr=${form.no}). ` : k.kind !== "grant" ? "" : "Wzoru wniosku nie mamy: gdy osoba chce startować, daj jej link i poproś o plik albo skopiowane pytania. ") +
       "Gdy osoba chce przygotować wniosek, zapisz go: save_application(grant_id, status=w_przygotowaniu).",
     untrusted: cards.plain({
       ...facts(k, c.now),

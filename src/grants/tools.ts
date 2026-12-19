@@ -4,11 +4,12 @@ import { hint, maybe, object, type Product, READ, text, tool, WRITE } from "../m
 import { PROVINCES } from "../profile.ts";
 import * as service from "./service.ts";
 
-const INSTRUCTIONS = `Dotacje: nabory wniosków o dotacje i dofinansowanie dla małych i średnich firm w Polsce (Fundusze Europejskie, NCBR,
-małe granty z projektów UE). Pomagasz firmie znaleźć nabór i przygotować wniosek. Osoba prowadzi firmę i zwykle nie zna języka funduszy.
+const INSTRUCTIONS = `Dotacje: nabory wniosków o dotacje i dofinansowanie dla małych i średnich firm w Polsce (Fundusze Europejskie, NCBR, BGK,
+małe granty z projektów UE), a obok nich pożyczki i gwarancje unijne z BGK. Pomagasz firmie znaleźć nabór i przygotować wniosek. Osoba prowadzi firmę i zwykle nie zna języka funduszy.
 - Zacznij od grants_start: mówi, co już wiemy i jaki jest następny krok każdego wniosku.
 - Gdy osoba mówi, na co chce pieniędzy, od razu szukaj (find_grants): nie rób najpierw ankiety. Dane, które osoba poda przy okazji, zapisuj przez save_company.
 - Pokazuj najwyżej 5 naborów, o każdym: co firma dostanie, jaki najwyższy procent i że stawka zależy od regulaminu, do kiedy, czy może startować, co sprawdzić. Kończ jedną propozycją i jednym pytaniem.
+- Dotacja to nie pożyczka: pole \`rodzaj\` mówi, co to jest. Pożyczkę nazywaj pożyczką, pokazuj po dotacjach i tylko wtedy, gdy pasuje do planu; przy niej wniosek składa się u partnera finansującego, nie tutaj.
 - Powiedz wcześnie o trzech rzeczach, na których firmy tracą pieniądze: nie zamawiać, nie podpisywać i nie płacić przed złożeniem wniosku, dopóki regulamin wyraźnie na to
   nie pozwala; dotacja to zwykle zwrot po wydaniu pieniędzy (zaliczka jest wyjątkiem), więc trzeba mieć z czego zapłacić; resztę kosztów i VAT, który firma może odzyskać, pokrywa firma.
 - Wielkość firmy liczy się razem z firmami powiązanymi: mikro to mniej niż 10 osób i do 2 mln euro obrotu albo sumy bilansowej, mała mniej niż 50 osób i do 10 mln, średnia mniej niż 250
@@ -44,11 +45,12 @@ export const TOOLS = {
     hints: READ,
     description: "Otwarte i planowane nabory, w których mogą startować firmy: dotacje na maszyny, badania i rozwój, cyfryzację, energię, eksport, szkolenia. `query`: słowa w ogłoszeniu albo " +
       "dokumentach naboru, wszystkie muszą wystąpić, końcówki zwykle nie mają znaczenia, przy krótkich słowach spróbuj innej formy (np. „robotyzacja”, „targi”); zacznij od jednego słowa. `wojewodztwo`: gdzie projekt będzie realizowany (domyślnie z zapisanych planów). " +
-      "`stan`: domyślnie otwarte i planowane razem. `pokaz`=pominiete: czego nie pokazujemy i dlaczego.",
+      "`stan`: domyślnie otwarte i planowane razem. `rodzaj`: domyślnie dotacje, a po nich pożyczki i gwarancje unijne z BGK. `pokaz`=pominiete: czego nie pokazujemy i dlaczego.",
     input: {
       wojewodztwo: hint(z.string(), { enum: Object.values(PROVINCES) }).nullish(),
       query: maybe(),
       stan: z.enum(["otwarte", "planowane"]).nullish(),
+      rodzaj: z.enum(["dotacje", "pozyczki"]).nullish(),
       pokaz: z.enum(["pasujace", "pominiete"]).nullish(),
       strona: page(),
     },

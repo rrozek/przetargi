@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS grants.call(
   changed_at timestamptz NOT NULL,
   fetched_at timestamptz NOT NULL,    -- the day the attribution names
   listed boolean NOT NULL);           -- in the source's latest complete listing (G6)
+-- what the company gets (2026-12-19, with BGK's loans and guarantees)
+ALTER TABLE grants.call ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'grant' CHECK (kind IN ('grant', 'loan', 'guarantee'));
 CREATE TABLE IF NOT EXISTS grants.document(
   call_key text NOT NULL REFERENCES grants.call ON DELETE CASCADE,
   no int NOT NULL,                    -- the number the agent names it by

@@ -332,7 +332,7 @@ export function program(): Command {
     .option("--page-size <n>", `listing page size (default ${bk.PAGE_SIZE})`, count)
     .action(bkFetch);
   p.command("grants-fetch")
-    .description("read the calls for grant applications (ADR 0007): the EU funds portal, NCBR, the EU cascade calls")
+    .description("read the calls for grant applications (ADR 0007): the EU funds portal, NCBR, the EU cascade calls, BGK's EU products")
     .option("--source <ids...>", "only these sources")
     .action(grantsFetch);
   p.command("grants-docs")

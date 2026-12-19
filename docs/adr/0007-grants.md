@@ -36,6 +36,10 @@ list}`; `list` yields items whose `load()` reads the whole call. `calls.fetch` r
 - **ncbr**: one GET for the list; each call's page for its files.
 - **eu**: type 8 (cascade funding: an EU project's own small grants) only; the deadline decides, the API's status is stale.
 
+- **bgk** (added 2026-12-19, owner: "Tak. Buduj to"): one GET for the catalogue of EU products, where the filters say who each is for, where, and whether it is
+  still offered; a page per product. Read: what a micro, small or medium company can take now (62: 59 loans, of which 3 are grants with a call, and 3 guarantees). `grants.call.kind`
+  is `grant` only when the page announces a call; its dates come from the page's timetable, and a call without a last day is off shape. The lenders' lists (names, phones) are not read.
+
 A detail is read again when it is new, its list row changed, or it is older than 20 hours (a week for calls not for companies; under a day, so a
 daily run never skips one). A
 call missing from a **complete** listing is marked as no longer listed; an incomplete one closes nothing. One source
@@ -71,7 +75,7 @@ counts until the end of that day in Warsaw and the reply says the hour is in the
 host, into `data/docs/grant-<hash>/<set>/in`; the existing no-network converter turns them into pages (unchanged); the next `grants-docs` loads the
 pages into Postgres (the app container mounts no disk; e-mails and phones removed) and deletes the files. `grant_document` with `szukaj` returns
 the paragraphs with the words and their page, so the agent need not read 100 pages. A document the source only links to is `link`. They never enter `doc.tender`: `docs-extract` pays for every row there.
-When the form is elsewhere (PARP, BGK: the usual case) the reply gives the link and asks the person to add the file to the
+When the form is elsewhere (PARP: the usual case) the reply gives the link and asks the person to add the file to the
 conversation; the agent saves its questions all the same.
 
 ## 7. The person's data (schema `app`, `store.ts` only)
@@ -90,7 +94,8 @@ Tools: `grants_start`, `save_company`, `find_grants`, `grant_details`, `grant_do
 
 - Search: open and planned calls together. A word matches without its ending (`core.lookups`: „maszyna” finds „maszyn”), one of up to three letters only
   whole, in the announcement or in a held document (`grants.document.words`); words found only in a document are said (`slowa_tylko_w`), because a
-  regulation mentions much in passing. Order: companies named as applicants before uncertain ones, where the words are, calls naming only companies, own region, whole country, deadline. A call the portal repeats after NCBR (same number) is left out with that reason. With no
+  regulation mentions much in passing. Order: companies named as applicants before uncertain ones, where the words are, calls naming only companies, own region, whole country, deadline. A call the portal repeats after NCBR (same number) or BGK (it links to the product's page) is left out with that reason. Loans and guarantees come
+  after the grants, are named as such in every reply (`rodzaj`), and can be asked for alone or left out. With no
   hit the reply counts each word alone and says which words the announcements use.
 - Amounts: „do 95%” is shown as a ceiling (`dofinansowanie_najwyzej`), and `grant_details` quotes the regulation's paragraphs with a minimum or maximum, with the page.
 - Next step: requirements come before questions. Seven areas are asked for (`dotyczy`, required on a requirement: who may apply, amounts, own contribution, aid, start date, attachments, signature); while one that can
@@ -132,11 +137,11 @@ names and lists of public bodies (the portal's tags say it); extending the dossi
 lines with a cap; server-side LLM reading (no approved spend); cards and assessments (a daily yes/no, not weeks of work).
 Raw designs, scores and dissent: the evidence folder outside the repo.
 
-Not covered, and the replies say so: KFS and labour offices, regional environmental funds (WFOŚiGW), PARP's and BGK's own pages (bot
-protection; their EU calls are on the portal), regional non-EU programmes.
+Not covered, and the replies say so: KFS and labour offices, regional environmental funds (WFOŚiGW), PARP's own pages (bot protection; its EU calls are on
+the portal), PFR (every site of the group answers a CAPTCHA, robots.txt too, 2026-12-19), BGK's loans outside the EU funds, regional non-EU programmes.
 Known limits: a file replaced under the same address is not read again (the reply gives its link and day); some EU entries state a wrong hour or day at the source;
 a new call whose page cannot be read is seen only in the job's exit code. Search is by words, not meaning: „robotyzacja” finds nothing
 when no text says it. An excluding condition is seen only once the agent has read the regulation; saved size and legal form do not filter the list.
 
-For the owner: (1) the POST exception to R7; (2) the terms name only tenders (the privacy section and the consent screen were approved on 2026-12-19); (3) re-use terms of gov.pl text (CC BY-SA 4.0): a lawyer's view; (4) „Odłącz” in the panel
+For the owner: (1) the POST exception to R7; (2) the terms name only tenders (the privacy section and the consent screen were approved on 2026-12-19); (3) re-use terms of gov.pl text (CC BY-SA 4.0): a lawyer's view, and bgk.pl states none; (4) „Odłącz” in the panel
 ends both servers for that app.

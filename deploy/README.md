@@ -98,7 +98,7 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   nie trafia do kopii zapasowej: następny przebieg pobiera otwarte ogłoszenia od nowa. Ręcznie:
   `docker compose run --rm job przetargi bk-fetch [--max-details N]`; log: `journalctl -u przetargi-bk.service`.
 - `przetargi-grants.timer` (04:10 czasu warszawskiego, przesunięcie do 20 min) uruchamia `deploy/grants.sh` (ADR 0007): nabory
-  z Portalu Funduszy Europejskich, NCBR i portalu UE (`grants-fetch`, ok. 110 zapytań listy i strony nowych albo zmienionych naborów, co 2 s), potem
+  z Portalu Funduszy Europejskich, NCBR, portalu UE i BGK (`grants-fetch`, ok. 110 zapytań listy i strony nowych albo zmienionych naborów, co 2 s), potem
   dokumenty naborów dla firm: `grants-docs` → `convert` → `grants-docs` (tekst trafia do Postgresa, pliki są kasowane). Źródło, które
   nie odpowiada, oddało niepełną listę albo zmieniło szablon, kończy usługę błędem (alarm); zapisane nabory zostają.
   Podgląd: `docker compose run --rm job przetargi grants --company yes`. Schemat `grants` nie trafia do kopii zapasowej.

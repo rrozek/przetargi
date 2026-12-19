@@ -4,7 +4,7 @@ import _ from "lodash";
 import { z } from "zod";
 import { https } from "../platforms/core.ts";
 import { all, dom, leading, lines, scrub } from "../platforms/html.ts";
-import { type Applicants, deadlineOf, type File, type Grant, type Item, ok, OffShape, type Role, type Searcher, sha, type Source } from "./core.ts";
+import { type Applicants, deadlineOf, type File, type Grant, type Item, ok, OffShape, roleOf, type Searcher, sha, type Source } from "./core.ts";
 
 const HOST = "www.gov.pl";
 const LIST = https(HOST, "/api/data/competition-search");
@@ -40,19 +40,11 @@ export function who(types: string[]): Applicants {
   return { company: types.includes("sme") || types.includes("micro") ? "yes" : "no", why: names };
 }
 
-/** What a file is, from its name on the page; null: not read (contracts, declarations, surveys). */
-function role(name: string): Role | null {
-  if (/umow/i.test(name)) return null;
-  if (/wzór wniosku|instrukcja wypełni|model finansowy|formularz wniosku/i.test(name)) return "form";
-  if (/regulamin/i.test(name)) return "regulation";
-  return /kryteri|kwalifikowalno|podstawowe informacje|ogłoszenie|dla wnioskodawców|zakres tematyczny/i.test(name) ? "criteria" : null;
-}
-
 /** The files of a call's page. */
 export function parseFiles(html: string, url: string): File[] {
   return _.uniqBy(all("a.file-download[href]", dom(html)).flatMap((a): File[] => {
     const name = leading(a);
-    const r = role(name);
+    const r = roleOf(name);
     return r ? [{ role: r, name, url: new URL(a.attribs.href, url).href }] : [];
   }), "url");
 }
@@ -61,7 +53,7 @@ function grant(c: Call, url: string, files: File[]): Grant {
   const { company, why } = who(c.typesOfApplicant);
   const section = (heading: string, text: string) => ({ heading, text: scrub(text), links: [] });
   return {
-    url, title: c.name.trim(), programme: "NCBR", planned: c.status === "ANNOUNCED",
+    url, title: c.name.trim(), programme: "NCBR", kind: "grant", planned: c.status === "ANNOUNCED",
     opens_on: c.applicationsStartDate?.slice(0, 10) ?? null, ...deadlineOf(c.applicationsEndDate), regions: ["PL"], company, why,
     sections: [
       section("Kto może składać wnioski?", why.replace(/^wnioskodawcy: /, "")),

@@ -11,6 +11,7 @@ import { connect } from "../src/db.ts";
 import * as calls from "../src/grants/calls.ts";
 import { applicants, deadlineOf, type Grant, lookups, type Source, words } from "../src/grants/core.ts";
 import * as grantDocs from "../src/grants/docs.ts";
+import { BGK, parseCatalogue, parseProduct } from "../src/grants/bgk.ts";
 import { EU } from "../src/grants/eu.ts";
 import { FE, parseDetail, parseList } from "../src/grants/fe.ts";
 import { NCBR, who as ncbrWho } from "../src/grants/ncbr.ts";
@@ -143,9 +144,57 @@ test("the EU portal: the deadline decides, not the stale status; a company is ne
   assert.match(JSON.stringify(all[0].sections), /29 January 2027, 17:00 CET/); // the API's „17:00+0000” is Brussels time
 });
 
+// --- BGK ---
+
+const BGK_PAGES: Record<string, string> = { "kredyt-na-wytwarzanie-produktow-podwojnego-zastosowania": "bgk-dual-use.html", "kredyt-ekologiczny": "bgk-ekologiczny.html" };
+const bgk: Transport = async (url) => {
+  const u = new URL(url);
+  if (u.pathname === "/robots.txt") return response(404);
+  return response(200, file(u.pathname.startsWith("/produkty/") ? BGK_PAGES[u.pathname.split("/")[2]] ?? "bgk-goz.html" : "bgk-catalogue.html"));
+};
+const bgkCalls = async (now = NOW) => Object.fromEntries(await Promise.all((await BGK.list(http(BGK, bgk), now)).items.map(async (i) => [i.key.slice(4), await i.load()] as const)));
+
+test("BGK's catalogue: only what a small company can take now, with its region and kind", () => {
+  const rows = parseCatalogue(file("bgk-catalogue.html"));
+  // left out: a product out of offer, a loan for students, a capital investment on another path
+  assert.deepEqual(rows.map((r) => [r.path.split("/")[2].slice(0, 22), r.kind, r.regions]), [
+    ["kredyt-na-wytwarzanie-", "loan", ["PL"]], ["kredyt-ekologiczny", "loan", ["PL"]], ["pozyczka-z-dotacja-na-", "loan", ["PL26"]],
+    ["gwarancja-ekomax", "guarantee", ["PL"]], ["pozyczka-na-rozwoj-tur", "loan", ["PL06", "PL14", "PL18", "PL20", "PL26", "PL28"]]]);
+  assert.throws(() => parseCatalogue("<h1>Przerwa techniczna</h1>"), /no products/);
+  assert.throws(() => parseCatalogue(file("bgk-catalogue.html").replace(/<option value="26?"[^>]*provinces[^>]*>[^<]*<\/option>/g, "").replace(/<option value="13"[^>]*provinces[^>]*>[^<]*<\/option>/, "")), /names no data-products-provinces/);
+});
+
+test("BGK: a call with a timetable is a grant with the current call's files, a finished one is closed, a loan stays a loan", async () => {
+  const all = await bgkCalls();
+  const dual = all["kredyt-na-wytwarzanie-produktow-podwojnego-zastosowania"];
+  assert.deepEqual([dual.kind, dual.planned, dual.opens_on, dual.deadline, dual.deadline_exact], ["grant", false, "2026-10-29", "2027-01-28T15:00:00Z", true]);
+  assert.deepEqual(dual.files.map((f) => `${f.role}: ${f.name.replace(/^Załącznik nr (\d+) - /, "$1 ").slice(0, 40)}`), [
+    "regulation: Regulamin wyboru projektów Kredyt WPPZ -", "criteria: 1 Kryteria wyboru projektów", "criteria: 4 Przewodnik kwalifikowalności wydatków",
+    "form: 8 Wzór wniosku o dofinansowanie", "form: 9 Instrukcja wypełniania wniosku o dofin"]); // no superseded regulation, no contract template
+  assert.match(dual.sections.find((s) => s.heading.startsWith("Ile można"))!.text, /Od 25 proc\. do 70 proc\..*2 mln zł/s);
+  assert.equal((await bgkCalls(Temporal.Instant.from("2026-10-28T12:00:00Z")))["kredyt-na-wytwarzanie-produktow-podwojnego-zastosowania"].planned, true);
+  const eko = all["kredyt-ekologiczny"];
+  assert.deepEqual([eko.kind, eko.deadline, eko.files], ["grant", "2026-01-08T15:00:00Z", []]);
+  const goz = all["pozyczka-z-dotacja-na-transformacje-w-kierunku-goz"];
+  assert.deepEqual([goz.kind, goz.deadline, goz.company], ["loan", null, "yes"]);
+  assert.match(goz.title, /\(świętokrzyskie\)$/);
+  // an editor's h2 inside the description does not end it
+  assert.match(goz.sections.find((s) => s.heading.startsWith("Na co możesz"))!.text, /zakupu maszyn i urządzeń/);
+});
+
+test("BGK: the lenders' staff and addresses are never stored, and a page off its template fails", async () => {
+  const stored = JSON.stringify(Object.values(await bgkCalls()).map((g) => g.sections));
+  assert.doesNotMatch(stored, /Przykładow|00-000|22 000|protected|@/);
+  assert.match(stored, /złożyć u Partnera Finansującego/);
+  assert.throws(() => parseProduct("<h2>Inny szablon</h2><p>x</p>", "https://x.example/"), /O produkcie/);
+  // a call that states no last day would stay open for ever
+  const undated: Transport = async (url, init) => url.includes("podwojnego") ? response(200, file("bgk-dual-use.html").replaceAll("zakończenie składania", "koniec składania")) : bgk(url, init);
+  await assert.rejects((await BGK.list(http(BGK, undated), NOW)).items[0].load(), /zakończenie składania/);
+});
+
 // --- the run ---
 
-const GRANT: Grant = { url: "https://grants.example.test/n/1", title: "Robotyzacja małych firm", programme: "1.1", planned: false, opens_on: "2026-12-01",
+const GRANT: Grant = { url: "https://grants.example.test/n/1", title: "Robotyzacja małych firm", programme: "1.1", kind: "grant", planned: false, opens_on: "2026-12-01",
   deadline: "2027-02-26T23:00:00Z", deadline_exact: false, regions: ["PL24"], company: "yes", why: "wnioskodawcy: „MŚP”",
   sections: [{ heading: "Kto może składać wnioski?", text: "MŚP", links: [] }, { heading: "Na co można otrzymać dofinansowanie/wsparcie?", text: "roboty i źródła energii", links: [] }],
   files: [{ role: "regulation", name: "Regulamin", url: "https://grants.example.test/media/r.pdf" }, { role: "form", name: "Wzór wniosku", url: "https://parp.example.test/wzor" }] };
@@ -253,7 +302,7 @@ const refused = (p: Promise<unknown>, why: RegExp) => assert.rejects(p, (e) => e
 async function seeded(c: db.Conn) {
   await run(c, [source({ a: {}, b: { title: "Drogi", company: "no", why: "gminy" }, c: { title: "Robotyzacja w innym regionie", regions: ["PL32"] },
     d: { title: "Bez regionu", regions: null, company: "check" }, p: { title: "Robotyzacja planowana", planned: true, opens_on: "2027-01-19", deadline: null } }),
-  source(CLOSED, { id: "ncbr" }), source(CLOSED, { id: "eu" })]);
+  source(CLOSED, { id: "ncbr" }), source(CLOSED, { id: "eu" }), source(CLOSED, { id: "bgk" })]);
   await calls.setDocument(c, "fe:a", 1, { status: "read", fetched_at: NOW.toString(), pages: [
     { file: "01-Regulamin.pdf", page: 3, text: "§ 5. Wkład własny wynosi co najmniej 15% kosztów.\n§ 6. Pomoc de minimis do 300 tys. euro.\n§ 7. Dofinansowanie musi wynosić co najmniej 500 000,00 PLN.\n§ 8. Wypłata w formie zaliczek." }, { file: "01-Regulamin.pdf", page: 4, text: "x".repeat(40_000) }] });
 }
@@ -551,6 +600,27 @@ test("calls meant for companies come first, words and place later, and a call th
     assert.deepEqual(await keys("robot"), ["fe:firms", "fe:everyone", "fe:unsure"]);
     assert.match((await grants.find(as(c), { wojewodztwo: "śląskie" })).text, /1: ten sam nabór jest na liście jako wpis NCBR/);
     assert.match((await grants.find(as(c), { stan: "planowane" })).text, /Pominięte: 5: stan inny niż planowane \(/);
+  });
+});
+
+test("loans come after grants and are called loans; the portal's announcement of a BGK call gives way to BGK's own", async () => {
+  await withConn(async (c) => {
+    const page = "https://www.bgk.example.test/produkty/kredyt/";
+    await run(c, [
+      source({ grant: { deadline: "2027-03-01T12:00:00Z" }, twin: { sections: [{ heading: "Regulamin naboru", text: "Regulamin", links: [{ text: "Regulamin", url: `${page}#c1` }] }] } }),
+      source({ own: { url: page }, loan: { kind: "loan", deadline: null, files: [], sections: [{ heading: "O produkcie", text: "Oprocentowanie: 1 proc.", links: [] }] } }, { id: "bgk" }),
+    ]);
+    const find = (a: object) => grants.find(as(c), a);
+    const ids = async (a: object) => untrusted(await find(a)).map((x: any) => x.grant_id);
+    assert.deepEqual(await ids({}), ["bgk:own", "fe:grant", "bgk:loan"]);
+    assert.deepEqual([await ids({ rodzaj: "dotacje" }), await ids({ rodzaj: "pozyczki" })], [["bgk:own", "fe:grant"], ["bgk:loan"]]);
+    const all = await find({});
+    assert.match(all.text, /Dla firm: 3 \(w tym pożyczki i gwarancje: 1\).*1: ten sam nabór jest na liście jako wpis BGK.*pożyczkę się spłaca/s);
+    const loan = untrusted(all).at(-1) as Record<string, string>;
+    assert.match([loan.rodzaj, loan.termin, loan.warunki].join("|"), /^pożyczka do spłaty.*\|bez podanego terminu.*\|Oprocentowanie: 1 proc\.$/);
+    assert.match((await grants.details(as(c), { grant_id: "bgk:loan" })).text, /pożyczka albo gwarancja.*partner finansujący/s);
+    assert.doesNotMatch((await grants.details(as(c), { grant_id: "bgk:loan" })).text, /Wzoru wniosku nie mamy/);
+    assert.doesNotMatch((await grants.details(as(c), { grant_id: "fe:grant" })).text, /partner finansujący/);
   });
 });
 

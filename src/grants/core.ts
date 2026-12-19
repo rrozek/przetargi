@@ -25,6 +25,14 @@ export interface File {
   url: string;
 }
 
+/** What a file is, from the name an institution gives it; null: not read (contracts, declarations, surveys). */
+export function roleOf(name: string): Role | null {
+  if (/umow/i.test(name)) return null;
+  if (/wzór wniosku|instrukcja wypełni|model finansowy|formularz wniosku/i.test(name)) return "form";
+  if (/regulamin/i.test(name)) return "regulation";
+  return /kryteri|kwalifikowalno|podstawowe informacje|ogłoszenie|dla wnioskodawców|zakres tematyczny/i.test(name) ? "criteria" : null;
+}
+
 /** Whether companies are among the applicants: `check` when the source does not say it clearly. */
 export const COMPANY = ["yes", "check", "no"] as const;
 export type Company = (typeof COMPANY)[number];
@@ -33,11 +41,16 @@ export interface Applicants {
   why: string; // the words that decided it, shown to the person
 }
 
+/** What the company gets: a grant, a loan to pay back (a part may be written off), or a guarantee of a bank's loan. */
+export const KIND = ["grant", "loan", "guarantee"] as const;
+export type Kind = (typeof KIND)[number];
+
 /** A call for applications as stored. */
 export interface Grant extends Applicants {
   url: string;
   title: string;
   programme: string | null;
+  kind: Kind;
   planned: boolean;
   opens_on: string | null; // YYYY-MM-DD
   deadline: string | null; // an instant; a day without an hour ends at the next Warsaw midnight

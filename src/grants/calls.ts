@@ -2,13 +2,14 @@
 // the commands and grants/docs.ts read and write there. No other module names the schema (lint).
 import * as db from "../db.ts";
 import type { Page } from "../extract.ts";
-import type { Role, Company, File, Grant, Searcher, Section, Source } from "./core.ts";
+import type { Role, Company, File, Grant, Kind, Searcher, Section, Source } from "./core.ts";
 import { OffShape, sha, words } from "./core.ts";
+import { BGK } from "./bgk.ts";
 import { EU } from "./eu.ts";
 import { FE } from "./fe.ts";
 import { NCBR } from "./ncbr.ts";
 
-export const SOURCES: readonly Source[] = [FE, NCBR, EU];
+export const SOURCES: readonly Source[] = [FE, NCBR, EU, BGK];
 
 /** G1: in the source's latest complete listing and before its deadline; $1 is now. */
 const OPEN = "k.listed AND (k.deadline IS NULL OR k.deadline > $1)";
@@ -77,16 +78,16 @@ async function save(c: db.Queryable, source: Source, key: string, listSha: strin
   await db.tx(c, async () => {
     await c.query(
       `INSERT INTO grants.call(key, source, url, title, programme, planned, opens_on, deadline, deadline_exact, regions, company,
-         company_why, sections, list_sha, content_sha, changed_at, fetched_at, listed)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, true)
+         company_why, sections, list_sha, content_sha, changed_at, fetched_at, listed, kind)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, true, $17)
        ON CONFLICT (key) DO UPDATE SET (url, title, programme, planned, opens_on, deadline, deadline_exact, regions, company, company_why,
-         sections, list_sha, content_sha, changed_at, fetched_at, listed) = (EXCLUDED.url, EXCLUDED.title, EXCLUDED.programme,
+         sections, list_sha, content_sha, changed_at, fetched_at, listed, kind) = (EXCLUDED.url, EXCLUDED.title, EXCLUDED.programme,
          EXCLUDED.planned, EXCLUDED.opens_on, EXCLUDED.deadline, EXCLUDED.deadline_exact, EXCLUDED.regions, EXCLUDED.company,
          EXCLUDED.company_why, EXCLUDED.sections, EXCLUDED.list_sha, EXCLUDED.content_sha,
          CASE WHEN grants.call.content_sha = EXCLUDED.content_sha THEN grants.call.changed_at ELSE EXCLUDED.changed_at END,
-         EXCLUDED.fetched_at, true)`,
+         EXCLUDED.fetched_at, true, EXCLUDED.kind)`,
       [key, source.id, g.url, g.title, g.programme, g.planned, g.opens_on, g.deadline, g.deadline_exact, g.regions, g.company, g.why,
-        JSON.stringify(g.sections), listSha, content, now.toString()]);
+        JSON.stringify(g.sections), listSha, content, now.toString(), g.kind]);
     const before = await db.rows<File>(c, "SELECT role, name, url FROM grants.document WHERE call_key = $1 ORDER BY no", [key]);
     if (sha(before.map((f) => [f.role, f.name, f.url])) === sha(g.files.map((f) => [f.role, f.name, f.url]))) return;
     await c.query("DELETE FROM grants.document WHERE call_key = $1", [key]);
@@ -106,6 +107,7 @@ export interface Call {
   url: string;
   title: string;
   programme: string | null;
+  kind: Kind;
   planned: boolean;
   opens_on: string | null;
   deadline: string | null; // ISO, UTC
@@ -120,7 +122,7 @@ export interface Call {
   open: boolean; // G1
 }
 type Raw = Omit<Call, "deadline" | "changed_at" | "fetched_at"> & { deadline: string | null; changed_at: string; fetched_at: string };
-const COLUMNS = `k.key, k.source, k.url, k.title, k.programme, k.planned, k.opens_on, k.deadline, k.deadline_exact, k.regions, k.company,
+const COLUMNS = `k.key, k.source, k.url, k.title, k.programme, k.kind, k.planned, k.opens_on, k.deadline, k.deadline_exact, k.regions, k.company,
   k.company_why, k.sections, k.content_sha, k.changed_at, k.fetched_at, (${OPEN}) AS open`;
 const call = (r: Raw): Call => ({ ...r, deadline: db.iso(r.deadline), changed_at: db.iso(r.changed_at)!, fetched_at: db.iso(r.fetched_at)! });
 

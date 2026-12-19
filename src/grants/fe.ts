@@ -169,7 +169,7 @@ async function load(http: Searcher, r: Row & { planned: boolean; sme: boolean; w
   const { sections, files } = parseDetail(ok(await http.get(url)).text, url);
   const who = sections.find((s) => WHO.test(s.heading))!.text;
   return {
-    url, title: r.title, programme: r.programme || null, planned: r.planned, opens_on: r.from, ...deadlineOf(r.to),
+    url, title: r.title, programme: r.programme || null, kind: "grant", planned: r.planned, opens_on: r.from, ...deadlineOf(r.to),
     regions: r.where.length ? r.where : null, ...applicants(r.sme, who, [r.title, ...sections.map((s) => s.text)].join("\n")), sections, files,
   };
 }
