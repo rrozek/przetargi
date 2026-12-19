@@ -190,7 +190,7 @@ licence phrases (2), the contract limit (3), too little time (1), CPV 45* (1).
 
 ## 10. Attachments (owner 2026-12-18: „pobieramy załączniki”, as a separate step)
 
-Status: built 2026-12-18. The owner's words decide *that* BK attachments are downloaded and extracted like BZP
+Status: built 2026-12-18, deployment approved 2026-12-19. The owner's words decide *that* BK attachments are downloaded and extracted like BZP
 documents; everything else here is a **proposal (unapproved)** with its alternative.
 
 **Source facts (verified live 2026-12-18, 6 requests, a generic User-Agent).** A detail's `attachments[]` carry
@@ -232,12 +232,11 @@ before extraction (closer to D-BK7, but the quotes would differ from the files t
 Ministerstwo Funduszy i Polityki Regionalnej; pobrano <dzień>; dane przetworzone”, the notice's own `zrodlo` staying
 as it is.
 
-**Open for the owner.** (1) BK card tenders now share the monthly extraction budget with BZP (≈ 36 of 38 cards of
-`profile.example.toml` on the dev index were BK): more spend, or the budget stops BZP extractions earlier. (2) The
-parity of D-BK12 (no scrubbing of attachment text).
-(3) The privacy policy (`src/web/privacy.html` § 3, a legal control, not changed here) describes documents as „publiczne
-dokumenty postępowania (art. 133 ustawy Prawo zamówień publicznych) z platformy zamawiającego”: BK attachments are
-neither; its wording needs the owner's own change before this is deployed.
+**Owner, 2026-12-19:** approved the privacy policy's § 3 naming the attachments of notices published in Baza
+Konkurencyjności next to the Pzp documents (privacy version 2026-12-19), and the deployment. Told, with the option to
+change them: BK shares the monthly extraction budget with BZP (≈ 36 of 38 cards of `profile.example.toml` on the dev
+index were BK, so BZP extractions may stop earlier; `usage-by-source` measures the use), and D-BK12's parity (no
+scrubbing of attachment text).
 
 **As built: the first live run (dev machine, 2026-12-18).** `docs-fetch --bzp` with 6 open BK notices: 6 `fetched`,
 31 requests (robots.txt, 6 details, 24 files), 61 s at 2 s per request; 24 files (12 PDF, 11 DOCX, 1 ZIP), 51.9 MB.
