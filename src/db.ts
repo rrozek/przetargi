@@ -27,6 +27,7 @@ export const APP_LOCK = 0x70727a61;
 export const NEXT = "bzp_next"; // a rebuild is written here; only a finished one replaces `bzp` (I6)
 export const OLD = "bzp_old";
 export const SCHEMA_FILE = SQL + "schema.sql";
+const INDEXES_FILE = SQL + "indexes.sql"; // read-only speed-ups over schema.sql's tables: added without a rebuild
 const APP_FILE = SQL + "app.sql"; // schema `app`: never rebuilt, so not in the fingerprint
 const DOCS_FILE = SQL + "docs.sql"; // schema `doc` (ADR 0002): never rebuilt either
 const BK_FILE = SQL + "bk.sql"; // schema `bk` (ADR 0005): re-fetched, never rebuilt from pages
@@ -118,24 +119,25 @@ export async function exclusive<T>(c: Queryable, fn: () => Promise<T>): Promise<
 /** The SQL files `applySchema` runs; only `schema` is fingerprinted (a change of it rebuilds the index). */
 export interface SchemaFiles {
   schema: string;
+  indexes: string;
   app: string;
   docs: string;
   bk: string;
   grants: string;
 }
-export const FILES: SchemaFiles = { schema: SCHEMA_FILE, app: APP_FILE, docs: DOCS_FILE, bk: BK_FILE, grants: GRANTS_FILE };
+export const FILES: SchemaFiles = { schema: SCHEMA_FILE, indexes: INDEXES_FILE, app: APP_FILE, docs: DOCS_FILE, bk: BK_FILE, grants: GRANTS_FILE };
 
 export function fingerprint(file = SCHEMA_FILE): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
 /** The files that never rebuild the index, in the order they are applied. */
-const unfingerprinted = (f: SchemaFiles) => [f.app, f.docs, f.bk, f.grants];
-async function applyRest(c: Queryable, files: SchemaFiles): Promise<void> {
-  for (const f of unfingerprinted(files)) await c.query(readFileSync(f, "utf8"));
+const unfingerprinted = (f: SchemaFiles) => [f.indexes, f.app, f.docs, f.bk, f.grants];
+async function applyRest(c: Queryable, files: SchemaFiles, skip?: string): Promise<void> {
+  for (const f of unfingerprinted(files).filter((x) => x !== skip)) await c.query(readFileSync(f, "utf8"));
 }
 
-/** app.sql, docs.sql, bk.sql and grants.sql together: stored as schema app's comment, so `migrate` skips them when unchanged. */
+/** indexes.sql, app.sql, docs.sql, bk.sql and grants.sql together: stored as schema app's comment, so `migrate` skips them when unchanged. */
 export function sqlFingerprint(files = FILES): string {
   const h = createHash("sha256");
   for (const f of unfingerprinted(files)) h.update(readFileSync(f));
@@ -307,7 +309,8 @@ export async function migrate(c: Queryable, files = FILES): Promise<{ rebuildPen
     }
     await tx(c, async () => {
       await c.query("SET LOCAL search_path TO bzp"); // app.sql grants `serve` the index it reads
-      await applyRest(c, files);
+      // not indexes.sql: it may name a column only the rebuilt tables have, and auth and app start after this
+      await applyRest(c, files, files.indexes);
     });
     return { rebuildPending: true };
   });

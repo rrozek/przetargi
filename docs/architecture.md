@@ -122,7 +122,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|grants-fetch\|grants-docs\|grants\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
-`src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `app.sql`, `docs.sql`, `bk.sql` and `grants.sql` (forward-only); `src/web/` holds
+`src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `indexes.sql` (read speed-ups over its tables, added without a rebuild), `app.sql`, `docs.sql`, `bk.sql` and `grants.sql` (forward-only); `src/web/` holds
 the landing page, `/privacy`, `/terms`, the copy-button script, the fonts, the invite e-mail and the two interviews
 (`onboarding.md`, `teczka.md`) and the grants one (`dotacje.md`). `tools/privacy-scan.ts` and `tools/record-platform.ts` (records a platform case for
 the replay tests) are developer tools outside `src/`.
@@ -232,7 +232,7 @@ Tests are `tests/<module>.test.ts`; a test is named by its title.
 | I11 | Pointer-only conditions are never "no conditions" | `bzp.parseCn` sets `conditions_status`; the card carries `conditions.status = pointer_only` and `kwalifikacja` `niejasne` until the agent answers (never `brak_warunku` for pointer-only conditions) | `bzp`: „conditions pointer only (I11)” (CN 00388815 / 00515030); `cards`: „pointer-only card says conditions are in the SWZ, unverified (I11)” |
 | I12 | A winner id is matched to the dossier only on whole digit runs (10 = NIP, 9 or 14 = REGON on its first 9 digits), never on a substring; no id of the dossier's kind in it gives `null` („cannot tell”), never `false` | `bzp.namesCompany` | `bzp`: „namesCompany on captured winner id … (I12)” |
 | I13 | The status the person states (`stan_wg_ciebie`, from `app.bid`) and the result from BZP (`wynik_bzp`, from `result_lot` at call time) are two keys, never merged; nothing derived is stored | `bids.plan` | `server`: „the bid outcome from BZP stays apart from the stated status (I13)” |
-| I14 | The person's dossier, notes and letters (and the buyer's words in them) are served only inside `<dane_bzp>`, read only by `get_dossier`, `bid_plan`, `my_bids` and (amended by ADR 0004 § 3.7) the card task's numbered references, and never reach the extraction API | `service.Reply.untrusted` → `service.render` → `cards.fenceJson`; the task's references block (`cards.task`) is fenced the same way; `extract` takes document pages only | `server`: „every tool response is sourced and fenced (H4, I2, I3, I14)”; `cards`: „task names every awaiting card and numbers the dossier's references inside dane_bzp (ADR 0004 § 3.7, 3.8)” |
+| I14 | The person's dossier, notes and letters (and the buyer's words in them) are served only inside `<dane_bzp>`, read only by `get_dossier`, `bid_plan` and (amended by ADR 0004 § 3.7) the card task's numbered references, and never reach the extraction API | `service.Reply.untrusted` → `service.render` → `cards.fenceJson`; the task's references block (`cards.task`) is fenced the same way; `extract` takes document pages only | `server`: „every tool response is sourced and fenced (H4, I2, I3, I14)”; `cards`: „task names every awaiting card and numbers the dossier's references inside dane_bzp (ADR 0004 § 3.7, 3.8)” |
 | I15 | A feedback line without `verdict` never changes a rule, a boost, the hidden set or the next question | `profile.FEEDBACK` (exclude/boost need a verdict), `profile.foldFeedback` (learns only from lines with a verdict), `profile.mergeFeedback` (a `can_bid` line keeps the card's verdict and its chips) | `profile`: „I15: a line without a verdict never changes a rule, a boost, the hidden set or the next question”, „a new line for a card keeps the other rating of its previous line, a can_bid line also its verdict's chips” |
 | I16 | Eligibility is decided only in `eligibility.ts`; an own product or pro bono reference never makes `spelniasz` | `eligibility.eligibility` (`whyNot`, `COUNTED_KINDS`); `cards.build` only calls it | `eligibility`: „an own product or pro bono reference never makes spelniasz (I16)”, „only orders and subcontracts with a protocol or contract, a value and within the window count” |
 | I17 | A user's profile and dossier versions are 1..n without gaps from their first save | `store.UserStore` save under the user's advisory lock (`max + 1`); the renumbering migration in `app.sql` | `store`: „I17: profile and dossier versions count per user from 1, without gaps, and only the newest stay”, „I17: two saves of one user at once get two consecutive versions, not a duplicate key” |
@@ -385,7 +385,7 @@ changes rules by itself. The latest `can_bid` per card is shown on the card (`ca
 edited by code. `cards.changesMd`: verdicts read, rules added (with the card and reason that caused each), cards gone since the previous run with
 why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
 
-## Bid line (`track_bid` / `add_letter`; `app.bid`, append-only, ADR 0003)
+## Bid line (`track_bid` with a `status` or a `pismo`; `app.bid`, append-only, ADR 0003)
 
 ```
 {"rodzaj": "status", "status": "rozwazana|w_przygotowaniu|zlozona|wygrana|przegrana|wycofana", "notatka": "<≤ 1000>"}
@@ -393,9 +393,9 @@ why (`closed` / `excluded: <reason>` / `ocena: bad` / `out-ranked`), new cards.
  "otrzymane": "RRRR-MM-DD", "termin": "<ISO with offset>", "tekst": "<≤ 5000>"}
 ```
 Checked against `bids.LINE` before the insert. `track_bid` takes any notice number of a tender in the index, open or
-closed; `add_letter` needs a tracked tender, `otrzymane` not in the future nor older than 2 years, and turns the
+closed; its `pismo` needs a tracked tender, `otrzymane` not in the future nor older than 2 years, and turns the
 person's `RRRR-MM-DD[ GG:MM]` Polish time into `termin` (a day without an hour: 23:59), not before `otrzymane`.
-`bid_plan` serves an open CN or a tender the caller tracks; past `MAX_REPLY` the oldest letters lose their `tekst` and
+`bid_plan` without a number lists the tracked tenders; with one it serves an open CN or a tender the caller tracks; past `MAX_REPLY` the oldest letters lose their `tekst` and
 the reply says how many. `forget_bid` deletes a tender's lines, `delete_dossier` every dossier version.
 
 ## Dossier references (`app.dossier`, `profile.DOSSIER`)
@@ -414,8 +414,8 @@ documents (ADR 0002); a card's judgement stays the person's own agent's. The per
 profile's words outside the `<dane_bzp>` block, the tender and its comparables inside it) and answers in `cards.ANSWER`
 (shown as its JSON Schema, `cards.SCHEMA`).
 The task (`cards.task`) depends on the profile, the dossier and the awaiting cards only: `recommendations` serves it with the schema once per set while a
-card awaits judgement, listing every awaiting `card_id` and asking for one `submit_assessment` each, with the
-dossier's references numbered inside `<dane_bzp>`; `tender_details` serves the tender alone (`z_zadaniem=true` adds the task), and
+card awaits judgement, listing every awaiting `card_id` and asking for `submit_assessment` with up to `cards.MAX_ANSWERS` judgements a call (each stored or refused by itself), with the
+dossier's references numbered inside `<dane_bzp>`; `tender_details` serves the tender alone (short: the card without what the text repeats, the description cut, quotes only for the conditions; `pelne=true`: all; `z_zadaniem=true` adds the task), and
 `submit_assessment` answers with the decision and rank (`pelna_karta=true`: the whole card). Served cards omit the
 metrics that only say „brak oceny agenta”; the stored set keeps them; the stored answer (`answer`,
 `client` = the agent's id, `at`) enters `cards.build(n, pool, profile, answer, now, ctx)`, which computes cost, margin,

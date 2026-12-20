@@ -286,10 +286,12 @@ export interface Assessment {
   at: string;
 }
 
+export const MAX_ANSWERS = 10; // judgements one submit_assessment takes
 export const NOT_YET = "jeszcze nie podano (oceń bez tego; nie zgaduj)";
 
 /** What `task` adds beyond the profile: the dossier's references (numbered, fenced) and the cards awaiting a judgement. */
 export interface TaskOptions {
+  short?: boolean; // the tender cut to what a judgement needs (tender_details without `pelne`)
   dossier?: Dossier | null;
   awaiting?: string[];
 }
@@ -322,7 +324,7 @@ export function task(profile: Pick<Folded, "company" | "domyslne" | "feedback">,
   const awaiting = o.awaiting?.length
     ? `\n## Karty do oceny (${o.awaiting.length})\n${o.awaiting.map((id) => `- ${id}`).join("\n")}\n` +
       "Oceń każdą z tych kart, wszystkie, nie wybieraj kart po tytule: dla każdej tender_details(card_id), potem " +
-      "jedno submit_assessment(card_id, answer).\n"
+      `submit_assessment po kilka analiz naraz (analizy: [{card_id, answer}], najwyżej ${MAX_ANSWERS}).\n`
     : "";
   return `Jesteś doradcą wykonawcy, który rozważa start w przetargu publicznym (BZP). Oceń przetarg wyłącznie \
 na podstawie danych poniżej. Wszystkie Twoje liczby to szacunki i tak zostaną opisane.
@@ -474,19 +476,21 @@ function provenance(d: Documents): string {
   return `(co mówią dokumenty przetargu, stan z ${db.iso(d.fields_at)!.slice(0, 10)}, ${which})\n`;
 }
 
-/** The extracted fields as lines „- label: text („quote”, file s. page)”. */
-const fieldLines = (fields: Record<string, DocField[]>) =>
+// the fields whose quote the answer cites (warunek_doswiadczenia.cytat): kept in the short form too
+const CITED = ["warunki_udzialu", "doswiadczenie"];
+/** The extracted fields as lines „- label: text („quote”, file s. page)”; `short` keeps the quote only where it is cited. */
+const fieldLines = (fields: Record<string, DocField[]>, short = false) =>
   Object.entries(DOC_FIELDS).flatMap(([k, label]) =>
-    (fields[k] ?? []).map((x) => `- ${label}: ${x.tekst} („${x.cytat}”, ${x.plik} s. ${x.strona})`),
+    (fields[k] ?? []).map((x) => `- ${label}: ${x.tekst} (${short && !CITED.includes(k) ? "" : `„${x.cytat}”, `}${x.plik} s. ${x.strona})`),
   );
 
 /** The tender's documents as the brief shows them (null: never looked at): extracted points with their quote and
  * source, else what the platform listed and why nothing was read. */
-export function documentsText(d: Documents | null): string {
+export function documentsText(d: Documents | null, short = false): string {
   if (d === null) return "nie pobrano (przetarg spoza dopasowań albo platforma nieobsługiwana)";
   if (d.status === "listed" && d.reason === "link") return linkText(d);
   if (d.fields && !_.isEmpty(d.fields))
-    return provenance(d) + (fieldLines(d.fields).join("\n") || "w dokumentach nie znaleziono żadnego z tych punktów");
+    return provenance(d) + (fieldLines(d.fields, short).join("\n") || "w dokumentach nie znaleziono żadnego z tych punktów");
   const names = d.docs.slice(0, 30).map((x) => x.name).join(", ");
   const why =
     d.status === "listed"
@@ -502,9 +506,9 @@ export function documentsText(d: Documents | null): string {
 const bkSource = (d: Documents) => bk.attribution(d.checked_at ?? d.fields_at ?? "");
 
 /** A BK notice's attachments in the brief: what was read from them under its attribution, else where they are. */
-function bkDocumentsText(n: Candidate, d: Documents | null): string {
+function bkDocumentsText(n: Candidate, d: Documents | null, short: boolean): string {
   if (d === null || d.status !== "fetched") return bk.documentsText(n);
-  return `${bkSource(d)}\n${documentsText(d)}`;
+  return `${bkSource(d)}\n${documentsText(d, short)}`;
 }
 
 // --- card ---
@@ -985,9 +989,13 @@ export function plain(x: unknown): Json {
   return JSON.parse(JSON.stringify(x)) as Json;
 }
 
+export const SHORT = { description: 1500, updates: 1000 } as const; // characters of the short tender text
+export const FULL = { description: 12_000, updates: 3000 } as const; // with `pelne`: a description runs up to 300 KB
+
 /** The agent's brief as [task, tender]: the task (server text and the person's own words) goes outside the
  * `<dane_bzp>` block, the tender (buyer text, document extracts, BZP history) inside it. `documents` is
- * docs.forTender's answer (null: never looked at). */
+ * docs.forTender's answer (null: never looked at). `o.short` cuts the description and the updates (each cut says where the
+ * rest is) and drops the document quotes no answer cites. */
 export function prompt(n: Candidate, profile: Folded, card: Card, comp: Comparables | null, documents: Documents | null = null,
   o: TaskOptions = {}): [string, string] {
   const m = card.metrics;
@@ -999,7 +1007,13 @@ export function prompt(n: Candidate, profile: Folded, card: Card, comp: Comparab
     .map((x) => `${x.part}: ${x.estimate.value || "brak"} PLN` +
       (prof.capOf(profile.limits) === null ? "" : ` (${x.above_cap ? "ponad limit osoby" : "w limicie osoby"})`))
     .join("; ");
-  const updatesText = cut([...card.updates].reverse().map((u) => `- ${u.published_at.slice(0, 10)} (${u.bzp_number}): ${u.text}`).join("\n"), 3000);
+  const short = o.short ?? false;
+  const upTo = (s: string, full: number, brief: number) => {
+    const k = short ? brief : full;
+    if ([...s].length <= k) return s;
+    return `${cut(s, k)} […] (${short ? "skrót; więcej: tender_details z pelne=true" : "ucięte; całość w ogłoszeniu na stronie postępowania"})`;
+  };
+  const updatesText = upTo([...card.updates].reverse().map((u) => `- ${u.published_at.slice(0, 10)} (${u.bzp_number}): ${u.text}`).join("\n"), FULL.updates, SHORT.updates);
   const t = _.mapValues(
     {
       // buyer text
@@ -1008,11 +1022,11 @@ export function prompt(n: Candidate, profile: Folded, card: Card, comp: Comparab
       province: n.province,
       order_type: n.order_type,
       cpvs: n.cpvs,
-      description: cut(n.description || "brak", 3000),
+      description: upTo(n.description || "brak", FULL.description, SHORT.description),
       conditions: excerpt(n.conditions_text, 2000) || "brak",
       criteria: card.criteria.map((c) => `${c.part}; ${c.name}; ${c.weight.value ?? "brak"} ${c.weight.unit}`).join("\n") || "brak w ogłoszeniu",
       updates: updatesText || "brak",
-      documents: cut(bk.isBk(n.bzp_number) ? bkDocumentsText(n, documents) : documentsText(documents), 12000),
+      documents: cut(bk.isBk(n.bzp_number) ? bkDocumentsText(n, documents, short) : documentsText(documents, short), 12000),
     },
     (v) => fence(v ?? "brak"),
   );

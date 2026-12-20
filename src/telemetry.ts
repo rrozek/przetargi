@@ -148,11 +148,13 @@ export interface SourceCall {
 }
 
 /** The calls since the day `since` (YYYY-MM-DD, UTC) that name a tender, and every search_tenders with its reply when
- * recorded: the owner's per-source funnel (funnel.ts). Oldest first. */
+ * recorded: the owner's per-source funnel (funnel.ts). Oldest first. A letter reads as `add_letter`, its own tool until
+ * 2026-12-20; a submit_assessment since then names its tenders only in the assessments it stored, so
+ * its refusals are in no source's `odmowy`. */
 export async function sourceCalls(c: db.Queryable, since: string): Promise<SourceCall[]> {
   const rows = await db.rows<SourceCall>(
     c,
-    `SELECT user_id, at, tool, outcome, coalesce(args->>'card_id', args->>'bzp_number') AS tender,
+    `SELECT user_id, at, CASE WHEN tool = 'track_bid' AND args ? 'pismo' THEN 'add_letter' ELSE tool END AS tool, outcome, coalesce(args->>'card_id', args->>'bzp_number') AS tender,
        CASE WHEN tool = 'search_tenders' THEN reply END AS reply
      FROM app.tool_call WHERE at >= $1::timestamptz AND (tool = ANY($2) OR tool = 'search_tenders') ORDER BY at, id`,
     [`${since}T00:00:00Z`, [...TENDER_TOOLS]],

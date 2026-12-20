@@ -63,8 +63,8 @@ export interface Stats {
   opinie: { interesuje: number; nie_interesuje: number; moge_tak: number; moge_nie: number; moge_nie_wiem: number; z_powodem: number };
   dokumenty: number; // distinct (account, tender) with an ok fetch_documents
   plan: number; // … bid_plan
-  sledzenie: number; // … track_bid
-  pisma: number; // … add_letter
+  sledzenie: number; // … track_bid with a status
+  pisma: number; // … track_bid with a letter (add_letter until 2026-12-20)
   odmowy: number; // refused calls naming a tender of the source
   wyniki_wyszukiwania: number; // results of recorded searches
   wyszukiwania_z_wynikiem: number; // recorded searches with at least one result of the source
@@ -236,7 +236,7 @@ const ROWS: [string, (s: Stats) => string | number | null][] = [
   ["dokumenty (fetch_documents)", (s) => s.dokumenty],
   ["plan oferty (bid_plan)", (s) => s.plan],
   ["śledzone (track_bid)", (s) => s.sledzenie],
-  ["pisma (add_letter)", (s) => s.pisma],
+  ["pisma (track_bid)", (s) => s.pisma],
   ["odmowy serwisu", (s) => s.odmowy],
   ["wyniki wyszukiwań", (s) => s.wyniki_wyszukiwania],
   ["wyszukiwania z wynikiem", (s) => s.wyszukiwania_z_wynikiem],

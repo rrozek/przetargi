@@ -256,7 +256,7 @@ export function plan(n: PlanNotice, deadline: [string, string] | null, updates: 
 }
 export type Plan = ReturnType<typeof plan>;
 
-/** The earliest date of a plan's `terminy` that is not past, or null (`my_bids` sorts by it). */
+/** The earliest date of a plan's `terminy` that is not past, or null (`bid_plan` without a number sorts by it). */
 export function nearest(terminy: Terminy, now: Temporal.Instant): Num | null {
   const dates = Object.values(terminy).flat().filter((x) => typeof x.value === "string");
   const at = (x: Num) => Temporal.Instant.from(x.value as string);

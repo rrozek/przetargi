@@ -17,6 +17,7 @@ import * as docs from "./docs.ts";
 import { PROFILE_EXAMPLE, WEB } from "./paths.ts";
 import * as prof from "./profile.ts";
 import type { Dossier, Feedback, Folded, Pool, Profile } from "./profile.ts";
+import { logFailure } from "./log.ts";
 import * as market from "./market.ts";
 import * as report from "./report.ts";
 import { counts, mostCommon } from "./stats.ts";
@@ -244,9 +245,12 @@ export async function searchTenders(c: Call, a: { query?: string | null; cpv?: s
   };
 }
 
-/** One open tender as a card for the profile: the tender text to judge. The brief and answer schema come once per set
+/** The card's fields the tender text repeats: left out of tender_details unless `pelne`. */
+const IN_TEXT = ["description", "conditions", "criteria", "updates", "parts"] as const;
+
+/** One open tender as a card for the profile: the tender text to judge, short unless `pelne` (cards.prompt). The brief and answer schema come once per set
  * with recommendations; `z_zadaniem` adds them here (audit Q3). */
-export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem?: boolean | null }): Promise<Reply> {
+export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem?: boolean | null; pelne?: boolean | null }): Promise<Reply> {
   short({ bzp_number: a.bzp_number });
   const b = a.bzp_number.replace(/^bzp:/, "");
   const n = await cards.candidate(c.conn, b, c.now);
@@ -261,21 +265,23 @@ export async function tenderDetails(c: Call, a: { bzp_number: string; z_zadaniem
   const dossier = await dossierOf(c);
   const ctx = (await cards.contexts(c.conn, [n], c.now, dossier)).get(n.bzp_number)!;
   const [card] = cards.build(n, pool, p, null, c.now, ctx);
-  const [task, tender] = cards.prompt(n, p, card, ctx.comparables, await docs.forTender(c.conn, n.tender_id), { dossier });
-  const untrusted = { karta: lean(card), przetarg: tender };
+  const [task, tender] = cards.prompt(n, p, card, ctx.comparables, await docs.forTender(c.conn, n.tender_id), { dossier, short: !a.pelne });
+  const full = lean(card);
+  const untrusted = { karta: a.pelne ? full : (_.omit(full as object, IN_TEXT) as Json), przetarg: tender };
   if (a.z_zadaniem)
     return {
       text:
         "Analiza AI tego przetargu: przeczytaj zadanie poniżej i dane w bloku dane_bzp, odpowiedz obiektem JSON zgodnym ze " +
-        "schematem i wyślij go przez submit_assessment(card_id, answer); przetarg musi być na liście z recommendations.\n\n" +
+        "schematem i wyślij go przez submit_assessment (analizy: [{card_id, answer}]); przetarg musi być na liście z recommendations.\n\n" +
         task,
       own: { card_id: card.card_id, schemat_odpowiedzi: cards.SCHEMA },
       untrusted,
     };
   return {
     text:
-      "Dane przetargu do analizy są w bloku dane_bzp (pole `przetarg`). Oceń je według zadania i schematu odpowiedzi z " +
-      "recommendations i wyślij analizę przez submit_assessment(card_id, answer); przetarg musi być na liście z " +
+      "Dane przetargu do analizy są w bloku dane_bzp (pole `przetarg`)" + (a.pelne ? "" : "; to skrót, a dłuższy opis i wszystkie cytaty z dokumentów daje " +
+      "pelne=true: użyj go, gdy skrót nie wystarcza do oceny albo osoba pyta o szczegóły") + ". Oceń je według zadania i schematu odpowiedzi z " +
+      "recommendations i wyślij analizę przez submit_assessment; przetarg musi być na liście z " +
       "recommendations. Nie masz zadania w tej rozmowie: wywołaj tender_details(bzp_number, z_zadaniem=true).",
     own: { card_id: card.card_id },
     untrusted,
@@ -318,10 +324,10 @@ const day = (t: string) => db.iso(t)!.slice(0, 10);
 
 /** The latest market report (ADR 0006 § 7) of one segment as data: the questions of the panel's „Rynek” tab, every
  * number with its source, window, n and estimate flag; the markdown's tables stay in the panel. */
-export async function marketReport(c: Call, a: { segment?: string | null }): Promise<Reply> {
+async function marketReport(c: Call, a: { segment?: string | null }): Promise<Reply> {
   const row = await c.store.market();
   if (!row)
-    return { text: "Raportu rynku jeszcze nie ma: powstaje raz na dobę dla zapisanego profilu. Wróć jutro albo użyj niche_stats." };
+    return { text: "Raportu rynku jeszcze nie ma: powstaje raz na dobę dla zapisanego profilu. Wróć jutro albo podaj cpv wybranej branży." };
   const key = a.segment ?? "all";
   const seg = row.doc.segments.find((s) => s.key === key);
   if (!seg)
@@ -338,8 +344,7 @@ export async function marketReport(c: Call, a: { segment?: string | null }): Pro
 
 /** History of a niche: every result of the last 24 months with the same CPV (4 digits, else 2), optionally the same
  * order type; with `buyer_id` also that buyer's own results, any CPV, next to the niche. */
-export async function nicheStats(c: Call, a: { cpv: string; buyer_id?: string | null; order_type?: string | null }): Promise<Reply> {
-  const { cpv, buyer_id: buyerId, order_type: orderType } = a;
+async function nicheHistory(c: Call, cpv: string, buyerId?: string | null, orderType?: string | null): Promise<Reply> {
   if (!(/^[0-9]+$/.test(cpv) && cpv.length >= NICHE_CPV.min && cpv.length <= NICHE_CPV.max))
     throw new Refused(`cpv: od ${NICHE_CPV.min} do ${NICHE_CPV.max} pierwszych cyfr kodu CPV, np. 7226.`);
   short({ buyer_id: buyerId, order_type: orderType });
@@ -589,8 +594,8 @@ export async function recommendations(c: Call): Promise<Reply> {
     `Lista na ${runId}: przetargów ${set.cards.length}, czeka na analizę AI: ${awaiting.length}. ` +
     (awaiting.length
       ? "Przetargi „do_oceny” czekają na Twoją analizę: zadanie oceny, lista tych przetargów i schemat odpowiedzi są " +
-        "niżej, jedne dla wszystkich; tender_details(card_id) daje dane przetargu, submit_assessment(card_id, answer) " +
-        "zapisuje analizę. "
+        "niżej, jedne dla wszystkich; tender_details(card_id) daje dane przetargu, submit_assessment " +
+        `zapisuje analizy, po kilka naraz (najwyżej ${cards.MAX_ANSWERS}). `
       : "") +
     "Opinia osoby o przetargu (interesuje mnie: verdict good/bad; mogę startować: can_bid; powód, co wykluczyć): " +
     "record_feedback. Osobie odpowiadasz swoimi słowami na to, o co pyta, najwyżej 5 przetargów naraz. Liczby mają źródło " +
@@ -613,50 +618,87 @@ export async function recommendations(c: Call): Promise<Reply> {
   return out;
 }
 
-/** The agent's judgement of one served card (an object valid against the brief's schema); the card is rebuilt with it
- * and the set re-ordered. The reply is the decision and rank; `pelna_karta` adds the whole card (audit Q4). */
-export async function submitAssessment(c: Call, a: { card_id: string; answer: unknown; pelna_karta?: boolean | null }): Promise<Reply> {
-  short({ card_id: a.card_id });
-  const errors = schemaErrors(cards.ANSWER, a.answer);
-  if (errors.length) throw new Refused("Odpowiedź niezgodna ze schematem: " + errors.slice(0, 10).join("; "));
-  const [runId, set] = await served(c, a.card_id);
-  const b = a.card_id.replace(/^bzp:/, "");
-  const n = await cards.candidate(c.conn, b, c.now);
-  if (!n) throw new Refused(`Przetarg ${b} jest już zamknięty.`);
-  const [doc, p] = await folded(c);
-  const pool = set.cards.find((x) => x.card_id === a.card_id)!.pool as Pool;
-  const dossier = await dossierOf(c);
-  const ctx = (await cards.contexts(c.conn, [n], c.now, dossier)).get(b)!;
-  let built: [cards.Card, string | null];
-  try {
-    // built before it is stored: an answer `build` cannot use is refused, never stored (review 10 M3)
-    built = cards.build(n, pool, p, { answer: a.answer, client: c.client, at: c.now.toString() }, c.now, ctx);
-  } catch (e) {
-    throw new Refused(`Odpowiedzi nie da się użyć (${e instanceof Error ? e.name : "Error"}); popraw liczby i wyślij ponownie.`);
+/** The agent's judgements of served cards (each `answer` valid against the brief's schema): each card is rebuilt with its
+ * own and the set re-ordered. One that cannot be used is refused by itself, with its reason, and the rest are stored; when
+ * none can, the call is refused. The reply is each card's decision and its rank after the last one; `pelna_karta` adds the
+ * whole card of a single judgement (audit Q4). */
+export async function submitAssessment(c: Call, a: { analizy: { card_id: string; answer: unknown }[]; pelna_karta?: boolean | null }): Promise<Reply> {
+  const ids = a.analizy.map((x) => x.card_id);
+  if (!ids.length || ids.length > cards.MAX_ANSWERS) throw new Refused(`analizy: od 1 do ${cards.MAX_ANSWERS} w jednym wywołaniu.`);
+  if (_.uniq(ids).length < ids.length) throw new Refused("analizy: każdy przetarg najwyżej raz w jednym wywołaniu.");
+  if (a.pelna_karta && ids.length > 1) throw new Refused("pelna_karta: tylko przy jednej analizie.");
+  const refused = new Map<string, string>();
+  const sets = new Map<string, StoredSet>(); // run_id → the set after the last judgement stored in it
+  const each = async (id: string, fn: () => Promise<void> | void) => {
+    try {
+      await fn();
+    } catch (e) {
+      if (e instanceof Refused) refused.set(id, e.message);
+      else if (e instanceof store.Deleted || !sets.size) throw e;
+      else {
+        // judgements before it are stored: the reply must say so, not "the call failed"
+        logFailure("submit_assessment, one of several", e);
+        refused.set(id, "Błąd serwera: wyślij tę analizę jeszcze raz.");
+      }
+    }
+  };
+  const found: { id: string; b: string; answer: unknown; runId: string; pool: Pool; n: cards.Candidate }[] = [];
+  for (const { card_id: id, answer } of a.analizy)
+    await each(id, async () => {
+      short({ card_id: id });
+      const errors = schemaErrors(cards.ANSWER, answer);
+      if (errors.length) throw new Refused("Odpowiedź niezgodna ze schematem: " + errors.slice(0, 10).join("; "));
+      const [runId, set] = await served(c, id);
+      const b = cards.keyOf(id);
+      const n = await cards.candidate(c.conn, b, c.now);
+      if (!n) throw new Refused(`Przetarg ${b} jest już zamknięty.`);
+      found.push({ id, b, answer, runId, pool: set.cards.find((x) => x.card_id === id)!.pool as Pool, n });
+    });
+  const dropped = new Map<string, string>();
+  if (found.length) {
+    const [doc, p] = await folded(c);
+    const ctx = await cards.contexts(c.conn, found.map((x) => x.n), c.now, await dossierOf(c));
+    const basis = await cards.basis(c.conn, found.map((x) => x.b));
+    for (const { id, b, answer, runId, pool, n } of found)
+      await each(id, async () => {
+        let built: [cards.Card, string | null];
+        try {
+          // built before it is stored: an answer `build` cannot use is refused, never stored (review 10 M3)
+          built = cards.build(n, pool, p, { answer, client: c.client, at: c.now.toString() }, c.now, ctx.get(b)!);
+        } catch (e) {
+          throw new Refused(`Odpowiedzi nie da się użyć (${e instanceof Error ? e.name : "Error"}); popraw liczby i wyślij ponownie.`);
+        }
+        const [card, excluded] = built;
+        await db.tx(c.conn, async () => {
+          // the set row locked: a parallel submit for another card waits (review 10 L3)
+          const locked = (await c.store.cardSetLocked(runId))!;
+          const stored = locked.doc as StoredSet;
+          const reasons = locked.reasons as Record<string, string>;
+          await c.store.saveAssessment(b, companySha(doc), basis[b], answer, c.client, cards.SCHEMA_ID);
+          stored.cards = [...stored.cards.filter((x) => x.card_id !== id), ...(excluded ? [] : [cards.plain(card) as StoredCard])];
+          if (excluded) reasons[b] = excluded;
+          const ordered = cards.order(stored, reasons);
+          await c.store.saveCardSet(runId, ordered, reasons);
+          sets.set(runId, ordered);
+        });
+        if (excluded) dropped.set(id, excluded);
+      });
   }
-  const [card, excluded] = built;
-  const basis = (await cards.basis(c.conn, [b]))[b];
-  const ranked = await db.tx(c.conn, async () => {
-    // the set row locked: a parallel submit for another card waits (review 10 L3)
-    const locked = (await c.store.cardSetLocked(runId))!;
-    const stored = locked.doc as StoredSet;
-    const reasons = locked.reasons as Record<string, string>;
-    await c.store.saveAssessment(b, companySha(doc), basis, a.answer, c.client, cards.SCHEMA_ID);
-    stored.cards = [...stored.cards.filter((x) => x.card_id !== a.card_id), ...(excluded ? [] : [cards.plain(card) as StoredCard])];
-    if (excluded) reasons[b] = excluded;
-    const ordered = cards.order(stored, reasons);
-    await c.store.saveCardSet(runId, ordered, reasons);
-    return ordered.cards.find((x) => x.card_id === a.card_id);
-  });
-  if (excluded || !ranked)
-    // the reason quotes the notice (the agent's licence quote): inside the fence (review 10 L4)
-    return { text: "Zapisano analizę; przetarg wypada z listy, powód: pole `powod` w bloku dane_bzp.", untrusted: { powod: excluded } };
-  const text = `Zapisano analizę; decyzja: ${card.decision.value}, miejsce ${ranked.rank}.`;
-  if (a.pelna_karta) return { text, untrusted: { karta: cards.plain(ranked) } };
-  // the reasons quote the agent's fit_why (a quote of the notice): inside the fence
+  if (refused.size === ids.length)
+    throw new Refused(ids.length === 1 ? refused.get(ids[0])! : "Żadnej analizy nie zapisano. " + ids.map((id, i) => `Analiza ${i + 1}: ${refused.get(id)}`).join(" "));
+  const listed = new Map([...sets.values()].flatMap((s) => s.cards.map((x) => [x.card_id, x] as const)));
+  if (a.pelna_karta && listed.has(ids[0]))
+    return { text: `Zapisano analizę; decyzja: ${listed.get(ids[0])!.decision.value}.`, untrusted: { karta: cards.plain(listed.get(ids[0])) } };
   return {
-    text: text + " Powody decyzji w bloku dane_bzp; cały przetarg z listy daje submit_assessment z pelna_karta=true.",
-    untrusted: cards.plain({ decision: ranked.decision, rank: ranked.rank }),
+    text: `Zapisano analizy: ${ids.length - refused.size} z ${ids.length}. Wyniki w polu \`wyniki\`: decyzja z powodami i miejsce na liście` +
+      (dropped.size ? "; `powod_wypadniecia`: przetarg wypadł z listy" : "") +
+      (refused.size ? "; `odmowa`: tej analizy nie zapisano, popraw ją i wyślij tylko ją" : "") + ".",
+    // the reasons quote the notice (fit_why, the licence quote): inside the fence (review 10 L4)
+    untrusted: {
+      wyniki: ids.map((card_id) => cards.plain(refused.has(card_id) ? { card_id, odmowa: refused.get(card_id) }
+        : dropped.has(card_id) ? { card_id, powod_wypadniecia: dropped.get(card_id) }
+          : { card_id, decision: listed.get(card_id)?.decision ?? null, rank: listed.get(card_id)?.rank ?? null })),
+    },
   };
 }
 
@@ -751,6 +793,14 @@ export async function recordFeedback(c: Call, a: FeedbackArgs): Promise<Reply> {
   };
 }
 
+/** The market: of the person's own specialty (the daily report, one `segment`), or of the branch `cpv` names. */
+export function nicheStats(c: Call, a: { cpv?: string | null; buyer_id?: string | null; order_type?: string | null; segment?: string | null }): Promise<Reply> {
+  if (a.cpv != null && a.segment != null) throw new Refused("segment: tylko bez cpv (raport dla profilu).");
+  if (a.cpv != null) return nicheHistory(c, a.cpv, a.buyer_id, a.order_type);
+  if (a.buyer_id != null || a.order_type != null) throw new Refused("buyer_id i order_type: tylko razem z cpv.");
+  return marketReport(c, a);
+}
+
 /** The company dossier that bid_plan checks a tender against; without one, the short interview that writes it. */
 export async function getDossier(c: Call): Promise<Reply> {
   const row = await c.store.dossier();
@@ -831,7 +881,7 @@ async function addLine(c: Call, tender: string, line: Record<string, unknown>): 
 
 /** Tracks a tender (any notice number of it, open or closed) with the status the person states; each call adds a
  * line. */
-export async function trackBid(c: Call, a: { bzp_number: string; status: string; note?: string | null }): Promise<Reply> {
+async function addStatus(c: Call, a: { bzp_number: string; status: string; note?: string | null }): Promise<Reply> {
   const tender = await tenderId(c, a.bzp_number);
   await addLine(c, tender, { rodzaj: "status", status: a.status, ...(a.note ? { notatka: a.note } : {}) });
   return {
@@ -842,10 +892,9 @@ export async function trackBid(c: Call, a: { bzp_number: string; status: string;
 
 /** A letter about a tracked tender that the person forwards: `kind`, `received_on` RRRR-MM-DD, `deadline` the reply
  * deadline the letter names, RRRR-MM-DD or RRRR-MM-DD GG:MM, Polish time. */
-export async function addLetter(c: Call, a: { bzp_number: string; kind: string; received_on: string; text: string; deadline?: string | null }):
-  Promise<Reply> {
+async function addLetter(c: Call, a: { bzp_number: string } & Letter): Promise<Reply> {
   const tender = await tenderId(c, a.bzp_number);
-  if (!(await c.store.bidLines(tender)).length) throw new Refused("Najpierw track_bid: pismo dopisujesz do śledzonego przetargu.");
+  if (!(await c.store.bidLines(tender)).length) throw new Refused("Najpierw track_bid ze statusem: pismo dopisujesz do śledzonego przetargu.");
   const got = plainDay(a.received_on);
   const today = c.now.toZonedDateTimeISO(WARSAW).toPlainDate();
   if (!got || Temporal.PlainDate.compare(got, today.subtract({ days: 730 })) < 0 || Temporal.PlainDate.compare(got, today) > 0)
@@ -866,6 +915,19 @@ export async function addLetter(c: Call, a: { bzp_number: string; kind: string; 
   }
   await addLine(c, tender, line);
   return { text: `Zapisano pismo z ${a.received_on}` + (a.deadline != null ? `; termin z pisma ${line.termin}, podany przez Ciebie.` : ".") };
+}
+
+export interface Letter {
+  kind: string;
+  received_on: string;
+  text: string;
+  deadline?: string | null;
+}
+/** One line of a tracked tender: the status the person gives (with a note), or the buyer's letter they forward. */
+export async function trackBid(c: Call, a: { bzp_number: string; status?: string | null; note?: string | null; pismo?: Letter | null }): Promise<Reply> {
+  if ((a.status == null) === (a.pismo == null)) throw new Refused("Podaj status albo pismo (jedno z dwóch w jednym wywołaniu).");
+  if (a.pismo && a.note != null) throw new Refused("note: tylko przy statusie.");
+  return a.pismo ? addLetter(c, { bzp_number: a.bzp_number, ...a.pismo }) : addStatus(c, { bzp_number: a.bzp_number, status: a.status!, note: a.note });
 }
 
 async function plan(c: Call, tender: string, lines: bids.BidLineRow[], dossier: Dossier | null, documents = true) {
@@ -889,7 +951,8 @@ export const PLAN_LAW = cards.plain(_.omit(bids.PZP, bids.WADIUM_LAW));
 /** The plan of a bid for an open tender or one the person tracks: dated, sourced deadlines, wadium, accepted
  * signatures, document fields, gaps against the dossier, the stated status and letters, and the result from BZP kept
  * apart from the status (I13). */
-export async function bidPlan(c: Call, a: { bzp_number: string }): Promise<Reply> {
+export async function bidPlan(c: Call, a: { bzp_number?: string | null }): Promise<Reply> {
+  if (a.bzp_number == null) return myBids(c);
   const tender = await tenderId(c, a.bzp_number);
   const lines = await c.store.bidLines(tender);
   if (!lines.length && !(await cards.openCns(c.conn, c.now, [tender])).length)
@@ -919,7 +982,7 @@ export async function bidPlan(c: Call, a: { bzp_number: string }): Promise<Reply
 }
 
 /** The tenders the person tracks, nearest date first: the stated status, the result from BZP, the nearest deadline. */
-export async function myBids(c: Call): Promise<Reply> {
+async function myBids(c: Call): Promise<Reply> {
   const byTender = _.groupBy(await c.store.bidLines(), "tender_id");
   const dossier = await dossierOf(c);
   const shown: { [k: string]: Json }[] = [];
@@ -957,7 +1020,7 @@ export async function myBids(c: Call): Promise<Reply> {
 }
 
 /** Stops tracking a tender: deletes the person's status lines and letters of it. `bzp_number`: any notice number of
- * it, or the `tender_id` my_bids shows for a tracked tender missing from the index. */
+ * it, or the `tender_id` bid_plan without a number shows for a tracked tender missing from the index. */
 export async function forgetBid(c: Call, a: { bzp_number: string }): Promise<Reply> {
   short({ bzp_number: a.bzp_number });
   const gone = (await c.store.forgetBid(a.bzp_number)) || (await c.store.forgetBid(await tenderId(c, a.bzp_number)));

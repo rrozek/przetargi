@@ -82,7 +82,7 @@ It never submits anything, and never promises money: every condition is quoted w
 
 The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`, `rating_cards`,
 `submit_assessment`, `record_feedback`, `fetch_documents`, `set_recording`, `session_note`, and for a bid
-`get_dossier`, `update_dossier`, `delete_dossier`, `track_bid`, `add_letter`, `bid_plan`, `my_bids`, `forget_bid`. The
+`get_dossier`, `update_dossier`, `delete_dossier`, `track_bid`, `bid_plan`, `forget_bid`. The
 server records every tool call (tool, agent, time, outcome, arguments without your own text) for 90 days to improve
 the tools. Unless you switch it off in the panel (on by default: using the app is consent), it also keeps the full
 arguments and replies and your agent's notes about the session (`kontekst`, `session_note`); in the panel you can also

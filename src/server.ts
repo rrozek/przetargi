@@ -18,6 +18,7 @@ import pLimit from "p-limit";
 import { z } from "zod";
 import * as auth from "./auth.ts";
 import * as bids from "./bids.ts";
+import * as cards from "./cards.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
 import { FeedbackBody, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
@@ -56,7 +57,7 @@ przetargów z jej listy.
   update_profile i od razu pokaż przetargi na dziś; resztę profilu uzupełniasz później, po jednym pytaniu.
 - recommendations daje listę na dziś, a gdy są na niej przetargi „do_oceny”, raz zadanie oceny z listą tych przetargów
   i schemat odpowiedzi, wspólne dla wszystkich: przeanalizuj każdy z nich. tender_details(card_id) daje dane
-  przetargu, submit_assessment(card_id, answer) zapisuje analizę. Opinię osoby o przetargu zapisz przez
+  przetargu, submit_assessment zapisuje analizy, po kilka naraz. Opinię osoby o przetargu zapisz przez
   record_feedback: verdict (interesuje mnie: good albo bad) i/lub can_bid (mogę startować: tak, nie, nie_wiem). Twoje
   filtry (reguly_z_ocen, exclude) pokazuje get_profile; cofasz je przez record_feedback tego samego przetargu.
 - Najpierw odpowiedz osobie na to, o co pyta, swoimi słowami i pod jej firmę; z listy pokazuj najwyżej 5 przetargów naraz.
@@ -87,8 +88,8 @@ przetargów z jej listy.
   zamawiającego dla całego zamówienia (często na rok, dzielonego na części), a oferty schodzą poniżej szacunku; ponad
   połowę części z BZP wygrywa się poniżej 100 000 zł. Gdy osoba mówi, że przetarg jest dla niej za duży, zapytaj, jaki
   największy kontrakt realnie udźwignie, i zapisz to jako limit.
-- Czy warto (rynek w branży: konkurencja i ceny): niche_stats(cpv, buyer_id); cały rynek tej osoby: market_report. Twoja firma: get_dossier.
-  Oferta: bid_plan, track_bid, add_letter, my_bids.
+- Czy warto (rynek w branży: konkurencja i ceny): niche_stats(cpv, buyer_id); cały rynek tej osoby: niche_stats bez cpv. Twoja firma: get_dossier.
+  Oferta: bid_plan (bez numeru: wszystkie śledzone), track_bid (status albo pismo).
   Niczego nie wysyłasz zamawiającemu ani na platformę: projekty pism pokazujesz osobie, ona podpisuje i wysyła.
 - Wywołuj narzędzia po kolei: najwyżej ${PER_USER} naraz, kolejne dostanie odmowę.
 - Wypełniaj \`kontekst\` w każdym wywołaniu, a na koniec pracy wyślij session_note (oba pomiń, gdy get_profile
@@ -123,31 +124,23 @@ export const TOOLS: Record<string, Tool> = {
     description:
       "Jeden otwarty przetarg dla profilu tej osoby: opis, warunki udziału, kryteria, co mówią " +
       "dokumenty przetargu (SWZ), zmiany ogłoszenia, historia podobnych zamówień. Zadanie oceny i schemat odpowiedzi daje raz " +
-      "recommendations; z_zadaniem=true dołącza je tutaj.",
-    input: { bzp_number: text(), z_zadaniem: z.boolean().nullish() },
+      "recommendations; z_zadaniem=true dołącza je tutaj. Domyślnie skrót; pelne=true daje dłuższy opis, więcej zmian i wszystkie cytaty z dokumentów.",
+    input: { bzp_number: text(), z_zadaniem: z.boolean().nullish(), pelne: z.boolean().nullish() },
     run: service.tenderDetails,
   }),
   niche_stats: tool({
-    title: "Rynek: konkurencja i ceny",
+    title: "Rynek: Twoja specjalność albo wybrana branża",
     hints: READ,
     description:
-      `Czy warto startować: wyniki przetargów z ostatnich 24 miesięcy o tym samym CPV (\`cpv\`: od ${service.NICHE_CPV.min} ` +
+      "Bez `cpv`: raport rynku dla profilu tej osoby z ostatnich 12 miesięcy (liczony raz na dobę): ile jest pracy i za ile, czy rynek " +
+      "rośnie, ile ofert składa konkurencja, kto kupuje i kto wygrywa; `segment`: all (domyślnie), scale (do limitu kontraktu z profilu), " +
+      "region (województwa z profilu). Z `cpv`: " +
+      `czy warto startować w tej branży, wyniki przetargów z ostatnich 24 miesięcy o tym samym CPV (\`cpv\`: od ${service.NICHE_CPV.min} ` +
       `do ${service.NICHE_CPV.max} pierwszych cyfr kodu; porównanie po ${service.NICHE_CPV.min} cyfrach, przy zbyt małej ` +
       "liczbie wyników po 2), opcjonalnie tego samego rodzaju (Services, Delivery, Works): konkurencja (liczba ofert), " +
       "ceny wobec szacunków, unieważnienia, najczęstsi zwycięzcy; z buyer_id także historia tego zamawiającego.",
-    input: { cpv: text(), buyer_id: maybe(), order_type: maybe() },
+    input: { cpv: maybe(), buyer_id: maybe(), order_type: maybe(), segment: z.enum(SEGMENTS).nullish() },
     run: service.nicheStats,
-  }),
-  market_report: tool({
-    title: "Rynek w Twojej specjalności",
-    hints: READ,
-    description:
-      "Raport rynku dla profilu tej osoby z ostatnich 12 miesięcy (liczony raz na dobę): ile jest pracy i za ile, czy rynek " +
-      "rośnie, za ile wygrywają (cena wobec szacunku), ile ofert składa konkurencja, kto kupuje najczęściej (z otwartymi " +
-      "przetargami), kto wygrywa. Każda liczba ma źródło, okno czasu, n i znacznik przybliżenia. `segment`: all (domyślnie), " +
-      "scale (do limitu kontraktu z profilu), region (województwa z profilu).",
-    input: { segment: z.enum(SEGMENTS).nullish() },
-    run: service.marketReport,
   }),
   get_profile: tool({
     title: "Pokaż profil",
@@ -191,10 +184,13 @@ export const TOOLS: Record<string, Tool> = {
     title: "Zapisz analizę AI przetargu",
     hints: WRITE(false, true),
     description:
-      "Twoja analiza jednego przetargu z listy na dziś (obiekt JSON zgodny ze schematem z recommendations): przetarg " +
-      "zostaje przeliczony, lista ułożona na nowo. Odpowiedź: decyzja, powody, miejsce; pelna_karta=true dołącza cały " +
-      "przetarg z listy.",
-    input: { card_id: text(), answer: object(), pelna_karta: z.boolean().nullish() },
+      `Twoje analizy przetargów z listy na dziś, od 1 do ${cards.MAX_ANSWERS} naraz (\`answer\`: obiekt JSON zgodny ze schematem z recommendations): ` +
+      "przetargi zostają przeliczone, lista ułożona na nowo. Odpowiedź o każdym: decyzja, powody, miejsce albo odmowa (wtedy popraw tylko tę " +
+      "analizę); pelna_karta=true przy jednej analizie daje cały przetarg z listy.",
+    input: {
+      analizy: hint(z.array(z.object({ card_id: text(), answer: object() })), { minItems: 1, maxItems: cards.MAX_ANSWERS }),
+      pelna_karta: z.boolean().nullish(),
+    },
     run: service.submitAssessment,
   }),
   record_feedback: tool({
@@ -250,52 +246,36 @@ export const TOOLS: Record<string, Tool> = {
     run: service.deleteDossier,
   }),
   track_bid: tool({
-    title: "Śledź ofertę",
+    title: "Śledź ofertę: status albo pismo",
     hints: WRITE(false, false),
     description:
       "Śledzi przetarg (dowolny numer jego ogłoszenia, otwarty albo zamknięty) ze statusem, który podaje osoba, i notatką " +
-      "jej słowami. Każde wywołanie dodaje wpis.",
-    input: { bzp_number: text(), status: hint(z.string(), { enum: [...bids.STATUSES] }), note: maybe() },
-    run: service.trackBid,
-  }),
-  add_letter: tool({
-    title: "Dodaj pismo zamawiającego",
-    hints: WRITE(false, false),
-    description:
-      "Pismo zamawiającego do śledzonego przetargu, które osoba przekazuje (wklejone albo streszczone w `text`): rodzaj, " +
-      "data wpływu RRRR-MM-DD, termin odpowiedzi RRRR-MM-DD albo RRRR-MM-DD GG:MM (czas polski).",
+      "jej słowami, albo dopisuje do śledzonego `pismo` zamawiającego, które osoba przekazuje (wklejone albo streszczone w `text`; daty " +
+      "RRRR-MM-DD, `deadline` także z godziną GG:MM, czas polski). Każde wywołanie dodaje jeden wpis.",
     input: {
       bzp_number: text(),
-      kind: hint(z.string(), { enum: [...bids.LETTER_KINDS] }),
-      received_on: text(),
-      text: text(),
-      deadline: maybe(),
+      status: hint(z.string(), { enum: [...bids.STATUSES] }).nullish(),
+      note: maybe(),
+      pismo: z.object({ kind: hint(z.string(), { enum: [...bids.LETTER_KINDS] }), received_on: text(), text: text(), deadline: maybe() }).nullish(),
     },
-    run: service.addLetter,
+    run: service.trackBid,
   }),
   bid_plan: tool({
-    title: "Terminy i lista do oferty",
+    title: "Moje oferty: lista i plan",
     hints: READ,
     description:
-      "Terminy i lista do oferty dla otwartego albo śledzonego przetargu: terminy ze źródłem (składanie ofert, pytania do " +
+      "Bez `bzp_number`: śledzone przetargi tej osoby, najbliższy termin pierwszy. Z numerem: terminy i lista do oferty dla otwartego albo śledzonego przetargu: terminy ze źródłem (składanie ofert, pytania do " +
       "zamawiającego, wadium, ważność dokumentów), czego brakuje w danych „Twoja firma” wobec warunków, status i pisma osoby, wynik z " +
       "BZP osobno.",
-    input: { bzp_number: text() },
+    input: { bzp_number: maybe() },
     run: service.bidPlan,
-  }),
-  my_bids: tool({
-    title: "Moje oferty",
-    hints: READ,
-    description: "Śledzone przetargi tej osoby, najbliższy termin pierwszy: jej status, wynik z BZP, najbliższy termin.",
-    input: {},
-    run: service.myBids,
   }),
   forget_bid: tool({
     title: "Przestań śledzić przetarg",
     hints: WRITE(true, true),
     description:
       "Przestaje śledzić przetarg: usuwa statusy i pisma osoby do niego. `bzp_number`: dowolny numer jego ogłoszenia albo " +
-      "`tender_id` z my_bids.",
+      "`tender_id` z bid_plan bez numeru.",
     input: { bzp_number: text() },
     run: service.forgetBid,
   }),

@@ -507,6 +507,16 @@ test("a changed app.sql is applied without a rebuild", async () => {
   );
 });
 
+test("a new read index is added to the stored index by migrate, without a rebuild", async () => {
+  const c = await fresh();
+  const names = async () => (await q(c, "SELECT indexname FROM pg_indexes WHERE schemaname = 'bzp'")).flat();
+  assert.deepEqual(await db.migrate(c), { rebuildPending: false });
+  await c.query("DROP INDEX bzp.notice_published, bzp.result_lot_award_read");
+  await c.query("COMMENT ON SCHEMA app IS 'before indexes.sql'");
+  assert.deepEqual(await db.migrate(c), { rebuildPending: false });
+  assert.ok((await names()).includes("notice_published") && (await names()).includes("result_lot_award_read"));
+});
+
 test("migrate applies app.sql without reading a page, and leaves a changed schema.sql to ingest's rebuild (review m1)", async () => {
   // The auth service calls app.sql's functions: a new auth image started before the slow ingest applied them failed
   // every sign-up until it did.
@@ -520,7 +530,9 @@ test("migrate applies app.sql without reading a page, and leaves a changed schem
   fs.writeFileSync(app, fs.readFileSync(db.FILES.app, "utf8") + "ALTER TABLE app.report ADD COLUMN IF NOT EXISTS probe int;\n");
   const schema = path.join(root, "schema.sql");
   fs.writeFileSync(schema, fs.readFileSync(db.SCHEMA_FILE, "utf8") + "\n-- changed\n");
-  const files = { ...db.FILES, app, schema };
+  const indexes = path.join(root, "indexes.sql");
+  fs.writeFileSync(indexes, fs.readFileSync(db.FILES.indexes, "utf8") + "CREATE INDEX IF NOT EXISTS probe ON notice(column_of_the_rebuild);\n");
+  const files = { ...db.FILES, app, schema, indexes };
   const comment = await q(c, "SELECT obj_description('bzp'::regnamespace, 'pg_namespace')");
   assert.deepEqual(await db.migrate(c, files), { rebuildPending: true });
   assert.deepEqual(
@@ -528,7 +540,7 @@ test("migrate applies app.sql without reading a page, and leaves a changed schem
     [[1]],
   );
   assert.deepEqual(await q(c, "SELECT obj_description('bzp'::regnamespace, 'pg_namespace')"), comment); // still the old index
-  assert.equal((await db.ingest(c, root, { files })).rebuild, true);
+  assert.equal((await db.ingest(c, root, { files: { ...files, indexes: db.FILES.indexes } })).rebuild, true);
 });
 
 test("a connection or an idle pooled one the server terminates does not end the process", async () => {

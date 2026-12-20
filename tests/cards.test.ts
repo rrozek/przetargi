@@ -760,7 +760,7 @@ test("task names every awaiting card and numbers the dossier's references inside
   const t = cards.task(example(), { dossier, awaiting });
   for (const id of awaiting) assert.ok(t.includes(`- ${id}\n`), id);
   assert.ok(t.includes("Oceń każdą z tych kart, wszystkie, nie wybieraj kart po tytule"));
-  assert.ok(t.includes("jedno submit_assessment(card_id, answer)"));
+  assert.ok(t.includes(`submit_assessment po kilka analiz naraz (analizy: [{card_id, answer}], najwyżej ${cards.MAX_ANSWERS})`));
   const [outside, rest] = t.split("\n<dane_bzp>\n");
   const [inside, after] = rest.split("\n</dane_bzp>");
   assert.deepEqual(JSON.parse(inside).map((r: any) => [r.nr, r.zamawiajacy]), [[1, "Gmina"], [2, "Szpital"]]);

@@ -419,6 +419,8 @@ export interface ComparableKey {
 /** The first day of the 24 months before `now`. */
 const since = (now: Temporal.Instant) => now.subtract({ hours: 730 * 24 }).toString().slice(0, 10);
 const SELECT = COLUMNS.map((c) => `r.${c}`).join(", ");
+// an awarded lot's columns with its two constants as literals: the rest is in the index result_lot_award_read (indexes.sql)
+const AWARDED = COLUMNS.map((c) => (c === "outcome" ? "'award'::text AS outcome" : c === "cancel_reason" ? "NULL::text AS cancel_reason" : `r.${c}`)).join(", ");
 const ORDER = "r.published_at, r.bzp_number, r.part_no";
 
 // one statement per prefix length with the length as a literal: a prepared (generic) plan keeps the partial index on
@@ -462,7 +464,7 @@ export async function comparablesMany(c: db.Queryable, keys: ComparableKey[], no
       c,
       `WITH k AS (SELECT DISTINCT c4, left(c4, 2) AS c2, o FROM unnest($1::text[], $2::text[]) AS u(c4, o))
        SELECT c4, o, is4, ${COLUMNS.join(", ")} FROM (
-         SELECT k.c4, k.o, left(r.main_cpv, 4) = k.c4 AS is4, ${SELECT}, r.bzp_number, r.part_no,
+         SELECT k.c4, k.o, left(r.main_cpv, 4) = k.c4 AS is4, ${awarded ? AWARDED : SELECT}, r.bzp_number, r.part_no,
            count(*) FILTER (WHERE left(r.main_cpv, 4) = k.c4) OVER (PARTITION BY k.c4, k.o) AS n4
          FROM k JOIN result_lot r ON left(r.main_cpv, 2) = k.c2 AND r.published_at >= $3
            AND (k.o IS NULL OR r.order_type = k.o)${awarded ? " AND r.outcome = 'award'" : ""}) x

@@ -52,6 +52,7 @@ async function seed(c: Conn): Promise<void> {
   await call("user-a", "2026-11-09T09:08:00Z", "track_bid", { bzp_number: "bk:K1", status: "rozwazana" },
     { outcome: "refused", refusal: "tylko dla przetargów z BZP" });
   await call("user-a", "2026-11-09T09:09:00Z", "bid_plan", { bzp_number: "bzp:B1" });
+  await call("user-a", "2026-11-09T09:09:30Z", "track_bid", { bzp_number: "bzp:B1", pismo: { bajty: 60, klucze: ["kind", "text"] } }); // a letter
   await call("user-a", "2026-11-09T09:10:00Z", "tender_details", { bzp_number: "B9" }, { outcome: "refused", refusal: "zamknięte" });
   await call("user-a", "2026-11-10T08:00:00Z", "search_tenders", { query: "it" },
     { reply: searchReply(["bk:K2", "bzp:B3", "bk:K1"]), fullArgs: { query: "it" } });
@@ -82,7 +83,7 @@ test("the funnel per source counts lists, assessments, details, feedback, next s
     assert.deepEqual(b.opinie, { interesuje: 0, nie_interesuje: 1, moge_tak: 0, moge_nie: 0, moge_nie_wiem: 0, z_powodem: 1 });
     assert.deepEqual(bzp.opinie, { interesuje: 1, nie_interesuje: 0, moge_tak: 1, moge_nie: 0, moge_nie_wiem: 0, z_powodem: 0 });
     assert.deepEqual([b.dokumenty, b.plan, b.sledzenie, b.odmowy], [1, 0, 0, 1]);
-    assert.deepEqual([bzp.dokumenty, bzp.plan, bzp.odmowy], [0, 1, 1]);
+    assert.deepEqual([bzp.dokumenty, bzp.plan, bzp.sledzenie, bzp.pisma, bzp.odmowy], [0, 1, 0, 1, 1]);
     // K2 opened after the search that found it; K1 was opened the day before it: not counted as after
     assert.deepEqual([b.wyniki_wyszukiwania, b.wyszukiwania_z_wynikiem, b.otwarte_po_wyszukaniu], [2, 1, 1]);
     assert.deepEqual([bzp.wyniki_wyszukiwania, bzp.wyszukiwania_z_wynikiem, bzp.otwarte_po_wyszukaniu], [1, 1, 0]);
