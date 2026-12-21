@@ -2,7 +2,7 @@
 // the regression it catches.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allowedHere, loses } from "../panel/src/lib/consent.ts";
+import { allowedHere, loses, recordingCovers } from "../panel/src/lib/consent.ts";
 import { COMPANY, DEBOUNCE_MS, KIND, retryBusy } from "../panel/src/lib/grants.ts";
 
 const app = (client_id: string, here: boolean) => ({ client_id, name: "Claude", consented_at: null, last_token_at: null, here, last_call: null });
@@ -32,4 +32,9 @@ test("a card says plainly whether a company may apply, and a credit is not calle
   assert.match(COMPANY.check, /^Nie wiadomo/);
   assert.notEqual(KIND.credit, KIND.grant);
   assert.doesNotMatch(KIND.credit, /Dotacja/);
+});
+
+test("an account of both sites is told under the recording switch that it covers both, in the approved words", () => {
+  assert.equal(recordingCovers("http://localhost:3003/panel"), "Ustawienie działa dla obu serwisów: przetargi i dotacje.");
+  assert.equal(recordingCovers(null), null);
 });

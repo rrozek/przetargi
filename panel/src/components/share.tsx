@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { postRecording, postShared, type PanelCommon } from "@/lib/api.ts";
+import { recordingCovers } from "@/lib/consent.ts";
 import { useSite } from "@/lib/site.ts";
 
 /** „Prześlij nam rozmowę”: a claude.ai share link and an optional comment (the server checks the link), and the switch
@@ -16,7 +17,7 @@ export function Share({ state }: { state: PanelCommon }) {
   return (
     <div className="grid gap-6">
       <SendConversation />
-      <RecordingSwitch on={state.recording} />
+      <RecordingSwitch on={state.recording} covers={recordingCovers(state.other_panel)} />
     </div>
   );
 }
@@ -91,7 +92,7 @@ function SendConversation() {
   );
 }
 
-function RecordingSwitch({ on }: { on: boolean }) {
+function RecordingSwitch({ on, covers }: { on: boolean; covers: string | null }) {
   const queryClient = useQueryClient();
   const change = useMutation({
     mutationFn: postRecording,
@@ -125,6 +126,7 @@ function RecordingSwitch({ on }: { on: boolean }) {
           {change.isPending && <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />}
           {on ? "Wyłącz" : "Włącz"}
         </Button>
+        {covers && <p className="mt-3 text-sm text-muted-foreground">{covers}</p>}
       </CardContent>
     </Card>
   );
