@@ -505,6 +505,29 @@ export class UserStore {
   }
 }
 
+/** ADR 0008 § 5: account `b` merged into `a` (app.merge; the auth service's /merge runs it for a person, this the owner's replay
+ * after a restore, deploy/restore.sh). 'merged', 'same', 'gone' or 'conflict:<product>'. Owner role. */
+export async function merge(c: db.Queryable, a: string, b: string): Promise<string> {
+  return (await db.one<{ r: string }>(c, "SELECT app.merge($1, $2) AS r", [a, b]))!.r;
+}
+
+/** Every merged account with the one it went into and when (`at`: epoch milliseconds, 15 digits, so that the order of the
+ * text is the order of time), oldest first (deploy/tombstones.sh copies them out of the backups). */
+export async function merges(c: db.Queryable): Promise<{ at: string; sub: string; merged_into: string }[]> {
+  return db.rows(c, `SELECT lpad(floor(extract(epoch FROM at) * 1000)::bigint::text, 15, '0') AS at, sub, merged_into
+                       FROM app.deleted_user WHERE merged_into IS NOT NULL ORDER BY at, sub`);
+}
+
+/** The accounts merged into `a`, also through an account merged into it before (deploy/delete-user.sh tombstones them
+ * with `a`, so none comes back from a backup taken before its merge). */
+export async function mergedInto(c: db.Queryable, a: string): Promise<string[]> {
+  const rows = await db.rows<{ sub: string }>(c, `WITH RECURSIVE m(sub) AS (
+      SELECT sub FROM app.deleted_user WHERE merged_into = $1
+      UNION SELECT d.sub FROM app.deleted_user d JOIN m ON d.merged_into = m.sub)
+    SELECT sub FROM m ORDER BY sub`, [a]);
+  return rows.map((r) => r.sub);
+}
+
 /** The conversation links people sent in the last `days` before `now`, one JSON object per line, oldest first
  * (`przetargi shared`). */
 export async function sharedConversations(c: db.Queryable, now: string, days = 7): Promise<string[]> {

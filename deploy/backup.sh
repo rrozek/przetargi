@@ -35,6 +35,8 @@ recipient=$(env_key PRZETARGI_BACKUP_RECIPIENT)
 : "${recipient:?set PRZETARGI_BACKUP_RECIPIENT (the age public key, age1…) in .env}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# the merges out of the database first, so a restore of any backup merges them again (ADR 0008 § 5)
+deploy/tombstones.sh
 # one snapshot of the three schemas; pipefail stops a failed or partial dump before anything is uploaded
 docker compose exec -T db pg_dump -U przetargi -d przetargi -Fc -n app -n auth -n doc | age -r "$recipient" -o "$tmp/dump.age"
 aws s3 cp --only-show-errors "$tmp/dump.age" "$obj"

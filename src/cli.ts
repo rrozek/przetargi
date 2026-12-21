@@ -255,6 +255,16 @@ async function inviteRevoke(arg: string | undefined): Promise<void> {
   io.out(`invite-revoke: ${revoked ? "revoked" : "no unused invite with this code"}`);
 }
 
+/** A merge after a restore (ADR 0008 § 5): the restored backup may be older than it, with both accounts as they were. Merged
+ * again when both are there; otherwise (`into` deleted or not yet created at the backup, or both now hold data of one
+ * product) the merged account is deleted: it never comes back, as the person was told. */
+async function mergeReplay(merged: string, into: string): Promise<void> {
+  const r = await withConn((c) => store.merge(c, into, merged));
+  if (r === "merged") return io.out(`merge-replay: ${merged} merged into ${into}`);
+  io.out(`merge-replay: ${merged} not merged (${r}), deleting it`);
+  await deleteUser(merged);
+}
+
 /** The account (sessions, tokens and consents cascade) first, so no new token is issued, then every app row with the
  * tombstone that refuses a token issued before (review 10 M4). */
 async function deleteUser(id: string): Promise<void> {
@@ -311,6 +321,22 @@ export function program(): Command {
     .description("delete an account and all its data (only through deploy/delete-user.sh)")
     .argument("<id>", "the user id (the token's sub)")
     .action(deleteUser);
+  p.command("merges")
+    .description("print every merge, `<when, epoch ms> <merged> <into>` per line, oldest first (deploy/tombstones.sh)")
+    .action(async () => {
+      for (const m of await withConn((c) => store.merges(c))) io.out(`${m.at} ${m.sub} ${m.merged_into}`);
+    });
+  p.command("merged-into")
+    .description("print the accounts merged into one, one per line (deploy/delete-user.sh)")
+    .argument("<id>", "the user id")
+    .action(async (id: string) => {
+      for (const sub of await withConn((c) => store.mergedInto(c, id))) io.out(sub);
+    });
+  p.command("merge-replay")
+    .description("merge an account into another again after a restore, or delete it when that cannot be done (deploy/restore.sh)")
+    .argument("<merged>", "the merged account's id")
+    .argument("<into>", "the id of the account it went into")
+    .action(mergeReplay);
   p.command("mail-outbox")
     .description("print the auth service's due mails as JSON lines and delete them (deploy/mail-outbox.sh)")
     .action(mailOutbox);

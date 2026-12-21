@@ -75,6 +75,10 @@ server {
         proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
         client_max_body_size 16k;
     }
+    location = /merge {                               # two accounts made one (ADR 0008 § 5)
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
     location = /consent {
         proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
         client_max_body_size 16k;
@@ -155,6 +159,10 @@ server {
         client_max_body_size 16k;
     }
     location = /join {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /merge {
         proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
         client_max_body_size 16k;
     }

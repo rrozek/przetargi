@@ -54,10 +54,12 @@ docker compose run --rm job przetargi check-phrases   # frazy wykluczeń zapisan
 ```
 
 Zanim wstanie nowy obraz `auth`, sprawdź działający blok nginx: musi mieć każdą ścieżkę usługi kont z `deploy/nginx-site.conf.example`. Bez `/join`
-konto bez dostępu do tego serwisu trafia z panelu na „Not found” zamiast na stronę, na której wpisze kod:
+konto bez dostępu do tego serwisu trafia z panelu na „Not found” zamiast na stronę, na której wpisze kod, a bez `/merge` link „Mam drugie konto:
+połącz” w panelu prowadzi donikąd:
 
 ```sh
 sudo nginx -T 2>/dev/null | grep -c 'location = /join'    # 1 dla samych przetargów, 2 z serwisem dotacji; 0: dopisz blok, `nginx -t`, przeładuj
+sudo nginx -T 2>/dev/null | grep -c 'location = /merge'   # tak samo
 ```
 
 Po deployu, który wprowadza dostęp per serwis (ADR 0008; `app.access`), sprawdź konta bez żadnego dostępu:
@@ -175,7 +177,7 @@ hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`); aplikacja przyjmuje też nagłówe
 Stos nie ma własnego proxy ani TLS: host ma już nginx z certbotem dla innych stron. Blok serwera dla przetargów to
 `deploy/nginx-site.conf.example` (`<host>`, `<upstream>` i porty z `.env` wpisane na stałe, nie ze zmiennej):
 `/mcp` i `/.well-known/oauth-protected-resource*` idą do `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`,
-`/.well-known/openid-configuration*`, `/sign-in`, `/sign-up`, `/join`, `/consent`, `/forgot-password` i `/reset-password` do `auth` (treść żądania do 16 KB); wszystko
+`/.well-known/openid-configuration*`, `/sign-in`, `/sign-up`, `/join`, `/merge`, `/consent`, `/forgot-password` i `/reset-password` do `auth` (treść żądania do 16 KB); wszystko
 inne (`/`, `/privacy`, `/terms`, `/panel`) do `app`. Wewnętrznego wejścia `auth` (port 3001 kontenera) plik nie zna i znać nie
 może.
 

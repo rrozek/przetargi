@@ -57,6 +57,10 @@ export function Shell<S extends PanelCommon>({ children }: { children: (state: S
         <a href="/privacy" className="underline underline-offset-4 hover:text-foreground">
           Prywatność
         </a>
+        {/* the auth service's /merge (ADR 0008 § 5): quiet, as it is rarely needed */}
+        <a href="/merge" className="ml-auto underline underline-offset-4 hover:text-foreground">
+          Mam drugie konto: połącz
+        </a>
       </footer>
     </div>
   );

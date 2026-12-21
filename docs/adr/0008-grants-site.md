@@ -54,6 +54,66 @@ Signed in as A, the person starts the merge and signs in as B in the same browse
 sessions to confirm. One SQL transaction locks both users, refuses when both hold data of the same product, moves every `app` row, keeps recording
 off if either had it off, and tombstones and deletes B. Only A's sign-in works afterwards; the page says so first.
 
+Built 2026-12-21 (task 4) as follows.
+
+**Flow** (`auth/src/merge.mjs`, `/merge` on both sites, from the panel's quiet footer link „Mam drugie konto: połącz”). A is the account the
+browser is signed in as on this site; it stays. On `/merge` the person signs in as B with B's password, or „Kontynuuj z Google”. B's sign-in
+never becomes the browser's session: the service runs Better Auth's sign-in itself without the browser's cookies, removes Better Auth's session
+cookies from the answer, shortens B's new session to ten minutes from its creation, and puts its token in the merge cookie, sealed (HMAC-SHA256
+under `BETTER_AUTH_SECRET`) together with A's session id and the time. For Google, `/api/auth/callback/google` is taken over only when Better
+Auth sends it on to `/merge`, and only when the browser's session is A's and the sealed cookie names that session with no B yet; any other
+callback for `/merge` ends the session it created and signs in nobody (`/merge?error=expired`, the page says to start again). The confirmation
+page names both e-mails, what moves (per product, from `app.merge_preview`), how each signs in, that B's sign-in stops working, that B's Claude
+connection is lost, and that it cannot be undone. „Scal konta” posts both account ids; „Anuluj” ends B's merge session and goes back to the
+panel. The cookie is `__Host-przetargi_merge` on https (`przetargi_merge` on the plain-http test stack), `Path=/`, `HttpOnly`, `SameSite=Lax`, ten
+minutes.
+
+**Enforcement points, each with a test and a mutant** (S4): the request's `Origin` is this site's own origin (403 otherwise, nothing read); A's
+session is live; the sealed cookie verifies, is younger than ten minutes, and names A's current session id (another browser of A, or a cookie
+from before A signed in again, is refused); B's session is live and was created at most ten minutes ago; the posted ids are A's and B's (else
+the page is shown again for the accounts signed in now, 409); B is not A. Only then `app.merge(A, B)`.
+
+**Data**, defined per table (`app.merge_rules()`, the only list): a product's data is any row of its tables. Tenders: `assessment`, `bid`,
+`card_set`, `dossier`, `feedback`, `market_report`, `profile`, `report`. Grants: `grant_application`, `grant_company`, `grant_item`. Not data of a
+product, moved to A: `shared_conversation`, `tool_call`. Not data, united: `access`, `terms_acceptance` (A keeps each of its own rows and gets
+B's for the other product), `recording`. Access alone, accepted documents, the call log and shared conversations never block a merge.
+
+**The transaction** (`app.merge`, `SECURITY DEFINER`, executable by role `auth` and the owner): advisory user locks of both ids, the smaller
+first (the lock every write and `delete` takes), then both `auth."user"` rows `FOR UPDATE` in id order; neither tombstoned and both present, else
+`gone`. Every table of schema `app` with a `user_id` column is read from the catalogue: one without a rule raises an error, so the merge fails
+closed and changes nothing until it gets one. Both holding data of one product: `conflict:<product>`, nothing written, the page says „Nie scalamy
+kont, które mają dane w tym samym serwisie” and names the product. Otherwise every data and moved row gets `user_id = A`; access and acceptances
+are united; recording off on either account sets A's off and clears the recorded content (`full_args`, `reply`, `context`) of every call of A
+(B's are A's now); B's united rows, invites, queued mail and reset links are deleted; `auth."user"` B is deleted (sessions, Google and password
+sign-ins, OAuth consents and tokens cascade); the tombstone `app.deleted_user(B, merged_into = A)` is written. B's auth account is deleted in the
+same transaction, so there is no state in between to retry. A token of B still within its lifetime is refused: B has no access row (S1), and a
+write of B finds the tombstone.
+
+**Backups.** The auth service cannot reach S3, so `deploy/tombstones.sh` copies every merge to `PRZETARGI_S3_BACKUP/merged/<epoch ms>/<B>/<A>`
+before every backup and before a restore replaces the database. `restore.sh` replays them oldest first (`przetargi merge-replay B A`: merges
+again, or deletes B when it cannot), then the deletions. `delete-user.sh` also tombstones every account merged into the one deleted, also
+through an earlier merge (`przetargi merged-into`), so S8 holds for a backup from before a merge.
+
+**Threat model.**
+- *A sibling subdomain setting cookies* (cookie tossing): on https the merge cookie is `__Host-`, which a sibling cannot set; a cookie it set
+  anyway under the plain name is not read; the value is sealed and bound to A's session id. A sibling could still plant its own session cookie
+  for this host only if it controlled a cookie name the browser sends here; the page names both e-mails before anything happens, so a browser
+  signed in as the wrong A is visible. Recorded as an open risk: a sibling subdomain the owner does not control should not exist on the domain.
+- *A stolen or stale session*: B must sign in during the flow (a fresh session, at most ten minutes, made by this flow); a stolen B session
+  cookie is not enough, as the merge reads B only from the sealed cookie. A stolen A session alone moves nothing out of B; with B's password
+  as well, the thief controls both accounts anyway.
+- *CSRF*: the exact `Origin` on every POST, `SameSite=Lax` cookies, and the posted ids must equal the accounts signed in.
+- *A person talked into merging*: no code or link merges anything; the person must sign in to both accounts in one browser and confirm a page
+  that names both e-mails, who stays and that it cannot be undone (the typed-code variant is rejected, § 8).
+- *Two merges racing*: the advisory locks in id order, then the user rows in id order; the second finds B tombstoned or gone (`gone`), no
+  deadlock (tested).
+- *A merge racing a deletion*: both take the same exclusive user lock; whichever comes second finds the tombstone; nothing of B is left either way
+  (tested).
+- *A merge racing an agent's write*: writes take the user lock shared and check the tombstone; a write of B waiting on the merge stores nothing,
+  one of A lands after it (tested).
+- Residual: a merge after the last backup is lost when the database itself is lost (not restored from it): both accounts come back as they were in
+  the backup, each with its own data and sign-in; nobody else gets in.
+
 ## 6. Invariants
 
 | | Invariant | Enforced by, and the test |
@@ -61,8 +121,8 @@ off if either had it off, and tombstones and deletes B. Only A's sign-in works a
 | S1 | No access row, no tool, panel or data | the worker, `/panel` and `/connection`; an account × endpoint matrix |
 | S2 | One unused code of that product per access | one `UPDATE` in `app.join`; two concurrent uses, wrong product |
 | S3 | No new access without the recorded acceptance | the same transaction; `/join` and sign-up without the box |
-| S4 | A merge proves control of both accounts | two live sessions in one request; a stale one is refused |
-| S5 | A merge is all or nothing and loses nothing | one transaction; tables listed from the catalogue, a conflict changes nothing |
+| S4 | A merge proves control of both accounts | two live sessions in one request; a stale one is refused (`tests/auth/merge.test.ts`, `tests/auth-merge.test.ts`) |
+| S5 | A merge is all or nothing and loses nothing | one transaction; tables listed from the catalogue, a conflict changes nothing (`tests/merge.test.ts`) |
 | S6 | A token of one site is refused on the other | issuer and audience; `test:auth` both ways |
 | S7 | Tenders accounts, connectors and data work as before | migration test on a database built from `main`; a live connector after deploy |
 | S8 | Deleting an account erases both products | the `user_id` sweep; `delete-user.sh` covers merged ids |

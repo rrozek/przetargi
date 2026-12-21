@@ -15,7 +15,7 @@ function checkout(t: { after: (fn: () => void) => void }, script: string, env: s
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.mkdirSync(path.join(d, "deploy"));
   fs.mkdirSync(path.join(d, "bin"));
-  for (const f of [script, "env.sh"]) fs.copyFileSync(path.join(ROOT, "deploy", f), path.join(d, "deploy", f));
+  for (const f of new Set([script, "env.sh", "tombstones.sh"])) fs.copyFileSync(path.join(ROOT, "deploy", f), path.join(d, "deploy", f));
   fs.writeFileSync(path.join(d, ".env"), env);
   for (const [name, body] of Object.entries(stubs)) {
     fs.writeFileSync(path.join(d, "bin", name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
@@ -88,20 +88,74 @@ case "$*" in *"przetargi invite --product"*) echo issued; echo abcdefghijklmnop1
   assert.match(run("--grants", "ola@example.com").stderr, /set GRANTS_BASE_URL/); // never a grants code with a tenders link
 });
 
-// `docker` as restore.sh calls it: every call is logged; $STUB/fail holds a pattern whose call fails
+// `docker` as restore.sh calls it: every call is logged; $STUB/fail holds a pattern whose call fails; `przetargi
+// merges` prints $STUB/merges
 const COMPOSE = `printf '%s\\n' "$*" >> "$STUB/calls"
-[ -f "$STUB/fail" ] && [[ "$*" == $(cat "$STUB/fail") ]] && exit 1; cat > /dev/null < /dev/null; exit 0`;
-/** restore.sh of a local file with one account deleted since; the docker call matching `fail` fails. Its calls and result. */
+[ -f "$STUB/fail" ] && [[ "$*" == $(cat "$STUB/fail") ]] && exit 1
+[[ "$*" == *"przetargi merges" ]] && { cat "$STUB/merges" 2>/dev/null; exit 0; }
+[[ "$*" == *"przetargi merged-into "* ]] && { cat "$STUB/merged-into" 2>/dev/null; exit 0; }
+cat > /dev/null < /dev/null; exit 0`;
+// `aws s3api`: the listing of deleted/ and of merged/ (tab-separated, as the CLI prints keys, newest first to prove the
+// sort), every call logged
+const S3 = `printf 'aws %s\\n' "$*" >> "$STUB/calls"
+case "$*" in
+  *"--prefix backup/deleted/"*) echo backup/deleted/gone ;;
+  *"--prefix backup/merged/"*) printf 'backup/merged/000001766400000002/b2/a2\\tbackup/merged/000001766300000001/b1/a1\\n' ;;
+esac`;
+/** restore.sh of a local file with one account deleted and two merged since; the docker call matching `fail` fails. */
 function restore(t: { after: (fn: () => void) => void }, fail: string, env = "GRANTS_BASE_URL=https://dotacje.example.test\n", ...args: string[]) {
   const { dir, run } = checkout(t, "restore.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n" + env, {
-    docker: COMPOSE, aws: "echo backup/deleted/gone", age: `while [ "$1" != -o ]; do shift; done; : > "$2"`,
+    docker: COMPOSE, aws: S3, age: `while [ "$1" != -o ]; do shift; done; : > "$2"`,
   });
+  fs.writeFileSync(path.join(dir, "merges"), "000001766500000000 b3 a3\n");
   fs.writeFileSync(path.join(dir, "dump.age"), "");
   if (fail) fs.writeFileSync(path.join(dir, "fail"), fail);
   const r = run(...(args.length ? args : [path.join(dir, "dump.age"), path.join(dir, "key")]));
-  const calls = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n");
-  return { ...r, calls, after: calls.slice(calls.findIndex((c) => c.includes("delete-user")) + 1) };
+  const all = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n");
+  const calls = all.filter((c) => !c.startsWith("aws "));
+  return { ...r, calls, all, after: calls.slice(calls.findIndex((c) => c.includes("delete-user")) + 1) };
 }
+
+test("restore.sh copies the live database's merges to S3 before replacing it, then merges again oldest first, before the deletions (ADR 0008 § 5)", (t) => {
+  const r = restore(t, "");
+  assert.equal(r.status, 0, r.stderr);
+  const out = r.all.findIndex((c) => c.includes("put-object --bucket bucket --key backup/merged/000001766500000000/b3/a3"));
+  const replace = r.all.findIndex((c) => c.includes("pg_restore -U"));
+  assert.ok(out >= 0 && out < replace, "the merges since the last backup reach S3 before the database is replaced");
+  const order = r.calls.filter((c) => /merge-replay|delete-user/.test(c));
+  assert.deepEqual(order, ["compose run --rm -T job przetargi merge-replay b1 a1", "compose run --rm -T job przetargi merge-replay b2 a2",
+    "compose run --rm -T job przetargi delete-user gone"]);
+  const stopped = restore(t, "*merge-replay*");
+  assert.notEqual(stopped.status, 0);
+  // a merged account back as its own: nothing may serve it
+  assert.deepEqual(stopped.calls.slice(-2), ["compose run --rm -T job przetargi merge-replay b1 a1", STOP]);
+  assert.match(stopped.stderr, /FAILED in the tombstone replay/);
+});
+
+test("delete-user.sh tombstones every account merged into the deleted one before deleting it", (t) => {
+  const { dir, run } = checkout(t, "delete-user.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n", { docker: COMPOSE, aws: S3 });
+  fs.writeFileSync(path.join(dir, "merged-into"), "b1\nc1\n");
+  const r = run("a1");
+  assert.equal(r.status, 0, r.stderr);
+  const calls = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n").map((c) => c.replace(/ --body \S+/, ""));
+  assert.deepEqual(calls, ["compose run --rm -T job przetargi merged-into a1",
+    "aws s3api put-object --bucket bucket --key backup/deleted/b1", "aws s3api put-object --bucket bucket --key backup/deleted/c1",
+    "aws s3api put-object --bucket bucket --key backup/deleted/a1", "compose run --rm -T job przetargi delete-user a1"]);
+  fs.writeFileSync(path.join(dir, "merged-into"), "b1 x;rm\n");
+  assert.equal(run("a1").status, 2); // never an S3 key from something that is not an id
+});
+
+test("backup.sh copies the merges to S3 before the dump", (t) => {
+  const { dir, run } = checkout(t, "backup.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\nPRZETARGI_BACKUP_RECIPIENT=age1x\n", {
+    docker: COMPOSE, aws: S3, age: `while [ "$1" != -o ]; do shift; done; cat > "$1"`,
+  });
+  fs.writeFileSync(path.join(dir, "merges"), "000001766500000000 b3 a3\n");
+  const r = run();
+  assert.equal(r.status, 0, r.stderr);
+  const calls = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n");
+  const out = calls.findIndex((c) => c.includes("put-object --bucket bucket --key backup/merged/000001766500000000/b3/a3"));
+  assert.ok(out >= 0 && out < calls.findIndex((c) => c.includes("pg_dump")), calls.join("\n"));
+});
 const TENDERS_UP = "compose --profile auth up -d";
 const BOTH_UP = "compose --profile auth --profile grants up -d";
 const STOP = "compose --profile auth --profile grants stop";

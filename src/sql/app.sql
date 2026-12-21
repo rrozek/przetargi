@@ -355,3 +355,99 @@ DO $$ BEGIN
       ON CONFLICT DO NOTHING;
   END IF;
 END $$;
+-- ADR 0008 § 5: account b merged into account a. The tombstone of a merged account names the account it went into, so
+-- a restore of an older backup merges it again (deploy/restore.sh) instead of deleting data that now lives in a
+ALTER TABLE app.deleted_user ADD COLUMN IF NOT EXISTS merged_into text;
+-- whether `user_id` holds a row in any of `tables` (app.merge's test for data of one product)
+CREATE OR REPLACE FUNCTION app.merge_holds(tables text[], user_id text) RETURNS boolean LANGUAGE plpgsql STABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE t text; held boolean;
+BEGIN
+  FOREACH t IN ARRAY tables LOOP
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM app.%I WHERE user_id = $1)', t) INTO held USING user_id;
+    IF held THEN RETURN true; END IF;
+  END LOOP;
+  RETURN false;
+END $$;
+-- The merge (S4 is the auth service's: both sessions; S5 is this): one transaction that locks both accounts, refuses
+-- with a word and changes nothing when both hold data of the same product, else moves every app row of b to a, unites
+-- access and acceptances, keeps recording off if either had it off (and then clears the recorded content of both),
+-- erases b's invite rows, queued mail and reset tokens, deletes b's auth account (its sessions, password, Google link,
+-- OAuth tokens and consents cascade) and tombstones b. Returns 'merged', 'same', 'gone' (either account deleted or
+-- missing) or 'conflict:<product>'. Data of a product, per table (written in ADR 0008 § 5): tenders = the tables of
+-- `tenders` below, grants = those of `grants`; access, acceptances, the recording switch, the call log and shared
+-- conversations are no product's data. Every app table with a user_id must be named here: one that is not makes the
+-- merge fail (closed), so a new table is never left behind with a deleted account's id.
+-- The locks: store.ts's USER_LOCK, exclusive, in id order (two merges of one account wait for each other and the second
+-- finds the tombstone); a write of either account waits and then sees the tombstone of b (store.ts, telemetry.ts); the
+-- auth rows FOR UPDATE, so a deletion through the auth service is either done (missing: 'gone') or waits.
+CREATE OR REPLACE FUNCTION app.merge_rules() RETURNS TABLE(rule text, tables text[]) LANGUAGE sql IMMUTABLE
+  SET search_path = pg_catalog, pg_temp
+  AS $$ VALUES ('tenders', ARRAY['assessment', 'bid', 'card_set', 'dossier', 'feedback', 'market_report', 'profile', 'report']),
+               ('grants', ARRAY['grant_application', 'grant_company', 'grant_item']),
+               ('moved', ARRAY['shared_conversation', 'tool_call']),
+               ('united', ARRAY['access', 'recording', 'terms_acceptance']) $$;
+CREATE OR REPLACE FUNCTION app.merge(a text, b text) RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  tenders text[] := (SELECT tables FROM app.merge_rules() WHERE rule = 'tenders');
+  grants text[] := (SELECT tables FROM app.merge_rules() WHERE rule = 'grants');
+  moved text[] := (SELECT tables FROM app.merge_rules() WHERE rule = 'moved');
+  united text[] := (SELECT tables FROM app.merge_rules() WHERE rule = 'united');
+  t text;
+  unknown text;
+  b_email text;
+  n int;
+BEGIN
+  IF a IS NULL OR b IS NULL OR a = b THEN RETURN 'same'; END IF;
+  PERFORM pg_advisory_xact_lock(1970496882, hashtext(least(a, b)));
+  PERFORM pg_advisory_xact_lock(1970496882, hashtext(greatest(a, b)));
+  SELECT count(*) INTO n FROM (SELECT 1 FROM auth."user" WHERE id IN (a, b) ORDER BY id FOR UPDATE) u;
+  IF n <> 2 OR EXISTS (SELECT 1 FROM app.deleted_user WHERE sub IN (a, b)) THEN RETURN 'gone'; END IF;
+  SELECT string_agg(c.relname, ', ' ORDER BY c.relname) INTO unknown
+    FROM pg_attribute att JOIN pg_class c ON c.oid = att.attrelid JOIN pg_namespace s ON s.oid = c.relnamespace
+   WHERE s.nspname = 'app' AND att.attname = 'user_id' AND NOT att.attisdropped AND c.relkind IN ('r', 'p')
+     AND NOT c.relname = ANY (tenders || grants || moved || united);
+  IF unknown IS NOT NULL THEN RAISE EXCEPTION 'app.merge: no merge rule for app.% (ADR 0008 § 5)', unknown; END IF;
+  IF app.merge_holds(tenders, a) AND app.merge_holds(tenders, b) THEN RETURN 'conflict:tenders'; END IF;
+  IF app.merge_holds(grants, a) AND app.merge_holds(grants, b) THEN RETURN 'conflict:grants'; END IF;
+  FOREACH t IN ARRAY tenders || grants || moved LOOP
+    EXECUTE format('UPDATE app.%I SET user_id = $1 WHERE user_id = $2', t) USING a, b;
+  END LOOP;
+  INSERT INTO app.access(user_id, product, at) SELECT a, product, at FROM app.access WHERE user_id = b ON CONFLICT DO NOTHING;
+  INSERT INTO app.terms_acceptance(user_id, product, terms_version, privacy_version, at)
+    SELECT a, product, terms_version, privacy_version, at FROM app.terms_acceptance WHERE user_id = b ON CONFLICT DO NOTHING;
+  IF EXISTS (SELECT 1 FROM app.recording WHERE user_id IN (a, b) AND NOT enabled) THEN
+    INSERT INTO app.recording(user_id, enabled, at) VALUES (a, false, now())
+      ON CONFLICT (user_id) DO UPDATE SET enabled = false, at = CASE WHEN app.recording.enabled THEN EXCLUDED.at ELSE app.recording.at END;
+    -- b's calls are a's now: this clears the content recorded on both, as the switch does (store.setRecording)
+    UPDATE app.tool_call SET full_args = NULL, reply = NULL, context = NULL WHERE user_id = a;
+  END IF;
+  DELETE FROM app.access WHERE user_id = b;
+  DELETE FROM app.terms_acceptance WHERE user_id = b;
+  DELETE FROM app.recording WHERE user_id = b;
+  SELECT email INTO b_email FROM auth."user" WHERE id = b;
+  PERFORM app.forget_invites(b_email);
+  DELETE FROM app.mail_outbox WHERE app.invite_email(app.mail_outbox.address) = app.invite_email(b_email);
+  DELETE FROM auth.verification WHERE value = b; -- a reset link's token names the account
+  DELETE FROM auth."user" WHERE id = b;
+  INSERT INTO app.deleted_user(sub, at, merged_into) VALUES (b, now(), a);
+  RETURN 'merged';
+END $$;
+-- what the merge page names before the person confirms: per product whether each account holds its data, and whether
+-- either switched recording off (ADR 0008 § 5); the same rules as app.merge
+CREATE OR REPLACE FUNCTION app.merge_preview(a text, b text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT jsonb_build_object(
+          'tenders', jsonb_build_array(app.merge_holds(t.tables, $1), app.merge_holds(t.tables, $2)),
+          'grants', jsonb_build_array(app.merge_holds(g.tables, $1), app.merge_holds(g.tables, $2)),
+          'recording_off', EXISTS (SELECT 1 FROM app.recording WHERE user_id IN ($1, $2) AND NOT enabled))
+          FROM app.merge_rules() t, app.merge_rules() g WHERE t.rule = 'tenders' AND g.rule = 'grants' $$;
+REVOKE ALL ON FUNCTION app.merge_rules(), app.merge_holds(text[], text), app.merge(text, text), app.merge_preview(text, text) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT EXECUTE ON FUNCTION app.merge(text, text), app.merge_preview(text, text) TO auth;
+  END IF;
+END $$;

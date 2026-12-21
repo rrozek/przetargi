@@ -5,6 +5,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { config } from "./config.mjs";
 import { auth, pool, revokeOAuthGrants } from "./auth.mjs";
+import { MERGE_PATH, googleCallback, merge } from "./merge.mjs";
 import { GOOGLE_ERRORS, OTHER_SITES_CODE, PASSWORD_MAX, PASSWORD_MIN, TERMS_FOR_GOOGLE, page, signedHere } from "./pages.mjs";
 import {
   INVITE_COOKIE, JOIN_COOKIE, JOIN_PATH, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, TERMS_COOKIE, codeProblem, hasAccess, joinAccount,
@@ -289,6 +290,8 @@ async function handle(request) {
   const { pathname, search } = new URL(request.url);
   if (WELL_KNOWN[pathname]) return WELL_KNOWN[pathname](request);
   if (BOUND.includes(pathname)) return bound(request);
+  if (pathname === "/api/auth/callback/google") return googleCallback(request);
+  if (pathname === MERGE_PATH && (request.method === "GET" || request.method === "POST")) return merge(request, new URL(request.url));
   if (pathname.startsWith("/api/auth/")) return auth.handler(request);
   if (pathname === JOIN_PATH && (request.method === "GET" || request.method === "POST")) return join(request, search);
   if (FORMS[pathname] && request.method === "GET") return show(pathname, search, request);

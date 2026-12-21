@@ -3,7 +3,8 @@
 #   deploy/restore.sh <s3://…/przetargi.dump.age | local file> <age identity file> [S3 version id]
 #   deploy/restore.sh --replay     only the tombstone replay and the start (after a failed replay)
 # Replaces those schemas as they are now (users, invites, profiles, feedback, sessions made since the backup are lost),
-# then deletes again every account deleted since (the tombstones deploy/delete-user.sh writes). The index (`bzp`) is
+# then merges again every two accounts merged since (deploy/tombstones.sh, ADR 0008 § 5) and deletes again every
+# account deleted since (the tombstones deploy/delete-user.sh writes). The index (`bzp`) is
 # not touched. The stack is stopped while the schemas are replaced, and started again after.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +15,15 @@ dest=$(env_key PRZETARGI_S3_BACKUP)
 
 replay() {  # the auth service must run: delete-user deletes the account through its internal listener
   docker compose --profile auth up -d --wait auth
-  local ids
+  local ids merges
+  # merges first, oldest first (the keys start with the time): a merged account deleted later is then deleted too.
+  # merge-replay deletes the merged account when the merge cannot be done again (przetargi merge-replay)
+  merges=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/merged/" --prefix) --query 'Contents[].Key' --output text)
+  for key in $(tr '\t' '\n' <<< "$merges" | sort); do
+    [ "$key" = None ] && continue
+    IFS=/ read -r -a part <<< "${key#*merged/}"  # <when>/<merged>/<into>
+    docker compose run --rm -T job przetargi merge-replay "${part[1]}" "${part[2]}"
+  done
   ids=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/deleted/" --prefix) --query 'Contents[].Key' --output text)
   for key in $ids; do
     [ "$key" = None ] && continue  # no tombstone yet
@@ -73,6 +82,8 @@ esac
 age -d -i "$identity" -o "$tmp/in.dump" "$tmp/in.age"
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -l < "$tmp/in.dump" > /dev/null
+# the merges done since the last backup are only in the database that is replaced: out to S3 first
+deploy/tombstones.sh
 
 # nothing writes app or auth during the replace; db comes back alone
 docker compose --profile auth --profile grants stop

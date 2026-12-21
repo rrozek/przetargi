@@ -189,7 +189,9 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   /privacy the account accepted for which product and when, `auth/src/products.json`; written only by role `auth` through
   `app.join`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
   mail-outbox` drains: address and the rendered mail, nothing else), `deleted_user`
-  (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
+  (the tombstone `delete-user` and a merge write, `merged_into` naming the account a merged one went into, ADR 0008 § 5; a write of a
+  tombstoned user is refused under the user's advisory lock). `app.merge(a, b)` (`SECURITY DEFINER`, role `auth` and the owner) merges b
+  into a in one transaction by the rules of `app.merge_rules()`; an `app` table with a `user_id` and no rule makes it fail.
   Every key but the invite's, the outbox's and the tombstone's starts with `user_id`, and only `store.ts` (and
   `telemetry.ts` for `tool_call`) reads or writes them (lint). The invite rule (a code stored as the sha256 hex of
   the trimmed code, an address trimmed and lower-cased; check and mark in one `UPDATE`) and the recording answer have
@@ -197,7 +199,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.join`, `app.forget_invites`,
   `app.record_consent`, `app.record_signup_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
   `auth`, when it exists, gets `EXECUTE` on `app.has_access` (the rule of S1, `serve` too), `app.invite_unused`, `app.join` (the sign-up hook and `/join`: in one transaction it marks the unused code of that
-  product with the account's email, writes `access` and the accepted versions, or changes nothing), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the former sign-up
+  product with the account's email, writes `access` and the accepted versions, or changes nothing), `app.forget_invites` (account deletion erases the email), `app.merge` and `app.merge_preview` (`/merge`, ADR 0008 § 5) and `app.record_signup_consent` (the former sign-up
   checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only), and on `app.use_invite`
   and `app.accept_terms` (only for an auth image from before `app.join`, which runs until a deploy replaces it), `INSERT` on
   `app.mail_outbox`, and no grant on `app.access`, `app.invite`, `app.recording` or `app.terms_acceptance`. Role `serve` gets nothing on
@@ -456,7 +458,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
   to `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`, `/.well-known/openid-configuration*`, `/sign-in`,
-  `/sign-up`, `/join`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/terms`, `/panel`) to `app`. `/mcp`
+  `/sign-up`, `/join`, `/merge`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/terms`, `/panel`) to `app`. `/mcp`
   has `limit_req` per bearer token and per address, bodies ≤ 256 KB; the app itself refuses a user's third call in
   flight and a call that waits more than 60 s for one of its 4 pooled connections. It
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
@@ -490,7 +492,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `PRZETARGI_S3_BACKUP/przetargi.dump.age`, one object in a versioned bucket: noncurrent versions expire after 30 days,
   the current one never. User data leaves the host only this way (replaces I4). `deploy/restore.sh <object> <identity>
   [version]` decrypts first, then replaces the three schemas in one `pg_restore -n app -n auth -n doc --clean --single-transaction`
-  with the stack stopped, then replays the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
+  with the stack stopped, then replays the merges (`PRZETARGI_S3_BACKUP/merged/`, written by `deploy/tombstones.sh` before
+  every backup and before the replace) and the tombstones. Restoring accounts needs the same `BETTER_AUTH_SECRET` (it
   encrypts the signing key in `auth.jwks`).
 - **Accounts (`auth/`, ADR 0004 § 3.1–3.5)**: server-rendered pages without script, system font stack, the panel's
   colour tokens (light and dark), one centred card. `/sign-up`: the invite code field (filled from `?code=`, which
@@ -518,7 +521,9 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   another origin (the sibling site shares SameSite) is refused, an account with access goes on to the panel. The ways in: `/panel` without access,
   a sign-up with a taken address or a linked Google account, and the consent, which an account without access never sees: it goes to `/join` with the signed
   query and comes back. The code waits for `/join` in the HttpOnly cookie `przetargi_join` (only that path, 10 min), never in an address. A person who signs up on their own (no OAuth
-  query; e-mail or Google) lands on `/panel?start`, the panel's start guide. The pages send `Referrer-Policy:
+  query; e-mail or Google) lands on `/panel?start`, the panel's start guide. `/merge` (`merge.mjs`, ADR 0008 § 5, the panel footer's „Mam drugie
+  konto: połącz”): signed in as A, the person signs in as B there (password or Google, never as the browser's session: B's token waits in the
+  sealed `__Host-przetargi_merge` cookie, ten minutes), sees both accounts named and confirms; `app.merge` does the rest. The pages send `Referrer-Policy:
   strict-origin` and load nothing from another site, so the invite code in `/sign-up?code=` reaches no third party
   (not `no-referrer`: the form posts would carry `Origin: null`, which Better Auth refuses). Password reset: Better Auth's
   `sendResetPassword` appends the rendered mail (Polish, text and HTML, `auth/src/mail.mjs`; link
@@ -555,8 +560,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   transaction; 204, or 404 when the user holds none; an access token issued as a JWT lives out its 15 minutes). Tests: `tests/auth/` on the compose stack
   (deploy/README.md, the test block).
 - **Account deletion** goes only through `deploy/delete-user.sh <id>`: a tombstone `PRZETARGI_S3_BACKUP/deleted/<id>`
-  first, then `przetargi delete-user`; `restore.sh` deletes every tombstoned account again, so a restore never
-  resurrects one (ADR 0001 risk 37).
+  first (and one for every account merged into it, ADR 0008 § 5), then `przetargi delete-user`; `restore.sh` deletes every
+  tombstoned account again, so a restore never resurrects one (ADR 0001 risk 37).
 - **Failures are visible**: the compose, daily, bk, docs-requests, backup and mail units have `OnFailure=przetargi-alert@%n.service` (journal
   at `crit`, `wall`; a mail or push command is the operator's drop-in), and `daily.sh` ends with `backup.sh check`
   (fails when the newest backup is older than 26 h). Container logs are capped at 3 × 10 MB per service.

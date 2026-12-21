@@ -103,6 +103,7 @@ button.implicit{position:absolute;left:-9999px;width:1px;min-height:0;height:1px
 .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--border)}
 .err{color:var(--destructive);border:1px solid var(--destructive);border-radius:calc(var(--radius) * .8);padding:10px 12px;font-weight:500}
 .note{background:var(--accent);border-radius:calc(var(--radius) * .8);padding:10px 12px;font-size:14px}
+.merge{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 14px}.merge dt{font-weight:600;color:var(--muted)}.merge dd{margin:0;overflow-wrap:anywhere}
 .switch{text-align:center;margin:20px 0 0;font-size:14px;color:var(--muted)}
 .switch a{font-weight:500}
 button.link{display:inline;width:auto;min-height:0;padding:0;border:0;background:none;color:var(--fg);font:500 14px var(--sans);
@@ -235,6 +236,49 @@ const BODIES = {
       `<button class="primary">Połącz konto i wejdź</button>`,
     after: (q) => otherAccount("/join", q),
   },
+  // ADR 0008 § 5, merge.mjs: signed in as the account that stays, the person signs in here as the second one
+  "/merge": {
+    title: "Scal dwa konta",
+    before: async (_q, { account }) => `<p>Jesteś zalogowany jako <b>${escape(account.email)}</b>. To konto zostanie.</p>` +
+      `<p class="note">Zaloguj się poniżej na drugie konto, to, które chcesz scalić z tym. Jego dane przejdą na` +
+      ` <b>${escape(account.email)}</b>, a ono samo zostanie usunięte razem ze swoim adresem e-mail i sposobem logowania.` +
+      ` Zanim cokolwiek się stanie, pokażemy oba konta i poprosimy o potwierdzenie.</p>` +
+      `<p class="note">${NO_MERGE_WITH_DATA}.</p>`,
+    form: ({ values, err }) => google() +
+      input({ name: "email", label: "E-mail drugiego konta", type: "email", autocomplete: "off", value: values.email, err }) +
+      input({ name: "password", label: "Hasło drugiego konta", type: "password", autocomplete: "off", err }) +
+      `<button class="primary" name="step" value="sign-in">Zaloguj się na drugie konto</button>`,
+    after: () => `<p class="switch"><a href="/panel">Wróć do panelu</a></p>`,
+  },
+  "/merge/confirm": {
+    title: "Potwierdź scalenie",
+    action: "/merge",
+    before: async (_q, { merging: m }) => `<dl class="merge">` +
+      `<dt>Zostaje</dt><dd><b>${escape(m.a.email)}</b>: logujesz się do niego jak dotąd (${m.a.signIns}).</dd>` +
+      `<dt>Usuwamy</dt><dd><b>${escape(m.b.email)}</b> razem z adresem e-mail i logowaniem (${m.b.signIns}): przestanie działać.</dd></dl>` +
+      `<p>Na konto <b>${escape(m.a.email)}</b> przejdą z konta <b>${escape(m.b.email)}</b>: ` +
+      [...m.moves.map((p) => MOVES[p]), "dostęp do serwisów, zaakceptowane dokumenty, dziennik wywołań i przesłane rozmowy"].join("; ") + `.</p>` +
+      (m.recordingOff ? `<p class="note">Na jednym z kont zapis przebiegu jest wyłączony: po scaleniu będzie wyłączony, a wcześniejszy zapis usuniemy.</p>` : "") +
+      `<p class="note">Claude połączony z kontem <b>${escape(m.b.email)}</b> straci dostęp; połącz go znowu, logując się jako <b>${escape(m.a.email)}</b>.</p>` +
+      `<p class="note"><b>Tego nie można cofnąć.</b></p>`,
+    form: ({ merging: m }) => `<input type="hidden" name="a" value="${escape(m.a.id)}"><input type="hidden" name="b" value="${escape(m.b.id)}">` +
+      `<div class="actions"><button class="primary" name="step" value="confirm">Scal konta</button>` +
+      `<button class="secondary" name="step" value="cancel" formnovalidate>Anuluj</button></div>`,
+  },
+  "/merge/refused": {
+    title: "Nie można scalić tych kont",
+    action: "/merge",
+    before: async (_q, { merging: m }) => `<p>${NO_MERGE_WITH_DATA}. Oba konta, <b>${escape(m.a.email)}</b> i <b>${escape(m.b.email)}</b>,` +
+      ` mają dane w serwisie <b>${BRAND[m.conflict]}</b>.</p>` +
+      `<p class="note">Nic się nie zmieniło: dalej jesteś zalogowany jako <b>${escape(m.a.email)}</b>, a konto <b>${escape(m.b.email)}</b> działa jak dotąd.</p>`,
+    form: () => `<button class="secondary" name="step" value="cancel" formnovalidate>Wróć do panelu</button>`,
+  },
+  "/merge/done": {
+    title: "Konta scalone",
+    before: async (_q, { merging: m }) => `<p role="status">Zostało jedno konto: <b>${escape(m.a.email)}</b>. Loguj się do niego jak dotąd.` +
+      ` Konto <b>${escape(m.b.email)}</b> zostało usunięte.</p>`,
+    after: () => `<p class="switch"><a href="/panel">Przejdź do panelu</a></p>`,
+  },
   "/forgot-password": {
     title: "Nowe hasło",
     lead: "Podaj adres e-mail konta. Wyślemy na niego link do ustawienia nowego hasła.",
@@ -252,6 +296,11 @@ const BODIES = {
   },
 };
 
+// the accepted words of the terms (§ 4) and the privacy policy, owner 2026-12-21
+export const NO_MERGE_WITH_DATA = "Nie scalamy kont, które mają dane w tym samym serwisie";
+const BRAND = { tenders: "przetargi", grants: "dotacje" };
+const MOVES = { tenders: "dane z serwisu przetargi (profil, opinie, analizy, teczka firmy i śledzone przetargi)", grants: "dane z serwisu dotacje (dane firmy i wnioski)" };
+
 // no script, no framing, no outside resource, no web font. No form-action: the forms' answers redirect to the OAuth
 // client (consent) and to Google, which form-action would have to list. The signed query, and on /sign-up the invite
 // code of the invite link, sit in the URL, so the referrer is the origin alone ("strict-origin"): never the path or
@@ -267,17 +316,18 @@ export const HEADERS = {
 
 /** One page. `notice` replaces the form (a request done, e.g. "link sent"); `token` is the reset token; `values` the
  * form's fields to show again after an error (never a password); `invite` the code of the invite link on /sign-up
- * and whether it is unused (`{code, valid}`); `account` the signed-in account on /join (`{id, email, other}`). */
-export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite, consent, account } = {}) {
+ * and whether it is unused (`{code, valid}`); `account` the signed-in account on /join (`{id, email, other}`) and /merge;
+ * `merging` what the merge pages name (merge.mjs); `cookies` Set-Cookie values the page carries. */
+export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite, consent, account, merging, cookies = [] } = {}) {
   const err = asError(error);
-  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite, consent, account }) : "";
+  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite, consent, account, merging }) : "";
   const b = intro === null
     ? { title: "Nieważny link", form: null, after: () => "<p>Wróć do aplikacji i połącz się jeszcze raz.</p>" }
     : BODIES[path];
   if (intro === null) status = 400;
   const form = !notice && b.form
-    ? `<form method="post" action="${path}"><input type="hidden" name="oauth_query" value="${escape(q)}">` +
-      `${b.form({ token, values, err, invite, account })}</form>`
+    ? `<form method="post" action="${b.action ?? path}"><input type="hidden" name="oauth_query" value="${escape(q)}">` +
+      `${b.form({ token, values, err, invite, account, merging })}</form>`
     : "";
   // an error of a field is shown at the field (when the page has that field); any other above the form
   const top = err && !(err.field && form.includes(`id="${err.field}-err"`)) ? `<p class="err" role="alert">Nie udało się: ${errorHtml(err)}</p>` : "";
@@ -289,5 +339,7 @@ export async function page(path, { q = "", error, status = 200, notice, token = 
 ${notice ? `<p class="note" role="status">${notice}</p>` : ""}${form}
 ${b.after ? b.after(q) : ""}</main>
 <footer><a href="/terms">Regulamin</a><a href="/privacy">Prywatność</a></footer></div></body></html>`;
-  return new Response(html, { status, headers: HEADERS });
+  const headers = new Headers(HEADERS);
+  for (const c of cookies) headers.append("set-cookie", c);
+  return new Response(html, { status, headers });
 }
