@@ -7,6 +7,7 @@ import express from "express";
 import * as jose from "jose";
 import * as config from "../../src/config.ts";
 import { ROOT } from "../../src/paths.ts";
+import type { ProductId } from "../../src/store.ts";
 
 export const CAPTURE = JSON.parse(readFileSync(ROOT + "tests/fixtures/auth/access-token-claude-ai.json", "utf8"));
 export const AZP: string = CAPTURE.claims.azp;
@@ -85,12 +86,12 @@ export async function fakeAuth(): Promise<FakeAuth> {
   }) as FakeAuth;
 }
 
-/** The environment of a deployment at `base`, its internal auth listener at `authUrl`. */
-export function settings(base: string, authUrl: string, hosts = "client.example.test, Other.example.test"): void {
+/** The environment of a deployment of `product` at `base`, its internal auth listener at `authUrl`. */
+export function settings(base: string, authUrl: string, hosts = "client.example.test, Other.example.test", product: ProductId = "tenders"): void {
   Object.assign(process.env, {
+    PRODUCT: product,
     BASE_URL: base,
     MCP_RESOURCE_URL: base + "/mcp",
-    GRANTS_MCP_RESOURCE_URL: "",
     AUTH_INTERNAL_URL: authUrl,
     AUTH_INTERNAL_TOKEN: INTERNAL_TOKEN,
     ALLOWED_CLIENT_HOSTS: hosts,

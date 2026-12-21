@@ -31,9 +31,9 @@ on_exit() {
   case $phase in
     restore)  # pg_restore runs in one transaction: a failure leaves the schemas as they were
       echo "restore: FAILED (exit $rc), app, auth and doc are unchanged; starting the stack again" >&2
-      docker compose --profile auth up -d ;;
+      docker compose $(stack_profiles) up -d ;;
     replay)  # the restored schemas hold accounts deleted after the backup: nothing serves them until the replay ran
-      docker compose --profile auth stop
+      docker compose --profile auth --profile grants stop
       echo "restore: FAILED in the tombstone replay (exit $rc): the stack is stopped, deleted accounts are back in" \
         "the database. Fix the cause, then: deploy/restore.sh --replay" >&2 ;;
   esac
@@ -43,7 +43,7 @@ trap on_exit EXIT
 if [ "${1:-}" = --replay ]; then
   phase=replay
   replay
-  docker compose --profile auth up -d
+  docker compose $(stack_profiles) up -d
   phase=done
   echo "restore: replay done; the stack is starting"
   exit
@@ -67,7 +67,7 @@ docker compose up -d --wait db
 docker compose exec -T db pg_restore -l < "$tmp/in.dump" > /dev/null
 
 # nothing writes app or auth during the replace; db comes back alone
-docker compose --profile auth stop
+docker compose --profile auth --profile grants stop
 phase=restore
 docker compose up -d --wait db
 # the comment on schema app says which app.sql is applied (src/db.ts migrate); pg_restore does not restore it, so it would
@@ -79,6 +79,6 @@ docker compose exec -T db pg_restore -U przetargi -d przetargi -n app -n auth -n
   --single-transaction --exit-on-error < "$tmp/in.dump"
 phase=replay
 replay
-docker compose --profile auth up -d
+docker compose $(stack_profiles) up -d
 phase=done
 echo "restore: app and auth from $src${version:+ (version $version)}; the stack is starting (the one-shot ingest runs first)"

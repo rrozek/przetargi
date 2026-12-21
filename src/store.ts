@@ -36,7 +36,7 @@ export type ProductId = (typeof PRODUCTS)[number];
 
 /** Whether the account may use `product` (S1): app.join writes the row at sign-up, the auth service's role only. */
 export async function hasAccess(c: db.Queryable, userId: string, product: ProductId): Promise<boolean> {
-  return (await db.one(c, "SELECT 1 FROM app.access WHERE user_id = $1 AND product = $2", [userId, product])) !== undefined;
+  return (await db.one<{ has: boolean }>(c, "SELECT app.has_access($1, $2) AS has", [userId, product]))!.has;
 }
 
 /** A one-time code for `product` sent to `email`, returned once; only its sha256 is stored. It opens one account under

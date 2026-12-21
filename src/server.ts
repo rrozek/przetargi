@@ -1,5 +1,6 @@
 // The app server (ADR 0001 § 2, ADR 0004 § 1): the MCP endpoint at /mcp behind Better Auth tokens, the landing page,
-// /privacy, /terms, the fonts, and the panel (its built app and its API) behind the Better Auth session. Every tool is a
+// /privacy, /terms, the fonts, and the panel (its built app and its API) behind the Better Auth session. It serves one
+// product, PRODUCT's entry in SITES (ADR 0008). Every tool is a
 // `service` operation registered in TOOLS; the caller comes only from the verified token (MCP) or the session (panel).
 // Both run through `worker`, which refuses a deleted user and one without access to the product (ADR 0008), bounds the
 // caller's calls in flight and the wait for one of the pooled connections, and records every call (telemetry) (H1, H2;
@@ -51,7 +52,7 @@ export const NO_ACCESS: Record<store.ProductId, string> = {
 };
 export const MAX_BODY = 16 * 1024; // a panel POST: one rating (the auth service's bound)
 export const MAX_MCP_BODY = 256 * 1024; // the proxy's bound on /mcp
-export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [NO_ACCESS.tenders]: 403, [service.PROFILE_CONFLICT]: 409, [BUSY_USER]: 429, [BUSY]: 503,
+export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [NO_ACCESS.tenders]: 403, [NO_ACCESS.grants]: 403, [service.PROFILE_CONFLICT]: 409, [BUSY_USER]: 429, [BUSY]: 503,
   [TOO_LONG]: 503 };
 export const PANEL_CLIENT = service.PANEL_CLIENT; // Call.client of panel calls
 export const CARDS_URI = "ui://przetargi/karty"; // the card list the MCP host shows (ADR 0004 § 3.9)
@@ -311,12 +312,12 @@ export const TOOLS: Record<string, Tool> = {
 const SQLSTATE_QUERY_CANCELED = "57014"; // role `serve`'s statement_timeout
 const canceled = (e: unknown) => (e as { code?: string })?.code === SQLSTATE_QUERY_CANCELED;
 
-/** The worker of each product, over the same bounds. */
-function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): (product: store.ProductId) => Worker {
+/** The worker of `product`. */
+function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number, product: store.ProductId): Worker {
   const inflight = new Map<string, number>();
   const limit = pLimit(POOL);
 
-  async function run<T>(product: store.ProductId, user: string, client: string, tool: string, fn: (c: Call) => Promise<T>, o: Work<T>): Promise<T> {
+  async function run<T>(user: string, client: string, tool: string, fn: (c: Call) => Promise<T>, o: Work<T>): Promise<T> {
     const conn = await pool.connect();
     try {
       if (await store.deleted(conn, user)) throw new Refused(GONE);
@@ -352,7 +353,7 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): (prod
   /** `fn` for `user` on a pooled connection: at most PER_USER calls of one user in flight, at most `slotWaitMs` waiting
    * for a connection. Every refusal (also a deleted user, one without access to `product` and a cancelled statement)
    * throws Refused. */
-  return (product) => async function worker(user, client, tool, fn, o = {}) {
+  return async function worker(user, client, tool, fn, o = {}) {
     if ((inflight.get(user) ?? 0) >= PER_USER) throw new Refused(BUSY_USER);
     inflight.set(user, (inflight.get(user) ?? 0) + 1);
     let timer: NodeJS.Timeout | undefined;
@@ -362,7 +363,7 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): (prod
       const job = limit(async () => {
         if (abandoned) return undefined; // gave up waiting: its slot passes on at once
         started = true;
-        return run(product, user, client, tool, fn, o);
+        return run(user, client, tool, fn, o);
       });
       const waited = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
@@ -396,6 +397,37 @@ const TENDERS: Product = {
   },
 };
 
+/** What one site serves, the only place where the two differ in this server (ADR 0008 § 2). */
+interface Site {
+  mcp: Product;
+  landing: (mcpUrl: string) => string;
+  terms: (version: string) => string;
+  privacySection?: string; // what /privacy must hold before this product may run on a public host
+  panel: string | null; // the built panel's index.html, with its files and its API; null = only `noPanel`
+  noPanel: string; // /panel without that file
+}
+const SITES: Record<store.ProductId, Site> = {
+  tenders: {
+    mcp: TENDERS,
+    landing: web.landingPage,
+    terms: web.termsPage,
+    panel: PANEL_DIST + "index.html",
+    noPanel: web.placeholderPage("przetargi", "panel",
+      "<p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój Claude (recommendations, get_profile).</p>"),
+  },
+  // placeholders until the grants pages are written (ADR 0008 § 7, step 3)
+  grants: {
+    mcp: GRANTS,
+    landing: (mcpUrl) => web.placeholderPage("dotacje", "strona w przygotowaniu",
+      `<p>Strona jest w przygotowaniu. Adres konektora dla Claude: ${_.escape(mcpUrl)}</p>\n<p><a href="/sign-in">Zaloguj się</a></p>`),
+    terms: web.grantsTermsPage,
+    privacySection: 'id="dotacje"', // ADR 0007 § 9: the server stores new things about a person
+    panel: null,
+    noPanel: web.placeholderPage("dotacje", "panel",
+      "<p>Panel jest w przygotowaniu. Nabory i Twoje wnioski pokazuje Twój Claude (find_grants, my_application).</p>"),
+  },
+};
+
 // --- HTTP ---
 
 const STRICT = { defaultSrc: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"], frameAncestors: ["'none'"] };
@@ -416,10 +448,6 @@ const FONT_CACHE = "public, max-age=31536000, immutable";
 export const PANEL_VIEW = /^\/panel(?:\/(?:tenders(?:\/[^/]+)?|profile|market|connect|share))?\/?$/;
 /** Paths renamed to English (owner 2026-12-18), each answered with a permanent redirect (308) to its new path. */
 export const MOVED: Record<string, string> = { "/regulamin": "/terms" };
-const PLACEHOLDER = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>przetargi: panel</title>
-<p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój Claude (recommendations, get_profile).</p>`;
-const NO_ACCESS_PAGE = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>przetargi: brak dostępu</title>
-<p>${NO_ACCESS.tenders}</p>`;
 
 /** The origins a request may come from: BASE_URL's, and `https://<host>` of every MCP client host; most MCP clients
  * send no Origin at all. */
@@ -443,17 +471,16 @@ export interface ServerOptions {
 /** The express app and its worker (tests drive the worker's bounds through it). */
 export function createServer(o: ServerOptions = {}) {
   const s = config.settings();
-  const privacy = web.privacyPage(); // rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
-  // ADR 0007 § 9: the grants server stores new things about a person, so a public host needs the owner's approved section
-  const local = ["localhost", "127.0.0.1"].includes(new URL(s.BASE_URL).hostname);
-  if (s.GRANTS_MCP_RESOURCE_URL && !local && !privacy.includes('id="dotacje"')) {
-    throw new config.ConfigError('przetargi: GRANTS_MCP_RESOURCE_URL is set, but the privacy page has no section id="dotacje" (ADR 0007 § 9)');
+  const site = SITES[s.PRODUCT];
+  const versions = web.versions(s.PRODUCT, s.BASE_URL); // no approved terms: no start on a public host
+  const privacy = web.privacyPage(versions.privacy); // rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
+  if (site.privacySection && !web.isLocal(s.BASE_URL) && !privacy.includes(site.privacySection)) {
+    throw new config.ConfigError(`przetargi: PRODUCT is ${s.PRODUCT}, but the privacy page has no section ${site.privacySection} (ADR 0007 § 9)`);
   }
-  const terms = web.termsPage();
-  const landing = web.landingPage(s.MCP_RESOURCE_URL);
+  const terms = site.terms(versions.terms);
+  const landing = site.landing(s.MCP_RESOURCE_URL);
   const pool = o.pool ?? db.pool(POOL);
-  const workerOf = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000);
-  const worker = workerOf(TENDERS.id); // the panel's: it shows tenders
+  const worker = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000, s.PRODUCT);
   const allowed = origins(s);
   const app = express();
   app.disable("x-powered-by");
@@ -471,29 +498,24 @@ export function createServer(o: ServerOptions = {}) {
   app.use(helmet({ contentSecurityPolicy: { useDefaults: false, directives: STRICT }, referrerPolicy: { policy: "no-referrer" } }));
 
   // MCP: stateless streamable HTTP behind the bearer token; the protected-resource metadata names the auth service
-  const mount = (url: string, product: Product) => {
-    const resource = new URL(url);
-    const prm = metadataHandler({ resource: resource.href, authorization_servers: [s.AUTH_ISSUER] });
-    app.use("/.well-known/oauth-protected-resource" + (resource.pathname === "/" ? "" : resource.pathname), prm);
-    const bearer = requireBearerAuth({ verifier: verifier(url), resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
-    app.post(resource.pathname, bearer, express.json({ limit: MAX_MCP_BODY }), async (req, res) => {
-      const server = mcpServer(product, workerOf(product.id));
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-      res.on("close", () => {
-        void transport.close();
-        void server.close();
-      });
-      await server.connect(transport);
-      await transport.handleRequest(req, res, req.body);
+  const resource = new URL(s.MCP_RESOURCE_URL);
+  const metadata = metadataHandler({ resource: resource.href, authorization_servers: [s.AUTH_ISSUER] });
+  app.use("/.well-known/oauth-protected-resource" + (resource.pathname === "/" ? "" : resource.pathname), metadata);
+  app.use("/.well-known/oauth-protected-resource", metadata);
+  const bearer = requireBearerAuth({ verifier: verifier(s.MCP_RESOURCE_URL), resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
+  app.post(resource.pathname, bearer, express.json({ limit: MAX_MCP_BODY }), async (req, res) => {
+    const server = mcpServer(site.mcp, worker);
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on("close", () => {
+      void transport.close();
+      void server.close();
     });
-    app.all(resource.pathname, bearer, (_req, res) => {
-      res.status(405).set("allow", "POST").json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
-    });
-    return prm;
-  };
-  // the longer path first: `use` matches a prefix
-  if (s.GRANTS_MCP_RESOURCE_URL) mount(s.GRANTS_MCP_RESOURCE_URL, GRANTS);
-  app.use("/.well-known/oauth-protected-resource", mount(s.MCP_RESOURCE_URL, TENDERS));
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  });
+  app.all(resource.pathname, bearer, (_req, res) => {
+    res.status(405).set("allow", "POST").json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
+  });
 
   // the pages
   app.get("/", LANDING_CSP, (_req, res) => {
@@ -542,17 +564,16 @@ export function createServer(o: ServerOptions = {}) {
     }
     const conn = await pool.connect(); // the page runs no operation, so not through the worker
     try {
-      if (!(await store.hasAccess(conn, user, TENDERS.id))) {
-        res.status(403).type("html").send(NO_ACCESS_PAGE);
+      if (!(await store.hasAccess(conn, user, s.PRODUCT))) {
+        res.redirect(303, "/join"); // the auth service's page: the person enters this site's code there
         return;
       }
     } finally {
       conn.release();
     }
-    if (existsSync(PANEL_DIST + "index.html")) res.sendFile(PANEL_DIST + "index.html");
-    else res.type("html").send(PLACEHOLDER);
+    if (site.panel && existsSync(site.panel)) res.sendFile(site.panel);
+    else res.type("html").send(site.noPanel);
   });
-  app.use("/panel", PANEL_CSP, express.static(PANEL_DIST, { index: false, fallthrough: true }));
   const api = express.Router();
   api.use((_req, res, next) => {
     res.set("cache-control", "no-store");
@@ -608,8 +629,8 @@ export function createServer(o: ServerOptions = {}) {
       const clients = await auth.clients(user);
       const conn = await pool.connect();
       try {
-        if (await store.hasAccess(conn, user, TENDERS.id)) res.json(connection(clients, await telemetry.lastCalls(conn, user)));
-        else refused(res, new Refused(NO_ACCESS.tenders));
+        if (await store.hasAccess(conn, user, s.PRODUCT)) res.json(connection(clients, await telemetry.lastCalls(conn, user)));
+        else refused(res, new Refused(NO_ACCESS[s.PRODUCT]));
       } finally {
         conn.release();
       }
@@ -753,7 +774,10 @@ export function createServer(o: ServerOptions = {}) {
       refused(res, e);
     }
   });
-  app.use("/panel/api", api);
+  if (site.panel) {
+    app.use("/panel", PANEL_CSP, express.static(PANEL_DIST, { index: false, fallthrough: true }));
+    app.use("/panel/api", api);
+  }
 
   app.use((err: { type?: string; status?: number }, _req: Request, res: Response, next: NextFunction) => {
     if (res.headersSent) return next(err);

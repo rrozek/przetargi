@@ -6,7 +6,7 @@ import pg from "pg";
 import * as db from "../../src/db.ts";
 import { createDatabase, setting } from "../helpers/db.ts";
 import {
-  api, client, connect, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, serviceDsn, sessionUser, sha256,
+  api, client, cookieOf, email, internal, invite, ownerConnection, postForm, publicUrl, serviceDsn, sessionUser, sha256,
   signUp, skip, userId, users,
 } from "./helpers.ts";
 import { VECTOR } from "../helpers/invite.ts";
@@ -99,24 +99,6 @@ test("a signed-in user cannot create an OAuth client", { skip }, async () => {
   assert.equal(await count(), before);
 });
 
-test("one client connects to both MCP servers: consent is asked for each, and a token opens only its own (ADR 0007)", { skip }, async () => {
-  const conn = owner.conn();
-  const a = email("grants");
-  owner.emails.push(a);
-  const cookie = cookieOf(await signUp(a, await invite(conn, a)));
-  const refreshes: (() => Promise<number>)[] = [];
-  for (const key of ["MCP_RESOURCE_URL", "GRANTS_MCP_RESOURCE_URL"]) {
-    const resource = setting(key, "the auth test block in deploy/README.md");
-    const { asked, said, claims, refresh } = await connect(cookie, resource);
-    const aud = [claims.aud].flat().filter((x) => !x.endsWith("/oauth2/userinfo")); // Better Auth's own, with scope openid
-    assert.deepEqual([asked, aud], [true, [resource]], key);
-    assert.match(said, key === "MCP_RESOURCE_URL" ? /czytać przetargi oraz zapisywać profil/ : /czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski\./);
-    refreshes.push(refresh);
-  }
-  // connecting the second server must not cut the first one off when its 15-minute token ends
-  assert.deepEqual([await refreshes[0](), await refreshes[1]()], [200, 200]);
-});
-
 test("only allowlisted CIMD clients, and only signed consent queries", { skip }, async () => {
   const query = new URLSearchParams({
     response_type: "code", client_id: "https://claude.ai.phish.example.test/oauth/client-metadata",
@@ -177,7 +159,7 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
       "SELECT app.join('c', 'grants', 'u', 'e', 't', 'p')"]) {
       await refused(serve, sql);
     }
-    assert.equal((await serve.query("SELECT count(*) FROM app.access")).rows[0].count, 0);
+    assert.equal((await serve.query("SELECT app.has_access('u', 'tenders') AS a")).rows[0].a, false);
     assert.equal((await serve.query("SHOW statement_timeout")).rows[0].statement_timeout, "30s");
   } finally {
     await serve.end();
@@ -212,6 +194,7 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     // what an auth image from before app.join calls until a deploy replaces it
     assert.equal((await auth.query("SELECT app.invite_unused('no-such-code') AS u")).rows[0].u, false);
     assert.equal((await auth.query("SELECT app.use_invite('no-such-code', 'a@example.test') AS u")).rows[0].u, false);
+    assert.equal((await auth.query("SELECT app.has_access('u', 'tenders') AS a")).rows[0].a, false);
     await auth.query("SELECT app.forget_invites('nobody@example.test')");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)"); // a second yes: no error, no change

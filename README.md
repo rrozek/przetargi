@@ -50,13 +50,13 @@ page of the service.
 
 ## Grants
 
-The same service has a second MCP server for small and medium companies looking for grants (`/mcp/grants`, ADR 0007; the operator switches it
-on with `GRANTS_MCP_RESOURCE_URL`). It knows the open and planned calls of the Fundusze Europejskie portal, NCBR, BGK and the small grants of EU projects,
+A second site runs from the same code for small and medium companies looking for grants („dotacje”, ADR 0007 and 0008: its own address, the same accounts; the operator
+starts it with `--profile grants`, `deploy/README.md`). It knows the open and planned calls of the Fundusze Europejskie portal, NCBR, BGK and the small grants of EU projects,
 and BGK's EU loans and guarantees (always named as such), refreshed daily. Tell Claude: „chcę kupić maszynę za 400 tys., jest na to dotacja?”. It finds the calls your company may apply to, says what it left out
 and why, reads the regulation and the form, and prepares the application question by question with you: what is missing, what to attach, what to do next.
 It never submits anything, and never promises money: every condition is quoted with its link and day.
 
-- Connect: the same steps as below with `https://<service>/mcp/grants`, or `claude mcp add --transport http dotacje https://<service>/mcp/grants`.
+- Connect: the same steps as below with `https://<grants-site>/mcp`, or `claude mcp add --transport http dotacje https://<grants-site>/mcp`; an account of one site enters the other with an invite code for it.
 - Tools: `grants_start`, `save_company`, `find_grants`, `grant_details`, `grant_document`, `save_application`, `my_application`, `delete_grants_data`.
 - For the operator: `przetargi grants-fetch`, `grants-docs` (documents), `grants --company yes` (what is in the base and why).
 - Not covered: labour offices (KFS), regional environmental funds, calls only on PARP's own pages, PFR, non-EU regional programmes.

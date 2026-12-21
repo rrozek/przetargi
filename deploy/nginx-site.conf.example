@@ -1,10 +1,14 @@
-# The site block for the host's existing nginx (ADR 0001 commit 11; deploy/README.md, Proxy). Copy it into the
+# The site blocks for the host's existing nginx (ADR 0001 commit 11; deploy/README.md, Proxy). Copy it into the
 # proxy's config and replace every <…>:
 #   <host>       the public host name (BASE_URL without https://)
 #   <upstream>   where nginx reaches the compose ports: 127.0.0.1 for nginx on the host, the value of
 #                PRZETARGI_BIND_ADDR for nginx in a container (deploy/README.md)
 #   <PRZETARGI_AUTH_PORT>, <PRZETARGI_APP_PORT>   the ports from .env, written in, never a variable
-# Only the auth service's public side and the app are forwarded. Its internal listener (container port 3001) is never
+# The second half is the grants site (ADR 0008), the same routes to its own pair of containers. Leave it out until that
+# pair runs (deploy/README.md, Serwis dotacji); its placeholders:
+#   <grants-host>   its public host name (GRANTS_BASE_URL without https://)
+#   <PRZETARGI_GRANTS_AUTH_PORT>, <PRZETARGI_GRANTS_APP_PORT>   its ports (3003 and 8001 unless .env says otherwise)
+# Only each site's auth service's public side and app are forwarded. Its internal listener (container port 3001) is never
 # published and never named here, and the proxy never joins the compose network (ADR 0001 risk 23).
 
 # /mcp per bearer token (one user's agent) and per client address (no token yet). This file sits in nginx's http
@@ -67,6 +71,10 @@ server {
         proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
         client_max_body_size 16k;
     }
+    location = /join {                                # an account of the other site enters this one's code (ADR 0008)
+        proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
     location = /consent {
         proxy_pass http://<upstream>:<PRZETARGI_AUTH_PORT>;
         client_max_body_size 16k;
@@ -96,5 +104,86 @@ server {
     # --- app: everything else (landing, /privacy, /panel) ---
     location / {
         proxy_pass http://<upstream>:<PRZETARGI_APP_PORT>;
+    }
+}
+
+# --- the grants site (ADR 0008): why each line is there, see the first block. The limit_req zones above are shared: a zone
+# may be named once, and a token or an address counts the same on both sites ---
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name <grants-host>;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name <grants-host>;
+    ssl_certificate     /etc/letsencrypt/live/<grants-host>/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/<grants-host>/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_http_version 1.1;
+
+    location /api/auth/ {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location /.well-known/oauth-authorization-server {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location /.well-known/openid-configuration {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /sign-in {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /sign-up {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /join {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /consent {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /forgot-password {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+    location = /reset-password {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_AUTH_PORT>;
+        client_max_body_size 16k;
+    }
+
+    location /mcp {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_APP_PORT>;
+        limit_req zone=przetargi_mcp_token burst=20 nodelay;
+        limit_req zone=przetargi_mcp_addr burst=40 nodelay;
+        limit_req_status 429;
+        client_max_body_size 256k;
+        proxy_read_timeout 300s;
+    }
+    location /.well-known/oauth-protected-resource {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_APP_PORT>;
+    }
+
+    location / {
+        proxy_pass http://<upstream>:<PRZETARGI_GRANTS_APP_PORT>;
     }
 }

@@ -3,12 +3,14 @@
 // stand-in pool. Owner decision 2026-12-18 (ADR 0004 § 3.5): a sign-up ticks acceptance of /terms and /privacy.
 // Each test name says the regression it catches.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import _ from "lodash";
 import * as web from "../src/web.ts";
 
 // auth/src/config.mjs exits without these; placeholder values, no Google
 Object.assign(process.env, {
+  PRODUCT: "tenders",
   BASE_URL: "https://przetargi.example.test",
   MCP_RESOURCE_URL: "https://przetargi.example.test/mcp",
   BETTER_AUTH_SECRET: "x".repeat(40),
@@ -207,7 +209,7 @@ test("the user-create hook records the accepted versions under the new account's
     assert.deepEqual(await invite.requireInvite(p)({ email: "a@example.test" }, c), { data: { id: "generated-id" } });
     assert.deepEqual(p.calls, [
       ["SELECT app.join($1, $2, $3, $4, $5, $6) AS joined",
-        ["code", "tenders", "generated-id", "a@example.test", web.TERMS.terms, web.TERMS.privacy]],
+        ["code", "tenders", "generated-id", "a@example.test", config.TERMS.terms, config.TERMS.privacy]],
     ]);
   }
   // a used code, or one of the other product: refused
@@ -216,9 +218,54 @@ test("the user-create hook records the accepted versions under the new account's
 });
 
 test("the versions the auth service records are the ones the pages print", () => {
-  assert.deepEqual(invite.TERMS, web.TERMS);
+  assert.deepEqual(config.TERMS, web.versions("tenders", config.BASE_URL));
   process.env.PRZETARGI_CONTROLLER = "Usługodawca";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
-  assert.ok(web.termsPage().includes(`Wersja z ${web.TERMS.terms}.`));
-  assert.ok(web.privacyPage().includes(`Wersja z ${web.TERMS.privacy}.`));
+  assert.ok(web.termsPage(config.TERMS.terms).includes(`Wersja z ${config.TERMS.terms}.`));
+  assert.ok(web.privacyPage(config.TERMS.privacy).includes(`Wersja z ${config.TERMS.privacy}.`));
+});
+
+/** The auth package's code run by itself with `env` over this file's settings (config.mjs reads them once, at import). */
+function auth(env: Record<string, string>, code: string) {
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", env: { ...process.env, ...env } });
+  return { status: r.status, out: r.stdout, err: r.stderr };
+}
+const src = (name: string) => JSON.stringify(new URL(`../auth/src/${name}`, import.meta.url).href);
+
+test("the auth service does not start without a known PRODUCT, nor for grants on a public host before their terms are approved (ADR 0008 § 9)", () => {
+  const start = (env: Record<string, string>) => auth(env, `const { config } = await import(${src("config.mjs")}); console.log(config.TERMS.terms)`);
+  assert.match(start({ PRODUCT: "" }).err, /missing environment: PRODUCT/);
+  assert.match(start({ PRODUCT: "both" }).err, /PRODUCT must be tenders or grants, got 'both'/);
+  assert.equal(start({ PRODUCT: "tenders" }).status, 0);
+  const open = start({ PRODUCT: "grants" });
+  assert.equal(open.status, 2);
+  assert.match(open.err, /grants has no approved terms .* only on localhost/);
+  // on localhost the marked draft, the one the app prints
+  const local = start({ PRODUCT: "grants", BASE_URL: "http://localhost:3003" });
+  assert.deepEqual([local.status, local.out.trim()], [0, "szkic-niezatwierdzony"]);
+  assert.equal(web.versions("grants", "http://localhost:3003").terms, "szkic-niezatwierdzony");
+  // /privacy is one document for both sites, so it has one version
+  assert.equal(web.versions("grants", "http://localhost:3003").privacy, config.TERMS.privacy);
+});
+
+test("the grants site's pages carry its own name and the approved consent sentence, with the same required terms box", async () => {
+  const q = await signed({ client_id: "https://claude.ai/x", redirect_uri: "https://claude.ai/cb", response_type: "code", state: "s" });
+  const r = auth({ PRODUCT: "grants", BASE_URL: "http://localhost:3003" }, `const { page } = await import(${src("pages.mjs")});
+    const text = async (path, o) => (await page(path, o)).text();
+    console.log(JSON.stringify([await text("/sign-up"), await text("/consent", { q: ${JSON.stringify(q)}, consent: { email: "a@example.test", name: "Claude" } })]))`);
+  assert.equal(r.status, 0, r.err);
+  const [up, consent] = JSON.parse(r.out);
+  assert.ok(up.includes("<title>Załóż konto · dotacje</title>") && up.includes("dotacje działa na zaproszenia") && up.includes(BOX), up);
+  assert.ok(consent.includes("<b>Claude</b> prosi o dostęp do Twojego konta przetargi: <b>a@example.test</b>. Będzie mógł" +
+    " czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski.</p>"), consent);
+});
+
+test("/join says whose account it is and that it becomes one for both sites, before the code and the unchecked, required box", async () => {
+  const page = await html("/join", { account: "<b>a@example.test", values: { invite: "kod" } });
+  const said = page.slice(0, page.indexOf("<form"));
+  assert.ok(said.includes("Masz już konto w serwisie <b>dotacje</b>: <b>&lt;b&gt;a@example.test</b>."), said);
+  assert.ok(said.includes("Po potwierdzeniu połączymy to konto z serwisem <b>przetargi</b>. Będzie to jedno konto dla obu serwisów"), said);
+  assert.ok(page.includes(BOX) && !/checked/.test(page));
+  assert.match(page, /<input id="invite" name="invite"[^>]*value="kod"/);
+  assert.match(page, /<button class="link" name="switch" value="tak">/); // a wrong account can leave
 });

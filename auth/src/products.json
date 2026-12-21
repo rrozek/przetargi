@@ -1,0 +1,20 @@
+{
+  "tenders": {
+    "brand": "przetargi",
+    "to": "przetargów",
+    "terms": "2026-12-18",
+    "privacy": "2026-12-19",
+    "signIn": "Zaloguj się do przetargi. Tym samym kontem łączysz Claude.",
+    "signUp": "Przetargi publiczne z BZP dopasowane do Twojej firmy, z analizą AI w Twoim Claude.",
+    "consent": "czytać przetargi oraz zapisywać profil Twojej firmy i Twoje oceny"
+  },
+  "grants": {
+    "brand": "dotacje",
+    "to": "dotacji",
+    "termsDraft": "szkic-niezatwierdzony",
+    "privacy": "2026-12-19",
+    "signIn": "Zaloguj się do serwisu dotacje. Tym samym kontem łączysz Claude.",
+    "signUp": "Dotacje i pożyczki dla firm, z pomocą Twojego Claude.",
+    "consent": "czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski"
+  }
+}

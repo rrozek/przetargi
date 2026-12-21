@@ -1,8 +1,11 @@
-# Only for the auth tests (`npm run test:auth`, deploy/README.md): publishes the auth service's internal listener on
-# the host's loopback, so the tests reach it as the app does. Never used in production: there only the compose
-# network reaches it.
-#   docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d auth
+# Only for the auth tests (`npm run test:auth`, deploy/README.md): publishes the auth services' internal listeners on
+# the host's loopback, so the tests reach them as the apps do. Never used in production: there only the compose
+# network reaches them.
+#   docker compose -f compose.yaml -f compose.test.yaml --profile auth --profile grants up -d auth-grants
 services:
   auth:
     ports:
       - "127.0.0.1:${PRZETARGI_AUTH_INTERNAL_PORT:?set PRZETARGI_AUTH_INTERNAL_PORT in .env}:3001"
+  auth-grants:
+    ports:
+      - "127.0.0.1:${PRZETARGI_GRANTS_AUTH_INTERNAL_PORT:?set PRZETARGI_GRANTS_AUTH_INTERNAL_PORT (deploy/README.md, the auth test block)}:3001"

@@ -89,15 +89,11 @@ export const auth = betterAuth({
   plugins: [
     // Ed25519 is the plugin's default key pair; JWKS at /api/auth/jwks
     jwt({ disableSettingJwtHeader: true }),
-    // the OAuth 2.1 authorization server; its token audiences are the MCP resources, one per server.
+    // the OAuth 2.1 authorization server; its token audience is this site's MCP resource. The other site's service adds
+    // its own to the same tables: a client stored by one is linked to the other's when that one first reads its metadata.
     // Dynamic client registration stays off: mcp() enables it only when asked to.
     mcp({
       resource: config.MCP_RESOURCE_URL,
-      // both keys: a client registered before the second resource existed is linked to it only by the default list, when its
-      // metadata is fetched again; consent is asked for each resource
-      ...(config.GRANTS_MCP_RESOURCE_URL
-        ? { resources: [config.GRANTS_MCP_RESOURCE_URL], clientRegistrationDefaultResources: [config.GRANTS_MCP_RESOURCE_URL] }
-        : {}),
       loginPage: "/sign-in",
       consentPage: "/consent",
       // short-lived (ADR 0001 § 2, risk 9: revocation lag = this lifetime); clients refresh

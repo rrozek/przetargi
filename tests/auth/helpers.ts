@@ -1,4 +1,5 @@
-// The tests in tests/auth/ run against the running compose `auth` service (deploy/README.md, Proxy, the test block):
+// The tests in tests/auth/ run against the running compose services `auth` and `auth-grants` (deploy/README.md, Proxy, the
+// test block), the second only in sites.test.ts:
 // the public side at PRZETARGI_TEST_AUTH_URL, the internal listener at AUTH_INTERNAL_URL (published by
 // compose.test.yaml), and the database the service uses (`przetargi` on the PRZETARGI_TEST_DSN server, as its owner).
 // Without a reachable service every test is skipped with the reason; with one, a missing setting fails. Each test
@@ -76,22 +77,23 @@ export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex"
 /** A fresh client address, as the proxy's X-Real-IP header carries it. */
 export const client = () => ({ "x-real-ip": `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` });
 
-/** A browser's form post to a page of the service, behind the proxy; redirects are not followed. */
-export function postForm(path: string, form: Record<string, string>, extra: Record<string, string> = {}, base = publicUrl()) {
+/** A browser's form post to a page of the service, behind the proxy; redirects are not followed. `origin`: the site the
+ * browser is on, when it is not where the request goes (the Google container answers for the first service's BASE_URL). */
+export function postForm(path: string, form: Record<string, string>, extra: Record<string, string> = {}, base = publicUrl(), origin = publicUrl()) {
   return fetch(`${base}${path}`, {
     method: "POST",
     body: new URLSearchParams(form),
-    headers: { origin: publicUrl(), ...client(), ...extra },
+    headers: { origin, ...client(), ...extra },
     redirect: "manual",
   });
 }
 
 /** A JSON call to Better Auth's API, as a script would make it. */
-export function api(path: string, body: unknown, extra: Record<string, string> = {}) {
-  return fetch(`${publicUrl()}/api/auth${path}`, {
+export function api(path: string, body: unknown, extra: Record<string, string> = {}, base = publicUrl()) {
+  return fetch(`${base}/api/auth${path}`, {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "content-type": "application/json", origin: publicUrl(), ...client(), ...extra },
+    headers: { "content-type": "application/json", origin: base, ...client(), ...extra },
     redirect: "manual",
   });
 }
@@ -104,9 +106,9 @@ export function signUp(to: string, code?: string, extra: Record<string, unknown>
     { email: to, password: PASSWORD, name: to, ...(code ? { inviteCode: code } : {}), acceptTerms: true, ...extra }, headers);
 }
 
-/** The versions a sign-up accepts (the auth service's file, which the app's pages print). */
+/** The versions a sign-up on the tenders site accepts (the auth service's file, which the app's pages print). */
 export const TERMS: { terms: string; privacy: string } = JSON.parse(
-  readFileSync(new URL("../../auth/src/terms.json", import.meta.url), "utf8"));
+  readFileSync(new URL("../../auth/src/products.json", import.meta.url), "utf8")).tenders;
 
 /** The acceptance rows of the account with this address. */
 export async function acceptances(conn: pg.Client, address: string) {
@@ -143,24 +145,31 @@ export async function sessionUser(cookie: string): Promise<string | null> {
 const CLIENT_ID = "https://claude.ai/oauth/claude-code-client-metadata";
 const REDIRECT = "http://localhost/callback";
 
-/** One MCP connection of the signed-in person, as Claude Code makes it: authorize for `resource`, the consent page (accepted),
- * the code exchanged with PKCE. `asked` says whether the consent page was shown, `refresh` the status of a token refresh. */
-export async function connect(cookie: string, resource: string):
+/** One MCP connection of the signed-in person to the site at `base`, as Claude Code makes it: authorize for its `/mcp`, the
+ * consent page (accepted), the code exchanged with PKCE. `asked` says whether the consent page was shown, `refresh` the
+ * status of a token refresh; `join` (an account without access) answers the page the consent sends it to. */
+export async function connect(cookie: string, base = publicUrl(), join?: (to: URL) => Promise<Response>):
   Promise<{ asked: boolean; said: string; token: string; claims: { aud: string | string[] }; refresh: () => Promise<number> }> {
+  const resource = `${base}/mcp`;
   const verifier = randomBytes(32).toString("base64url");
   const query = new URLSearchParams({ response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, state: "s", resource,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256" });
   const who = client();
   // the next address: a redirect, or for a script's fetch (it names no navigation) `url` in the JSON
   const next = async (r: Response) =>
-    new URL(r.headers.get("location") ?? ((await r.json().catch(() => ({}))) as { url?: string }).url ?? `/none-${r.status}`, publicUrl());
-  let to = await next(await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`, { headers: { cookie, ...who }, redirect: "manual" }));
+    new URL(r.headers.get("location") ?? ((await r.json().catch(() => ({}))) as { url?: string }).url ?? `/none-${r.status}`, base);
+  let to = await next(await fetch(`${base}/api/auth/oauth2/authorize?${query}`, { headers: { cookie, ...who }, redirect: "manual" }));
   const asked = to.pathname === "/consent";
-  const said = asked ? await (await fetch(to, { headers: { cookie, ...who } })).text() : "";
-  if (asked) to = await next(await postForm("/consent", { accept: "tak", oauth_query: to.search.slice(1) }, { cookie, ...who }));
+  const page = asked ? await fetch(to, { headers: { cookie, ...who }, redirect: "manual" }) : null;
+  if (page?.status === 303 && join) {
+    to = await next(await join(await next(page)));
+    if (to.pathname !== "/consent") throw new Error(`/join led to ${to.href}`);
+  }
+  const said = !asked ? "" : await (page!.status === 303 ? await fetch(to, { headers: { cookie, ...who }, redirect: "manual" }) : page!).text();
+  if (asked) to = await next(await postForm("/consent", { accept: "tak", oauth_query: to.search.slice(1) }, { cookie, ...who }, base, base));
   const code = to.searchParams.get("code");
   if (!code) throw new Error(`no code for ${resource}: ${to.href}`);
-  const ask = (grant: Record<string, string>) => fetch(`${publicUrl()}/api/auth/oauth2/token`, { method: "POST", headers: who,
+  const ask = (grant: Record<string, string>) => fetch(`${base}/api/auth/oauth2/token`, { method: "POST", headers: who,
     body: new URLSearchParams({ client_id: CLIENT_ID, resource, ...grant }) });
   const token = await ask({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier });
   const body = (await token.json()) as { access_token?: string; refresh_token?: string };

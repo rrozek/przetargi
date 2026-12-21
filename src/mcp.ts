@@ -1,4 +1,4 @@
-// One MCP server per product (tenders: server.ts TOOLS; grants: grants/tools.ts, ADR 0007): a tool is a service operation with its
+// The MCP server of a product (tenders: server.ts TOOLS; grants: grants/tools.ts, ADR 0007; one per site, ADR 0008): a tool is a service operation with its
 // Polish words, hints and input schema, and every call runs through the worker under the verified token's user.
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
@@ -51,7 +51,7 @@ export function tool<S extends Record<string, z.ZodType>>(
   return { ...t, run: (c, args) => t.run(c, schema.parse(args)) };
 }
 
-/** What one MCP endpoint serves. */
+/** What a site's MCP endpoint serves. */
 export interface Product {
   id: ProductId; // the access its tools need (app.access)
   name: string;

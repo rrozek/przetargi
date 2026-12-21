@@ -6,7 +6,10 @@ import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata, ver
 import { config } from "./config.mjs";
 import { auth, pool, revokeOAuthGrants } from "./auth.mjs";
 import { GOOGLE_ERRORS, PASSWORD_MAX, PASSWORD_MIN, TERMS_FOR_GOOGLE, page } from "./pages.mjs";
-import { INVITE_COOKIE, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, TERMS_COOKIE, inviteIsUnused } from "./invite.mjs";
+import {
+  INVITE_COOKIE, JOIN_COOKIE, JOIN_PATH, SIGNUP_COOKIE_PATH, SIGNUP_COOKIE_SECONDS, TERMS_COOKIE, codeProblem, hasAccess, inviteIsUnused,
+  joinAccount, joinCodeOf,
+} from "./invite.mjs";
 
 const asMetadata = oauthProviderAuthServerMetadata(auth);
 const oidcMetadata = oauthProviderOpenIdConfigMetadata(auth);
@@ -22,7 +25,9 @@ const WELL_KNOWN = {
 // Google's URL, and its errors come back to the page as `?error=<code>` (GOOGLE_ERRORS)
 const social = (path, f, extra = {}) => ["/api/auth/sign-in/social", {
   provider: "google",
-  callbackURL: path === "/sign-up" ? WELCOME : "/panel",
+  // a sign-up with a Google account that already has an account signs it in and lands on /join (ADR 0008 § 3), which sends
+  // one that has access on to the panel
+  ...(path === "/sign-up" ? { callbackURL: JOIN_PATH, newUserCallbackURL: WELCOME } : { callbackURL: "/panel" }),
   errorCallbackURL: errorReturn(path, f),
   ...extra,
 }];
@@ -57,17 +62,19 @@ const ERRORS = {
   TERMS_REQUIRED: { field: "terms", text: "zaznacz akceptację Regulaminu i Polityki prywatności" },
   INVITE_REQUIRED: { field: "invite", text: "wpisz kod zaproszenia z e-maila" },
   INVITE_INVALID: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty" },
+  INVITE_OTHER_SITE: { field: "invite", text: `to jest kod do ${config.OTHER.to}; tutaj wpisz kod do ${config.SITE.to}` },
   INVALID_EMAIL: { field: "email", text: "to nie jest poprawny adres e-mail" },
   PASSWORD_TOO_SHORT: { field: "password", text: `hasło jest za krótkie: co najmniej ${PASSWORD_MIN} znaków` },
   PASSWORD_TOO_LONG: { field: "password", text: `hasło jest za długie: najwyżej ${PASSWORD_MAX} znaków` },
   INVALID_EMAIL_OR_PASSWORD: { text: "nieprawidłowy e-mail lub hasło" },
 };
+const TAKEN = ["USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "USER_ALREADY_EXISTS"]; // Better Auth's codes
 /** The error a refused form shows: by Better Auth's code, the taken e-mail with a link to sign in (the signed query
  * kept), a spent reset link, too many attempts. */
 function explain(path, out, status, q) {
   if (status === 429) return { text: "za dużo prób; odczekaj minutę i spróbuj ponownie" };
   if (path === "/reset-password" && out.code === "INVALID_TOKEN") return "link wygasł albo został już użyty; poproś o nowy";
-  if (out.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" || out.code === "USER_ALREADY_EXISTS") {
+  if (TAKEN.includes(out.code)) {
     return { field: "email", text: "konto z tym adresem już istnieje.", link: { href: q ? `/sign-in?${q}` : "/sign-in", label: "Zaloguj się" } };
   }
   return ERRORS[out.code] ?? { text: out.message || out.error_description || out.error || String(status) };
@@ -78,16 +85,67 @@ const FORWARDED = ["cookie", "origin", "referer", "user-agent", "x-real-ip"];
 /** The invite and the ticked acceptance of the terms carried through Google's round trip (invite.mjs reads them in
  * the hook). */
 function signupCookies(f) {
-  const attrs = `Path=${SIGNUP_COOKIE_PATH}; Max-Age=${SIGNUP_COOKIE_SECONDS}; HttpOnly; SameSite=Lax` +
-    (config.SECURE_COOKIES ? "; Secure" : "");
-  return [`${INVITE_COOKIE}=${encodeURIComponent(f.invite.trim())}; ${attrs}`, `${TERMS_COOKIE}=tak; ${attrs}`];
+  return [cookie(INVITE_COOKIE, f.invite.trim(), SIGNUP_COOKIE_PATH), cookie(TERMS_COOKIE, "tak", SIGNUP_COOKIE_PATH)];
 }
+/** A cookie of this service: of this host only (no Domain), for one path. An empty value deletes it. */
+const cookie = (name, value, path) => `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${value ? SIGNUP_COOKIE_SECONDS : 0}; ` +
+  `HttpOnly; SameSite=Lax${config.SECURE_COOKIES ? "; Secure" : ""}`;
+const redirect = (location, cookies = []) => {
+  const headers = new Headers({ location });
+  for (const c of cookies) headers.append("set-cookie", c);
+  return new Response(null, { status: 303, headers });
+};
+const withQuery = (path, q) => (q ? `${path}?${q}` : path);
+
+/** /join (ADR 0008 § 3): a signed-in account without access to this site enters its code and accepts its documents. `q` is
+ * the signed authorization request when a connector's consent sent the person here; they go back to it. */
+async function join(request, search) {
+  const form = request.method === "POST" ? await formOf(request) : null;
+  // SameSite=Lax lets the other site (a sibling subdomain) post here with the session cookie; Origin does not
+  if (form && request.headers.get("origin") !== new URL(config.BASE_URL).origin) return new Response("Forbidden", { status: 403 });
+  const q = form ? form.oauth_query || "" : search.slice(1);
+  if (form?.switch === "tak") return signOut(request, q);
+  const code = form ? form.invite?.trim() ?? "" : joinCodeOf(request.headers);
+  const session = await auth.api.getSession({ headers: request.headers });
+  // the code waits in the cookie: signing in leads back here, through the panel or the consent
+  if (!session) return redirect(withQuery("/sign-in", q), form && code ? [cookie(JOIN_COOKIE, code, JOIN_PATH)] : []);
+  const { user } = session;
+  const done = (panel) => redirect(q ? `/consent?${q}` : panel, [cookie(JOIN_COOKIE, "", JOIN_PATH)]);
+  if (await hasAccess(pool, user.id)) return done("/panel");
+  const again = (error, status = 400) => page(JOIN_PATH, { q, error, status, values: { invite: code }, account: user.email });
+  if (!form) {
+    const problem = code ? await codeProblem(pool, code) : null;
+    return again(problem ? ERRORS[problem] : undefined, 200);
+  }
+  if (form.terms !== "tak") return again(ERRORS.TERMS_REQUIRED);
+  if (!code) return again(ERRORS.INVITE_REQUIRED);
+  if (await joinAccount(pool, user, code)) return done(WELCOME);
+  if (await hasAccess(pool, user.id)) return done("/panel"); // the person's other click was first
+  return again(ERRORS[(await codeProblem(pool, code)) ?? "INVITE_INVALID"]);
+}
+
+/** Whether the request's signed-in account has no access to this site: it goes to /join before any consent. */
+async function needsToJoin(request) {
+  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
+  return session !== null && !(await hasAccess(pool, session.user.id));
+}
+/** The posted form's fields. */
+async function formOf(request) {
+  try {
+    return Object.fromEntries(await request.formData());
+  } catch {
+    throw new NotAForm();
+  }
+}
+class NotAForm extends Error {}
+
 async function submit(request, path) {
-  const form = Object.fromEntries(await request.formData());
+  const form = await formOf(request);
   const q = form.oauth_query || "";
   // what the person typed comes back with the error (never a password)
   const values = { email: form.email, invite: form.invite };
   if (path === "/consent" && form.switch === "tak") return signOut(request, q);
+  if (path === "/consent" && await needsToJoin(request)) return redirect(withQuery(JOIN_PATH, q));
   // the sign-up's code shown again as it was: accepted (folded, who invites) while it is unused
   const again = async (error, status = 400) => page(path, { q, error, status, token: form.token, values,
     invite: path === "/sign-up" && form.invite?.trim() && error?.field !== "invite"
@@ -110,7 +168,14 @@ async function submit(request, path) {
     body: JSON.stringify({ ...body, oauth_query: q || undefined }),
   }));
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) return again(explain(path, out, res.status, q), res.status === 429 ? 429 : 400);
+  if (!res.ok) {
+    const refused = await again(explain(path, out, res.status, q), res.status === 429 ? 429 : 400);
+    // the address has an account: its code waits for /join, where signing in leads when the account has no access here
+    if (path === "/sign-up" && TAKEN.includes(out.code) && form.invite?.trim()) {
+      refused.headers.append("set-cookie", cookie(JOIN_COOKIE, form.invite.trim(), JOIN_PATH));
+    }
+    return refused;
+  }
   if (DONE[path]) return page(path, { notice: DONE[path] });
   // Better Auth names the next step of an OAuth flow (authorize, consent, the client's redirect, Google); a person who
   // signed up on their own (no oauth_query) goes to the panel's start guide, one who signed in to the panel
@@ -120,7 +185,7 @@ async function submit(request, path) {
   if (path === "/sign-up" && form.via === "google") {
     if (!form.invite?.trim()) return again(ERRORS.INVITE_REQUIRED);
     if (!(await inviteIsUnused(pool, form.invite))) return again(ERRORS.INVITE_INVALID);
-    for (const c of signupCookies(form)) next.append("set-cookie", c);
+    for (const c of [...signupCookies(form), cookie(JOIN_COOKIE, form.invite.trim(), JOIN_PATH)]) next.append("set-cookie", c);
   }
   for (const c of res.headers.getSetCookie()) next.append("set-cookie", c);
   return new Response(null, { status: 303, headers: next });
@@ -146,6 +211,7 @@ async function show(path, search, request) {
   }
   const code = params.get("error");
   if (!code) {
+    if (path === "/consent" && await needsToJoin(request)) return redirect(JOIN_PATH + search);
     const consent = path === "/consent" ? await consentFor(request, params.get("client_id")) : undefined;
     return page(path, { q: search.slice(1), invite, consent,
       error: invite && !invite.valid ? ERRORS.INVITE_INVALID : undefined });
@@ -169,16 +235,16 @@ async function consentFor(request, clientId) {
   return { email: session?.user?.email ?? null, name: rows[0]?.name ?? null };
 }
 
-/** „Nie to konto?” on the consent page: sign out, then the same authorization request again (without the signature
- * Better Auth added), so the authorize endpoint asks to sign in and comes back to the consent. */
+/** „Nie to konto?” on the consent page and /join: sign out, then the same authorization request again (without the signature
+ * Better Auth added), so the authorize endpoint asks to sign in and comes back to the consent; without one, the sign-in. */
 async function signOut(request, q) {
-  if (!(await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET))) return page("/consent", { q });
+  if (q && !(await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET))) return page("/consent", { q });
   const headers = new Headers({ "content-type": "application/json", accept: "application/json" });
   for (const h of FORWARDED) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
   const res = await auth.handler(new Request(new URL("/api/auth/sign-out", config.BASE_URL), { method: "POST", headers, body: "{}" }));
   const params = new URLSearchParams(q);
   for (const k of SIGNATURE) params.delete(k);
-  const next = new Headers({ location: `/api/auth/oauth2/authorize?${params}` });
+  const next = new Headers({ location: q ? `/api/auth/oauth2/authorize?${params}` : "/sign-in" });
   for (const c of res.headers.getSetCookie()) next.append("set-cookie", c);
   return new Response(null, { status: 303, headers: next });
 }
@@ -189,6 +255,7 @@ async function handle(request) {
   const { pathname, search } = new URL(request.url);
   if (WELL_KNOWN[pathname]) return WELL_KNOWN[pathname](request);
   if (pathname.startsWith("/api/auth/")) return auth.handler(request);
+  if (pathname === JOIN_PATH && (request.method === "GET" || request.method === "POST")) return join(request, search);
   if (FORMS[pathname] && request.method === "GET") return show(pathname, search, request);
   if (FORMS[pathname] && request.method === "POST") return submit(request, pathname);
   return new Response("Not found", { status: 404 });
@@ -254,6 +321,17 @@ async function handleInternal(request) {
 // Better Auth owns schema auth (search_path of role auth); its migrations only add tables and columns
 const { runMigrations } = await getMigrations(auth.options);
 await runMigrations();
+// An error nobody caught would end the process, so one malformed post would stop sign-in for everyone until it
+// restarts: it is an answer instead. The log gets the error's type only: a message can quote a code or an address
+const answered = (handler) => async (request) => {
+  try {
+    return await handler(request);
+  } catch (e) {
+    if (e instanceof NotAForm) return new Response("Bad request", { status: 400 });
+    console.error(`auth: request failed: ${e?.code ?? e?.name}`);
+    return new Response("Błąd serwera; spróbuj za chwilę.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
+};
 // Bodies here are a form or a small JSON (sign-in, token, consent): a larger or unbounded one is refused before it is
 // buffered (review L6); Node's parser stops at content-length, so the declared size bounds what is read
 const MAX_BODY = 16 * 1024;
@@ -262,5 +340,5 @@ const bounded = (handler) => (req, res) => {
   if (Number(req.headers["content-length"] ?? 0) > MAX_BODY) return res.writeHead(413).end();
   return handler(req, res);
 };
-createServer(bounded(toNodeHandler(handle))).listen(3000, () => console.log("auth: listening on :3000"));
-createServer(bounded(toNodeHandler(handleInternal))).listen(3001, () => console.log("auth: internal listener on :3001"));
+createServer(bounded(toNodeHandler(answered(handle)))).listen(3000, () => console.log("auth: listening on :3000"));
+createServer(bounded(toNodeHandler(answered(handleInternal)))).listen(3001, () => console.log("auth: internal listener on :3001"));

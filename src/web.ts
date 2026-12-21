@@ -5,7 +5,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import _ from "lodash";
 import { ConfigError } from "./config.ts";
 import { z } from "zod";
-import { CARDS_VIEW, TERMS_VERSIONS, WEB } from "./paths.ts";
+import { CARDS_VIEW, PRODUCTS, WEB } from "./paths.ts";
+import type { ProductId } from "./store.ts";
 
 export const PRIVACY_KEYS = { controller: "PRZETARGI_CONTROLLER", contact: "PRZETARGI_CONTACT" } as const;
 
@@ -17,9 +18,22 @@ function fill(page: string, values: Record<string, string>): string {
   return _.template(page, { interpolate: /\$\{?([a-z_]+)\}?/g, escape: /($^)/, evaluate: /($^)/ })(values);
 }
 
-/** The versions (dates) of the terms and the privacy policy that a sign-up accepts and the auth service records
- * (app.terms_acceptance); the pages print them, so what was accepted is what was shown. */
-export const TERMS = z.object({ terms: z.iso.date(), privacy: z.iso.date() }).parse(JSON.parse(readFileSync(TERMS_VERSIONS, "utf8")));
+const SITE = z.object({ terms: z.iso.date().optional(), termsDraft: z.string().optional(), privacy: z.iso.date() });
+const VERSIONS = z.object({ tenders: SITE, grants: SITE }).parse(JSON.parse(readFileSync(PRODUCTS, "utf8")));
+
+/** The versions (dates) of the terms and the privacy policy that a sign-up on `product`'s site accepts and the auth
+ * service records (app.terms_acceptance); the pages print them, so what was accepted is what was shown. A product whose
+ * terms the owner has not approved has only a marked draft, for localhost: a public server refuses to start without the
+ * approved version (ADR 0008 § 9; the auth service's config.mjs refuses the same). */
+export function versions(product: ProductId, baseUrl: string): { terms: string; privacy: string } {
+  const { terms, termsDraft, privacy } = VERSIONS[product];
+  if (terms) return { terms, privacy };
+  if (termsDraft && isLocal(baseUrl)) return { terms: termsDraft, privacy };
+  throw new ConfigError(`przetargi: ${product} has no approved terms (no "terms" version in auth/src/products.json), so it runs only ` +
+    "on localhost: nobody may sign up on a public host before the owner approves them (ADR 0008 § 9)");
+}
+/** Whether a server at `baseUrl` is a development one. */
+export const isLocal = (baseUrl: string) => ["localhost", "127.0.0.1"].includes(new URL(baseUrl).hostname);
 
 /** The controller and the contact from the environment: the names never enter the public repo. Without them it
  * throws, and the server does not start. */
@@ -30,18 +44,29 @@ function controller(): Record<keyof typeof PRIVACY_KEYS, string> {
 }
 
 /** `/privacy` (ADR 0001 § 9) with the controller, the contact and its version. */
-export function privacyPage(): string {
-  return fill(read("privacy.html"), { ...controller(), privacy_version: TERMS.privacy });
+export function privacyPage(version: string): string {
+  return fill(read("privacy.html"), { ...controller(), privacy_version: version });
 }
 
-/** `/terms` (ADR 0004 § 3.5): the terms, with the service provider (the controller), the contact and its version. */
-export function termsPage(): string {
-  return fill(read("regulamin.html"), { ...controller(), terms_version: TERMS.terms });
+/** `/terms` of the tenders site (ADR 0004 § 3.5): the terms, with the service provider (the controller), the contact and its version. */
+export function termsPage(version: string): string {
+  return fill(read("regulamin.html"), { ...controller(), terms_version: version });
 }
 
-/** `/`: what the service is and how to connect an agent to `mcpUrl` (the deployment's MCP_RESOURCE_URL). */
+/** `/` of the tenders site: what the service is and how to connect an agent to `mcpUrl` (the deployment's MCP_RESOURCE_URL). */
 export function landingPage(mcpUrl: string): string {
   return fill(read("landing.html"), { mcp_url: _.escape(mcpUrl) });
+}
+
+/** A bare page of `brand` that stands in for one not written yet; `html` is trusted. */
+export const placeholderPage = (brand: string, title: string, html: string) =>
+  `<!doctype html><html lang="pl"><meta charset="utf-8"><title>${brand}: ${title}</title>\n${html}`;
+
+/** `/terms` of the grants site: the terms are not approved yet, so only the draft's notice exists (localhost). An approved
+ * version without the page that holds it stops the start. */
+export function grantsTermsPage(version: string): string {
+  if (version !== VERSIONS.grants.termsDraft) throw new ConfigError(`przetargi: the grants terms of ${version} have no page yet`);
+  return placeholderPage("dotacje", "regulamin", `<p>Regulamin nie jest jeszcze zatwierdzony. Wersja robocza: ${_.escape(version)}.</p>`);
 }
 
 export const INVITE_SUBJECT = "Zaproszenie do przetargi";

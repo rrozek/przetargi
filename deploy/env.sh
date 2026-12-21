@@ -12,6 +12,12 @@ env_key() {
   printf '%s' "$v"
 }
 
+# stack_profiles prints the compose profiles of the sites this host runs: the grants pair (ADR 0008) once .env has its address
+stack_profiles() {
+  printf -- '--profile auth'
+  [ -z "$(env_key GRANTS_BASE_URL)" ] || printf -- ' --profile grants'
+}
+
 # s3_args s3://<bucket>/<key> [--prefix] prints "--bucket <bucket> --key <key>" (or --prefix) for aws s3api; neither
 # contains whitespace (PRZETARGI_S3_BACKUP is s3://<bucket>/<prefix>)
 s3_args() {

@@ -20,7 +20,7 @@ form and its instructions as files. The EU portal's search API lists 162 cascade
 
 ## 2. Decision
 
-Three source adapters fill a new schema `grants`. A second MCP server at `<BASE_URL>/mcp/grants` (same process, accounts and
+Three source adapters fill a new schema `grants`. A second MCP server at `<BASE_URL>/mcp/grants` (since ADR 0008 a site of its own; then the same process, accounts and
 limits; its own instructions, tools and token audience) lets a company find calls and prepare an application. The server
 states what the source says, with its link and day; the person's own agent judges the fit and drafts the answers
 (architecture Decisions 3 and 5). Nothing is ever submitted (ADR 0003).
@@ -109,6 +109,9 @@ Calls are recorded as `grants/<tool>`: the panel's "connected" state and its "se
 before it). Consent is asked for each server.
 
 ## 9. Legal gate
+
+**Changed by ADR 0008 (2026-12-21):** the grants server is its own site, `PRODUCT=grants` at its own `BASE_URL`; the second endpoint, the setting below and the
+second audience of § 8 are gone. The gate stays and also needs approved grants terms (`auth/src/products.json`).
 
 The server exists only when `GRANTS_MCP_RESOURCE_URL` is set. `serve` refuses to start when it is set, `BASE_URL` is not localhost and the
 privacy page has no section `id="dotacje"`. So nothing new about a person is collected on a public host before the owner approved the

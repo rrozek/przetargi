@@ -117,7 +117,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `docs.ts` | schema `doc` (BZP tenders and BK keys alike, ADR 0005 § 10): `matches` (D1), `fetch` (adapter `MODE` → download → `doc.tender`; a `link` platform's tender is written `listed`/`link` with the notice's link and no request), `request` (`link`: refused, documents on the platform only)/`requested`/`requestsDone` (the `doc.request` queue), `prune`, `extract` (budget, deadline, D10), `forTender` / `forTenders` (fields and extraction status, `fields_at` as ISO; a set's tenders in three statements) | 520 |
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
-| `mcp.ts` | what an MCP server of this app is, for both products: `tool` (title, description, hints, zod input), `Product` (`name`, `instructions`, `tools`, `start`, `recordAs`), `verifier`, `mcpServer(product, worker)`; `server.ts` mounts the tenders at `/mcp` and, when `GRANTS_MCP_RESOURCE_URL` is set, the grants at `/mcp/grants` | 120 |
+| `mcp.ts` | what an MCP server of this app is, for both products: `tool` (title, description, hints, zod input), `Product` (`name`, `instructions`, `tools`, `start`, `recordAs`), `verifier`, `mcpServer(product, worker)`; `server.ts` mounts the one of its site (`SITES`, by `PRODUCT`) at `MCP_RESOURCE_URL` | 120 |
 | `grants/` | ADR 0007, the grants product: `core.ts` (what a source yields, `applicants`: may a company apply), one file per source (`fe`, `ncbr`, `eu`, `bgk`), `calls.ts` (schema `grants`, the one module naming it; `SOURCES`, `OPEN`, the run), `docs.ts` (regulations and forms through the convert container into Postgres), `service.ts` (the operations behind the tools), `tools.ts` (the tools and the instructions) | 1650 |
 | `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|grants-fetch\|grants-docs\|grants\|reports\|invite [--product tenders\|grants] <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
@@ -186,7 +186,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   or `set_recording` turns it off; `setRecording` takes the user lock exclusively and off clears the content already in
   `tool_call`), `shared_conversation` (a claude.ai share link and optional comment the person sends from the panel,
   `przetargi shared`; 90 days like `tool_call`, `telemetry.prune`), `terms_acceptance` (which versions of /terms and
-  /privacy the account accepted for which product and when, `auth/src/terms.json`; written only by role `auth` through
+  /privacy the account accepted for which product and when, `auth/src/products.json`; written only by role `auth` through
   `app.join`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
   mail-outbox` drains: address and the rendered mail, nothing else), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
@@ -196,7 +196,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   one implementation, `app.sql`'s functions, which `store.ts` and the auth service both call: `app.invite_hash`,
   `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.join`, `app.forget_invites`,
   `app.record_consent`, `app.record_signup_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
-  `auth`, when it exists, gets `EXECUTE` on `app.invite_unused`, `app.join` (the sign-up hook: in one transaction it marks the unused code of that
+  `auth`, when it exists, gets `EXECUTE` on `app.has_access` (the rule of S1, `serve` too), `app.invite_unused`, `app.join` (the sign-up hook and `/join`: in one transaction it marks the unused code of that
   product with the account's email, writes `access` and the accepted versions, or changes nothing), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the former sign-up
   checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only), and on `app.use_invite`
   and `app.accept_terms` (only for an auth image from before `app.join`, which runs until a deploy replaces it), `INSERT` on
@@ -456,7 +456,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **Proxy and TLS** are the host's existing nginx with certbot, not part of the stack (owner decision 2026-12-09, in
   place of the ADR's caddy). `deploy/nginx-site.conf.example` routes `/mcp` and `/.well-known/oauth-protected-resource*`
   to `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`, `/.well-known/openid-configuration*`, `/sign-in`,
-  `/sign-up`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/terms`, `/panel`) to `app`. `/mcp`
+  `/sign-up`, `/join`, `/consent`, `/forgot-password`, `/reset-password` to `auth` (bodies ≤ 16 KB); everything else (`/`, `/privacy`, `/terms`, `/panel`) to `app`. `/mcp`
   has `limit_req` per bearer token and per address, bodies ≤ 256 KB; the app itself refuses a user's third call in
   flight and a call that waits more than 60 s for one of its 4 pooled connections. It
   overwrites `X-Real-IP` and `X-Forwarded-For` with the client address (the sign-in rate-limit key) and sends HSTS. `auth` and `app`
@@ -468,7 +468,15 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   protected-resource metadata names the auth service. A request whose `Origin` is neither `BASE_URL`'s nor
   `https://<host>` of an `ALLOWED_CLIENT_HOSTS` entry gets 403. Every tool has a Polish title, description, hints
   (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) and a zod input with an optional `kontekst`.
-  `POST /mcp/grants` (ADR 0007) works the same with its own audience `GRANTS_MCP_RESOURCE_URL`; a token of one is refused on the other.
+  One process serves one product: `PRODUCT` (`tenders` or `grants`, required) picks its entry of `SITES` (MCP server, landing, terms page, panel), and the
+  grants site is a second pair of containers (below) with its own `BASE_URL`, so issuer and audience differ and a token of one site is refused on the other
+  (`tests/grants-server.test.ts`, live in `tests/auth/sites.test.ts`). Until its pages are written the grants site has placeholders for `/`, `/terms` and
+  `/panel` and no `/panel/api`.
+- **Two sites, one pool of accounts (ADR 0008)**: `auth-grants` and `app-grants` (profile `grants`) are the images of `auth` and `app` with `PRODUCT=grants` on
+  `GRANTS_BASE_URL`, the same database and `BETTER_AUTH_SECRET`; `auth-grants` starts after `auth` is healthy, so Better Auth's migrations never race. Words and
+  document versions per product: `auth/src/products.json`, read by both services. A product without an approved `terms` version (grants today) runs
+  only on localhost, on its marked draft: both services refuse to start elsewhere (`config.mjs`, `web.versions`), and the grants app also needs
+  `/privacy`'s section `id="dotacje"`. `/panel` without access redirects to `/join`.
   **MCP Apps** (ADR 0004 § 3.9, changed by the owner 2026-12-19): `rating_cards` (at most 5 tenders the person wants to rate; the one tool whose reply gives the panel's address) carries `_meta.ui.resourceUri = ui://przetargi/karty`; that
   resource is one self-contained page Vite builds from `panel/karty/` with `vite-plugin-singlefile` (the ext-apps App
   bridge bundled in; `web.cardsApp` serves `panel/karty/dist/index.html`, the Dockerfile's panel stage builds it), and
@@ -505,7 +513,12 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   CIMD client's `client_name`; else the client_id's host), the signed-in account's e-mail, what it may do, and the
   redirect host in small type; „Nie to konto? Wyloguj się i zaloguj innym” posts `switch` to `/consent`, which signs
   out and sends the browser to the same authorization request without Better Auth's signature parameters (`sig`,
-  `exp`, `ba_iat`, `ba_pl`, `ba_param`), so it asks to sign in and comes back to the consent. A person who signs up on their own (no OAuth
+  `exp`, `ba_iat`, `ba_pl`, `ba_param`), so it asks to sign in and comes back to the consent. `/join` (`server.mjs` `join`, ADR 0008 § 3; a session is required, else `/sign-in`) takes
+  a signed-in account without access to this site: it names the account's e-mail and the other site, says that after confirming it is one account
+  for both, then the code, the same required terms box and the button, which calls `app.join`; a code of the other site is named as such, a post from
+  another origin (the sibling site shares SameSite) is refused, an account with access goes on to the panel. The ways in: `/panel` without access,
+  a sign-up with a taken address or a linked Google account, and the consent, which an account without access never sees: it goes to `/join` with the signed
+  query and comes back. The code waits for `/join` in the HttpOnly cookie `przetargi_join` (only that path, 10 min), never in an address. A person who signs up on their own (no OAuth
   query; e-mail or Google) lands on `/panel?start`, the panel's start guide. The pages send `Referrer-Policy:
   strict-origin` and load nothing from another site, so the invite code in `/sign-up?code=` reaches no third party
   (not `no-referrer`: the form posts would carry `Origin: null`, which Better Auth refuses). Password reset: Better Auth's
@@ -530,8 +543,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   unless the body's `acceptTerms` is `true` or that cookie says `tak`, before it touches the code. Accepted, the hook
   picks the account's id (Better Auth's generator; the adapter keeps a given id) and calls `app.join`, which records the
   versions with the access before the account is written, so no account exists without its rows. The versions are the
-  documents' dates in `auth/src/terms.json`, the one place: the auth service imports it, the app's `web.ts` reads it
-  (`TERMS`, copied into the app image) and prints them on both pages. The box is acceptance of the documents only:
+  documents' dates in `auth/src/products.json`, the one place: the auth service imports it, the app's `web.ts` reads it
+  (`versions`, copied into the app image) and prints them on both pages. The box is acceptance of the documents only:
   recording stays on by default (no `app.recording` row = on). A password reset ends
   the browser sessions and every connector the account authorised: `onPasswordReset` deletes its OAuth refresh tokens,
   stored access tokens and consents (review B2), so a connector authorised with the old password cannot refresh; an

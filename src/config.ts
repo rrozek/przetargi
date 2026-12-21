@@ -2,9 +2,12 @@
 // No key of `settings` has a default, so a missing one stops the start instead of reaching a wrong host (ADR 0001
 // § 2.1, R2). The document extraction's model and budget (ADR 0002) have defaults and are read only here.
 
+import type { ProductId } from "./store.ts";
+
 export class ConfigError extends Error {}
 
 const KEYS = [
+  "PRODUCT", // the one product this server serves: tenders or grants (ADR 0008)
   "BASE_URL", // public origin, as browsers and MCP clients see it
   "MCP_RESOURCE_URL", // the MCP endpoint: the audience of every access token
   "AUTH_INTERNAL_URL", // the auth service's internal listener: JWKS, get-session, account deletion
@@ -38,13 +41,13 @@ export function grantSourcesOff(): string[] {
 }
 
 export type Settings = {
+  PRODUCT: ProductId;
   BASE_URL: string;
   MCP_RESOURCE_URL: string;
   AUTH_INTERNAL_URL: string;
   AUTH_INTERNAL_TOKEN: string;
   ALLOWED_CLIENT_HOSTS: string[];
   AUTH_ISSUER: string;
-  GRANTS_MCP_RESOURCE_URL: string | null; // the grants server (ADR 0007), on only when set
 };
 
 let cached: Settings | undefined;
@@ -53,13 +56,17 @@ export function settings(): Settings {
   if (cached) return cached;
   const missing = KEYS.filter((k) => !process.env[k]);
   if (missing.length) throw new ConfigError(`przetargi: missing environment: ${missing.join(", ")} (see .env.example)`);
+  const product = process.env.PRODUCT;
+  if (product !== "tenders" && product !== "grants") {
+    throw new ConfigError(`przetargi: PRODUCT must be tenders or grants, got '${product}' (see .env.example)`);
+  }
   const s = Object.fromEntries(
     KEYS.map((k) => [k, URLS.has(k) ? process.env[k]!.replace(/\/+$/, "") : process.env[k]!]),
   ) as Record<(typeof KEYS)[number], string>;
   cached = {
     ...s,
+    PRODUCT: product,
     ALLOWED_CLIENT_HOSTS: s.ALLOWED_CLIENT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
-    GRANTS_MCP_RESOURCE_URL: process.env.GRANTS_MCP_RESOURCE_URL?.replace(/\/+$/, "") || null,
     AUTH_ISSUER: s.BASE_URL + "/api/auth", // Better Auth's issuer = its baseURL + basePath
   };
   return cached;

@@ -31,9 +31,9 @@ x-serve-dsn: &serve-dsn postgresql://serve:${SERVE_DB_PASSWORD:?set SERVE_DB_PAS
 # read by `serve` and `delete-user` (src/config.ts): the auth service's internal listener on the compose network and its
 # shared secret; only `app` and `job` get them, not `ingest`
 x-auth-client: &auth-client
+  PRODUCT: tenders  # what the site of `auth` and `app` is; the grants site is the pair auth-grants, app-grants (ADR 0008)
   BASE_URL: ${BASE_URL:?set BASE_URL in .env}
   MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:?set MCP_RESOURCE_URL in .env}
-  GRANTS_MCP_RESOURCE_URL: ${GRANTS_MCP_RESOURCE_URL:-}  # the grants server (ADR 0007), on only when set
   GRANTS_SOURCES_OFF: ${GRANTS_SOURCES_OFF:-}  # grant sources this host does not read
   AUTH_INTERNAL_URL: http://auth:3001
   AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
@@ -153,17 +153,17 @@ services:
   # schema auth under role auth; it reads app.invite through one grant. Port 3000 is public (the proxy forwards it,
   # deploy/README.md), 3001 is the internal listener the app calls (JWKS, get-session, account deletion) with
   # AUTH_INTERNAL_TOKEN: never forwarded, and not published on the host (compose.test.yaml does that, for the auth tests)
-  auth:
+  auth: &auth
     build: ./auth
     image: ${COMPOSE_PROJECT_NAME}-auth
     pull_policy: never
     logging: *logging
     profiles: ["auth"]
     restart: unless-stopped
-    environment:
+    environment: &auth-env
+      PRODUCT: tenders
       BASE_URL: ${BASE_URL:?set BASE_URL in .env}
       MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:?set MCP_RESOURCE_URL in .env}
-      GRANTS_MCP_RESOURCE_URL: ${GRANTS_MCP_RESOURCE_URL:-}  # the same value as the app's: a second token audience
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       AUTH_DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@db:5432/przetargi
       AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
@@ -185,12 +185,12 @@ services:
 
   # the MCP server (ADR 0001 commit 10): starts once the one-shot migrate has applied the schema (ingest waits for it
   # too) and the auth service answers. The proxy (commit 11) forwards /mcp and /.well-known/oauth-protected-resource* here
-  app:
+  app: &serve
     <<: *app
     profiles: ["auth"]
     command: ["przetargi", "serve", "--host", "0.0.0.0", "--port", "8000"]
     restart: unless-stopped
-    environment:
+    environment: &serve-env
       <<: *auth-client
       PRZETARGI_DSN: *serve-dsn
       # /privacy (web.privacyPage): `serve` stops at start while either is empty. Not `:?` here, so a dev stack with
@@ -219,6 +219,41 @@ services:
       timeout: 3s
       retries: 3
       start_period: 30s
+
+  # the grants site (ADR 0008): the same two images with PRODUCT=grants on GRANTS_BASE_URL, on the same database, secret and
+  # accounts. Its own profile, so the tenders stack starts without its keys: `docker compose --profile auth --profile
+  # grants up -d` (deploy/README.md, Serwis dotacji). GRANTS_BASE_URL has no default here: without it both refuse to start
+  auth-grants:
+    <<: *auth
+    profiles: ["grants"]
+    environment:
+      <<: *auth-env
+      PRODUCT: grants
+      BASE_URL: ${GRANTS_BASE_URL:-}
+      MCP_RESOURCE_URL: ${GRANTS_BASE_URL:-}/mcp
+    ports:
+      - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_GRANTS_AUTH_PORT:-3003}:3000"
+    # after `auth`, never beside it: both run Better Auth's migrations of schema auth at start
+    depends_on:
+      auth:
+        condition: service_healthy
+
+  app-grants:
+    <<: *serve
+    profiles: ["grants"]
+    environment:
+      <<: *serve-env
+      PRODUCT: grants
+      BASE_URL: ${GRANTS_BASE_URL:-}
+      MCP_RESOURCE_URL: ${GRANTS_BASE_URL:-}/mcp
+      AUTH_INTERNAL_URL: http://auth-grants:3001
+    ports:
+      - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_GRANTS_APP_PORT:-8001}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      auth-grants:
+        condition: service_healthy
 
 volumes:
   pgdata:

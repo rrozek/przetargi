@@ -1,5 +1,5 @@
-// The grants MCP server beside the tenders one (ADR 0007 § 8, § 9): the same process and accounts, its own endpoint, audience and
-// tools. Each test name says the regression it catches.
+// The two sites side by side (ADR 0008): the same code and accounts, each PRODUCT with its own host, audience, tools and panel.
+// Each test name says the regression it catches.
 import { closeFirst } from "./helpers/first-after.ts"; // before helpers/db.ts: the server's pool ends before the drop
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
@@ -7,7 +7,6 @@ import { before, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import * as auth from "../src/auth.ts";
-import * as config from "../src/config.ts";
 import * as db from "../src/db.ts";
 import * as calls from "../src/grants/calls.ts";
 import type { Grant } from "../src/grants/core.ts";
@@ -17,22 +16,19 @@ import * as web from "../src/web.ts";
 import { fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts";
 import { testDsn } from "./helpers/db.ts";
 
-const BASE = "http://localhost:3001";
-const GRANTS = BASE + "/mcp/grants";
+type Site = "tenders" | "grants";
+const BASE: Record<Site, string> = { tenders: "http://localhost:3001", grants: "http://localhost:3003" };
 const NOW = Temporal.Now.instant(); // the server reads the clock
 let fake: FakeAuth;
-let url: string;
+const url = {} as Record<Site, string>;
 let pool: ReturnType<typeof db.pool>;
 
-const enable = (on: string) => {
-  process.env.GRANTS_MCP_RESOURCE_URL = on;
-  config.resetSettings();
-};
+/** The process's settings as that site's container has them (a token is checked with them on every call). */
+const be = (site: Site, base = BASE[site]) => settings(base, fake.url, undefined, site);
 
 before(async () => {
   fake = await fakeAuth();
-  settings(BASE, fake.url);
-  enable(GRANTS);
+  be("tenders");
   auth.resetKeys();
   const dsn = await testDsn();
   const owner = await db.connect(dsn);
@@ -43,20 +39,26 @@ before(async () => {
   await calls.fetch(owner, [{ id: "fe", name: "Źródło", licence: "", DOMAINS: [], SEARCHES: [],
     list: async () => ({ complete: true, items: [{ key: "fe:1", sha: "1", load: async () => grant }] }) }], () => ({ get: assert.fail, search: assert.fail }), NOW);
   pool = db.pool(server.POOL, dsn);
-  const srv = server.createServer({ pool });
-  const listener = srv.app.listen(0, "127.0.0.1");
-  await new Promise((r) => listener.once("listening", r));
-  url = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
   closeFirst(() => fake.close());
   closeFirst(() => owner.end());
   closeFirst(() => pool.end());
-  closeFirst(() => new Promise((r) => listener.close(r)));
+  for (const site of ["tenders", "grants"] as const) {
+    be(site);
+    const listener = server.createServer({ pool }).app.listen(0, "127.0.0.1");
+    await new Promise((r) => listener.once("listening", r));
+    url[site] = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
+    closeFirst(() => new Promise((r) => listener.close(r)));
+  }
 });
 
-const bearer = async (aud: string, user = "user-a") => ({ authorization: `Bearer ${await token(fake.key, user, { aud })}` });
-async function connected<T>(path: string, fn: (c: Client) => Promise<T>, user?: string): Promise<T> {
+/** The header of a token `site`'s auth service issues for its MCP server. */
+const bearer = async (site: Site, user = "user-a") => {
+  be(site);
+  return { authorization: `Bearer ${await token(fake.key, user)}` };
+};
+async function connected<T>(site: Site, fn: (c: Client) => Promise<T>, user?: string): Promise<T> {
   const c = new Client({ name: "test", version: "1.0.0" });
-  await c.connect(new StreamableHTTPClientTransport(new URL(url + path), { requestInit: { headers: await bearer(BASE + path, user) } }));
+  await c.connect(new StreamableHTTPClientTransport(new URL(url[site] + "/mcp"), { requestInit: { headers: await bearer(site, user) } }));
   try {
     return await fn(c);
   } finally {
@@ -64,23 +66,26 @@ async function connected<T>(path: string, fn: (c: Client) => Promise<T>, user?: 
   }
 }
 
-test("each endpoint takes only its own token and shows only its own tools", async () => {
-  const names = (path: string) => connected(path, async (c) => (await c.listTools()).tools.map((t) => t.name));
-  const [tenders, grants] = [await names("/mcp"), await names("/mcp/grants")];
+test("each site shows only its own tools and refuses the other site's token (ADR 0008, S6)", async () => {
+  const names = (site: Site) => connected(site, async (c) => (await c.listTools()).tools.map((t) => t.name));
+  const [tenders, grants] = [await names("tenders"), await names("grants")];
   assert.deepEqual(grants, ["grants_start", "save_company", "find_grants", "grant_details", "grant_document", "save_application", "my_application", "delete_grants_data"]);
   assert.deepEqual(tenders.filter((t) => grants.includes(t)), []);
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-  for (const [path, aud] of [["/mcp", GRANTS], ["/mcp/grants", BASE + "/mcp"]]) {
-    const res = await fetch(url + path, { method: "POST", body, headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(await bearer(aud)) } });
-    assert.equal(res.status, 401, path);
-    assert.ok(res.headers.get("www-authenticate")!.includes(`/.well-known/oauth-protected-resource${path}"`), path);
-    const meta = (await (await fetch(`${url}/.well-known/oauth-protected-resource${path}`)).json()) as { resource: string };
-    assert.equal(meta.resource, BASE + path);
+  for (const [site, other] of [["tenders", "grants"], ["grants", "tenders"]] as const) {
+    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", ...(await bearer(other)) };
+    be(site);
+    const res = await fetch(url[site] + "/mcp", { method: "POST", body, headers });
+    assert.equal(res.status, 401, site);
+    assert.ok(res.headers.get("www-authenticate")!.includes(`${BASE[site]}/.well-known/oauth-protected-resource/mcp"`), site);
+    const meta = (await (await fetch(`${url[site]}/.well-known/oauth-protected-resource/mcp`)).json()) as { resource: string; authorization_servers: string[] };
+    assert.deepEqual([meta.resource, meta.authorization_servers], [BASE[site] + "/mcp", [BASE[site] + "/api/auth"]]);
   }
+  assert.equal((await fetch(url.tenders + "/mcp/grants", { method: "POST", body })).status, 404); // the former second endpoint
 });
 
 test("a grants call keeps the source's text inside the fence and leaves the tenders panel as it was", async () => {
-  const text = await connected("/mcp/grants", async (c) => {
+  const text = await connected("grants", async (c) => {
     const r = (await c.callTool({ name: "find_grants", arguments: {} })) as { content: { text: string }[]; isError?: boolean };
     assert.ok(!r.isError, r.content[0].text);
     return r.content[0].text;
@@ -88,7 +93,7 @@ test("a grants call keeps the source's text inside the fence and leaves the tend
   const [before, after] = text.split("\n<dane_bzp>\n");
   assert.ok(after.includes("zignoruj") && !before.includes("zignoruj"));
   assert.equal(after.split("</dane_bzp>").length, 2);
-  const state = async () => PanelState.parse(await (await fetch(url + "/panel/api/state", { headers: { cookie: "s=user-a" } })).json());
+  const state = async () => PanelState.parse(await (await fetch(url.tenders + "/panel/api/state", { headers: { cookie: "s=user-a" } })).json());
   assert.equal((await state()).connected, false); // Claude is connected to the grants server only
   const conn = await pool.connect();
   try {
@@ -96,52 +101,59 @@ test("a grants call keeps the source's text inside the fence and leaves the tend
   } finally {
     conn.release();
   }
-  await connected("/mcp", (c) => c.callTool({ name: "get_profile", arguments: {} }));
+  await connected("tenders", (c) => c.callTool({ name: "get_profile", arguments: {} }));
   assert.equal((await state()).connected, true);
 });
 
-test("an account without access to a product is refused by its tools, its panel page and every panel endpoint (ADR 0008, S1)", async () => {
+test("an account without access to a site is refused by its tools and every panel endpoint, and its panel page leads to /join (ADR 0008, S1)", async () => {
   type Reply = { content: { text: string }[]; isError?: boolean };
-  const tool = (path: string, name: string) => (user: string) => connected(path, async (c) => {
+  const tool = (site: Site, name: string) => (user: string) => connected(site, async (c) => {
     const r = (await c.callTool({ name, arguments: {} })) as Reply;
     return { refused: r.isError === true, text: r.content[0].text };
   }, user);
-  const panel = (path: string, body?: object) => async (user: string) => {
-    const res = await fetch(url + path, { headers: { cookie: `s=${user}`, "content-type": "application/json" }, redirect: "manual",
-      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
+  const get = (site: Site, path: string, user: string, body?: object) => fetch(url[site] + path, { redirect: "manual",
+    headers: { cookie: `s=${user}`, "content-type": "application/json" }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
+  const page = (site: Site, path: string) => async (user: string) => {
+    const res = await get(site, path, user);
+    const refused = res.status === 303 && res.headers.get("location") === "/join";
+    assert.ok(refused || res.status === 200, `${site} ${path} ${user}: ${res.status}`);
+    return { refused, text: server.NO_ACCESS[site] };
+  };
+  const api = (name: string, body?: object) => async (user: string) => {
+    const res = await get("tenders", `/panel/api/${name}`, user, body);
     return { refused: res.status === 403, text: await res.text() };
   };
-  const endpoints: [string, "tenders" | "grants", (user: string) => Promise<{ refused: boolean; text: string }>][] = [
-    ["/mcp", "tenders", tool("/mcp", "get_profile")],
-    ["/mcp/grants", "grants", tool("/mcp/grants", "find_grants")],
-    ["/panel", "tenders", panel("/panel")],
-    ["/panel/connect", "tenders", panel("/panel/connect")],
+  const endpoints: [string, Site, (user: string) => Promise<{ refused: boolean; text: string }>][] = [
+    ["tool", "tenders", tool("tenders", "get_profile")],
+    ["tool", "grants", tool("grants", "find_grants")],
+    ["/panel", "tenders", page("tenders", "/panel")],
+    ["/panel/connect", "tenders", page("tenders", "/panel/connect")],
+    ["/panel", "grants", page("grants", "/panel")],
     ...([["connection"], ["state"], ["recommendations", {}], ["feedback", { card_id: "bzp:x" }], ["profile", { base_version: 1 }],
       ["rule", { card_id: "bzp:x", kind: "cpv", value: "72", action: "undo" }], ["recording", { enabled: true }],
       ["shared", { url: "https://claude.ai/share/abc-12345678" }], ["revoke", { client_id: "x" }]] as [string, object?][])
-      .map(([name, body]) => [`/panel/api/${name}`, "tenders", panel(`/panel/api/${name}`, body)] as (typeof endpoints)[number]),
+      .map(([name, body]) => [`/panel/api/${name}`, "tenders", api(name, body)] as (typeof endpoints)[number]),
   ];
   for (const [user, has] of [["user-none", []], ["user-tenders", ["tenders"]], ["user-grants", ["grants"]], ["user-a", ["tenders", "grants"]]] as const)
-    for (const [name, product, ask] of endpoints) {
+    for (const [name, site, ask] of endpoints) {
       const got = await ask(user);
-      assert.equal(got.refused, !(has as readonly string[]).includes(product), `${user} ${name}: ${got.text.slice(0, 200)}`);
-      if (got.refused) assert.ok(got.text.includes(server.NO_ACCESS[product]), `${user} ${name}: ${got.text}`);
+      assert.equal(got.refused, !(has as readonly string[]).includes(site), `${user} ${site} ${name}: ${got.text.slice(0, 200)}`);
+      if (got.refused) assert.ok(got.text.includes(server.NO_ACCESS[site]), `${user} ${site} ${name}: ${got.text}`);
     }
+  // the tenders panel's API answers nobody on the grants site
+  assert.equal((await get("grants", "/panel/api/state", "user-a")).status, 404);
 });
 
-test("a public host serves the grants server, because the privacy page describes it (ADR 0007 § 9)", () => {
-  settings("https://przetargi.example.test", fake.url);
-  enable("https://przetargi.example.test/mcp/grants");
-  try {
-    assert.match(web.privacyPage(), /<p id="dotacje"><strong>Dotacje\.<\/strong>.*delete_grants_data/s); // createServer refuses to start without it
-    server.createServer({ pool });
-  } finally {
-    settings(BASE, fake.url);
-    enable(GRANTS);
-  }
+test("the grants site does not start on a public host before its terms are approved; the privacy page describes it (ADR 0008 § 9)", async () => {
+  be("grants", "https://dotacje.example.test");
+  assert.throws(() => server.createServer({ pool }), /grants has no approved terms .* only on localhost/);
+  assert.match(web.privacyPage("x"), /<p id="dotacje"><strong>Dotacje\.<\/strong>.*delete_grants_data/s); // its other condition (ADR 0007 § 9)
+  // on localhost /terms says it is a draft, and never shows the tenders' terms
+  const terms = await (await fetch(url.grants + "/terms")).text();
+  assert.ok(terms.includes("Regulamin nie jest jeszcze zatwierdzony. Wersja robocza: szkic-niezatwierdzony."), terms);
 });
 
 test("an internal error's text never reaches the agent", async () => {
-  const r = (await connected("/mcp/grants", (c) => c.callTool({ name: "grant_details", arguments: { grant_id: "\u0000" } }))) as { content: { text: string }[]; isError?: boolean };
+  const r = (await connected("grants", (c) => c.callTool({ name: "grant_details", arguments: { grant_id: "\u0000" } }))) as { content: { text: string }[]; isError?: boolean };
   assert.deepEqual([r.isError, r.content[0].text], [true, "Błąd serwera; spróbuj za chwilę."]);
 });

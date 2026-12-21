@@ -165,7 +165,7 @@ result.
   The server refuses a sign-up without it (`/sign-up` for both buttons, the user-create hook for the API and Google's
   callback through a `przetargi_terms` cookie beside the invite's) and records the accepted versions in
   `app.terms_acceptance` (role `auth` through `app.accept_terms`; deleted with the account). The versions are the
-  documents' dates in `auth/src/terms.json`, which both services read. The box is not consent to recording: recording
+  documents' dates in `auth/src/products.json` (one entry per site since ADR 0008), which both services read. The box is not consent to recording: recording
   stays on by default with the panel switch, and its basis in `/privacy` stays legitimate interest with the switch as
   the objection (the privacy page's own „korzystając z aplikacji, zgadzasz się” sentence was reworded to match).
   Accounts created between 2092b8f and this change have no acceptance row. **The terms (`/regulamin`,

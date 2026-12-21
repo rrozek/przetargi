@@ -54,6 +54,12 @@ test("Google sign-up checks the box and the code, keeps both in short HttpOnly c
   const attrs = "Path=/api/auth/callback/; Max-Age=600; HttpOnly; SameSite=Lax";
   assert.ok(cookies.includes(`przetargi_invite=${code}; ${attrs}`), cookies.join("\n"));
   assert.ok(cookies.includes(`przetargi_terms=tak; ${attrs}`), cookies.join("\n"));
+  // a Google account that already has an account here signs in and lands on /join with the code, a new one on the start guide
+  assert.ok(cookies.includes(`przetargi_join=${code}; Path=/join; Max-Age=600; HttpOnly; SameSite=Lax`), cookies.join("\n"));
+  const state = new URL(res.headers.get("location")!).searchParams.get("state");
+  const kept = JSON.stringify((await conn.query("SELECT value FROM auth.verification WHERE identifier = $1 OR value LIKE '%' || $1 || '%'", [state])).rows);
+  assert.match(kept, /callbackURL[\\":]+\/join[\\"]/);
+  assert.match(kept, /newUserURL[\\":]+\/panel\?start[\\"]/);
   assert.ok(!cookies.some((c) => c.startsWith("przetargi_recording=")), cookies.join("\n")); // the box is not about recording
   assert.equal((await conn.query("SELECT used_at FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].used_at, null);
 

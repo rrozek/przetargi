@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const SQL = fileURLToPath(new URL("./sql/", import.meta.url));
 export const WEB = fileURLToPath(new URL("./web/", import.meta.url));
-// the versions (dates) of /terms and /privacy a sign-up accepts: the auth service's file, which records them
-export const TERMS_VERSIONS = fileURLToPath(new URL("../auth/src/terms.json", import.meta.url));
+// what differs between the two sites in words and document versions (ADR 0008): the auth service's file, read here too
+export const PRODUCTS = fileURLToPath(new URL("../auth/src/products.json", import.meta.url));
 export const PROFILE_EXAMPLE = fileURLToPath(new URL("../profile.example.toml", import.meta.url));
 export const PANEL_DIST = fileURLToPath(new URL("../panel/dist/", import.meta.url)); // the built panel app (Vite)
 export const CARDS_VIEW = fileURLToPath(new URL("../panel/karty/dist/index.html", import.meta.url)); // the built card list (Vite)

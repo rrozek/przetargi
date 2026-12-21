@@ -76,37 +76,39 @@ test("the invite names no one who invites (owner 2026-12-18), and the subject st
   assert.equal(web.inviteMail(CODE, OPTS).Simple.Subject.Data, web.INVITE_SUBJECT);
 });
 
+const V = web.versions("tenders", "https://przetargi.example.test");
+
 test("/privacy escapes the controller and refuses to render without its settings", () => {
   process.env.PRZETARGI_CONTROLLER = "Administrator <b>X</b>";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
-  const page = web.privacyPage();
+  const page = web.privacyPage(V.privacy);
   assert.ok(page.includes("Administrator &lt;b&gt;X&lt;/b&gt;") && !page.includes("<b>X"));
   assert.doesNotMatch(page, /\$(controller|contact)/);
   delete process.env.PRZETARGI_CONTACT;
-  assert.throws(() => web.privacyPage(), /PRZETARGI_CONTACT/);
+  assert.throws(() => web.privacyPage(V.privacy), /PRZETARGI_CONTACT/);
 });
 
 test("/terms fills the provider, the contact and its version, is marked a draft, and refuses without its settings", () => {
   process.env.PRZETARGI_CONTROLLER = "Usługodawca <b>X</b>";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
-  const page = web.termsPage();
+  const page = web.termsPage(V.terms);
   assert.ok(page.includes("Serwis prowadzi Usługodawca &lt;b&gt;X&lt;/b&gt;") && !page.includes("<b>X"));
   assert.doesNotMatch(page, /\$\{?[a-z_]/);
-  assert.ok(page.includes(`Wersja z ${web.TERMS.terms}.`) && page.includes("kontakt@example.test"));
+  assert.ok(page.includes(`Wersja z ${V.terms}.`) && page.includes("kontakt@example.test"));
   assert.match(page, /<!-- DRAFT[^]*lawyer[^]*-->/); // the owner reviews it with a lawyer (ADR 0004 § 3.5)
   assert.ok(page.includes('<a href="/privacy">'));
   delete process.env.PRZETARGI_CONTACT;
-  assert.throws(() => web.termsPage(), /PRZETARGI_CONTACT/);
+  assert.throws(() => web.termsPage(V.terms), /PRZETARGI_CONTACT/);
 });
 
 test("the landing and /privacy link /terms, and /terms links /privacy", () => {
   process.env.PRZETARGI_CONTROLLER = "Usługodawca";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
-  for (const page of [web.landingPage("https://przetargi.example.test/mcp"), web.privacyPage()]) {
+  for (const page of [web.landingPage("https://przetargi.example.test/mcp"), web.privacyPage(V.privacy)]) {
     assert.ok(page.includes('<a href="/terms">Regulamin</a>'));
   }
-  assert.ok(web.privacyPage().includes(`Wersja z ${web.TERMS.privacy}.`));
-  assert.ok(web.termsPage().includes('<a href="/privacy">Prywatność</a>'));
+  assert.ok(web.privacyPage(V.privacy).includes(`Wersja z ${V.privacy}.`));
+  assert.ok(web.termsPage(V.terms).includes('<a href="/privacy">Prywatność</a>'));
 });
 
 test("the landing names this deployment's MCP endpoint, escaped", () => {

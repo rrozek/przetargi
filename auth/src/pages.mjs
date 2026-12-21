@@ -3,7 +3,8 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { config } from "./config.mjs";
 
 // The pages of the auth service as plain server-rendered HTML: the three Better Auth's authorize endpoint redirects to
-// (sign-in, sign-up, consent) and the password reset (ADR 0004 § 3.1). `q` is the signed authorization request the
+// (sign-in, sign-up, consent), the password reset (ADR 0004 § 3.1) and /join (ADR 0008 § 3). The words that name the
+// product are products.json's (config.SITE). `q` is the signed authorization request the
 // page was opened with; it goes back unchanged in a hidden field. No script runs in them (CSP below): everything a
 // person needs to see (the invite code's state, an error at its field) is rendered by the server, also the refusal of
 // „Kontynuuj z Google” without the ticked box (one round trip, before anything goes to Google).
@@ -138,7 +139,7 @@ function inviteField({ values, err, invite }) {
     `${config.GOOGLE ? " lub kontem Google" : ""}.</p><details><summary>zmień kod</summary>${field()}</details></div>`;
 }
 
-/** The sign-up's terms box, and when it was refused its error, tied to it (aria-invalid, aria-describedby). */
+/** The terms box of the sign-up and of /join, and when it was refused its error, tied to it (aria-invalid, aria-describedby). */
 function termsField(err) {
   if (err?.field !== "terms") return `<div class="terms">${TERMS_CHECKBOX}</div>`;
   return `<div class="terms">${TERMS_CHECKBOX.replace(" required>", ` required aria-invalid="true" aria-describedby="terms-err">`)}` +
@@ -151,19 +152,21 @@ function consentText(p, consent) {
   const host = (s) => { try { return new URL(s).host; } catch { return s; } };
   const app = consent?.name || host(p.get("client_id") ?? "");
   const account = consent?.email ? `: <b>${escape(consent.email)}</b>` : "";
-  // the two MCP servers read and write different things (ADR 0007); both sentences approved by the owner
-  const grants = config.GRANTS_MCP_RESOURCE_URL && p.getAll("resource").some((r) => r.replace(/\/+$/, "") === config.GRANTS_MCP_RESOURCE_URL);
-  const may = grants
-    ? "czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski"
-    : "czytać przetargi oraz zapisywać profil Twojej firmy i Twoje oceny";
-  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta przetargi${account}. Będzie mógł ${may}.</p>` +
+  // the two sites' servers read and write different things (ADR 0007); both sentences are the ones the owner approved,
+  // word for word („konta przetargi” in both): a legal control, changed only with the owner's yes (CLAUDE.md)
+  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta przetargi${account}. Będzie mógł ${config.SITE.consent}.</p>` +
     `<p class="hint consent-to">Po zgodzie wrócisz do ${escape(host(p.get("redirect_uri") ?? ""))}.</p>`;
 }
+
+/** „Nie to konto?”: its own form, posted to the page it is on (the proxy routes only the pages' paths here). */
+const otherAccount = (path, q) => `<form class="switch" method="post" action="${path}">` +
+  `<input type="hidden" name="oauth_query" value="${escape(q)}">Nie to konto? ` +
+  `<button class="link" name="switch" value="tak">Wyloguj się i zaloguj innym</button></form>`;
 
 const BODIES = {
   "/sign-in": {
     title: "Zaloguj się",
-    lead: "Zaloguj się do przetargi. Tym samym kontem łączysz Claude.",
+    lead: config.SITE.signIn,
     form: ({ values, err }) => google() +
       input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err }) +
       input({ name: "password", label: "Hasło", type: "password", autocomplete: "current-password", err,
@@ -173,10 +176,10 @@ const BODIES = {
   },
   "/sign-up": {
     title: "Załóż konto",
-    lead: "Przetargi publiczne z BZP dopasowane do Twojej firmy, z analizą AI w Twoim Claude.",
+    lead: config.SITE.signUp,
     // without a code from the invite link: the service is invite-only, and where the code is
     before: async (_q, { values, invite }) => invite || values.invite ? "" :
-      `<p class="note">przetargi działa na zaproszenia: konto założysz z kodem z e-maila z zaproszeniem. Nie masz go?` +
+      `<p class="note">${config.SITE.brand} działa na zaproszenia: konto założysz z kodem z e-maila z zaproszeniem. Nie masz go?` +
       ` Poproś o zaproszenie osobę, która poleciła Ci serwis.</p>`,
     form: ({ values, err, invite }) => inviteField({ values, err, invite }) + termsField(err) + google() +
       input({ name: "email", label: "E-mail", type: "email", autocomplete: "email", value: values.email, err,
@@ -199,11 +202,20 @@ const BODIES = {
       if (!(await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET))) return null;
       return consentText(new URLSearchParams(q), consent);
     },
-    // another account: sign out, then the same authorization again (server.mjs, signOut), which asks to sign in. Its
-    // own form, posted to this page (the proxy routes only the pages' paths to the auth service)
-    after: (q) => `<form class="switch" method="post" action="/consent">` +
-      `<input type="hidden" name="oauth_query" value="${escape(q)}">Nie to konto? ` +
-      `<button class="link" name="switch" value="tak">Wyloguj się i zaloguj innym</button></form>`,
+    // another account: sign out, then the same authorization again (server.mjs, signOut), which asks to sign in
+    after: (q) => otherAccount("/consent", q),
+  },
+  // a signed-in account without access to this site (ADR 0008 § 3): it is told that the account it has becomes one for
+  // both sites before anything happens (owner, 2026-12-21), then enters this site's code and accepts its documents
+  "/join": {
+    title: `Dołącz do ${config.SITE.to}`,
+    before: async (_q, { account }) => `<p>Masz już konto w serwisie <b>${config.OTHER.brand}</b>: <b>${escape(account)}</b>.</p>` +
+      `<p class="note">Po potwierdzeniu połączymy to konto z serwisem <b>${config.SITE.brand}</b>. Będzie to jedno konto dla obu` +
+      ` serwisów, z tym samym logowaniem.</p>`,
+    form: ({ values, err }) => input({ name: "invite", label: `Kod zaproszenia do ${config.SITE.to}`, autocomplete: "off", value: values.invite, err,
+      hint: { html: "Jest w e-mailu z zaproszeniem." }, attrs: ` spellcheck="false" autocapitalize="off"` }) + termsField(err) +
+      `<button class="primary">Połącz konto i wejdź</button>`,
+    after: (q) => otherAccount("/join", q),
   },
   "/forgot-password": {
     title: "Nowe hasło",
@@ -237,10 +249,10 @@ export const HEADERS = {
 
 /** One page. `notice` replaces the form (a request done, e.g. "link sent"); `token` is the reset token; `values` the
  * form's fields to show again after an error (never a password); `invite` the code of the invite link on /sign-up
- * and whether it is unused (`{code, valid}`). */
-export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite, consent } = {}) {
+ * and whether it is unused (`{code, valid}`); `account` the signed-in e-mail on /join. */
+export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite, consent, account } = {}) {
   const err = asError(error);
-  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite, consent }) : "";
+  const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite, consent, account }) : "";
   const b = intro === null
     ? { title: "Nieważny link", form: null, after: () => "<p>Wróć do aplikacji i połącz się jeszcze raz.</p>" }
     : BODIES[path];
@@ -252,9 +264,9 @@ export async function page(path, { q = "", error, status = 200, notice, token = 
   // an error of a field is shown at the field (when the page has that field); any other above the form
   const top = err && !(err.field && form.includes(`id="${err.field}-err"`)) ? `<p class="err" role="alert">Nie udało się: ${errorHtml(err)}</p>` : "";
   const html = `<!doctype html><html lang="pl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>${b.title} · przetargi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${b.title} · ${config.SITE.brand}</title>
 <style>${STYLE}</style></head><body><div class="wrap">
-<a class="brand" href="/">przetargi<span>.</span></a>
+<a class="brand" href="/">${config.SITE.brand}<span>.</span></a>
 <main class="card"><h1>${b.title}</h1>${b.lead && !notice ? `<p class="lead">${b.lead}</p>` : ""}${notice ? "" : intro ?? ""}${top}
 ${notice ? `<p class="note" role="status">${notice}</p>` : ""}${form}
 ${b.after ? b.after(q) : ""}</main>

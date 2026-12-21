@@ -23,7 +23,7 @@ istniejące na hoście proxy nginx z certbotem (nie ma go w compose): `deploy/ng
    `PRZETARGI_BACKUP_RECIPIENT` (sekcja „Kopie zapasowe”). Strona `/privacy`: `PRZETARGI_CONTROLLER` (administrator
    danych: nazwa i adres) i `PRZETARGI_CONTACT` (e-mail do spraw danych); bez nich aplikacja nie wyrenderuje strony.
    Te same dwie wartości wypełniają `/terms` (usługodawca i kontakt). Nowa wersja regulaminu albo strony
-   `/privacy`: nowa data w `auth/src/terms.json` (strony ją pokazują, a rejestracja zapisuje zaakceptowane wersje w
+   `/privacy`: nowa data w `auth/src/products.json` (osobno dla każdego serwisu; `/privacy` jest wspólna, więc jej datę zmień w obu; strony ją pokazują, a rejestracja zapisuje zaakceptowane wersje w
    `app.terms_acceptance`), przebudowa obrazów `app` i `auth` i zawiadomienie użytkowników co najmniej 14 dni
    wcześniej (§ 10 regulaminu).
    Zaproszenia e-mailem: `PRZETARGI_MAIL_FROM` (sekcja „Zaproszenia”).
@@ -115,10 +115,10 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   z Portalu Funduszy Europejskich, NCBR, portalu UE i BGK (`grants-fetch`, ok. 110 zapytań listy i strony nowych albo zmienionych naborów, co 2 s), potem
   dokumenty naborów dla firm: `grants-docs` → `convert` → `grants-docs` (tekst trafia do Postgresa, pliki są kasowane). Źródło, które
   nie odpowiada, oddało niepełną listę albo zmieniło szablon, kończy usługę błędem (alarm); zapisane nabory zostają.
-  Źródło, które odrzuca adres serwera (BGK z AWS), wyłącza `GRANTS_SOURCES_OFF=bgk` w `.env` (potem `docker compose --profile auth up -d --no-deps app`);
+  Źródło, które odrzuca adres serwera (BGK z AWS), wyłącza `GRANTS_SOURCES_OFF=bgk` w `.env` (potem `docker compose --profile auth --profile grants up -d --no-deps app app-grants`; bez serwisu dotacji samo `app`);
   próba ręczna mimo wyłączenia: `docker compose run --rm job przetargi grants-fetch --source bgk`.
   Podgląd: `docker compose run --rm job przetargi grants --company yes`. Schemat `grants` nie trafia do kopii zapasowej.
-  Sam serwer MCP dotacji włącza `GRANTS_MCP_RESOURCE_URL` w `.env` (potem `docker compose --profile auth up -d auth app`).
+  Serwer MCP i strony dotacji to osobna para kontenerów (sekcja „Serwis dotacji”).
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - `przetargi-mail.timer` (co minutę) uruchamia `deploy/mail-outbox.sh`: e-maile z `app.mail_outbox` (reset hasła,
   sekcja „Reset hasła”).
@@ -168,7 +168,7 @@ hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`); aplikacja przyjmuje też nagłówe
 Stos nie ma własnego proxy ani TLS: host ma już nginx z certbotem dla innych stron. Blok serwera dla przetargów to
 `deploy/nginx-site.conf.example` (`<host>`, `<upstream>` i porty z `.env` wpisane na stałe, nie ze zmiennej):
 `/mcp` i `/.well-known/oauth-protected-resource*` idą do `app`; `/api/auth/`, `/.well-known/oauth-authorization-server*`,
-`/.well-known/openid-configuration*`, `/sign-in`, `/sign-up`, `/consent`, `/forgot-password` i `/reset-password` do `auth` (treść żądania do 16 KB); wszystko
+`/.well-known/openid-configuration*`, `/sign-in`, `/sign-up`, `/join`, `/consent`, `/forgot-password` i `/reset-password` do `auth` (treść żądania do 16 KB); wszystko
 inne (`/`, `/privacy`, `/terms`, `/panel`) do `app`. Wewnętrznego wejścia `auth` (port 3001 kontenera) plik nie zna i znać nie
 może.
 
@@ -207,8 +207,8 @@ Po zmianie: `nginx -t` i przeładowanie proxy. Sprawdzenie z zewnątrz: `https:/
 (JSON usługi kont) i `https://<host>/.well-known/oauth-protected-resource/mcp` (JSON aplikacji).
 
 Testy usługi (`tests/auth/`, `npm run test:auth`) na osobnym projekcie compose, żeby nie dotykać wolumenu
-`przetargi_pgdata`; `compose.test.yaml` wystawia wewnętrzne wejście na `PRZETARGI_AUTH_INTERNAL_PORT`, tylko na
-potrzeby testów. Drugi kontener `auth` z zaślepkami kluczy Google sprawdza logowanie przez Google do przekierowania na
+`przetargi_pgdata`: obie usługi kont (`auth` i `auth-grants`) na jednej bazie. `compose.test.yaml` wystawia ich wewnętrzne wejścia na
+`PRZETARGI_AUTH_INTERNAL_PORT` i `PRZETARGI_GRANTS_AUTH_INTERNAL_PORT`, tylko na potrzeby testów. Drugi kontener `auth` z zaślepkami kluczy Google sprawdza logowanie przez Google do przekierowania na
 Google (sam Google nie jest wołany). Bez działającej usługi pod `PRZETARGI_TEST_AUTH_URL` testy są pomijane (`npm
 test` ich nie wymaga); przed pushem zmieniającym `auth/`, role w `deploy/init.sql`, uprawnienia w `app.sql` albo
 konfigurację proxy uruchom je na stosie:
@@ -216,19 +216,20 @@ konfigurację proxy uruchom je na stosie:
 ```sh
 export COMPOSE_PROJECT_NAME=przetargi-authtest PRZETARGI_DB_PORT=55433 PRZETARGI_AUTH_PORT=53001 \
   PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp \
-  GRANTS_MCP_RESOURCE_URL=http://localhost:53001/mcp/grants
-docker compose -f compose.yaml -f compose.test.yaml --profile auth up -d --build --wait auth   # z nim db, dbinit i migrate
+  GRANTS_BASE_URL=http://localhost:53003 PRZETARGI_GRANTS_AUTH_PORT=53003 PRZETARGI_GRANTS_AUTH_INTERNAL_PORT=53005
+docker compose -f compose.yaml -f compose.test.yaml --profile auth --profile grants up -d --build --wait auth-grants   # z nim auth, db, dbinit i migrate
 docker compose -f compose.yaml -f compose.test.yaml --profile auth run -d --name przetargi-authtest-google \
   -p 127.0.0.1:53004:3000 -e GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com \
   -e GOOGLE_CLIENT_SECRET=placeholder-secret auth
 PRZETARGI_TEST_DSN=postgresql://przetargi:<hasło>@127.0.0.1:55433/postgres PRZETARGI_TEST_AUTH_URL=$BASE_URL \
   AUTH_INTERNAL_URL=http://127.0.0.1:53002 PRZETARGI_TEST_AUTH_GOOGLE_URL=http://127.0.0.1:53004 \
+  PRZETARGI_TEST_AUTH_GRANTS_URL=$GRANTS_BASE_URL AUTH_GRANTS_INTERNAL_URL=http://127.0.0.1:53005 \
   npm run test:auth   # reszta ustawień z .env; schemat stosują same testy
 docker rm -f przetargi-authtest-google
-docker compose -f compose.yaml -f compose.test.yaml --profile auth down -v
+docker compose -f compose.yaml -f compose.test.yaml --profile auth --profile grants down -v
 ```
 
-Wynik musi mieć `ℹ skipped 0`: pominięty test znaczy, że usługa albo kontener Google nie odpowiadały.
+Wynik musi mieć `ℹ skipped 0`: pominięty test znaczy, że usługa albo kontener Google nie odpowiadały, albo brakuje adresów drugiej usługi.
 
 ### Logowanie przez Google (opcjonalne)
 
@@ -251,6 +252,49 @@ Google powstaje tylko ze strony rejestracji, z kodem zaproszenia. Klucze (raz):
 5. Sprawdzenie: `https://<host>/sign-in` pokazuje „Kontynuuj z Google”; kliknięcie prowadzi na ekran zgody Google
    z nazwą `przetargi`, a po nim, dla adresu bez konta, z powrotem na `/sign-in` z komunikatem „nie ma konta z tym
    adresem Google”.
+
+## Serwis dotacji (`auth-grants`, `app-grants`, ADR 0008)
+
+Te same dwa obrazy z `PRODUCT=grants`, pod własnym adresem, na tej samej bazie i z tym samym `BETTER_AUTH_SECRET`: konta są
+wspólne, sesje, ciasteczka i tokeny osobne dla każdego adresu. Dostęp do serwisu daje kod zaproszenia do niego; osoba, która ma już
+konto, wpisuje kod na `/join`. Bez `GRANTS_BASE_URL` w `.env` nic się nie zmienia: stos przetargów działa sam.
+
+**Blokada:** na publicznym adresie oba kontenery odmawiają startu, dopóki regulamin dotacji nie jest zatwierdzony (wersja `terms` dla
+`grants` w `auth/src/products.json`, strona regulaminu i sekcja `id="dotacje"` w `/privacy`). Na localhost zastępuje go oznaczony szkic.
+
+Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone:
+
+1. Kopia zapasowa (`sudo systemctl start przetargi-backup.service`), wolna pamięć (`free -m`; para bierze ok. 150 MB).
+2. DNS `<grants-host>` i certyfikat (certbot). Google: do istniejącego klienta OAuth dopisz origin `https://<grants-host>` i
+   redirect URI `https://<grants-host>/api/auth/callback/google`.
+3. `.env`: `GRANTS_BASE_URL=https://<grants-host>` (bez ukośnika na końcu; adres MCP to `<GRANTS_BASE_URL>/mcp`), a gdy porty 3003 i 8001 są
+   zajęte, `PRZETARGI_GRANTS_AUTH_PORT` i `PRZETARGI_GRANTS_APP_PORT`.
+4. `docker compose --profile auth --profile grants up -d --wait auth-grants app-grants`. `auth-grants` startuje dopiero, gdy `auth` jest zdrowe:
+   obie usługi stosują przy starcie migracje schematu `auth`. Od tej pory każde `up`, `stop` i `build` z tego pliku ma oba
+   profile (`--profile auth --profile grants`); `restore.sh` rozpoznaje parę po `GRANTS_BASE_URL`.
+5. Start hosta, `sudo systemctl edit przetargi-compose.service`:
+
+   ```ini
+   [Service]
+   ExecStart=
+   ExecStart=/usr/bin/docker compose --profile auth --profile grants up -d
+   ExecStop=
+   ExecStop=/usr/bin/docker compose --profile auth --profile grants stop
+   ```
+
+6. Druga połowa `deploy/nginx-site.conf.example` (`<grants-host>` i porty pary; strefy `limit_req_zone` są już w pierwszej i nie mogą się powtórzyć), `nginx -t`,
+   przeładowanie. Sprawdzenie z zewnątrz: `https://<grants-host>/.well-known/oauth-protected-resource/mcp` podaje `<grants-host>` w `resource` i
+   `authorization_servers`, a istniejący konektor przetargów dalej działa.
+
+Kod do dotacji: `docker compose run --rm -T job przetargi invite --product grants <email>` (wypisany raz; link to
+`https://<grants-host>/sign-up?code=<kod>`). E-mail z `deploy/invite.sh` jest na razie tylko o przetargach.
+
+Dawny adres `<host>/mcp/grants` już nie działa. Dane zostały na koncie; jego właściciel dodaje w Claude konektor
+`https://<grants-host>/mcp`. `GRANTS_MCP_RESOURCE_URL` w `.env` nic już nie robi: usuń go.
+
+Wycofanie: usuń blok `<grants-host>` z nginx, `docker compose --profile auth --profile grants stop auth-grants app-grants`, usuń
+`GRANTS_BASE_URL` i zmianę unitu. Przetargi działają cały czas. Starszych obrazów nie przywracaj, gdy istnieje konto tylko z dotacjami:
+nie sprawdzają dostępu.
 
 ## Zaproszenia (`deploy/invite.sh`)
 

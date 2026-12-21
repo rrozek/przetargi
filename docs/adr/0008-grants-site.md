@@ -76,5 +76,7 @@ default); a merge by typed code (someone can be talked into sending it); an inve
 - Legal, each approved on its own: terms for grants; the privacy policy naming the second site and the merge. Grants sign-up is closed until then.
 - Memory, measured 2026-12-21 in the evening: 525 MB available, 910 MB of swap used; the running pair takes 150 MB. The nightly peak is
   unmeasured. Fallback: the larger instance the owner approved in advance on 2026-12-10.
-- Not proven until run live: a stored Claude client linking to the new resource, and whether reconnecting one site asks consent again on the other.
+- Proven live 2026-12-21 (`tests/auth/sites.test.ts`): a Claude client stored by tenders is linked to the grants resource at its first authorization there, and
+  tenders refresh and reconnect as before. The consent is stored per client, not per site: after connecting one site, the next new connection on the
+  other shows the consent page once more (measured; a refresh never asks).
 - „Odłącz” ends an app's access to both sites, as today. Sign-in attempts are counted per container.

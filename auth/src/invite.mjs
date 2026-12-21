@@ -1,17 +1,14 @@
 import { APIError } from "better-auth/api";
 import { parseCookies } from "better-auth/cookies";
-import TERMS from "./terms.json" with { type: "json" };
+import { config } from "./config.mjs";
 
 // The invite rule (hash and trim the code, normalise the address, check and mark) and the record of the accepted terms
 // are app.sql's functions, the ones store.ts calls too (review M5): role `auth` has EXECUTE on them and no grant on
 // the tables.
 
-// The versions of /terms and /privacy a sign-up accepts (the documents' dates): one file, which the app server
-// also reads to print them on the pages (src/web.ts)
-export { TERMS };
-
-// The product whose codes open an account here and which the account then may use (ADR 0008)
-const PRODUCT = "tenders";
+// The product whose codes open an account here and which the account then may use (ADR 0008), and the versions of
+// /terms and /privacy it accepts
+const { PRODUCT, TERMS } = config;
 
 // Sign-up through Google (ADR 0004 § 3.2): /sign-up checks the code and the ticked acceptance of the terms and keeps
 // both in these HttpOnly cookies for the round trip through Google; the user-create hook below reads them from the
@@ -21,6 +18,12 @@ export const INVITE_COOKIE = "przetargi_invite";
 export const TERMS_COOKIE = "przetargi_terms";
 export const SIGNUP_COOKIE_PATH = "/api/auth/callback/";
 export const SIGNUP_COOKIE_SECONDS = 600;
+
+// The code of a sign-up whose address or Google account already exists, kept for /join until the person has signed in: an
+// address would put it in the proxy's log. HttpOnly, sent only to /join, for 10 minutes.
+export const JOIN_COOKIE = "przetargi_join";
+export const JOIN_PATH = "/join";
+export const joinCodeOf = (headers) => parseCookies(headers.get("cookie") ?? "").get(JOIN_COOKIE)?.trim() ?? "";
 
 const cookiesOf = (ctx) => parseCookies((ctx?.request?.headers ?? ctx?.headers)?.get?.("cookie") ?? "");
 
@@ -40,6 +43,33 @@ export async function inviteIsUnused(pool, code) {
   if (typeof code !== "string" || !code.trim()) return false;
   const { rows } = await pool.query("SELECT app.invite_unused($1, $2) AS unused", [code, PRODUCT]);
   return rows[0].unused === true;
+}
+
+/** Whether the account may use this site's product. */
+export async function hasAccess(pool, userId) {
+  const { rows } = await pool.query("SELECT app.has_access($1, $2) AS has", [userId, PRODUCT]);
+  return rows[0].has === true;
+}
+
+/** Why `code` opens nothing here, as a key of the pages' errors: a code of the other site, or a used or unknown one; null for a usable one. */
+export async function codeProblem(pool, code) {
+  if (await inviteIsUnused(pool, code)) return null;
+  const { rows } = await pool.query("SELECT app.invite_unused($1, $2) AS unused", [code, config.OTHER.product]);
+  return rows[0].unused === true ? "INVITE_OTHER_SITE" : "INVITE_INVALID";
+}
+
+/** app.join for an existing account (/join): access to this site and the accepted versions for one unused code. False when
+ * nothing was given: a code that is no good, or the account already has access (also when its other request, with
+ * another code, is just being given it: access's key refuses the second one and its code stays unused). */
+export async function joinAccount(pool, user, code) {
+  try {
+    const { rows } = await pool.query("SELECT app.join($1, $2, $3, $4, $5, $6) AS joined",
+      [code, PRODUCT, user.id, String(user.email), TERMS.terms, TERMS.privacy]);
+    return rows[0].joined === true;
+  } catch (e) {
+    if (e.code === "23505") return false; // unique_violation
+    throw e;
+  }
 }
 
 // databaseHooks.user.create.before: the one enforcement point of "sign-up only with the terms accepted and an unused

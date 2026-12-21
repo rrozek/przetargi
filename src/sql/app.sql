@@ -226,7 +226,7 @@ DO $$ BEGIN
 END $$;
 -- ADR 0004 § 3.5, owner decision 2026-12-18 (reverses the sentence of the same day): a sign-up requires the person to
 -- tick acceptance of the terms (/regulamin) and the privacy policy (/privacy); the auth service's user-create hook
--- refuses a sign-up without it and records here which versions were accepted (auth/src/terms.json, the documents'
+-- refuses a sign-up without it and records here which versions were accepted (auth/src/products.json, the documents'
 -- dates, which the pages show). One row per acceptance; deleted with the account (UserStore.delete: every app table
 -- with a user_id). Role auth writes only through app.accept_terms; serve gets nothing (the blanket grant above reaches
 -- this table on a later apply, so it is revoked by name)
@@ -302,6 +302,10 @@ CREATE OR REPLACE FUNCTION app.join(code text, product text, user_id text, email
              accepted AS (INSERT INTO app.terms_acceptance(user_id, product, terms_version, privacy_version, at)
                             SELECT $3, $2, $5, $6, now() FROM used ON CONFLICT DO NOTHING)
         SELECT count(*) = 1 FROM used $$;
+-- whether an account may use a product (S1): the auth service's consent and /join, and store.hasAccess
+CREATE OR REPLACE FUNCTION app.has_access(user_id text, product text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = $1 AND a.product = $2) $$;
 -- app.invite_unused(text), app.use_invite and app.accept_terms stay only for an auth image from before app.join, which
 -- runs between `migrate` and its replacement during a deploy: they serve tenders codes only, and accept_terms, which that
 -- image calls after use_invite, gives the new account its access. Not covered: a sign-up that called the old accept_terms
@@ -321,15 +325,17 @@ CREATE OR REPLACE FUNCTION app.accept_terms(user_id text, terms_version text, pr
         INSERT INTO app.terms_acceptance(user_id, terms_version, privacy_version, at) VALUES ($1, $2, $3, now())
         ON CONFLICT DO NOTHING $$;
 REVOKE ALL ON FUNCTION app.add_invite(text, text, text), app.invite_unused(text, text),
-  app.join(text, text, text, text, text, text) FROM PUBLIC;
+  app.join(text, text, text, text, text, text), app.has_access(text, text) FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
-    GRANT EXECUTE ON FUNCTION app.invite_unused(text, text), app.join(text, text, text, text, text, text) TO auth;
+    GRANT EXECUTE ON FUNCTION app.invite_unused(text, text), app.join(text, text, text, text, text, text),
+      app.has_access(text, text) TO auth;
   END IF;
   -- the blanket grant above reaches app.access from its second apply: revoked by name, then read-only
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
     REVOKE ALL ON app.access FROM serve;
     GRANT SELECT ON app.access TO serve;
+    GRANT EXECUTE ON FUNCTION app.has_access(text, text) TO serve;
   END IF;
 END $$;
 -- S7: an account from before app.access (no row at all) gets tenders, and grants too when it saved anything for grants.
