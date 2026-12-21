@@ -13,6 +13,11 @@ import { config } from "./config.mjs";
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 
+/** Whether `q` is an authorization request Better Auth signed for this site. The two sites sign with one secret, so a request
+ * for the other site's MCP server is told apart by its `resource`. */
+export const signedHere = async (q) => (await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET)) &&
+  new URLSearchParams(q).getAll("resource").every((r) => r === config.MCP_RESOURCE_URL);
+
 const withQuery = (path, q) => `${path}${q ? `?${escape(q)}` : ""}`;
 
 /** An error as the page shows it: at its field (`field`), else above the form; `link` is an action next to it
@@ -45,23 +50,26 @@ const google = () => config.GOOGLE
     `<div class="or" role="separator"><span>lub e-mailem</span></div>`
   : "";
 
+// the brand's dot in the site's own colour (products.json `dot`, the landing's --stamp), else the panel's red
+const DOT = config.SITE.dot ?? { light: "var(--destructive)", dark: "var(--destructive)" };
+
 // ADR 0004 req 10: the system UI font stack (no web fonts), light and dark; the colours are the panel's tokens
 // (panel/src/index.css), so the sign-up and the panel look like one product
 const STYLE = `
 :root{--bg:oklch(.97 0 0);--card:oklch(1 0 0);--fg:oklch(.145 0 0);--muted:oklch(.5 0 0);--border:oklch(.922 0 0);
 --input:oklch(.87 0 0);--primary:oklch(.205 0 0);--primary-fg:oklch(.985 0 0);--accent:oklch(.97 0 0);
---destructive:oklch(.577 .245 27.325);--ok:oklch(.527 .154 150.069);--ring:oklch(.708 0 0);--radius:.625rem;
+--dot:${DOT.light};--destructive:oklch(.577 .245 27.325);--ok:oklch(.527 .154 150.069);--ring:oklch(.708 0 0);--radius:.625rem;
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif}
 @media (prefers-color-scheme: dark){:root{--bg:oklch(.145 0 0);--card:oklch(.205 0 0);--fg:oklch(.985 0 0);
 --muted:oklch(.708 0 0);--border:oklch(1 0 0 / 10%);--input:oklch(1 0 0 / 18%);--primary:oklch(.922 0 0);
---primary-fg:oklch(.205 0 0);--accent:oklch(.269 0 0);--destructive:oklch(.704 .191 22.216);--ok:oklch(.792 .209 151.711);
+--primary-fg:oklch(.205 0 0);--accent:oklch(.269 0 0);--dot:${DOT.dark};--destructive:oklch(.704 .191 22.216);--ok:oklch(.792 .209 151.711);
 --ring:oklch(.556 0 0);color-scheme:dark}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans)}
 .wrap{max-width:27rem;margin:0 auto;padding:40px 16px 28px}
 .brand{display:block;width:fit-content;margin:0 auto 20px;font-weight:700;font-size:22px;letter-spacing:-.02em;color:var(--fg);text-decoration:none}
-.brand span{color:var(--destructive)}
+.brand span{color:var(--dot)}
 .card{background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius) * 1.4);padding:28px 24px;
 box-shadow:0 1px 3px oklch(0 0 0 / 6%)}
 h1{font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin:0 0 6px}
@@ -117,6 +125,9 @@ export const TERMS_CHECKBOX = `<label class="check"><input type="checkbox" name=
 /** The sign-up's box refused with „Kontynuuj z Google”: the person ticks it and clicks the same button again. */
 export const TERMS_FOR_GOOGLE = "zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google.";
 
+/** The same words wherever the other site's code is entered: the sign-up, its Google way, /join. */
+export const OTHER_SITES_CODE = `to jest kod do ${config.OTHER.to}; tutaj wpisz kod do ${config.SITE.to}`;
+
 // what the person sees when Better Auth sends them back from Google with an error (`?error=<code>`): the sign-up's own
 // refusals at their field, on the sign-up page reopened with the invite code (server.mjs carries it through Google)
 export const GOOGLE_ERRORS = {
@@ -124,6 +135,7 @@ export const GOOGLE_ERRORS = {
   account_not_linked: "konto z tym adresem nie może zostać połączone z Google. Zaloguj się e-mailem i hasłem.",
   INVITE_REQUIRED: { field: "invite", text: "wpisz kod zaproszenia z e-maila, potem kliknij ponownie Kontynuuj z Google." },
   INVITE_INVALID: { field: "invite", text: "kod zaproszenia jest nieważny albo został już użyty." },
+  INVITE_OTHER_SITE: { field: "invite", text: `${OTHER_SITES_CODE}.` },
   TERMS_REQUIRED: { field: "terms", text: TERMS_FOR_GOOGLE },
 };
 
@@ -199,7 +211,7 @@ const BODIES = {
     // (review M2). The redirect host is where the code goes, so the user sees it next to the client. `consent` is the
     // signed-in account's e-mail and the client's name (server.mjs)
     before: async (q, { consent }) => {
-      if (!(await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET))) return null;
+      if (!(await signedHere(q))) return null;
       return consentText(new URLSearchParams(q), consent);
     },
     // another account: sign out, then the same authorization again (server.mjs, signOut), which asks to sign in
@@ -209,10 +221,15 @@ const BODIES = {
   // both sites before anything happens (owner, 2026-12-21), then enters this site's code and accepts its documents
   "/join": {
     title: `Dołącz do ${config.SITE.to}`,
-    before: async (_q, { account }) => `<p>Masz już konto w serwisie <b>${config.OTHER.brand}</b>: <b>${escape(account)}</b>.</p>` +
-      `<p class="note">Po potwierdzeniu połączymy to konto z serwisem <b>${config.SITE.brand}</b>. Będzie to jedno konto dla obu` +
-      ` serwisów, z tym samym logowaniem.</p>`,
-    form: ({ values, err }) => input({ name: "invite", label: `Kod zaproszenia do ${config.SITE.to}`, autocomplete: "off", value: values.invite, err,
+    // `account.other`: it may use the other site; only then the page says so
+    before: async (_q, { account }) => account.other
+      ? `<p>Masz już konto w serwisie <b>${config.OTHER.brand}</b>: <b>${escape(account.email)}</b>.</p>` +
+        `<p class="note">Po potwierdzeniu połączymy to konto z serwisem <b>${config.SITE.brand}</b>. Będzie to jedno konto dla obu` +
+        ` serwisów, z tym samym logowaniem.</p>`
+      : `<p>Twoje konto: <b>${escape(account.email)}</b>.</p>` +
+        `<p class="note">Nie ma jeszcze dostępu do serwisu <b>${config.SITE.brand}</b>. Dostanie go po wpisaniu kodu zaproszenia.</p>`,
+    // the account the page named goes back with the form: another one signed in meanwhile gets nothing (server.mjs)
+    form: ({ values, err, account }) => `<input type="hidden" name="account" value="${escape(account.id)}">` + input({ name: "invite", label: `Kod zaproszenia do ${config.SITE.to}`, autocomplete: "off", value: values.invite, err,
       hint: { html: "Jest w e-mailu z zaproszeniem." }, attrs: ` spellcheck="false" autocapitalize="off"` }) + termsField(err) +
       `<button class="primary">Połącz konto i wejdź</button>`,
     after: (q) => otherAccount("/join", q),
@@ -249,7 +266,7 @@ export const HEADERS = {
 
 /** One page. `notice` replaces the form (a request done, e.g. "link sent"); `token` is the reset token; `values` the
  * form's fields to show again after an error (never a password); `invite` the code of the invite link on /sign-up
- * and whether it is unused (`{code, valid}`); `account` the signed-in e-mail on /join. */
+ * and whether it is unused (`{code, valid}`); `account` the signed-in account on /join (`{id, email, other}`). */
 export async function page(path, { q = "", error, status = 200, notice, token = "", values = {}, invite, consent, account } = {}) {
   const err = asError(error);
   const intro = BODIES[path].before ? await BODIES[path].before(q, { values, invite, consent, account }) : "";
@@ -259,7 +276,7 @@ export async function page(path, { q = "", error, status = 200, notice, token = 
   if (intro === null) status = 400;
   const form = !notice && b.form
     ? `<form method="post" action="${path}"><input type="hidden" name="oauth_query" value="${escape(q)}">` +
-      `${b.form({ token, values, err, invite })}</form>`
+      `${b.form({ token, values, err, invite, account })}</form>`
     : "";
   // an error of a field is shown at the field (when the page has that field); any other above the form
   const top = err && !(err.field && form.includes(`id="${err.field}-err"`)) ? `<p class="err" role="alert">Nie udało się: ${errorHtml(err)}</p>` : "";

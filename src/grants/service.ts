@@ -26,7 +26,7 @@ const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whol
 export const gaps = () =>
   "Poza bazą są m.in.: " + calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => `${s.name}: tego źródła teraz nie odczytujemy, `).join("") + "dofinansowanie szkoleń z KFS i dotacje z urzędów pracy, wojewódzkie fundusze ochrony środowiska (WFOŚiGW), " +
   "nabory ogłaszane tylko na stronie PARP, programy PFR (np. dla start-upów) i inwestycje kapitałowe, programy gmin i regionów spoza funduszy UE, " +
-  "pożyczki i gwarancje inne niż unijne z BGK oraz ulgi podatkowe. " +
+  `pożyczki i gwarancje${calls.lends() ? " inne niż unijne z BGK" : ""} oraz ulgi podatkowe. ` +
   "Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.";
 
 // --- what the person saves ---
@@ -121,10 +121,17 @@ function until(k: { deadline: string | null; deadline_exact: boolean }, now: Tem
 
 export const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/, "") + " … (skrót)");
 export const part = (k: calls.Call, heading: RegExp) => k.sections.find((s) => heading.test(s.heading))?.text;
-const short = (k: calls.Call, heading: RegExp, max: number) => {
+/** That part's text; undefined also when the source writes „n/d” there. */
+export const said = (k: calls.Call, heading: RegExp) => {
   const t = part(k, heading);
-  return t === undefined || /^n\/?d\.?$/i.test(t) ? undefined : cut(t.replace(/\s*\n\s*/g, " "), max);
+  return t === undefined || /^n\/?d\.?$/i.test(t) ? undefined : t;
 };
+const short = (k: calls.Call, heading: RegExp, max: number) => {
+  const t = said(k, heading);
+  return t === undefined ? undefined : cut(t.replace(/\s*\n\s*/g, " "), max);
+};
+export const WHAT = /^Na co|^Opis/i; // what the money is for
+export const TERMS = /^O (?:produkcie|gwarancji)/i; // a loan's or a guarantee's own description
 export const regionsOf = (k: calls.Call) =>
   k.regions === null ? "źródło nie podaje" : k.regions.includes("PL") ? "cała Polska" : k.regions.map((r) => PROVINCES[r] ?? r).join(", ");
 const COMPANY_SAYS = { yes: "tak, firmy są wśród wnioskodawców", check: "nie wiadomo: sprawdź w źródle", no: "nie" } as const;
@@ -314,10 +321,10 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
           // the list is read whole by the agent: the reason only where companies are uncertain, the rest in grant_details
           zrodlo: sourceOf(k).split(";")[0], // the licence: grant_details
           czy_dla_firm: k.company === "yes" ? COMPANY_SAYS.yes : `${COMPANY_SAYS[k.company]}; ${k.company_why}`,
-          na_co: short(k, /^Na co|^Opis/i, 500),
+          na_co: short(k, WHAT, 500),
           kto: short(k, /^Kto/i, 300),
           dofinansowanie_najwyzej: short(k, /^(?:Poziom|Ile można otrzymać)/i, 250),
-          warunki: k.kind === "grant" ? undefined : short(k, /^O (?:produkcie|gwarancji)/i, 450),
+          warunki: k.kind === "grant" ? undefined : short(k, TERMS, 450),
           pula_na_caly_nabor: short(k, /pula środków/i, 120),
           slowa_tylko_w: where === 2 ? documents.slice(0, 3).map((d) => `${cut(d.name, 80)} (nr ${d.no})`) : undefined,
         })),

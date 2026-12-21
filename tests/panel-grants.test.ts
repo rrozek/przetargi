@@ -1,0 +1,35 @@
+// What the panels say about calls and connected apps (panel/src/lib/grants.ts, consent.ts; no DOM). Each test name says
+// the regression it catches.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { allowedHere, loses } from "../panel/src/lib/consent.ts";
+import { COMPANY, DEBOUNCE_MS, KIND, retryBusy } from "../panel/src/lib/grants.ts";
+
+const app = (client_id: string, here: boolean) => ({ client_id, name: "Claude", consented_at: null, last_token_at: null, here, last_call: null });
+
+test("a consent given only on the other site is not claimed as given here", () => {
+  assert.deepEqual(allowedHere([app("a", false), app("b", true)]).map((c) => c.client_id), ["b"]);
+  assert.deepEqual(allowedHere([app("a", false)]), []);
+});
+
+test("„Odłącz” says it ends both sites for an account of both, else only this one", () => {
+  const words = { loses: "tylko ten", losesBoth: "oba" };
+  assert.equal(loses(words, null), "tylko ten");
+  assert.equal(loses(words, "http://localhost:3003/panel"), "oba");
+});
+
+test("busy filters: the list is asked once after a pause, and a 429 is asked again once, nothing else", () => {
+  assert.ok(DEBOUNCE_MS >= 250 && DEBOUNCE_MS <= 500);
+  const busy = Object.assign(new Error("busy"), { status: 429 });
+  assert.equal(retryBusy(0, busy), true);
+  assert.equal(retryBusy(1, busy), false);
+  assert.equal(retryBusy(0, Object.assign(new Error("bad"), { status: 400 })), false);
+  assert.equal(retryBusy(0, new Error("network")), false);
+});
+
+test("a card says plainly whether a company may apply, and a credit is not called a grant", () => {
+  assert.equal(COMPANY.yes, "Tak, firmy są wśród wnioskodawców.");
+  assert.match(COMPANY.check, /^Nie wiadomo/);
+  assert.notEqual(KIND.credit, KIND.grant);
+  assert.doesNotMatch(KIND.credit, /Dotacja/);
+});

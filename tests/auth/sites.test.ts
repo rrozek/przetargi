@@ -38,7 +38,10 @@ const access = async (id: string) =>
 const unused = async (code: string) =>
   (await owner.conn().query("SELECT used_at IS NULL AS unused FROM app.invite WHERE code_hash = $1", [sha256(code)])).rows[0].unused;
 const openJoin = (cookie: string, query = "") => fetch(`${GRANTS}/join${query}`, { headers: { cookie, ...client() }, redirect: "manual" });
-const postJoin = (cookie: string, form: Record<string, string>, origin = GRANTS) => postForm("/join", form, { cookie }, GRANTS, origin);
+/** /join posted by the account the page named. */
+const postJoin = (g: { grants: string; id: string }, form: Record<string, string>, origin = GRANTS) =>
+  postForm("/join", { account: g.id, ...form }, { cookie: g.grants }, GRANTS, origin);
+const OUT = { grants: "", id: "" }; // nobody signed in
 
 /** The status of `tools/list` with `token` on the MCP endpoint of the site that `product`'s container serves. */
 async function ask(product: "tenders" | "grants", token: string): Promise<number> {
@@ -69,8 +72,13 @@ test("one stored Claude client works on both sites: consent on each, a token ope
   const g = await guest("sites");
   const tenders = await connect(g.tenders); // the client is stored by the tenders service first
   assert.match(tenders.said, /czytać przetargi oraz zapisywać profil/);
-  assert.equal((await postJoin(g.grants, { invite: g.code, terms: "tak" })).status, 303);
+  assert.equal((await postJoin(g, { invite: g.code, terms: "tak" })).status, 303);
+  // what each site's panel is told: the consent given on the tenders site is not one for the grants connector (C7)
+  const here = async (at: string) => ((await (await fetch(`${at}/internal/users/${g.id}/clients`, { headers: { authorization: `Bearer ${internalToken()}` } })).json()) as { here: boolean }[])
+    .map((c) => c.here);
+  assert.deepEqual([await here(tendersInternal), await here(GRANTS_INTERNAL)], [[true], [false]]);
   const grants = await connect(g.grants, GRANTS);
+  assert.deepEqual([await here(tendersInternal), await here(GRANTS_INTERNAL)], [[true], [true]]);
   assert.match(grants.said, /czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski\./);
   const aud = (c: { aud: string | string[] }) => [c.aud].flat().filter((x) => !x.endsWith("/oauth2/userinfo")); // Better Auth's own, with scope openid
   assert.deepEqual([tenders.asked, aud(tenders.claims), grants.asked, aud(grants.claims)], [true, [`${publicUrl()}/mcp`], true, [`${GRANTS}/mcp`]]);
@@ -105,7 +113,7 @@ test("/join gives access only for this site's unused code, with the box ticked, 
   const g = await guest("join");
   const other = await invite(conn, g.a, "tenders");
   const refused = async (form: Record<string, string>, says: RegExp) => {
-    const res = await postJoin(g.grants, form);
+    const res = await postJoin(g, form);
     const html = await res.text();
     assert.equal(res.status, 400, html);
     assert.match(html, says);
@@ -114,14 +122,14 @@ test("/join gives access only for this site's unused code, with the box ticked, 
   await refused({ invite: " ", terms: "tak" }, /id="invite-err" role="alert">wpisz kod zaproszenia/);
   await refused({ invite: other, terms: "tak" }, /id="invite-err" role="alert">to jest kod do przetargów; tutaj wpisz kod do dotacji/);
   await refused({ invite: "nie-ma-takiego", terms: "tak" }, /id="invite-err" role="alert">kod zaproszenia jest nieważny/);
-  assert.equal((await postJoin(g.grants, { invite: g.code, terms: "tak" }, publicUrl())).status, 403); // posted by the other site
+  assert.equal((await postJoin(g, { invite: g.code, terms: "tak" }, publicUrl())).status, 403); // posted by the other site
   // signed out: sign in first, the typed code waits
-  const out = await postJoin("", { invite: g.code, terms: "tak" });
+  const out = await postJoin(OUT, { invite: g.code, terms: "tak" });
   assert.deepEqual([out.status, out.headers.get("location"), out.headers.getSetCookie()[0]?.split(";")[0]], [303, "/sign-in", `przetargi_join=${g.code}`]);
   assert.equal((await openJoin("")).headers.get("location"), "/sign-in");
   assert.deepEqual([await unused(g.code), await unused(other), await access(g.id)], [true, true, ["tenders"]]);
 
-  const done = await postJoin(g.grants, { invite: ` ${g.code} `, terms: "tak" });
+  const done = await postJoin(g, { invite: ` ${g.code} `, terms: "tak" });
   assert.deepEqual([done.status, done.headers.get("location")], [303, "/panel?start"]);
   assert.match(done.headers.getSetCookie()[0], /^przetargi_join=; Path=\/join; Max-Age=0;/);
   assert.deepEqual([await unused(g.code), await access(g.id)], [false, ["grants", "tenders"]]);
@@ -131,7 +139,7 @@ test("/join gives access only for this site's unused code, with the box ticked, 
   // it has access now: on to the panel, and a further code stays unused
   const spare = await invite(conn, g.a, "grants");
   assert.equal((await openJoin(g.grants)).headers.get("location"), "/panel");
-  assert.equal((await postJoin(g.grants, { invite: spare, terms: "tak" })).headers.get("location"), "/panel");
+  assert.equal((await postJoin(g, { invite: spare, terms: "tak" })).headers.get("location"), "/panel");
   assert.equal(await unused(spare), true);
 });
 
@@ -143,7 +151,7 @@ test("two codes of one account at once: the second request leads to the panel, i
   try {
     await other.query("BEGIN"); // the first request, not yet committed when the second one runs
     assert.equal((await other.query("SELECT app.join($1, 'grants', $2, $3, 't', 'p') AS j", [g.code, g.id, g.a])).rows[0].j, true);
-    const res = postJoin(g.grants, { invite: second, terms: "tak" });
+    const res = postJoin(g, { invite: second, terms: "tak" });
     await new Promise((r) => setTimeout(r, 500));
     await other.query("COMMIT");
     assert.deepEqual([(await res).status, (await res).headers.get("location")], [303, "/panel"]);
@@ -164,14 +172,14 @@ test("connecting Claude to a site without access goes through /join and back to 
     assert.equal(new URL(past.headers.get("location")!, GRANTS).pathname, "/join");
     const page = await (await openJoin(g.grants, to.search)).text();
     assert.ok(page.includes("Masz już konto w serwisie"), page);
-    return postJoin(g.grants, { invite: g.code, terms: "tak", oauth_query: query });
+    return postJoin(g, { invite: g.code, terms: "tak", oauth_query: query });
   });
   assert.ok(c.asked && c.token);
   // signed out half-way: the sign-in keeps the request
   const out = await openJoin("", `?${query}`);
   assert.equal(out.headers.get("location"), `/sign-in?${query}`);
   // „Nie to konto?”: signed out, and the sign-in asks for another
-  const left = await postJoin(g.grants, { switch: "tak" });
+  const left = await postJoin(g, { switch: "tak" });
   assert.equal(left.headers.get("location"), "/sign-in");
   assert.equal(await sessionUser(g.grants), null);
 });
@@ -181,7 +189,8 @@ test("a new account of the grants site gets only the grants, and signs in on the
   const a = email("grants-only");
   owner.emails.push(a);
   const body = { email: a, password: PASSWORD, name: a, acceptTerms: true };
-  assert.equal((await api("/sign-up/email", { ...body, inviteCode: await invite(conn, a) }, {}, GRANTS)).status, 403); // a tenders code
+  const other = await api("/sign-up/email", { ...body, inviteCode: await invite(conn, a) }, {}, GRANTS); // a tenders code
+  assert.deepEqual([other.status, ((await other.json()) as { code: string }).code], [403, "INVITE_OTHER_SITE"]);
   assert.equal((await api("/sign-up/email", { ...body, inviteCode: await invite(conn, a, "grants") }, {}, GRANTS)).status, 200);
   assert.deepEqual(await access(await userId(conn, a)), ["grants"]);
   const cookie = cookieOf(await postForm("/sign-in", { email: a, password: PASSWORD }));
@@ -195,4 +204,87 @@ test("a malformed form is a refused request, not the end of the service", { skip
     assert.equal(res.status, 400, path);
   }
   assert.equal((await fetch(`${GRANTS}/api/auth/ok`)).status, 200);
+});
+
+test("/join gives nothing when another account has signed in since the page was shown: it names that one and asks again", { skip }, async () => {
+  const [one, two] = [await guest("shown"), await guest("signed-in")];
+  assert.ok((await (await openJoin(one.grants)).text()).includes(`name="account" value="${one.id}"`));
+  const form = { invite: one.code, terms: "tak" };
+  const res = await postJoin({ grants: two.grants, id: one.id }, form);
+  const html = await res.text();
+  assert.equal(res.status, 409, html);
+  assert.ok(html.includes("jest teraz zalogowane inne konto") && html.includes(`<b>${two.a}</b>`) && html.includes(`name="account" value="${two.id}"`), html);
+  assert.equal((await postForm("/join", form, { cookie: two.grants }, GRANTS, GRANTS)).status, 409); // a form that names nobody
+  assert.deepEqual([await access(one.id), await access(two.id), await unused(one.code)], [["tenders"], ["tenders"], true]);
+  assert.equal((await postJoin(two, form)).status, 303); // confirmed for the account now shown
+  assert.deepEqual(await access(two.id), ["grants", "tenders"]);
+});
+
+test("a refresh token is bound to the site that issued it, also when the client named no resource; naming both sites is refused", { skip }, async () => {
+  const g = await guest("resource");
+  assert.equal((await postJoin(g, { invite: g.code, terms: "tak" })).status, 303);
+  const c = await connect(g.tenders, publicUrl(), undefined, null); // no `resource` in the authorize or token request
+  assert.equal(await ask("tenders", c.token), 200);
+  assert.equal(await c.refresh(GRANTS), 400);
+  assert.equal(await c.refresh(), 200);
+  const [mine, other] = [`${publicUrl()}/mcp`, `${GRANTS}/mcp`];
+  for (const asked of [[mine, other], [other]]) {
+    const q = new URLSearchParams([...asked.map((r) => ["resource", r]), ["client_id", "https://claude.ai/x"], ["response_type", "code"]]);
+    for (const [path, init] of [[`authorize?${q}`, {}], ["authorize", { method: "POST", body: q }], ["token", { method: "POST", body: q }]] as [string, RequestInit][]) {
+      const res = await fetch(`${publicUrl()}/api/auth/oauth2/${path}`, { ...init, headers: { cookie: g.tenders, ...client() }, redirect: "manual" });
+      assert.deepEqual([res.status, ((await res.json()) as { error: string }).error], [400, "invalid_target"], `${path} ${asked}`);
+    }
+  }
+});
+
+test("/join with an extra or broken query is the page without a request, never a consent or an error page", { skip }, async () => {
+  const g = await guest("query");
+  for (const query of ["?x=1", "?sig=a&exp=9999999999&client_id=y", "?%zz=%E0%A4%A", "?a=%C5%82"]) {
+    const res = await openJoin(g.grants, query);
+    assert.equal(res.status, 200, query);
+    assert.match(await res.text(), /name="oauth_query" value=""/, query);
+  }
+  for (const q of ["x=1", "\u0142=\u0142", "%zz", "\n"]) {
+    assert.deepEqual([(await postJoin(OUT, { oauth_query: q })).status, (await postJoin(OUT, { oauth_query: q })).headers.get("location")], [303, "/sign-in"], q);
+    // the same characters on the consent: a page that says so, not a server error
+    assert.ok([303, 400].includes((await postForm("/consent", { accept: "tak", oauth_query: q }, { cookie: g.grants }, GRANTS, GRANTS)).status), q);
+  }
+  const done = await postJoin(g, { invite: g.code, terms: "tak", oauth_query: "client_id=x&\u0142=1" });
+  assert.deepEqual([done.status, done.headers.get("location")], [303, "/panel?start"]);
+});
+
+test("the invite link opened by someone who has an account: „Zaloguj się” keeps the code for /join, and no address holds it", { skip }, async () => {
+  const g = await guest("link");
+  const up = await fetch(`${GRANTS}/sign-up?code=${g.code}`, { headers: client() });
+  assert.match(await up.text(), /Masz konto\? <a href="\/sign-in">Zaloguj się<\/a>/);
+  assert.deepEqual(up.headers.getSetCookie(), [`przetargi_join=${g.code}; Path=/join; Max-Age=600; HttpOnly; SameSite=Lax`]);
+  assert.ok((await (await openJoin(`${g.grants}; ${cookieOf(up)}`)).text()).includes(`value="${g.code}"`));
+  // a code of the other site: said by its name, as /join says it, and not kept
+  const other = await fetch(`${GRANTS}/sign-up?code=${await invite(owner.conn(), g.a, "tenders")}`, { headers: client() });
+  assert.match(await other.text(), /id="invite-err" role="alert">to jest kod do przetargów; tutaj wpisz kod do dotacji</);
+  assert.deepEqual(other.headers.getSetCookie(), []);
+});
+
+test("/join does not say that an account has the other site when it has neither", { skip }, async () => {
+  const g = await guest("neither");
+  await owner.conn().query("DELETE FROM app.access WHERE user_id = $1", [g.id]);
+  const html = await (await openJoin(g.grants)).text();
+  assert.ok(html.includes(`Twoje konto: <b>${g.a}</b>.`) && !html.includes("Masz już konto"), html);
+});
+
+test("a consent request of one site posted on the other gives no code there, also to an account of both sites", { skip }, async () => {
+  const g = await guest("cross-consent");
+  assert.equal((await postJoin(g, { invite: g.code, terms: "tak" })).status, 303);
+  const query = new URLSearchParams({ response_type: "code", client_id: "https://claude.ai/oauth/claude-code-client-metadata", redirect_uri: "http://localhost/callback",
+    state: "s", resource: `${GRANTS}/mcp`, code_challenge: "x".repeat(43), code_challenge_method: "S256" });
+  const r = await fetch(`${GRANTS}/api/auth/oauth2/authorize?${query}`, { headers: { cookie: g.grants, ...client() }, redirect: "manual" });
+  const to = new URL(r.headers.get("location") ?? ((await r.json()) as { url: string }).url, GRANTS);
+  assert.equal(to.pathname, "/consent");
+  const there = await postForm("/consent", { accept: "tak", oauth_query: to.search.slice(1) }, { cookie: g.tenders });
+  assert.equal(there.status, 400);
+  assert.equal(there.headers.get("location"), null);
+  // refused here before Better Auth is asked (its refusal of the other resource would be an error on the page)
+  const body = await there.text();
+  assert.match(body, /<h1>Nieważny link<\/h1>/);
+  assert.doesNotMatch(body, /role="alert"/);
 });

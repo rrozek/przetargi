@@ -16,7 +16,8 @@
     "termsDraft": "szkic-niezatwierdzony",
     "privacy": "2026-12-19",
     "signIn": "Zaloguj się do serwisu dotacje. Tym samym kontem łączysz Claude.",
-    "signUp": "Dotacje i pożyczki dla firm, z pomocą Twojego Claude.",
+    "signUp": "Dotacje dla firm, z pomocą Twojego Claude.",
+    "dot": { "light": "#0F6B45", "dark": "#74CFA2" },
     "consent": "czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski"
   }
 }

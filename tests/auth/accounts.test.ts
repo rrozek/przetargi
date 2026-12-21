@@ -300,6 +300,8 @@ test("consent names the app and the signed-in account; „Nie to konto?” signs
                       "grantTypes", "responseTypes", "createdAt", "updatedAt")
                     VALUES ($1, $1, 'Claude', $2, 'none', '["authorization_code","refresh_token"]', '["code"]', now(), now())`,
     [clientId, JSON.stringify([redirect])]);
+  // the link a client gets when it is registered (CIMD): every request is for this site's MCP server (server.mjs, bound)
+  await conn.query(`INSERT INTO auth."oauthClientResource"(id, "clientId", "resourceId") VALUES ($1, $1, $2)`, [clientId, `${publicUrl()}/mcp`]);
   try {
     const query = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirect, state: "s",
       scope: "openid", code_challenge_method: "S256", code_challenge: createHash("sha256").update("v".repeat(43)).digest("base64url") });
@@ -397,9 +399,10 @@ test("internal user and clients: token required, only the user's own clients", {
   try {
     await conn.query(`INSERT INTO auth."oauthConsent"(id, "clientId", "userId", scopes, "createdAt", "updatedAt")
                       VALUES ($1, $2, $3, '["openid"]', '2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z')`, [`c-${tag}`, x, idA]);
-    for (const [id, client, user, at] of [[`ra-${tag}`, x, idA, "2026-12-03T10:00:00Z"], [`rb-${tag}`, y, idB, "2026-12-04T10:00:00Z"]]) {
-      await conn.query(`INSERT INTO auth."oauthRefreshToken"(id, token, "clientId", "userId", scopes, "expiresAt", "createdAt")
-                        VALUES ($1, $1, $2, $3, '["openid"]', now() + interval '1 day', $4)`, [id, client, user, at]);
+    // A's token is for this site's MCP server, B's for another site's: `here` says which
+    for (const [id, client, user, at, mcp] of [[`ra-${tag}`, x, idA, "2026-12-03T10:00:00Z", `${publicUrl()}/mcp`], [`rb-${tag}`, y, idB, "2026-12-04T10:00:00Z", "http://other.example.test/mcp"]]) {
+      await conn.query(`INSERT INTO auth."oauthRefreshToken"(id, token, "clientId", "userId", scopes, "expiresAt", "createdAt", resources)
+                        VALUES ($1, $1, $2, $3, '["openid"]', now() + interval '1 day', $4, $5)`, [id, client, user, at, JSON.stringify([mcp])]);
     }
 
     for (const path of [`/internal/users/${idA}`, `/internal/users/${idA}/clients`]) {
@@ -408,10 +411,10 @@ test("internal user and clients: token required, only the user's own clients", {
     assert.deepEqual(await (await internal(`/internal/users/${idA}`)).json(), { id: idA, email: a, name: a,
       google: { enabled: false, linked: false } }); // this stack runs without Google
     assert.deepEqual(await (await internal(`/internal/users/${idA}/clients`)).json(), [
-      { client_id: x, name: "Claude", consented_at: "2026-12-02T10:00:00.000Z", last_token_at: "2026-12-03T10:00:00.000Z" },
+      { client_id: x, name: "Claude", consented_at: "2026-12-02T10:00:00.000Z", last_token_at: "2026-12-03T10:00:00.000Z", here: true },
     ]);
     assert.deepEqual(await (await internal(`/internal/users/${idB}/clients`)).json(), [
-      { client_id: y, name: "Claude Code", consented_at: null, last_token_at: "2026-12-04T10:00:00.000Z" },
+      { client_id: y, name: "Claude Code", consented_at: null, last_token_at: "2026-12-04T10:00:00.000Z", here: false },
     ]);
     assert.equal((await internal("/internal/users/no-such-user")).status, 404);
     assert.equal((await internal("/internal/users/no-such-user/clients")).status, 404);

@@ -28,3 +28,19 @@ test("a server without PRODUCT, or with an unknown one, does not start and says 
     assert.throws(() => config.settings(), says);
   }
 });
+
+test("OTHER_BASE_URL is the other site's origin or nothing: a path, another scheme or a typo stops the start", () => {
+  settings("https://przetargi.example.test", "http://auth.example.test");
+  for (const [value, is] of [["https://dotacje.example.test/", "https://dotacje.example.test"], ["http://localhost:3003", "http://localhost:3003"], ["", null]] as const) {
+    process.env.OTHER_BASE_URL = value;
+    config.resetSettings();
+    assert.equal(config.settings().OTHER_BASE_URL, is);
+  }
+  for (const value of ["dotacje.example.test", "https://dotacje.example.test/panel", "javascript:alert(1)", "https://dotacje.example.test?x=1", "ftp://dotacje.example.test"]) {
+    process.env.OTHER_BASE_URL = value;
+    config.resetSettings();
+    assert.throws(() => config.settings(), /OTHER_BASE_URL must be the other site's http\(s\) origin/, value);
+  }
+  delete process.env.OTHER_BASE_URL;
+  config.resetSettings();
+});

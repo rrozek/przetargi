@@ -40,6 +40,17 @@ export function grantSourcesOff(): string[] {
   return (process.env.GRANTS_SOURCES_OFF ?? "").split(",").map((id) => id.trim()).filter(Boolean);
 }
 
+/** OTHER_BASE_URL, null when unset: the panels link to it, so a path or a typo stops the start instead of leading nowhere. */
+function otherSite(): string | null {
+  const raw = process.env.OTHER_BASE_URL?.replace(/\/+$/, "");
+  if (!raw) return null;
+  const u = URL.parse(raw);
+  if (!u || !/^https?:$/.test(u.protocol) || u.href !== `${u.origin}/`) {
+    throw new ConfigError(`przetargi: OTHER_BASE_URL must be the other site's http(s) origin without a path, got '${raw}' (see .env.example)`);
+  }
+  return u.origin;
+}
+
 export type Settings = {
   PRODUCT: ProductId;
   BASE_URL: string;
@@ -69,7 +80,7 @@ export function settings(): Settings {
     PRODUCT: product,
     ALLOWED_CLIENT_HOSTS: s.ALLOWED_CLIENT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     AUTH_ISSUER: s.BASE_URL + "/api/auth", // Better Auth's issuer = its baseURL + basePath
-    OTHER_BASE_URL: process.env.OTHER_BASE_URL?.replace(/\/+$/, "") || null,
+    OTHER_BASE_URL: otherSite(),
   };
   return cached;
 }

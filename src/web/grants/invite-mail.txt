@@ -17,7 +17,8 @@ Masz już konto w serwisie przetargi? Nie zakładaj drugiego: zaloguj się nim n
 Co dalej (nabory przejrzysz od razu, bez Claude):
 
 1. Załóż konto: z linku powyżej, na swój adres e-mail.
-2. Przejrzyj nabory w panelu: przy każdym termin, województwo, kto może się zgłosić i link do źródła.
+2. Przejrzyj nabory w panelu: przy każdym termin, województwo i kto może się zgłosić, jeśli źródło je podaje, oraz
+   link do źródła.
 3. Połącz Claude, gdy zechcesz pracować nad wnioskiem: zakładka „Połącz Claude” poda adres i kroki. Potem napisz
    do niego „Znajdź dotację dla mojej firmy”. Wystarczy darmowe konto Claude; możesz w nim mieć jeden własny konektor.
 

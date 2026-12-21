@@ -23,6 +23,12 @@ replay() {  # the auth service must run: delete-user deletes the account through
   echo "restore: replayed $(wc -w <<< "${ids/None/}" | tr -d ' ') tombstone(s)"
 }
 
+# the tenders first, by themselves: a grants pair that cannot start (its terms, its address) never keeps them down
+start_stack() {
+  docker compose --profile auth up -d
+  [ "$(stack_profiles)" = "--profile auth" ] || docker compose $(stack_profiles) up -d
+}
+
 phase=start
 on_exit() {
   local rc=$?
@@ -31,7 +37,9 @@ on_exit() {
   case $phase in
     restore)  # pg_restore runs in one transaction: a failure leaves the schemas as they were
       echo "restore: FAILED (exit $rc), app, auth and doc are unchanged; starting the stack again" >&2
-      docker compose $(stack_profiles) up -d ;;
+      start_stack ;;
+    up)  # the schemas are restored and every deletion replayed: what started stays up
+      echo "restore: the data is restored, but the stack did not start whole (exit $rc): docker compose ps -a" >&2 ;;
     replay)  # the restored schemas hold accounts deleted after the backup: nothing serves them until the replay ran
       docker compose --profile auth --profile grants stop
       echo "restore: FAILED in the tombstone replay (exit $rc): the stack is stopped, deleted accounts are back in" \
@@ -43,8 +51,8 @@ trap on_exit EXIT
 if [ "${1:-}" = --replay ]; then
   phase=replay
   replay
-  docker compose $(stack_profiles) up -d
-  phase=done
+  phase=up
+  start_stack
   echo "restore: replay done; the stack is starting"
   exit
 fi
@@ -79,6 +87,6 @@ docker compose exec -T db pg_restore -U przetargi -d przetargi -n app -n auth -n
   --single-transaction --exit-on-error < "$tmp/in.dump"
 phase=replay
 replay
-docker compose $(stack_profiles) up -d
-phase=done
+phase=up
+start_stack
 echo "restore: app and auth from $src${version:+ (version $version)}; the stack is starting (the one-shot ingest runs first)"

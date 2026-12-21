@@ -18,6 +18,8 @@ export interface Site {
     another: string;
     /** What a disconnected app no longer sees. */
     loses: string;
+    /** The same for an account of both sites: one consent serves both, so „Odłącz” ends both. */
+    losesBoth: string;
     /** For an account of both sites, beside the steps; null: nothing to say. */
     both: { title: string; text: string } | null;
     /** The first conversation: what to paste into Claude, and what it does. */
@@ -43,6 +45,7 @@ export const TENDERS: Site = {
     holds: "Jeden profil, jedna lista przetargów, dane Twojej firmy.",
     another: "Inne konto przetargi to osobny profil i osobna lista.",
     loses: "Claude w tej aplikacji przestanie widzieć Twoje przetargi.",
+    losesBoth: "Zgoda jest wspólna dla obu serwisów: Claude w tej aplikacji przestanie widzieć Twoje przetargi i Twoje dotacje.",
     both: null,
     // the landing page's prompts
     prompts: [
@@ -69,6 +72,7 @@ export const GRANTS: Site = {
     holds: "Jedne dane firmy i jedna lista wniosków.",
     another: "Inne konto to osobne dane i osobne wnioski.",
     loses: "Claude w tej aplikacji przestanie widzieć nabory, dane Twojej firmy i wnioski.",
+    losesBoth: "Zgoda jest wspólna dla obu serwisów: Claude w tej aplikacji przestanie widzieć Twoje dotacje i Twoje przetargi.",
     both: {
       title: "Masz też konto w przetargach",
       text:

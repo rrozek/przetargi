@@ -2,8 +2,13 @@
 // Each test name says the regression it catches.
 import { closeFirst } from "./helpers/first-after.ts"; // before helpers/db.ts: the server's pool ends before the drop
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { before, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import * as auth from "../src/auth.ts";
@@ -11,6 +16,7 @@ import * as db from "../src/db.ts";
 import * as calls from "../src/grants/calls.ts";
 import type { Grant } from "../src/grants/core.ts";
 import { GrantsPanelState, PanelCalls, PanelState } from "../src/panel-api.ts";
+import { PRODUCTS, ROOT } from "../src/paths.ts";
 import * as server from "../src/server.ts";
 import * as web from "../src/web.ts";
 import { fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts";
@@ -193,6 +199,103 @@ test("the grants site does not start on a public host before its terms are appro
   // on localhost /terms says it is a draft, and never shows the tenders' terms
   const terms = await (await fetch(url.grants + "/terms")).text();
   assert.ok(terms.includes("Regulamin nie jest jeszcze zatwierdzony. Wersja robocza: szkic-niezatwierdzony."), terms);
+});
+
+test("with BGK switched off (as in production) no page of the grants site names it, loans or guarantees; with it on, the landing does", async () => {
+  const landing = async () => {
+    be("grants");
+    const listener = server.createServer({ pool }).app.listen(0, "127.0.0.1");
+    await new Promise((r) => listener.once("listening", r));
+    try {
+      return await (await fetch(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/`)).text();
+    } finally {
+      listener.close();
+    }
+  };
+  const LOANS = /BGK|Gospodarstwa Krajowego|pożycz|gwaranc/i;
+  assert.match(await landing(), LOANS);
+  process.env.GRANTS_SOURCES_OFF = "bgk";
+  try {
+    assert.doesNotMatch(await landing(), LOANS);
+  } finally {
+    delete process.env.GRANTS_SOURCES_OFF;
+  }
+  const mail = web.inviteMail("grants", "kod", { baseUrl: BASE.grants, contact: "kontakt@example.test" }).Simple.Body;
+  for (const part of [mail.Text.Data, mail.Html.Data]) assert.doesNotMatch(part, LOANS);
+  // the auth service does not know the sources, so its words never name them
+  assert.doesNotMatch(JSON.stringify(JSON.parse(readFileSync(PRODUCTS, "utf8")).grants), LOANS);
+});
+
+test("the grants landing names the sources read now, and „Odłącz” there names the dotacje connector", async () => {
+  process.env.GRANTS_SOURCES_OFF = "ncbr";
+  try {
+    be("grants");
+    const listener = server.createServer({ pool }).app.listen(0, "127.0.0.1");
+    await new Promise((r) => listener.once("listening", r));
+    try {
+      const page = await (await fetch(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/`)).text();
+      assert.doesNotMatch(page, /NCBR|Badań i Rozwoju/);
+      assert.match(page, /Gospodarstwa Krajowego/);
+    } finally {
+      listener.close();
+    }
+  } finally {
+    delete process.env.GRANTS_SOURCES_OFF;
+  }
+  fake.users.set("user-grants", { email: "g@example.test", clients: [{ client_id: "https://claude.ai/oauth/g", name: "Claude", consented_at: null, last_token_at: null, here: true }] });
+  const done = await post("grants", "revoke", { client_id: "https://claude.ai/oauth/g" }, "user-grants");
+  assert.equal(((await done.json()) as { text: string }).text, server.revoked("dotacje"));
+});
+
+test("the grants panel names the sources not listed whole lately, as Claude's replies do", async () => {
+  const found = PanelCalls.parse(await (await post("grants", "calls", {}, "user-grants")).json());
+  // the setup lists only one source; the others have never been listed
+  assert.deepEqual(found.stale.map((x) => [x.source, x.listed_on]).sort(), calls.active().filter((s) => s.id !== "fe").map((s) => [calls.nameOf(s), null]).sort());
+});
+
+/** A copy of the server's code whose product words `edit` changes, to start it with them (spawnSync). */
+function copy(t: { after: (fn: () => void) => void }, edit: (words: Record<string, Record<string, unknown>>) => void): string {
+  const d = mkdtempSync(path.join(tmpdir(), "privacy-gate-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  cpSync(ROOT + "src", path.join(d, "src"), { recursive: true });
+  cpSync(ROOT + "auth/src/products.json", path.join(d, "auth/src/products.json"), { recursive: true });
+  for (const f of ["package.json", "profile.example.toml"]) cpSync(ROOT + f, path.join(d, f));
+  symlinkSync(ROOT + "node_modules", path.join(d, "node_modules"));
+  symlinkSync(ROOT + "panel", path.join(d, "panel"));
+  const words = JSON.parse(readFileSync(PRODUCTS, "utf8"));
+  edit(words);
+  writeFileSync(path.join(d, "auth/src/products.json"), JSON.stringify(words));
+  return d;
+}
+
+test("no invite mail is rendered for a public site whose terms have no version (deploy/invite.sh sends what it prints)", (t) => {
+  const d = copy(t, (w) => {
+    delete w.grants!.terms;
+    delete w.grants!.termsDraft;
+  });
+  const mail = (base: string, ...args: string[]) => spawnSync(process.execPath, [path.join(d, "src/cli.ts"), "invite-mail", ...args], { encoding: "utf8", input: "kod-zaproszenia",
+    env: { ...process.env, PRODUCT: "grants", BASE_URL: base, PRZETARGI_CONTACT: "kontakt@example.test" } });
+  const refused = mail("https://dotacje.example.test");
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /grants has no approved terms/);
+  assert.equal(refused.stdout, "");
+  assert.match(mail("https://dotacje.example.test", "--text").stdout, /kod-zaproszenia/); // the dry run shows it, sends nothing
+});
+
+test("a public grants site does not start with a privacy page that says nothing of the grants data (ADR 0007 § 9)", (t) => {
+  const d = copy(t, (w) => {
+    w.grants!.terms ??= "2026-01-01";
+  });
+  be("grants", "https://dotacje.example.test");
+  const start = () => spawnSync(process.execPath, ["--input-type=module", "-e",
+    `const s = await import(${JSON.stringify(pathToFileURL(path.join(d, "src/server.ts")).href)}); s.createServer({ pool: {} }); console.log("started")`], { encoding: "utf8", env: process.env });
+  assert.doesNotMatch(start().stderr, /privacy page has no section/);
+  const page = path.join(d, "src/web/privacy.html");
+  writeFileSync(page, readFileSync(page, "utf8").replace('id="dotacje"', ""));
+  const gone = start();
+  assert.notEqual(gone.status, 0);
+  assert.match(gone.stderr, /the privacy page has no section id="dotacje"/);
+  be("grants");
 });
 
 test("an internal error's text never reaches the agent", async () => {

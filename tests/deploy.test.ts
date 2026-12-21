@@ -88,6 +88,55 @@ case "$*" in *"przetargi invite --product"*) echo issued; echo abcdefghijklmnop1
   assert.match(run("--grants", "ola@example.com").stderr, /set GRANTS_BASE_URL/); // never a grants code with a tenders link
 });
 
+// `docker` as restore.sh calls it: every call is logged; $STUB/fail holds a pattern whose call fails
+const COMPOSE = `printf '%s\\n' "$*" >> "$STUB/calls"
+[ -f "$STUB/fail" ] && [[ "$*" == $(cat "$STUB/fail") ]] && exit 1; cat > /dev/null < /dev/null; exit 0`;
+/** restore.sh of a local file with one account deleted since; the docker call matching `fail` fails. Its calls and result. */
+function restore(t: { after: (fn: () => void) => void }, fail: string, env = "GRANTS_BASE_URL=https://dotacje.example.test\n", ...args: string[]) {
+  const { dir, run } = checkout(t, "restore.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n" + env, {
+    docker: COMPOSE, aws: "echo backup/deleted/gone", age: `while [ "$1" != -o ]; do shift; done; : > "$2"`,
+  });
+  fs.writeFileSync(path.join(dir, "dump.age"), "");
+  if (fail) fs.writeFileSync(path.join(dir, "fail"), fail);
+  const r = run(...(args.length ? args : [path.join(dir, "dump.age"), path.join(dir, "key")]));
+  const calls = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n");
+  return { ...r, calls, after: calls.slice(calls.findIndex((c) => c.includes("delete-user")) + 1) };
+}
+const TENDERS_UP = "compose --profile auth up -d";
+const BOTH_UP = "compose --profile auth --profile grants up -d";
+const STOP = "compose --profile auth --profile grants stop";
+
+test("restore.sh brings the tenders up before the grants pair, and a pair that cannot start stops nothing", (t) => {
+  for (const args of [[], ["--replay"]]) {
+    const ok = restore(t, "", undefined, ...args);
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.ok(ok.calls.includes("compose run --rm -T job przetargi delete-user gone"));
+    assert.deepEqual(ok.after, [TENDERS_UP, BOTH_UP]);
+    const broken = restore(t, "*--profile grants up*", undefined, ...args);
+    assert.notEqual(broken.status, 0);
+    assert.deepEqual(broken.after, [TENDERS_UP, BOTH_UP]); // no stop after it
+    assert.match(broken.stderr, /the data is restored, but the stack did not start whole/);
+  }
+});
+
+test("restore.sh stops everything when the deletions were not replayed, and starts the old data again when the restore itself failed", (t) => {
+  const replay = restore(t, "*delete-user*");
+  assert.notEqual(replay.status, 0);
+  assert.deepEqual(replay.after, [STOP]); // accounts deleted since the backup are in the database: nothing may serve them
+  assert.match(replay.stderr, /FAILED in the tombstone replay/);
+  const dump = restore(t, "*pg_restore -U*");
+  assert.notEqual(dump.status, 0);
+  assert.deepEqual(dump.calls.slice(-2), [TENDERS_UP, BOTH_UP]);
+  assert.ok(!dump.calls.some((c) => c.includes("delete-user")));
+  assert.match(dump.stderr, /app, auth and doc are unchanged/);
+});
+
+test("stack_profiles names the grants pair only when .env has its address", (t) => {
+  assert.deepEqual(restore(t, "", "").after, [TENDERS_UP]);
+  assert.deepEqual(restore(t, "", "GRANTS_BASE_URL=\n").after, [TENDERS_UP]);
+  assert.deepEqual(restore(t, "", "GRANTS_BASE_URL=\"https://dotacje.example.test\" # the pair\n").after, [TENDERS_UP, BOTH_UP]);
+});
+
 test("mail-outbox.sh with nothing due sends nothing, prints nothing and succeeds", (t) => {
   const { run } = checkout(t, "mail-outbox.sh", MAIL_ENV, { docker: "true", aws: "exit 99" });
   const r = run();

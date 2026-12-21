@@ -45,9 +45,9 @@ export async function inviteIsUnused(pool, code) {
   return rows[0].unused === true;
 }
 
-/** Whether the account may use this site's product. */
-export async function hasAccess(pool, userId) {
-  const { rows } = await pool.query("SELECT app.has_access($1, $2) AS has", [userId, PRODUCT]);
+/** Whether the account may use `product` (default this site's). */
+export async function hasAccess(pool, userId, product = PRODUCT) {
+  const { rows } = await pool.query("SELECT app.has_access($1, $2) AS has", [userId, product]);
   return rows[0].has === true;
 }
 
@@ -94,7 +94,7 @@ export const requireInvite = (pool) => async (user, ctx) => {
   const { rows } = await pool.query("SELECT app.join($1, $2, $3, $4, $5, $6) AS joined",
     [code, PRODUCT, id, String(user.email), TERMS.terms, TERMS.privacy]);
   if (rows[0].joined !== true) {
-    throw new APIError("FORBIDDEN", { message: "invalid invite code", code: "INVITE_INVALID" });
+    throw new APIError("FORBIDDEN", { message: "invalid invite code", code: (await codeProblem(pool, code)) ?? "INVITE_INVALID" });
   }
   return { data: { id } };
 };

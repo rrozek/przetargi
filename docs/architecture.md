@@ -550,8 +550,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   stored access tokens and consents (review B2), so a connector authorised with the old password cannot refresh; an
   access token issued as a JWT lives out its 15 minutes. The internal
   listener (token as for DELETE) also answers `GET /internal/users/<id>` → `{id, email, name, google: {enabled,
-  linked}}` and `GET /internal/users/<id>/clients` → `[{client_id, name, consented_at, last_token_at}]`, the OAuth
-  clients this user consented to or holds tokens of, only theirs, and `DELETE /internal/users/<id>/clients/<client_id>`
+  linked}}` and `GET /internal/users/<id>/clients` → `[{client_id, name, consented_at, last_token_at, here}]`, the OAuth
+  clients this user consented to or holds tokens of, only theirs (`here`: a consent or token names this site's MCP server), and `DELETE /internal/users/<id>/clients/<client_id>`
   (the panel's „Odłącz”: that client's consent, refresh tokens and stored access tokens of this user, in one
   transaction; 204, or 404 when the user holds none; an access token issued as a JWT lives out its 15 minutes). Tests: `tests/auth/` on the compose stack
   (deploy/README.md, the test block).

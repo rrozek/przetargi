@@ -20,7 +20,7 @@ export interface FakeAuth {
   jwksFetches: number;
   deleted: string[];
   google: { enabled: boolean; linked: boolean }; // what every account's Google state reads
-  users: Map<string, { email: string; clients: { client_id: string; name: string | null; consented_at: string | null; last_token_at: string | null }[] }>;
+  users: Map<string, { email: string; clients: { client_id: string; name: string | null; consented_at: string | null; last_token_at: string | null; here?: boolean }[] }>;
   close(): Promise<void>;
 }
 

@@ -53,6 +53,13 @@ docker compose run --rm job przetargi migrate         # schemat app/doc nowego k
 docker compose run --rm job przetargi check-phrases   # frazy wykluczeń zapisane przed RE2, których RE2 nie skompiluje
 ```
 
+Zanim wstanie nowy obraz `auth`, sprawdź działający blok nginx: musi mieć każdą ścieżkę usługi kont z `deploy/nginx-site.conf.example`. Bez `/join`
+konto bez dostępu do tego serwisu trafia z panelu na „Not found” zamiast na stronę, na której wpisze kod:
+
+```sh
+sudo nginx -T 2>/dev/null | grep -c 'location = /join'    # 1 dla samych przetargów, 2 z serwisem dotacji; 0: dopisz blok, `nginx -t`, przeładuj
+```
+
 Po deployu, który wprowadza dostęp per serwis (ADR 0008; `app.access`), sprawdź konta bez żadnego dostępu:
 
 ```sh
@@ -256,13 +263,14 @@ Google powstaje tylko ze strony rejestracji, z kodem zaproszenia. Klucze (raz):
 ## Serwis dotacji (`auth-grants`, `app-grants`, ADR 0008)
 
 Te same dwa obrazy z `PRODUCT=grants`, pod własnym adresem, na tej samej bazie i z tym samym `BETTER_AUTH_SECRET`: konta są
-wspólne, sesje, ciasteczka i tokeny osobne dla każdego adresu. Dostęp do serwisu daje kod zaproszenia do niego; osoba, która ma już
+wspólne. Ciasteczka i tokeny są osobne: na każdym adresie osoba loguje się z osobna, a token otwiera tylko serwis, który go wydał. Sesje leżą
+w jednej tabeli: nowe hasło wylogowuje z obu serwisów, „Wyloguj” tylko z tego, w którym ktoś kliknął. Dostęp do serwisu daje kod zaproszenia do niego; osoba, która ma już
 konto, wpisuje kod na `/join`. Bez `GRANTS_BASE_URL` w `.env` nic się nie zmienia: stos przetargów działa sam.
 
 **Blokada:** na publicznym adresie oba kontenery odmawiają startu, dopóki regulamin dotacji nie jest zatwierdzony (wersja `terms` dla
 `grants` w `auth/src/products.json`, strona regulaminu i sekcja `id="dotacje"` w `/privacy`). Na localhost zastępuje go oznaczony szkic.
 
-Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone:
+Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone, a ich działający blok nginx ma `location = /join` („Pierwszy deploy”):
 
 1. Kopia zapasowa (`sudo systemctl start przetargi-backup.service`), wolna pamięć (`free -m`; para bierze ok. 150 MB).
 2. DNS `<grants-host>` i certyfikat (certbot). Google: do istniejącego klienta OAuth dopisz origin `https://<grants-host>` i

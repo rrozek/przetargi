@@ -339,6 +339,25 @@ test("the panel lists the calls find_grants gives Claude, in the same order, and
   });
 });
 
+test("a panel card in plain words: a BGK credit is not a grant, „Na co” as find has it, the quoted fragment from whole words", async () => {
+  await withConn(async (c) => {
+    const at = (heading: string, text: string) => ({ heading, text, links: [] });
+    await run(c, [source({
+      kredyt: { title: "Kredyt technologiczny", why: "wnioskodawcy: „…owanie przedsiębiorstw mikro i małych, które wdraż…”", sections: [at("Na co możesz otrzymać wsparcie finansowe", "n/d"), at("O produkcie", "Kredyt na nową technologię")] },
+      gwarancja: { title: "Gwarancja z dotacją", kind: "guarantee", sections: [at("O gwarancji", "Zabezpiecza kredyt obrotowy")] },
+      dotacja: { title: "Dotacja na kredyt dla rolnika", sections: [at("Na co", "n/d")] },
+    }, { id: "bgk" })]);
+    const shown = (await panel.list(as(c), {})).calls;
+    const card = (id: string) => shown.find((k) => k.id === `bgk:${id}`)!;
+    assert.deepEqual([card("kredyt").kind, card("gwarancja").kind, card("dotacja").kind], ["credit", "guarantee", "grant"]);
+    assert.deepEqual([card("kredyt").what, card("gwarancja").what, card("dotacja").what], ["Kredyt na nową technologię", "Zabezpiecza kredyt obrotowy", null]);
+    assert.equal(card("kredyt").who, "wnioskodawcy: „… przedsiębiorstw mikro i małych, które …”");
+    // what Claude reads stays the source's own words
+    const agent = untrusted<any[]>(await grants.find(as(c), {})).find((x) => x.grant_id === "bgk:kredyt");
+    assert.equal(agent.rodzaj, "dotacja");
+  });
+});
+
 test("the panel shows an application's open requirements and questions and the saved company data", async () => {
   await withConn(async (c) => {
     await seeded(c);
@@ -346,11 +365,13 @@ test("the panel shows an application's open requirements and questions and the s
     await grants.save(as(c), { grant_id: "fe:a", status: "w_przygotowaniu", formularz: { nazwa: "Wzór", skad: "od_osoby" }, pozycje: [
       { klucz: "w1", rodzaj: "wymaganie", dotyczy: "kwoty", tresc: "co najmniej 500 tys.", zrodlo: "§ 7", stan: "niespelnione" },
       { klucz: "w2", rodzaj: "wymaganie", dotyczy: "pomoc", tresc: "de minimis", zrodlo: "§ 6", stan: "gotowe" },
-      { klucz: "p1", rodzaj: "pytanie", tresc: "Opis projektu", zrodlo: "wzór", stan: "szkic", brakuje: "liczba godzin", kto: "osoba", termin: "2027-01-10" }] });
+      { klucz: "p1", rodzaj: "pytanie", tresc: "Opis projektu", zrodlo: "wzór", stan: "szkic", brakuje: "liczba godzin", kto: "osoba", termin: "2027-01-10" },
+      { klucz: "p2", rodzaj: "pytanie", tresc: "Bilans", zrodlo: "wzór", stan: "szkic", kto: "księgowość" }] });
     const s = GrantsPanelState.omit({ account: true, clients: true, connected: true, mcp_url: true, other_panel: true }).parse(await panel.state(as(c)));
     const [a] = s.applications;
-    assert.deepEqual([a.id, a.status, a.closed, a.changed, a.requirements, a.questions], ["fe:a", "w przygotowaniu", false, null, { done: 1, total: 2 }, { done: 0, total: 1 }]);
-    assert.deepEqual(a.open.map((i) => [i.kind, i.text, i.unmet, i.missing, i.due]), [["requirement", "co najmniej 500 tys.", true, null, null], ["question", "Opis projektu", false, "liczba godzin", "2027-01-10"]]);
+    assert.deepEqual([a.id, a.status, a.closed, a.changed, a.requirements, a.questions], ["fe:a", "w przygotowaniu", false, null, { done: 1, total: 2 }, { done: 0, total: 2 }]);
+    assert.deepEqual(a.open.map((i) => [i.kind, i.text, i.unmet, i.missing, i.due]), [["requirement", "co najmniej 500 tys.", true, null, null], ["question", "Opis projektu", false, "liczba godzin", "2027-01-10"], ["question", "Bilans", false, null, null]]);
+    assert.deepEqual(a.open.map((i) => i.who), [null, "Ty", "księgowość"]); // the tool's word for the person is not shown as „osoba”
     assert.deepEqual(s.company.map((f) => f.label), ["Obrót w ostatnim roku", "Plany"]);
     assert.equal((await panel.state(as(c, "user-b"))).applications.length, 0);
   });
@@ -433,6 +454,13 @@ test("a source switched off is not read, its old calls are not shown, and the re
       const none = (await grants.find(as(c, "user-a", NOW.add({ hours: 73 })), { query: "kosmos" })).text;
       assert.match(none, /Bank Gospodarstwa Krajowego \(bgk\.pl\): tego źródła teraz nie odczytujemy/);
       assert.doesNotMatch(none.slice(none.indexOf("nieaktualne źródła")), /Bank Gospodarstwa/);
+      // the panel's words follow the sources too: no loan listed or offered as a filter, and the EU ones from BGK are not implied
+      const shown = await panel.list(as(c), {});
+      assert.deepEqual(shown.calls.filter((k) => k.kind !== "grant"), []);
+      assert.equal((await panel.state(as(c))).lends, false);
+      assert.deepEqual(shown.missing.filter((m) => /Bank|pożyczki/.test(m)), ["Bank Gospodarstwa Krajowego (bgk.pl): tego źródła teraz nie odczytujemy", "pożyczki i gwarancje"]);
+      // Claude is told the same: nothing lends, so no loan is left "other than BGK's"
+      assert.match(none, /, pożyczki i gwarancje oraz ulgi podatkowe\./);
       process.env.GRANTS_SOURCES_OFF = "bkg";
       assert.throws(() => calls.active(), /no grant source: bkg/);
     } finally {

@@ -37,7 +37,7 @@ function Panel({ state }: { state: GrantsPanelState }) {
         ))}
       </TabsList>
       <TabsContent value="/calls" className="max-w-5xl pt-4">
-        <Calls filters={filters} onFilters={setFilters} connected={state.connected} />
+        <Calls filters={filters} onFilters={setFilters} connected={state.connected} lends={state.lends} />
       </TabsContent>
       <TabsContent value="/applications" className="max-w-5xl pt-4">
         <Applications state={state} />

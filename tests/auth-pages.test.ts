@@ -4,6 +4,7 @@
 // Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import _ from "lodash";
 import * as web from "../src/web.ts";
@@ -142,6 +143,7 @@ test("Google's refusals of a sign-up come back at their field, saying to click G
     { field: "terms", text: "zaznacz akceptację Regulaminu i Polityki prywatności, potem kliknij ponownie Kontynuuj z Google." });
   assert.equal(pages.GOOGLE_ERRORS.INVITE_INVALID.field, "invite");
   assert.equal(pages.GOOGLE_ERRORS.INVITE_REQUIRED.field, "invite");
+  assert.deepEqual(pages.GOOGLE_ERRORS.INVITE_OTHER_SITE, { field: "invite", text: "to jest kod do dotacji; tutaj wpisz kod do przetargów." });
   for (const e of Object.values(pages.GOOGLE_ERRORS)) assert.doesNotMatch(JSON.stringify(e), /zacznij od nowa/);
 });
 
@@ -177,14 +179,14 @@ test("consent names the app, the account it gets, what it may do, and offers ano
   assert.ok(!(await forged.text()).includes("Claude</b>"));
 });
 
-/** A stand-in pool: answers app.join with `joined`, records every statement. */
-function pool(joined = true) {
+/** A stand-in pool: answers app.join with `joined` and app.invite_unused by the product `codeOf` the code is for, records every statement. */
+function pool(joined = true, codeOf = "") {
   const calls: [string, unknown[]][] = [];
   return {
     calls,
     query: async (sql: string, params: unknown[]) => {
       calls.push([sql, params]);
-      return { rows: [{ joined }] };
+      return { rows: [{ joined, unused: params[1] === codeOf }] };
     },
   };
 }
@@ -212,9 +214,11 @@ test("the user-create hook records the accepted versions under the new account's
         ["code", "tenders", "generated-id", "a@example.test", config.TERMS.terms, config.TERMS.privacy]],
     ]);
   }
-  // a used code, or one of the other product: refused
+  // a used code, or one of the other product: refused, and the second said by its name (as /join says it)
   await assert.rejects(invite.requireInvite(pool(false))({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
     (e: any) => e.body?.code === "INVITE_INVALID");
+  await assert.rejects(invite.requireInvite(pool(false, "grants"))({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
+    (e: any) => e.body?.code === "INVITE_OTHER_SITE");
 });
 
 test("the versions the auth service records are the ones the pages print", () => {
@@ -256,6 +260,13 @@ test("the grants site's pages carry its own name and the approved consent senten
   assert.equal(r.status, 0, r.err);
   const [up, consent] = JSON.parse(r.out);
   assert.ok(up.includes("<title>Załóż konto · dotacje</title>") && up.includes("dotacje działa na zaproszenia") && up.includes(BOX), up);
+  // the brand's dot has the colour of its landing, light and dark
+  const landing = readFileSync(new URL("../src/web/grants/landing.html", import.meta.url), "utf8");
+  const stamps = [...landing.matchAll(/--stamp:\s*(#\w+)/g)].map((m) => m[1]);
+  assert.equal(new Set(stamps).size, 2);
+  for (const c of stamps) assert.ok(up.includes(`--dot:${c};`), c);
+  assert.ok(up.includes(".brand span{color:var(--dot)}"), "the brand's dot is drawn in --dot");
+  assert.match(await html("/sign-up"), /--dot:var\(--destructive\);/);
   assert.ok(consent.includes("<b>Claude</b> prosi o dostęp do Twojego konta przetargi: <b>a@example.test</b>. Będzie mógł" +
     " czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski.</p>"), consent);
 });
@@ -270,10 +281,26 @@ test("the reset mail names the site it was asked for on, and links to it", () =>
   const m = mail({ PRODUCT: "grants", BASE_URL: "http://localhost:3003" });
   assert.equal(m.subject, "Ustaw nowe hasło w dotacjach");
   for (const part of [m.text, m.html]) assert.ok(part.includes("http://localhost:3003/reset-password?token=t") && !/przetarg/.test(part), part);
+  // in the colours of its own invite mail
+  const dot = (html: string) => /<span style="color:(#\w+);">\.<\/span>/.exec(html)![1];
+  assert.deepEqual([dot(m.html), dot(mail({ PRODUCT: "tenders" }).html)], ["#0F6B45", "#B3261E"]);
+  assert.ok(!m.html.includes("#F4EFE4") && !m.html.includes("#9E2A1F"));
+});
+
+test("an authorization request signed for the other site is none here (both sign with one secret)", async () => {
+  const p = { client_id: "https://claude.ai/x", redirect_uri: "https://claude.ai/cb", response_type: "code", state: "s" };
+  const here = await signed({ ...p, resource: config.MCP_RESOURCE_URL });
+  assert.equal(await pages.signedHere(here), true);
+  assert.equal(await pages.signedHere(await signed({ ...p, resource: "https://dotacje.example.test/mcp" })), false);
+  assert.equal(await pages.signedHere(here + "&x=1"), false);
 });
 
 test("/join says whose account it is and that it becomes one for both sites, before the code and the unchecked, required box", async () => {
-  const page = await html("/join", { account: "<b>a@example.test", values: { invite: "kod" } });
+  // an account that may use neither site (its access was never given) is not told that it has the other one
+  const neither = await html("/join", { account: { id: "u", email: "a@example.test", other: false } });
+  assert.ok(neither.includes("Twoje konto: <b>a@example.test</b>.") && !/Masz już konto|dotacje/.test(neither), neither);
+  const page = await html("/join", { account: { id: "user-1", email: "<b>a@example.test", other: true }, values: { invite: "kod" } });
+  assert.ok(page.includes(`<input type="hidden" name="account" value="user-1">`));
   const said = page.slice(0, page.indexOf("<form"));
   assert.ok(said.includes("Masz już konto w serwisie <b>dotacje</b>: <b>&lt;b&gt;a@example.test</b>."), said);
   assert.ok(said.includes("Po potwierdzeniu połączymy to konto z serwisem <b>przetargi</b>. Będzie to jedno konto dla obu serwisów"), said);

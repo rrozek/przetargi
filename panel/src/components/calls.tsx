@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, ExternalLinkIcon, InfoIcon, LoaderCircleIcon, MessageCircleQuestionIcon, SearchIcon, XIcon } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -12,18 +12,28 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { postCalls, type CallsBody, type GrantCall, type PanelCalls } from "@/lib/api.ts";
 import { PROVINCE, safeUrl } from "@/lib/format.ts";
-import { KIND, askAbout, count, deadlineWords, longDay } from "@/lib/grants.ts";
+import { COMPANY, DEBOUNCE_MS, KIND, askAbout, retryBusy, count, deadlineWords, longDay } from "@/lib/grants.ts";
 import { cn } from "@/lib/utils.ts";
 
 const STEP = 10; // calls shown at first and added by „Pokaż kolejne”
 const SELECT = "h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+// words that find several calls whichever sources are on (2026-12-21, without BGK: 24, 7, 66, 64, 34); „eksport” found 2
+const EXAMPLES = ["maszyny", "cyfryzacja", "badania", "szkolenia", "targi"];
 const calls = (n: number) => count(n, "nabór", "nabory", "naborów");
 
 /** „Nabory”: the calls a company may apply to, by the same rule as Claude's find_grants, with what is left out and why. */
-export function Calls({ filters, onFilters, connected }: { filters: CallsBody; onFilters: (f: CallsBody) => void; connected: boolean }) {
+export function Calls({ filters, onFilters, connected, lends }: { filters: CallsBody; onFilters: (f: CallsBody) => void; connected: boolean; lends: boolean }) {
+  // the server answers a few requests of one person at a time (429): quick changes of the filters are asked once, after a pause
+  const [asked, setAsked] = useState(filters);
+  useEffect(() => {
+    const t = window.setTimeout(() => setAsked(filters), DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [filters]);
   const found = useQuery({
-    queryKey: ["calls", filters],
-    queryFn: () => postCalls(filters),
+    queryKey: ["calls", asked],
+    queryFn: () => postCalls(asked),
+    retry: retryBusy,
+    retryDelay: 1500,
     placeholderData: keepPreviousData, // the list stays while a filter loads
     staleTime: 10 * 60_000, // the sources are read once a day
     refetchOnWindowFocus: false,
@@ -46,7 +56,7 @@ export function Calls({ filters, onFilters, connected }: { filters: CallsBody; o
           )}
         </p>
       </div>
-      <Filters filters={filters} onFilters={onFilters} lends={found.data?.lends ?? false} />
+      <Filters filters={filters} onFilters={onFilters} lends={lends} />
       {found.isError ? (
         <Alert variant="destructive">
           <AlertTitle>Nie udało się wczytać naborów</AlertTitle>
@@ -59,7 +69,7 @@ export function Calls({ filters, onFilters, connected }: { filters: CallsBody; o
         </Alert>
       ) : found.data ? (
         // a new filter starts the list from its beginning again
-        <Found key={JSON.stringify(filters)} found={found.data} loading={found.isPlaceholderData} filtered={Object.keys(filters).length > 0} connected={connected}
+        <Found key={JSON.stringify(asked)} found={found.data} loading={found.isPlaceholderData || asked !== filters} filtered={Object.keys(filters).length > 0} connected={connected}
           onClear={() => onFilters({})} />
       ) : (
         <div className="grid gap-3" aria-busy>
@@ -85,18 +95,27 @@ function Filters({ filters, onFilters, lends }: { filters: CallsBody; onFilters:
     set({ query: words.trim() });
   };
   return (
-    <div className={cn("grid items-end gap-3 sm:grid-cols-2", lends ? "lg:grid-cols-[2fr_1fr_1fr]" : "lg:grid-cols-[2fr_1fr]")}>
-      <search className="sm:max-lg:col-span-2">
+    <div className={cn("grid items-start gap-3 sm:grid-cols-2", lends ? "lg:grid-cols-[2fr_1fr_1fr]" : "lg:grid-cols-[2fr_1fr]")}>
+      <search className="grid gap-2 sm:max-lg:col-span-2">
       <form onSubmit={search} className="grid gap-1.5">
         <Label htmlFor="calls-words">Na co szukasz pieniędzy</Label>
         <div className="flex gap-2">
-          <Input id="calls-words" className="h-9 bg-card" placeholder="np. maszyny, szkolenia, eksport" maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
+          <Input id="calls-words" className="h-9 bg-card" placeholder="np. maszyny, szkolenia, targi" maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
           <Button type="submit" className="h-9">
             <SearchIcon data-icon="inline-start" />
             Szukaj
           </Button>
         </div>
       </form>
+      <fieldset aria-label="Przykładowe wyszukiwania" className="flex flex-wrap items-center gap-1.5 text-sm">
+        <span className="text-muted-foreground">Przykłady:</span>
+        {EXAMPLES.map((word) => (
+          <Button key={word} variant="outline" size="sm" aria-pressed={filters.query === word} className="font-normal aria-pressed:bg-accent"
+            onClick={() => set({ query: word })}>
+            {word}
+          </Button>
+        ))}
+      </fieldset>
       </search>
       <div className="grid gap-1.5">
         <Label htmlFor="calls-region">Województwo</Label>
@@ -129,6 +148,7 @@ function Found(p: { found: PanelCalls; loading: boolean; filtered: boolean; conn
   const planned = found.calls.filter((k) => k.planned).length;
   const unsure = found.calls.filter((k) => k.company === "check").length;
   const out = found.left_out.reduce((n, x) => n + x.count, 0);
+  const sources = [...new Map(found.calls.map((k) => [k.source, k.licence]))];
   return (
     <div className={cn("grid gap-4 transition-opacity", p.loading && "opacity-60")} aria-busy={p.loading}>
       {found.stale.length > 0 && (
@@ -174,6 +194,11 @@ function Found(p: { found: PanelCalls; loading: boolean; filtered: boolean; conn
           </Button>
         </div>
       )}
+      {sources.length > 0 && (
+        <p className="max-w-prose text-xs text-muted-foreground">
+          Źródła: {sources.map(([source, licence]) => (licence ? `${source} (${licence})` : source)).join("; ")}.
+        </p>
+      )}
       {out > 0 && (
         <Collapsible className="border-t pt-3 text-sm">
           <CollapsibleTrigger className="group flex items-center gap-1.5 text-left text-muted-foreground hover:text-foreground">
@@ -188,7 +213,9 @@ function Found(p: { found: PanelCalls; loading: boolean; filtered: boolean; conn
                 </li>
               ))}
             </ul>
-            <p className="max-w-prose">{found.gaps}</p>
+            <p className="max-w-prose">
+              Czego tu nie ma: {found.missing.join("; ")}. Bezpłatnie doradzi o tym najbliższy Punkt Informacyjny Funduszy Europejskich.
+            </p>
           </CollapsibleContent>
         </Collapsible>
       )}
@@ -198,12 +225,17 @@ function Found(p: { found: PanelCalls; loading: boolean; filtered: boolean; conn
 
 function AskClaude({ id, connected }: { id: string; connected: boolean }) {
   const text = askAbout(id);
+  const navigate = useNavigate();
   const copy = () =>
     navigator.clipboard.writeText(text).then(
       () =>
-        toast.success("Pytanie skopiowane", {
-          description: connected ? "Wklej je w czacie Claude z włączonym konektorem dotacje." : "Najpierw połącz Claude w zakładce „Połącz Claude”, potem wklej pytanie w czacie.",
-        }),
+        connected
+          ? toast.success("Pytanie skopiowane", { description: "Wklej je w czacie Claude z włączonym konektorem dotacje." })
+          : toast.success("Pytanie skopiowane", {
+              description: "Najpierw połącz Claude, potem wklej pytanie w czacie.",
+              duration: 10_000,
+              action: { label: "Połącz Claude", onClick: () => void navigate("/connect") },
+            }),
       () => toast.error("Nie udało się skopiować. Wpisz w Claude:", { description: text, duration: 20_000 }),
     );
   return (
@@ -250,8 +282,12 @@ function CallRow({ call: k, connected }: { call: GrantCall; connected: boolean }
         </div>
         <div className="sm:col-span-2">
           <dt className="text-muted-foreground">Czy firma może się zgłosić</dt>
-          <dd className="break-words">
-            <span className={cn("font-medium", k.company === "yes" ? "text-ok" : "text-warn")}>{k.company === "yes" ? "Tak" : "Trzeba sprawdzić"}</span>: {k.who}
+          <dd className="grid justify-items-start gap-1 break-words">
+            <span className={k.company === "yes" ? "text-ok" : "text-warn"}>{COMPANY[k.company]}</span>
+            <details>
+              <summary className="cursor-pointer text-muted-foreground underline underline-offset-4 hover:text-foreground">Pokaż fragment</summary>
+              <p className="pt-1">{k.who}</p>
+            </details>
           </dd>
         </div>
         {k.what && (
@@ -264,7 +300,6 @@ function CallRow({ call: k, connected }: { call: GrantCall; connected: boolean }
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
           {k.source}, stan na {longDay(k.read_on)}
-          {k.licence && ` (${k.licence})`}
         </p>
         <div className="flex flex-wrap gap-2">
           <AskClaude id={k.id} connected={connected} />

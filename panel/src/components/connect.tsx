@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { postRevoke, type Client, type PanelCommon } from "@/lib/api.ts";
 import { when } from "@/lib/format.ts";
+import { allowedHere, loses } from "@/lib/consent.ts";
 import { lastUsed } from "@/lib/last-used.ts";
 import { useSite } from "@/lib/site.ts";
 
@@ -39,7 +40,7 @@ function CopyButton({ text, label = "Kopiuj" }: { text: string; label?: string }
 export function CopyRow({ text, label }: { text: string; label?: string }) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <code className="min-w-0 flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-sm break-all select-all">{text}</code>
+      <code className="min-w-0 flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-sm wrap-anywhere select-all">{text}</code>
       <CopyButton text={text} label={label} />
     </div>
   );
@@ -164,8 +165,7 @@ function NoConnectionHint({ email }: { email: string | null }) {
  * polling. */
 export function Status({ state }: { state: PanelCommon }) {
   const site = useSite();
-  // an account of both sites may have given its consent on the other one: that says nothing about this connector
-  const consented = state.clients.length > 0 && !(site.connect.both && state.other_panel);
+  const allowed = allowedHere(state.clients);
   const called = state.clients.filter((c) => c.last_call);
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -202,9 +202,9 @@ export function Status({ state }: { state: PanelCommon }) {
             <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
             Czekam, aż Twój Claude pierwszy raz użyje {site.using}… Sprawdzam co chwilę.
           </p>
-          {consented && (
+          {allowed.length > 0 && (
             <p>
-              Zgoda jest już udzielona ({state.clients.map((c) => c.name ?? c.client_id).join(", ")}); wyślij teraz
+              Zgoda jest już udzielona ({allowed.map((c) => c.name ?? c.client_id).join(", ")}); wyślij teraz
               wiadomość w czacie z włączonym konektorem <code>{site.brand}</code>.
             </p>
           )}
@@ -216,7 +216,7 @@ export function Status({ state }: { state: PanelCommon }) {
 }
 
 /** One connected app with „Odłącz”: a second click confirms; the auth service drops its consent and tokens. */
-function ConnectedApp({ client }: { client: Client }) {
+function ConnectedApp({ client, otherPanel }: { client: Client; otherPanel: string | null }) {
   const site = useSite();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
@@ -243,7 +243,7 @@ function ConnectedApp({ client }: { client: Client }) {
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {confirm && <span className="text-sm text-muted-foreground">{site.connect.loses}</span>}
+        {confirm && <span className="text-sm text-muted-foreground">{loses(site.connect, otherPanel)}</span>}
         {confirm && (
           <Button variant="ghost" size="sm" onClick={() => setConfirm(false)} disabled={revoke.isPending}>
             Anuluj
@@ -265,7 +265,7 @@ function ConnectedApp({ client }: { client: Client }) {
 }
 
 /** The apps this account authorised, each with „Odłącz”. */
-function ConnectedApps({ clients }: { clients: Client[] }) {
+function ConnectedApps({ clients, otherPanel }: { clients: Client[]; otherPanel: string | null }) {
   const site = useSite();
   return (
     <Card>
@@ -280,7 +280,7 @@ function ConnectedApps({ clients }: { clients: Client[] }) {
         {clients.length ? (
           <ul>
             {clients.map((c) => (
-              <ConnectedApp key={c.client_id} client={c} />
+              <ConnectedApp key={c.client_id} client={c} otherPanel={otherPanel} />
             ))}
           </ul>
         ) : (
@@ -322,7 +322,7 @@ export function Connect({ state, onOpenGuide }: { state: PanelCommon; onOpenGuid
           )}
         </CardContent>
       </Card>
-      <ConnectedApps clients={state.clients} />
+      <ConnectedApps clients={state.clients} otherPanel={state.other_panel} />
       <Card>
         <CardHeader>
           <CardTitle>Pierwsza rozmowa</CardTitle>

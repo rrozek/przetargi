@@ -402,7 +402,7 @@ test("the connect step's poll is light: session-checked, no tool-call row, no us
   try {
     assert.equal((await panel(null, "/panel/api/connection")).status, 401);
     const before = await count("tool_call");
-    assert.deepEqual(await poll("user-new"), { connected: false, clients: [{ ...fake.users.get("user-new")!.clients[0], last_call: null }] });
+    assert.deepEqual(await poll("user-new"), { connected: false, clients: [{ ...fake.users.get("user-new")!.clients[0], here: false, last_call: null }] }); // an auth service that does not say where a consent was given: nothing is claimed
     assert.equal(await count("tool_call"), before); // a poll every few seconds is not a tool call
     const { release, held } = await hold("user-new", server.PER_USER);
     try {

@@ -105,6 +105,9 @@ export const CLIENT = z.object({
   name: z.string().nullable(),
   consented_at: z.string().nullable(),
   last_token_at: z.string().nullable(),
+  // the newest consent or a token names this site's MCP server; both sites' clients are in one list. An auth service before
+  // this field does not say, so nothing is claimed
+  here: z.boolean().default(false),
 });
 export type Client = z.infer<typeof CLIENT>;
 

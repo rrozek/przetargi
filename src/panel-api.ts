@@ -63,6 +63,8 @@ export const PanelCommon = z.object({
       name: z.string().nullable(),
       consented_at: z.string().nullable(),
       last_token_at: z.string().nullable(),
+      /** Whether it was allowed on this site; false also when the auth service cannot tell (the consent is one for both sites). */
+      here: z.boolean(),
       last_call: z.object({ tool: z.string(), at: z.string() }).nullable(),
     }),
   ),
@@ -145,13 +147,15 @@ export const GrantCall = z.object({
   id: z.string(),
   title: z.string(),
   url: z.string(),
-  kind: z.enum(["grant", "loan", "guarantee"]),
+  /** `credit`: a bank credit partly repaid by the subsidy, won in a call (the source names it „Kredyt …”); the rest is paid back. */
+  kind: z.enum(["grant", "credit", "loan", "guarantee"]),
   planned: z.boolean(),
   opens_on: z.string().nullable(),
   deadline: Deadline.nullable(),
   regions: z.string(),
   /** `check`: the source does not say clearly whether a company may apply. */
   company: z.enum(["yes", "check"]),
+  /** Why: the source's tag or a fragment of its description. */
   who: z.string(),
   what: z.string().nullable(),
   source: z.string(),
@@ -176,9 +180,8 @@ export const PanelCalls = z.object({
   calls: z.array(GrantCall),
   left_out: z.array(z.object({ reason: z.string(), count: z.number() })),
   stale: z.array(z.object({ source: z.string(), listed_on: z.string().nullable() })),
-  /** Whether loans and guarantees are read too. */
-  lends: z.boolean(),
-  gaps: z.string(),
+  /** What is not in the base, so that a short list is not read as everything there is. */
+  missing: z.array(z.string()),
 });
 export type PanelCalls = z.infer<typeof PanelCalls>;
 
@@ -203,6 +206,8 @@ export type GrantApplication = z.infer<typeof GrantApplication>;
 
 /** `GET /panel/api/state` of the grants site. */
 export const GrantsPanelState = PanelCommon.extend({
+  /** Whether loans and guarantees are read too: the filter by kind. */
+  lends: z.boolean(),
   /** The company data saved for grants, as lines to read. */
   company: z.array(z.object({ label: z.string(), values: z.array(z.string()) })),
   applications: z.array(GrantApplication),

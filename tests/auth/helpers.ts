@@ -147,12 +147,12 @@ const REDIRECT = "http://localhost/callback";
 
 /** One MCP connection of the signed-in person to the site at `base`, as Claude Code makes it: authorize for its `/mcp`, the
  * consent page (accepted), the code exchanged with PKCE. `asked` says whether the consent page was shown, `refresh` the
- * status of a token refresh; `join` (an account without access) answers the page the consent sends it to. */
-export async function connect(cookie: string, base = publicUrl(), join?: (to: URL) => Promise<Response>):
-  Promise<{ asked: boolean; said: string; token: string; claims: { aud: string | string[] }; refresh: () => Promise<number> }> {
-  const resource = `${base}/mcp`;
+ * status of a token refresh (`at` another site, for its resource); `resource` null: the client names none; `join` (an account without access) answers the page the consent sends it to. */
+export async function connect(cookie: string, base = publicUrl(), join?: (to: URL) => Promise<Response>, resource: string | null = `${base}/mcp`):
+  Promise<{ asked: boolean; said: string; token: string; claims: { aud: string | string[] }; refresh: (at?: string) => Promise<number> }> {
+  const named: Record<string, string> = resource ? { resource } : {};
   const verifier = randomBytes(32).toString("base64url");
-  const query = new URLSearchParams({ response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, state: "s", resource,
+  const query = new URLSearchParams({ response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, state: "s", ...named,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256" });
   const who = client();
   // the next address: a redirect, or for a script's fetch (it names no navigation) `url` in the JSON
@@ -169,11 +169,11 @@ export async function connect(cookie: string, base = publicUrl(), join?: (to: UR
   if (asked) to = await next(await postForm("/consent", { accept: "tak", oauth_query: to.search.slice(1) }, { cookie, ...who }, base, base));
   const code = to.searchParams.get("code");
   if (!code) throw new Error(`no code for ${resource}: ${to.href}`);
-  const ask = (grant: Record<string, string>) => fetch(`${base}/api/auth/oauth2/token`, { method: "POST", headers: who,
-    body: new URLSearchParams({ client_id: CLIENT_ID, resource, ...grant }) });
+  const ask = (grant: Record<string, string>, at = base) => fetch(`${at}/api/auth/oauth2/token`, { method: "POST", headers: who,
+    body: new URLSearchParams({ client_id: CLIENT_ID, ...named, ...(at === base ? {} : { resource: `${at}/mcp` }), ...grant }) });
   const token = await ask({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier });
   const body = (await token.json()) as { access_token?: string; refresh_token?: string };
   if (!body.access_token) throw new Error(`no token for ${resource}: ${token.status} ${JSON.stringify(body)}`);
-  return { asked, said, token: body.access_token, refresh: () => ask({ grant_type: "refresh_token", refresh_token: body.refresh_token ?? "" }).then((r) => r.status),
+  return { asked, said, token: body.access_token, refresh: (at) => ask({ grant_type: "refresh_token", refresh_token: body.refresh_token ?? "" }, at).then((r) => r.status),
     claims: JSON.parse(Buffer.from(body.access_token.split(".")[1], "base64url").toString()) };
 }
