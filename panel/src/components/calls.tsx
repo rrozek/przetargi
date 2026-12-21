@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { postCalls, type CallsBody, type GrantCall, type PanelCalls } from "@/lib/api.ts";
 import { PROVINCE, safeUrl } from "@/lib/format.ts";
-import { COMPANY, DEBOUNCE_MS, KIND, askAbout, retryBusy, count, deadlineWords, longDay } from "@/lib/grants.ts";
+import { COMPANY, DEBOUNCE_MS, KIND, amountOf, askAbout, retryBusy, count, deadlineWords, longDay } from "@/lib/grants.ts";
 import { cn } from "@/lib/utils.ts";
 
 const STEP = 10; // calls shown at first and added by „Pokaż kolejne”
@@ -289,6 +289,10 @@ function CallRow({ call: k, connected }: { call: GrantCall; connected: boolean }
               <p className="pt-1">{k.who}</p>
             </details>
           </dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-muted-foreground">Ile można otrzymać</dt>
+          <dd className="break-words">{amountOf(k)}</dd>
         </div>
         {k.what && (
           <div className="sm:col-span-2">

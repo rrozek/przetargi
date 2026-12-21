@@ -309,7 +309,7 @@ async function seeded(c: db.Conn) {
     { file: "01-Regulamin.pdf", page: 3, text: "§ 5. Wkład własny wynosi co najmniej 15% kosztów.\n§ 6. Pomoc de minimis do 300 tys. euro.\n§ 7. Dofinansowanie musi wynosić co najmniej 500 000,00 PLN.\n§ 8. Wypłata w formie zaliczek." }, { file: "01-Regulamin.pdf", page: 4, text: "x".repeat(40_000) }] });
 }
 
-test("find_grants answers word for word as before the panel shared its selection (fixtures/grants/find-replies.txt, written by the code before the split)", async () => {
+test("find_grants answers word for word as fixtures/grants/find-replies.txt (written before the panel shared its selection; since 2026-12-21 a row without an amount says „źródło nie podaje”)", async () => {
   await withConn(async (c) => {
     await seeded(c);
     const asked: Parameters<typeof grants.find>[1][] = [{}, { wojewodztwo: "śląskie", query: "robotyzacja zaliczki" }, { pokaz: "pominiete", rodzaj: "dotacje", stan: "otwarte" }, { query: "kosmos robotów" }];
@@ -355,6 +355,36 @@ test("a panel card in plain words: a BGK credit is not a grant, „Na co” as f
     // what Claude reads stays the source's own words
     const agent = untrusted<any[]>(await grants.find(as(c), {})).find((x) => x.grant_id === "bgk:kredyt");
     assert.equal(agent.rodzaj, "dotacja");
+  });
+});
+
+test("with no region chosen calls for the whole country come before a region's; with one chosen, its own first (owner, 2026-12-21)", async () => {
+  await withConn(async (c) => {
+    await run(c, [source({ region: { title: "Śląskie", regions: ["PL24"] }, kraj: { title: "Cały kraj", regions: ["PL"] }, nie: { title: "Bez miejsca", regions: null } })]);
+    const order = async (region?: string, wojewodztwo?: string) => {
+      const shown = (await panel.list(as(c), { region })).calls.map((k) => k.id);
+      assert.deepEqual((untrusted<any[]>(await grants.find(as(c), { wojewodztwo }))).map((x) => x.grant_id), shown); // one order for both
+      return shown;
+    };
+    assert.deepEqual(await order(), ["fe:kraj", "fe:region", "fe:nie"]);
+    assert.deepEqual(await order("PL24", "śląskie"), ["fe:region", "fe:kraj", "fe:nie"]);
+  });
+});
+
+test("„Ile można otrzymać”: the source's own words with its pool, else „źródło nie podaje”; never a computed sum", async () => {
+  await withConn(async (c) => {
+    const at = (heading: string, text: string) => ({ heading, text, links: [] });
+    await run(c, [source({
+      ile: { sections: [at("Ile można otrzymać?", "do 85% kosztów kwalifikowalnych, najwyżej 2 mln zł"), at("Jaka jest pula środków na nabór wniosków?", "40 000 000,00 PLN")] },
+      nic: { sections: [at("Poziom dofinansowania", "n/d")] },
+    })]);
+    const card = async (id: string) => (await panel.list(as(c), {})).calls.find((k) => k.id === `fe:${id}`)!;
+    assert.deepEqual([(await card("ile")).amount, (await card("ile")).pool], ["do 85% kosztów kwalifikowalnych, najwyżej 2 mln zł", "40 000 000,00 PLN"]);
+    assert.deepEqual([(await card("nic")).amount, (await card("nic")).pool], [null, null]);
+    const rows = untrusted<any[]>(await grants.find(as(c), {}));
+    const row = (id: string) => rows.find((x) => x.grant_id === `fe:${id}`);
+    assert.deepEqual([row("ile").dofinansowanie_najwyzej, row("ile").pula_na_caly_nabor], ["do 85% kosztów kwalifikowalnych, najwyżej 2 mln zł", "40 000 000,00 PLN"]);
+    assert.deepEqual([row("nic").dofinansowanie_najwyzej, row("nic").pula_na_caly_nabor], ["źródło nie podaje", undefined]);
   });
 });
 

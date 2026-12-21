@@ -37,6 +37,17 @@ second Vite entry, and `.env`/`compose.yaml` (hosts, ports). `GRANTS_MCP_RESOURC
 „Zapytaj Claude” (copies a prompt). Then „Moje wnioski” (status, deadline, open items, saved company facts), „Połącz Claude”, and „Prześlij
 rozmowę”, which holds the recording switch (a legal control). The panel and `find_grants` use one selection.
 
+Added 2026-12-21 (owner, after the review of the first panel):
+- **Order.** With no region chosen, calls for the whole country come before a region's, after the keys that rank before the place
+  (companies may apply, grant before loan, where the words are, calls only for companies); with a region chosen its own calls come first, as
+  before. One `select`, so the agent's order changes too.
+- **Amounts.** Each card and each `find_grants` row says „Ile można otrzymać” in the source's own words, cut on whole words: the section
+  „Poziom …” / „Ile można otrzymać …” that `dofinansowanie_najwyzej` reads, and the pool of the whole call when the source states one (named as
+  the whole call's, not one company's). Where the source has neither, „źródło nie podaje”. Nothing is computed, converted or guessed: a
+  number not in the source is never shown (ADR 0007: what a call says is the source's).
+- **Kind.** A BGK product whose page announces a call is stored as `grant` (ADR 0007 § 3); when its title is „Kredyt …” the panel names it
+  „Kredyt z dofinansowaniem” (the subsidy repays part of a credit), never „Dotacja”. The agent's row is unchanged.
+
 ## 5. Merge (before the first invite: owner, 2026-12-21, "Robimy scalanie a potem wyślę kody do kolegi")
 
 Signed in as A, the person starts the merge and signs in as B in the same browser; the page names both accounts and what moves, and needs both live

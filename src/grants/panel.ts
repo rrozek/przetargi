@@ -37,6 +37,7 @@ export async function list(c: Call, a: CallsBody): Promise<PanelCalls> {
       return {
         id: k.key, title: k.title, url: k.url, kind: kindOf(k), planned: k.planned, opens_on: k.opens_on, deadline: deadline(k, c.now),
         regions: service.regionsOf(k), company: k.company === "yes" ? "yes" : "check", who: wholeWords(flat(k.company_why, 320)), what: about(k, 220, service.WHAT, service.TERMS),
+        amount: about(k, 250, service.UP_TO), pool: about(k, 120, service.POOL),
         source: source ? calls.nameOf(source) : k.source, licence: source?.licence ?? "", read_on: day(k.fetched_at), only_in_documents: where === 2,
       };
     }),

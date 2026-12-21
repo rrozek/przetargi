@@ -158,6 +158,10 @@ export const GrantCall = z.object({
   /** Why: the source's tag or a fragment of its description. */
   who: z.string(),
   what: z.string().nullable(),
+  /** „Ile można otrzymać”: the source's own words, cut on whole words; null when it gives none (the panel says „źródło nie podaje”). */
+  amount: z.string().nullable(),
+  /** The money for the whole call, when the source states it: not what one company gets. */
+  pool: z.string().nullable(),
   source: z.string(),
   licence: z.string(),
   /** The day (YYYY-MM-DD, Warsaw) the source was read. */

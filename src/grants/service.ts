@@ -131,6 +131,10 @@ const short = (k: calls.Call, heading: RegExp, max: number) => {
   return t === undefined ? undefined : cut(t.replace(/\s*\n\s*/g, " "), max);
 };
 export const WHAT = /^Na co|^Opis/i; // what the money is for
+export const UP_TO = /^(?:Poziom|Ile można otrzymać)/i; // how much one applicant may get, in the source's words
+export const POOL = /pula środków/i; // the money for the whole call
+/** Said where the source gives no amount: never computed or guessed (ADR 0008 § 4). */
+export const NO_AMOUNT = "źródło nie podaje";
 export const TERMS = /^O (?:produkcie|gwarancji)/i; // a loan's or a guarantee's own description
 export const regionsOf = (k: calls.Call) =>
   k.regions === null ? "źródło nie podaje" : k.regions.includes("PL") ? "cała Polska" : k.regions.map((r) => PROVINCES[r] ?? r).join(", ");
@@ -251,8 +255,10 @@ export async function select(conn: db.Conn, now: Temporal.Instant, a: { regions:
   const textOf = _.memoize((k: calls.Call) => words([k.title, ...k.sections.map((s) => s.text)].join("\n")));
   const has = (k: calls.Call, i: number) => textOf(k).includes(looked[i]) || (inDocuments[k.key] ?? []).some((d) => d.has[i]);
   const wordsIn = (k: calls.Call) => (looked.every((w) => words(k.title).includes(w)) ? 0 : looked.every((w) => textOf(k).includes(w)) ? 1 : 2);
-  // how near the place is: its own region, the whole country, not said by the source, another region
-  const near = (k: calls.Call) => (k.regions === null ? 2 : k.regions.includes("PL") ? 1 : !a.regions.length || _.intersection(k.regions, a.regions).length ? 0 : 3);
+  // how near the place is: its own region, the whole country, not said by the source, another region; with no region
+  // chosen the whole country first, then a region's calls (owner, 2026-12-21: open to anyone before open to some)
+  const near = (k: calls.Call) => (k.regions === null ? 2 : !a.regions.length ? (k.regions.includes("PL") ? 0 : 1) :
+    k.regions.includes("PL") ? 1 : _.intersection(k.regions, a.regions).length ? 0 : 3);
   const all = await calls.open(conn, now);
   // the EU funds portal repeats NCBR's calls by their number; NCBR's own entry has the documents
   const otherState = (k: calls.Call) => Boolean(a.stan) && k.planned !== (a.stan === "planowane");
@@ -323,9 +329,9 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
           czy_dla_firm: k.company === "yes" ? COMPANY_SAYS.yes : `${COMPANY_SAYS[k.company]}; ${k.company_why}`,
           na_co: short(k, WHAT, 500),
           kto: short(k, /^Kto/i, 300),
-          dofinansowanie_najwyzej: short(k, /^(?:Poziom|Ile można otrzymać)/i, 250),
+          dofinansowanie_najwyzej: short(k, UP_TO, 250) ?? NO_AMOUNT,
           warunki: k.kind === "grant" ? undefined : short(k, TERMS, 450),
-          pula_na_caly_nabor: short(k, /pula środków/i, 120),
+          pula_na_caly_nabor: short(k, POOL, 120),
           slowa_tylko_w: where === 2 ? documents.slice(0, 3).map((d) => `${cut(d.name, 80)} (nr ${d.no})`) : undefined,
         })),
   };
