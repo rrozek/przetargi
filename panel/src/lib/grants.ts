@@ -27,7 +27,7 @@ export const retryBusy = (failures: number, e: Error) => failures < 1 && e insta
 
 /** „Ile można otrzymać” in the source's words, with the pool of the whole call when it states one; never computed. */
 export const amountOf = (k: Pick<GrantCall, "amount" | "pool">) =>
-  [k.amount ?? "źródło nie podaje", k.pool && `Pula na cały nabór, nie dla jednej firmy: ${k.pool}`].filter(Boolean).join(". ");
+  [k.amount?.replace(/[.\s]+$/, "") ?? "źródło nie podaje", k.pool && `Pula na cały nabór, nie dla jednej firmy: ${k.pool}`].filter(Boolean).join(". ");
 
 /** Whether a company may apply, in one plain sentence; the source's own words are behind „Pokaż fragment”. */
 export const COMPANY: Record<GrantCall["company"], string> = {

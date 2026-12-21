@@ -42,5 +42,7 @@ test("an account of both sites is told under the recording switch that it covers
 test("„Ile można otrzymać” says the source gives none rather than a number, and names the pool as the whole call's", () => {
   assert.equal(amountOf({ amount: null, pool: null }), "źródło nie podaje");
   assert.equal(amountOf({ amount: "do 2 mln zł", pool: "40 mln zł" }), "do 2 mln zł. Pula na cały nabór, nie dla jednej firmy: 40 mln zł");
+  // the source's sentence ends with its own period: one period before the pool, not two (walk 2026-12-22)
+  assert.equal(amountOf({ amount: "do 50% kosztów.", pool: "120 mln zł" }), "do 50% kosztów. Pula na cały nabór, nie dla jednej firmy: 120 mln zł");
   assert.equal(amountOf({ amount: null, pool: "40 mln zł" }), "źródło nie podaje. Pula na cały nabór, nie dla jednej firmy: 40 mln zł");
 });
