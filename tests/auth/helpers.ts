@@ -49,7 +49,8 @@ export function ownerConnection(): { conn: () => pg.Client; emails: string[] } {
   after(async () => {
     if (!conn) return;
     for (const email of emails) {
-      await conn.query('DELETE FROM app.terms_acceptance WHERE user_id IN (SELECT id FROM auth."user" WHERE lower(email) = $1)', [email]);
+      for (const table of ["terms_acceptance", "access"])
+        await conn.query(`DELETE FROM app.${table} WHERE user_id IN (SELECT id FROM auth."user" WHERE lower(email) = $1)`, [email]);
       await conn.query('DELETE FROM auth."user" WHERE lower(email) = $1', [email]);
       await conn.query("DELETE FROM app.invite WHERE lower(email) = $1", [email]);
       await conn.query("DELETE FROM app.mail_outbox WHERE address = $1", [email]);
@@ -64,9 +65,9 @@ export const email = (prefix: string) => `${prefix}-${randomBytes(4).toString("h
 
 /** A one-time invite code sent to `to`, stored as store.invite stores it (app.add_invite: its sha256, the address
  * normalised). */
-export async function invite(conn: pg.Client, to: string): Promise<string> {
+export async function invite(conn: pg.Client, to: string, product = "tenders"): Promise<string> {
   const code = randomBytes(16).toString("base64url");
-  await conn.query("SELECT app.add_invite($1, $2)", [code, to]);
+  await conn.query("SELECT app.add_invite($1, $2, $3)", [code, to, product]);
   return code;
 }
 

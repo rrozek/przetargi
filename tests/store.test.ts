@@ -1,11 +1,14 @@
 // store.ts and the app.sql migrations on the compose Postgres. Each test name says the regression it catches.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import * as db from "../src/db.ts";
 import * as market from "../src/market.ts";
-import { SQL } from "../src/paths.ts";
+import { ROOT, SQL } from "../src/paths.ts";
 import * as store from "../src/store.ts";
 import * as telemetry from "../src/telemetry.ts";
 import { createDatabase, testDsn, withConn } from "./helpers/db.ts";
@@ -132,9 +135,9 @@ test("a can_bid rating replaces the card's line but keeps its verdict and chips;
 
 test("an invite stores only the hash and the normalised email", async () => {
   await withConn(async (c) => {
-    const code = await store.invite(c, " Osoba@Example.com ");
-    assert.deepEqual(await db.rows(c, "SELECT code_hash, email, used_at FROM app.invite"),
-      [{ code_hash: sha(code), email: "osoba@example.com", used_at: null }]);
+    const code = await store.invite(c, " Osoba@Example.com ", "grants");
+    assert.deepEqual(await db.rows(c, "SELECT code_hash, email, product, used_at FROM app.invite"),
+      [{ code_hash: sha(code), email: "osoba@example.com", product: "grants", used_at: null }]);
   });
 });
 
@@ -144,10 +147,10 @@ test("the invite rule has one implementation: app.sql's functions, as store.ts a
       [VECTOR.typedCode, VECTOR.typedEmail]), { hash: VECTOR.hash, email: VECTOR.email });
     assert.equal(VECTOR.hash, sha(VECTOR.code)); // the stored hash of a code store.invite returns is its sha256
     // what the auth hook does with what the person typed: an unused code is found, used once, the address normalised
-    await c.query("SELECT app.add_invite($1, $2)", [VECTOR.code, "kto@example.com"]);
-    assert.equal((await db.one<any>(c, "SELECT app.invite_unused($1) AS u", [VECTOR.typedCode]))!.u, true);
-    assert.equal((await db.one<any>(c, "SELECT app.use_invite($1, $2) AS u", [VECTOR.typedCode, VECTOR.typedEmail]))!.u, true);
-    assert.equal((await db.one<any>(c, "SELECT app.use_invite($1, $2) AS u", [VECTOR.code, "inny@example.com"]))!.u, false);
+    await c.query("SELECT app.add_invite($1, $2, 'tenders')", [VECTOR.code, "kto@example.com"]);
+    assert.equal((await db.one<any>(c, "SELECT app.invite_unused($1, 'tenders') AS u", [VECTOR.typedCode]))!.u, true);
+    assert.equal(await join(c, VECTOR.typedCode, "tenders", "user-a", VECTOR.typedEmail), true);
+    assert.equal(await join(c, VECTOR.code, "tenders", "user-b", "inny@example.com"), false);
     assert.deepEqual(await db.rows(c, "SELECT code_hash, email, used_at IS NOT NULL AS used FROM app.invite"),
       [{ code_hash: VECTOR.hash, email: VECTOR.email, used: true }]);
     assert.equal(await store.revokeInvite(c, VECTOR.typedCode), false); // used: stays
@@ -156,11 +159,101 @@ test("the invite rule has one implementation: app.sql's functions, as store.ts a
   });
 });
 
+/** app.join as the auth service calls it. */
+const join = async (c: db.Queryable, code: string, product: string, user: string, email = "a@example.com", terms: string | null = "2026-12-18") =>
+  (await db.one<{ j: boolean }>(c, "SELECT app.join($1, $2, $3, $4, $5, '2026-12-19') AS j", [code, product, user, email, terms]))!.j;
+/** Everything app.join writes. */
+const joined = async (c: db.Queryable) => [
+  await db.rows(c, "SELECT product, email, used_at IS NOT NULL AS used FROM app.invite ORDER BY 1, 2"),
+  await db.rows(c, "SELECT user_id, product FROM app.access ORDER BY 1, 2"),
+  await db.rows(c, "SELECT user_id, product, terms_version, privacy_version FROM app.terms_acceptance ORDER BY 1, 2"),
+];
+
+test("a code gives access to its own product once, with the acceptance recorded or not at all (ADR 0008, S2, S3)", async () => {
+  await withConn(async (c) => {
+    const code = await store.invite(c, "kto@example.com", "grants");
+    const before = await joined(c);
+    assert.equal(await join(c, code, "tenders", "user-a"), false); // a code of the other product stays unused
+    await assert.rejects(db.tx(c, () => join(c, code, "grants", "user-a", "a@example.com", null)), /null value/); // no acceptance, no access
+    assert.deepEqual(await joined(c), before);
+    assert.equal(await join(c, code, "grants", "user-a"), true);
+    const after = [[{ product: "grants", email: "a@example.com", used: true }], [{ user_id: "user-a", product: "grants" }],
+      [{ user_id: "user-a", product: "grants", terms_version: "2026-12-18", privacy_version: "2026-12-19" }]];
+    assert.deepEqual(await joined(c), after);
+    assert.equal(await join(c, code, "grants", "user-b"), false); // a used code opens nothing
+    assert.deepEqual(await joined(c), after);
+    // the same versions accepted on the other product are a second acceptance
+    assert.equal(await join(c, await store.invite(c, "kto@example.com", "tenders"), "tenders", "user-a"), true);
+    assert.deepEqual((await joined(c))[2].map((r: any) => r.product), ["grants", "tenders"]);
+    // an account that has the product keeps the next code unused
+    const spare = await store.invite(c, "spare@example.com", "tenders");
+    assert.equal(await join(c, spare, "tenders", "user-a"), false);
+    assert.equal(await store.revokeInvite(c, spare), true);
+  });
+});
+
+test("two accounts using one code at once: one gets access, the other nothing (ADR 0008, S2)", async () => {
+  const dsn = await testDsn();
+  const [c1, c2] = [await db.connect(dsn), await db.connect(dsn)];
+  const users = [`user-race-1-${process.pid}`, `user-race-2-${process.pid}`];
+  try {
+    const code = await store.invite(c1, "race@example.com", "grants");
+    await c1.query("BEGIN"); // the first use is not committed when the second starts
+    assert.equal(await join(c1, code, "grants", users[0]), true);
+    const second = join(c2, code, "grants", users[1]);
+    await new Promise((r) => setTimeout(r, 100));
+    await c1.query("COMMIT");
+    assert.equal(await second, false);
+    assert.deepEqual(await db.rows(c1, "SELECT user_id FROM app.access WHERE user_id = ANY($1)", [users]), [{ user_id: users[0] }]);
+  } finally {
+    for (const table of ["access", "terms_acceptance"]) await c1.query(`DELETE FROM app.${table} WHERE user_id = ANY($1)`, [users]);
+    await c1.query("DELETE FROM app.invite");
+    await c1.end();
+    await c2.end();
+  }
+});
+
+test("accounts from before access per product keep the tenders, and grants when they used them; later applies add nothing (ADR 0008, S7)", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "przetargi-main-"));
+  const c = await db.connect(await createDatabase("_access"));
+  try {
+    // the SQL files of the last commit before app.access
+    const main = Object.fromEntries(Object.entries(db.FILES).map(([key, file]) => {
+      const name = path.basename(file);
+      writeFileSync(path.join(dir, name), execFileSync("git", ["show", `4b0f64a:src/sql/${name}`], { cwd: ROOT }));
+      return [key, path.join(dir, name)];
+    })) as unknown as db.SchemaFiles;
+    await db.applySchema(c, "bzp", main);
+    await c.query(`CREATE SCHEMA auth; CREATE TABLE auth."user"(id text PRIMARY KEY, email text NOT NULL);
+      INSERT INTO auth."user" SELECT x, x || '@example.com' FROM unnest(ARRAY['plain', 'company', 'application', 'item']) x;
+      INSERT INTO app.grant_company VALUES ('company', 1, '{}', now()), ('no-account', 1, '{}', now());
+      INSERT INTO app.grant_application VALUES ('application', 'fe:1', '{}', 'rozwazam', NULL, now());
+      INSERT INTO app.grant_item VALUES ('item', 'fe:1', 'p-1', '{}', now());
+      INSERT INTO app.invite(code_hash, email, used_at) VALUES (app.invite_hash('used'), 'plain@example.com', now()), (app.invite_hash('sent'), 'b@example.com', NULL);
+      SELECT app.accept_terms('plain', '2026-12-18', '2026-12-18')`);
+    const access = async () => (await db.rows<any>(c, "SELECT user_id, product FROM app.access ORDER BY 1, 2")).map((r) => `${r.user_id} ${r.product}`);
+    const old = ["application grants", "application tenders", "company grants", "company tenders", "item grants", "item tenders", "plain tenders"];
+    assert.deepEqual(await db.migrate(c), { rebuildPending: false });
+    assert.deepEqual(await access(), old);
+    assert.deepEqual(await db.rows(c, "SELECT user_id, product FROM app.terms_acceptance"), [{ user_id: "plain", product: "tenders" }]); // none invented
+    assert.equal(await join(c, "used", "tenders", "x"), false);
+    assert.equal(await join(c, "sent", "tenders", "sent"), true); // a code sent before the change opens the tenders
+    // a grants-only account made later never gets the tenders
+    assert.equal(await join(c, await store.invite(c, "g@example.com", "grants"), "grants", "grants-only"), true);
+    await c.query(`INSERT INTO auth."user" VALUES ('grants-only', 'g@example.com'), ('sent', 'b@example.com')`);
+    await db.applySchema(c);
+    assert.deepEqual(await access(), [...old, "grants-only grants", "sent tenders"].sort());
+  } finally {
+    await c.end();
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("revoking an address's invites deletes only its unused codes", async () => {
   await withConn(async (c) => {
-    await store.invite(c, "a@example.com");
-    await store.invite(c, "a@example.com");
-    const [used, other] = [await store.invite(c, "a@example.com"), await store.invite(c, "b@example.com")];
+    await store.invite(c, "a@example.com", "tenders");
+    await store.invite(c, "a@example.com", "grants");
+    const [used, other] = [await store.invite(c, "a@example.com", "tenders"), await store.invite(c, "b@example.com", "tenders")];
     await c.query("UPDATE app.invite SET used_at = now() WHERE code_hash = $1", [sha(used)]);
     assert.equal(await store.revokeInvitesOf(c, " A@Example.com "), 2);
     const left = await db.rows<any>(c, "SELECT code_hash FROM app.invite ORDER BY 1");
@@ -170,8 +263,8 @@ test("revoking an address's invites deletes only its unused codes", async () => 
 
 test("revoking an invite deletes only that unused code", async () => {
   await withConn(async (c) => {
-    const [sent, failed] = [await store.invite(c, "a@example.com"), await store.invite(c, "a@example.com")];
-    const used = await store.invite(c, "b@example.com");
+    const [sent, failed] = [await store.invite(c, "a@example.com", "tenders"), await store.invite(c, "a@example.com", "tenders")];
+    const used = await store.invite(c, "b@example.com", "tenders");
     await c.query("UPDATE app.invite SET used_at = now() WHERE code_hash = $1", [sha(used)]);
     assert.equal(await store.revokeInvite(c, failed), true);
     assert.equal(await store.revokeInvite(c, failed), false);
@@ -259,21 +352,22 @@ test("T23: delete-user leaves no app rows of the user, keeps the other's, writes
       await telemetry.record(c, { user: u, at: NOW, client: "client", tool: "get_profile", ms: 5, outcome: "ok", replyChars: 10 });
       await s.setRecording(true);
       await s.shareConversation("https://claude.ai/share/abc-12345678", "komentarz");
-      await c.query("SELECT app.accept_terms($1, '2026-12-18', '2026-12-18')", [u]); // auth's sign-up hook writes it
+      assert.equal(await join(c, await store.invite(c, u, "tenders"), "tenders", u), true); // auth's sign-up hook: access and acceptance
     }
     const tables = (await db.rows<any>(c, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND " +
       "column_name = 'user_id'")).map((r) => r.table_name);
-    assert.equal(tables.length, 15);
+    assert.equal(tables.length, 16);
     const count = async (u: string) => {
       let n = 0;
       for (const t of tables) n += (await db.one<any>(c, `SELECT count(*) AS n FROM app.${t} WHERE user_id = $1`, [u])).n;
       return n;
     };
-    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 15);
-    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 15]); // app.shared_conversation, app.terms_acceptance,
-    // app.market_report (ADR 0006 § 7) too
+    assert.equal(await new store.UserStore(c, "user-a", AT).delete(), 16);
+    assert.deepEqual([await count("user-a"), await count("user-b")], [0, 16]); // app.shared_conversation, app.terms_acceptance,
+    // app.market_report (ADR 0006 § 7), app.access (ADR 0008) too
     assert.deepEqual([await store.deleted(c, "user-a"), await store.deleted(c, "user-b")], [true, false]);
     await assert.rejects(new store.UserStore(c, "user-a", AT).saveProfile({}), store.Deleted); // a token issued before
+    assert.equal(await join(c, await store.invite(c, "a@example.com", "tenders"), "tenders", "user-a"), false); // nor is access given back
   });
 });
 

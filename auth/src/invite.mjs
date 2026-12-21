@@ -10,6 +10,9 @@ import TERMS from "./terms.json" with { type: "json" };
 // also reads to print them on the pages (src/web.ts)
 export { TERMS };
 
+// The product whose codes open an account here and which the account then may use (ADR 0008)
+const PRODUCT = "tenders";
+
 // Sign-up through Google (ADR 0004 § 3.2): /sign-up checks the code and the ticked acceptance of the terms and keeps
 // both in these HttpOnly cookies for the round trip through Google; the user-create hook below reads them from the
 // callback request (Better Auth 1.7.30 runs the hooks inside the callback endpoint's context: db/with-hooks.mjs,
@@ -35,19 +38,20 @@ export const termsAccepted = (ctx) => ctx?.body?.acceptTerms === true || cookies
 /** Whether `code` is an unused invite, without using it (/sign-up before it sends the person to Google). */
 export async function inviteIsUnused(pool, code) {
   if (typeof code !== "string" || !code.trim()) return false;
-  const { rows } = await pool.query("SELECT app.invite_unused($1) AS unused", [code]);
+  const { rows } = await pool.query("SELECT app.invite_unused($1, $2) AS unused", [code, PRODUCT]);
   return rows[0].unused === true;
 }
 
 // databaseHooks.user.create.before: the one enforcement point of "sign-up only with the terms accepted and an unused
 // code, under any email" (ADR 0001 § 4, Invite; owner decisions 2026-12-13 and 2026-12-18). The acceptance is checked
-// first, so a refused sign-up never uses the code. Check and mark of the code are one UPDATE, so two sign-ups racing
-// on one code cannot both pass. The row then holds the account's email, not the one the code was sent to: account
-// deletion finds and erases it by that email, and no address the person did not sign up with stays behind.
-// The account's id is chosen here (Better Auth's own generator; the adapter keeps a given id) so the accepted versions
-// are recorded before the account exists: no account without its row. Both statements run on their own pool
-// connection, not in Better Auth's sign-up transaction: a sign-up that fails after them (a database error, or a
-// concurrent sign-up of the same email) leaves the code used and an acceptance row of an id no account has.
+// first, so a refused sign-up never uses the code. app.join marks the code, gives access to PRODUCT and records the
+// accepted versions, all or nothing (ADR 0008 § 3); two sign-ups racing on one code cannot both pass. The invite's row
+// then holds the account's email, not the one the code was sent to: account deletion finds and erases it by that
+// email, and no address the person did not sign up with stays behind.
+// The account's id is chosen here (Better Auth's own generator; the adapter keeps a given id) so its access and
+// acceptance are recorded before the account exists: no account without them. The statement runs on its own pool
+// connection, not in Better Auth's sign-up transaction: a sign-up that fails after it (a database error, or a
+// concurrent sign-up of the same email) leaves the code used and the rows of an id no account has.
 export const requireInvite = (pool) => async (user, ctx) => {
   if (!termsAccepted(ctx)) {
     throw new APIError("FORBIDDEN", { message: "accept the terms and the privacy policy", code: "TERMS_REQUIRED" });
@@ -56,11 +60,11 @@ export const requireInvite = (pool) => async (user, ctx) => {
   if (typeof code !== "string" || !code.trim()) {
     throw new APIError("FORBIDDEN", { message: "invite code required", code: "INVITE_REQUIRED" });
   }
-  const { rows } = await pool.query("SELECT app.use_invite($1, $2) AS used", [code, String(user.email)]);
-  if (rows[0].used !== true) {
+  const id = user.id ?? ctx.context.generateId({ model: "user" });
+  const { rows } = await pool.query("SELECT app.join($1, $2, $3, $4, $5, $6) AS joined",
+    [code, PRODUCT, id, String(user.email), TERMS.terms, TERMS.privacy]);
+  if (rows[0].joined !== true) {
     throw new APIError("FORBIDDEN", { message: "invalid invite code", code: "INVITE_INVALID" });
   }
-  const id = user.id ?? ctx.context.generateId({ model: "user" });
-  await pool.query("SELECT app.accept_terms($1, $2, $3)", [id, TERMS.terms, TERMS.privacy]);
   return { data: { id } };
 };

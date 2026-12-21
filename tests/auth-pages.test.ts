@@ -175,14 +175,14 @@ test("consent names the app, the account it gets, what it may do, and offers ano
   assert.ok(!(await forged.text()).includes("Claude</b>"));
 });
 
-/** A stand-in pool: answers use_invite with `used`, records every statement. */
-function pool(used = true) {
+/** A stand-in pool: answers app.join with `joined`, records every statement. */
+function pool(joined = true) {
   const calls: [string, unknown[]][] = [];
   return {
     calls,
     query: async (sql: string, params: unknown[]) => {
       calls.push([sql, params]);
-      return { rows: [{ used }] };
+      return { rows: [{ joined }] };
     },
   };
 }
@@ -206,15 +206,13 @@ test("the user-create hook records the accepted versions under the new account's
     const p = pool();
     assert.deepEqual(await invite.requireInvite(p)({ email: "a@example.test" }, c), { data: { id: "generated-id" } });
     assert.deepEqual(p.calls, [
-      ["SELECT app.use_invite($1, $2) AS used", ["code", "a@example.test"]],
-      ["SELECT app.accept_terms($1, $2, $3)", ["generated-id", web.TERMS.terms, web.TERMS.privacy]],
+      ["SELECT app.join($1, $2, $3, $4, $5, $6) AS joined",
+        ["code", "tenders", "generated-id", "a@example.test", web.TERMS.terms, web.TERMS.privacy]],
     ]);
   }
-  // a used code: refused, nothing recorded
-  const p = pool(false);
-  await assert.rejects(invite.requireInvite(p)({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
+  // a used code, or one of the other product: refused
+  await assert.rejects(invite.requireInvite(pool(false))({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
     (e: any) => e.body?.code === "INVITE_INVALID");
-  assert.equal(p.calls.length, 1);
 });
 
 test("the versions the auth service records are the ones the pages print", () => {

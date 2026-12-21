@@ -119,7 +119,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
 | `mcp.ts` | what an MCP server of this app is, for both products: `tool` (title, description, hints, zod input), `Product` (`name`, `instructions`, `tools`, `start`, `recordAs`), `verifier`, `mcpServer(product, worker)`; `server.ts` mounts the tenders at `/mcp` and, when `GRANTS_MCP_RESOURCE_URL` is set, the grants at `/mcp/grants` | 120 |
 | `grants/` | ADR 0007, the grants product: `core.ts` (what a source yields, `applicants`: may a company apply), one file per source (`fe`, `ncbr`, `eu`, `bgk`), `calls.ts` (schema `grants`, the one module naming it; `SOURCES`, `OPEN`, the run), `docs.ts` (regulations and forms through the convert container into Postgres), `service.ts` (the operations behind the tools), `tools.ts` (the tools and the instructions) | 1650 |
-| `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|grants-fetch\|grants-docs\|grants\|reports\|invite <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
+| `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|grants-fetch\|grants-docs\|grants\|reports\|invite [--product tenders\|grants] <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
 `src/sql/` holds `schema.sql` (schema `bzp`, fingerprinted), `indexes.sql` (read speed-ups over its tables, added without a rebuild), `app.sql`, `docs.sql`, `bk.sql` and `grants.sql` (forward-only); `src/web/` holds
@@ -176,7 +176,8 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
 - Schema `app` (`src/sql/app.sql`, applied by `applySchema` after `schema.sql` under the same lock, qualified names; source of
   truth, never rebuilt, so not in the fingerprint: changes are forward-only and idempotent, appended, never edited;
   `app` never references a `bzp` object, the rebuild swap drops `bzp_old` CASCADE): `invite` (sha256 of a one-time
-  code, its email, `used_at`), `profile` (versions 1..n per user, I17), `feedback` (lines as in § feedback), `assessment` (the agent's
+  code, its email, `product`, `used_at`), `access` (which product, `tenders` or `grants`, an account may use; no row, no tool and no
+  panel, ADR 0008; an account from before it got `tenders`, and `grants` if it had saved anything for grants), `profile` (versions 1..n per user, I17), `feedback` (lines as in § feedback), `assessment` (the agent's
   answer under `bzp_number`, `company_sha`, `basis_published_at`, with the `cards.SCHEMA_ID` it was checked against;
   an answer to another schema counts as none), `card_set` (the set served per UTC day), `report` (the latest market report's markdown), `market_report` (every market report as data with its inputs' keys, append-only, ADR 0006 § 7), `dossier` (versions
   1..n per user, ADR 0003), `bid` (a tracked tender's lines, keyed by `tender_id`, joined to `bzp` by value only), `tool_call` (one
@@ -185,22 +186,22 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   or `set_recording` turns it off; `setRecording` takes the user lock exclusively and off clears the content already in
   `tool_call`), `shared_conversation` (a claude.ai share link and optional comment the person sends from the panel,
   `przetargi shared`; 90 days like `tool_call`, `telemetry.prune`), `terms_acceptance` (which versions of /terms and
-  /privacy the account accepted at sign-up and when, `auth/src/terms.json`; written only by role `auth` through
-  `app.accept_terms`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
+  /privacy the account accepted for which product and when, `auth/src/terms.json`; written only by role `auth` through
+  `app.join`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
   mail-outbox` drains: address and the rendered mail, nothing else), `deleted_user`
   (the tombstone `delete-user` writes; a write of a tombstoned user is refused under the user's advisory lock).
   Every key but the invite's, the outbox's and the tombstone's starts with `user_id`, and only `store.ts` (and
   `telemetry.ts` for `tool_call`) reads or writes them (lint). The invite rule (a code stored as the sha256 hex of
   the trimmed code, an address trimmed and lower-cased; check and mark in one `UPDATE`) and the recording answer have
   one implementation, `app.sql`'s functions, which `store.ts` and the auth service both call: `app.invite_hash`,
-  `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.use_invite`, `app.forget_invites`,
-  `app.record_consent`, `app.record_signup_consent`, `app.accept_terms` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
-  `auth`, when it exists, gets `EXECUTE` on `app.invite_unused`, `app.use_invite` (the sign-up hook writes the
-  account's email), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the former sign-up
-  checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only) and
-  `app.accept_terms` (the sign-up hook records the accepted versions), `INSERT` on `app.mail_outbox`, and no grant on
-  `app.invite`, `app.recording` or `app.terms_acceptance`. Role `serve` gets nothing on `app.invite` or `app.mail_outbox`, only `SELECT` on
-  `app.deleted_user`, and a 30 s `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and
+  `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.join`, `app.forget_invites`,
+  `app.record_consent`, `app.record_signup_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
+  `auth`, when it exists, gets `EXECUTE` on `app.invite_unused`, `app.join` (the sign-up hook: in one transaction it marks the unused code of that
+  product with the account's email, writes `access` and the accepted versions, or changes nothing), `app.forget_invites` (account deletion erases the email) and `app.record_signup_consent` (the former sign-up
+  checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only), and on `app.use_invite`
+  and `app.accept_terms` (only for an auth image from before `app.join`, which runs until a deploy replaces it), `INSERT` on
+  `app.mail_outbox`, and no grant on `app.access`, `app.invite`, `app.recording` or `app.terms_acceptance`. Role `serve` gets nothing on
+  `app.invite` or `app.mail_outbox`, only `SELECT` on `app.access` and `app.deleted_user`, and a 30 s `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and
   `app.tool_call` (there also `UPDATE`), `SELECT, INSERT, DELETE` on `app.shared_conversation` and `SELECT, INSERT, UPDATE` on `app.recording` by name (and `EXECUTE` on
   `app.record_consent`), and `USAGE` on every
   sequence of `app`, after their `CREATE TABLE` (the blanket grant runs before them on their first apply). Profile and
@@ -281,7 +282,7 @@ panel's build and lint, and every test; there is no CI, so run it before every c
   `telemetry.ts`; schema `bk` SQL only in `bk.ts` (ADR 0005); schema `grants` SQL only in `grants/calls.ts` (ADR 0007); no `any`; no `console.log` outside `cli.ts`/`server.ts`. A module's home lifts only its own import
   restriction. `tools/` keep the import rules, the global `fetch` rule (`platforms/http.ts` `network`) and the schema
   `app` rule; the auth service (`auth/src`) imports `pg` only in `auth.mjs` and `node:http` only in `server.mjs`,
-  calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.use_invite`, `app.invite_unused`,
+  calls no `fetch`, and reaches schema `app` only through `app.sql`'s functions (`app.join`, `app.invite_unused`,
   `app.forget_invites`, `app.record_signup_consent`), except `mail.mjs`'s append to `app.mail_outbox`. In `src/`: no
   `now()` in SQL (times come from the `now` parameter, also where a column has a `now()` default), no
   `as unknown as`, no `<T = any>`. A new rule goes into `eslint.config.js`
@@ -527,8 +528,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   answers 400 for both buttons (Google's has `formnovalidate`) and sends nothing to Google; for Google it adds a
   `przetargi_terms=tak` cookie beside the invite's; the user-create hook (`requireInvite`) refuses `TERMS_REQUIRED`
   unless the body's `acceptTerms` is `true` or that cookie says `tak`, before it touches the code. Accepted, the hook
-  picks the account's id (Better Auth's generator; the adapter keeps a given id) and records the versions through
-  `app.accept_terms` before the account is written, so no account exists without its row. The versions are the
+  picks the account's id (Better Auth's generator; the adapter keeps a given id) and calls `app.join`, which records the
+  versions with the access before the account is written, so no account exists without its rows. The versions are the
   documents' dates in `auth/src/terms.json`, the one place: the auth service imports it, the app's `web.ts` reads it
   (`TERMS`, copied into the app image) and prints them on both pages. The box is acceptance of the documents only:
   recording stays on by default (no `app.recording` row = on). A password reset ends
@@ -617,8 +618,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   `sources` (per key path: `agent`, `panel` or `domyslne`, `service.profileSources`), `rules` (each exclusion with its
   card, reason, title and how many notices it hid) and the open `questions`. Without a session the API answers 401. Cross-site requests:
   a foreign `Origin` gets 403 (the one Origin middleware), and Better Auth's session cookie is `SameSite=Lax`. Panel
-  calls take the tools' bounded path (the worker: a deleted user is refused, the per-user and connection-wait bounds,
-  the statement timeout, telemetry with client `panel`); a refusal is 403 (deleted user), 429 (busy user), 503 (busy
+  calls take the tools' bounded path (the worker: a deleted user and an account without access are refused, the per-user and connection-wait bounds,
+  the statement timeout, telemetry with client `panel`); a refusal is 403 (deleted user, no access), 429 (busy user), 503 (busy
   server, too long) or 400 with the service's message. Times show in Europe/Warsaw. Sign-out is Better Auth's `POST
   /api/auth/sign-out`.
 

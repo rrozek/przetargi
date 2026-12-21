@@ -296,7 +296,8 @@ export function program(): Command {
   p.command("invite")
     .description("issue an invite code for the person's email (printed once: only its hash is stored)")
     .argument("<email>", "the person's email")
-    .action(async (email: string) => io.out(await withConn((c) => store.invite(c, email))));
+    .addOption(new Option("--product <product>", "what the code gives access to").choices(store.PRODUCTS).default("tenders"))
+    .action(async (email: string, o: { product: store.ProductId }) => io.out(await withConn((c) => store.invite(c, email, o.product))));
   p.command("invite-mail")
     .description("render the invite e-mail with the code from stdin (deploy/invite.sh)")
     .option("--text", "print the subject and the plain text, not the SES content")

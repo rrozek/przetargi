@@ -9,6 +9,7 @@ import _ from "lodash";
 import { z } from "zod";
 import * as auth from "./auth.ts";
 import { type Call, Refused, render, type Reply } from "./service.ts";
+import type { ProductId } from "./store.ts";
 import * as telemetry from "./telemetry.ts";
 
 export const FAILED = "Błąd serwera; spróbuj za chwilę.";
@@ -52,6 +53,7 @@ export function tool<S extends Record<string, z.ZodType>>(
 
 /** What one MCP endpoint serves. */
 export interface Product {
+  id: ProductId; // the access its tools need (app.access)
   name: string;
   instructions: string;
   tools: Record<string, Tool>;

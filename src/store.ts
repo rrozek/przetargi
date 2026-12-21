@@ -30,12 +30,21 @@ export async function deleted(c: db.Queryable, userId: string): Promise<boolean>
   return (await db.one(c, "SELECT 1 FROM app.deleted_user WHERE sub = $1", [userId])) !== undefined;
 }
 
-/** A one-time sign-up code sent to `email`, returned once; only its sha256 is stored. It opens one account under any
- * email: the auth hook hashes what the person types, marks the row used and writes the account's email into it. */
-export async function invite(c: db.Conn, email: string): Promise<string> {
+/** The products an account may have access to (ADR 0008), as app.access's CHECK lists them. */
+export const PRODUCTS = ["tenders", "grants"] as const;
+export type ProductId = (typeof PRODUCTS)[number];
+
+/** Whether the account may use `product` (S1): app.join writes the row at sign-up, the auth service's role only. */
+export async function hasAccess(c: db.Queryable, userId: string, product: ProductId): Promise<boolean> {
+  return (await db.one(c, "SELECT 1 FROM app.access WHERE user_id = $1 AND product = $2", [userId, product])) !== undefined;
+}
+
+/** A one-time code for `product` sent to `email`, returned once; only its sha256 is stored. It opens one account under
+ * any email: the auth hook hashes what the person types, marks the row used and writes the account's email into it. */
+export async function invite(c: db.Conn, email: string, product: ProductId): Promise<string> {
   const code = randomBytes(16).toString("base64url");
   // hashed and normalised by app.sql's functions, the ones the auth hook calls (one implementation of the rule)
-  await c.query("SELECT app.add_invite($1, $2)", [code, email]);
+  await c.query("SELECT app.add_invite($1, $2, $3)", [code, email, product]);
   return code;
 }
 

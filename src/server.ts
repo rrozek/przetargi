@@ -1,9 +1,9 @@
 // The app server (ADR 0001 § 2, ADR 0004 § 1): the MCP endpoint at /mcp behind Better Auth tokens, the landing page,
 // /privacy, /terms, the fonts, and the panel (its built app and its API) behind the Better Auth session. Every tool is a
 // `service` operation registered in TOOLS; the caller comes only from the verified token (MCP) or the session (panel).
-// Both run through `worker`, which refuses a deleted user, bounds the caller's calls in flight and the wait for one of
-// the pooled connections, and records every call (telemetry) (H1, H2; review 10 H1, M4). A tool's reply puts its
-// untrusted part (BZP, documents, the person's text) inside `<dane_bzp>` (H4).
+// Both run through `worker`, which refuses a deleted user and one without access to the product (ADR 0008), bounds the
+// caller's calls in flight and the wait for one of the pooled connections, and records every call (telemetry) (H1, H2;
+// review 10 H1, M4). A tool's reply puts its untrusted part (BZP, documents, the person's text) inside `<dane_bzp>` (H4).
 import { existsSync } from "node:fs";
 import { type McpUiAppResourceConfig, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { metadataHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/metadata.js";
@@ -44,9 +44,14 @@ export const REVOKED = "Odłączono. Ta aplikacja traci dostęp do Twojego konta
 export const BUSY = "Serwer zajęty, spróbuj za chwilę.";
 export const TOO_LONG = "Zapytanie trwało za długo i zostało przerwane; spróbuj za chwilę.";
 export const GONE = "To konto zostało usunięte; nic nie zapisano.";
+/** An account without access to the product it calls (ADR 0008, S1). */
+export const NO_ACCESS: Record<store.ProductId, string> = {
+  tenders: "To konto nie ma dostępu do przetargów. Dostęp daje kod zaproszenia do przetargów.",
+  grants: "To konto nie ma dostępu do dotacji. Dostęp daje kod zaproszenia do dotacji.",
+};
 export const MAX_BODY = 16 * 1024; // a panel POST: one rating (the auth service's bound)
 export const MAX_MCP_BODY = 256 * 1024; // the proxy's bound on /mcp
-export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [service.PROFILE_CONFLICT]: 409, [BUSY_USER]: 429, [BUSY]: 503,
+export const REFUSED_STATUS: Record<string, number> = { [GONE]: 403, [NO_ACCESS.tenders]: 403, [service.PROFILE_CONFLICT]: 409, [BUSY_USER]: 429, [BUSY]: 503,
   [TOO_LONG]: 503 };
 export const PANEL_CLIENT = service.PANEL_CLIENT; // Call.client of panel calls
 export const CARDS_URI = "ui://przetargi/karty"; // the card list the MCP host shows (ADR 0004 § 3.9)
@@ -306,14 +311,16 @@ export const TOOLS: Record<string, Tool> = {
 const SQLSTATE_QUERY_CANCELED = "57014"; // role `serve`'s statement_timeout
 const canceled = (e: unknown) => (e as { code?: string })?.code === SQLSTATE_QUERY_CANCELED;
 
-function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): Worker {
+/** The worker of each product, over the same bounds. */
+function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): (product: store.ProductId) => Worker {
   const inflight = new Map<string, number>();
   const limit = pLimit(POOL);
 
-  async function run<T>(user: string, client: string, tool: string, fn: (c: Call) => Promise<T>, o: Work<T>): Promise<T> {
+  async function run<T>(product: store.ProductId, user: string, client: string, tool: string, fn: (c: Call) => Promise<T>, o: Work<T>): Promise<T> {
     const conn = await pool.connect();
     try {
       if (await store.deleted(conn, user)) throw new Refused(GONE);
+      if (!(await store.hasAccess(conn, user, product))) throw new Refused(NO_ACCESS[product]);
       const t0 = performance.now();
       const now = Temporal.Now.instant();
       const rec: telemetry.Call = { user, at: now.toString(), client, tool, ms: 0, outcome: "error", args: telemetry.argsOf(o.args ?? {}),
@@ -343,8 +350,9 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): Worke
   }
 
   /** `fn` for `user` on a pooled connection: at most PER_USER calls of one user in flight, at most `slotWaitMs` waiting
-   * for a connection. Every refusal (also a deleted user and a cancelled statement) throws Refused. */
-  return async function worker(user, client, tool, fn, o = {}) {
+   * for a connection. Every refusal (also a deleted user, one without access to `product` and a cancelled statement)
+   * throws Refused. */
+  return (product) => async function worker(user, client, tool, fn, o = {}) {
     if ((inflight.get(user) ?? 0) >= PER_USER) throw new Refused(BUSY_USER);
     inflight.set(user, (inflight.get(user) ?? 0) + 1);
     let timer: NodeJS.Timeout | undefined;
@@ -354,7 +362,7 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): Worke
       const job = limit(async () => {
         if (abandoned) return undefined; // gave up waiting: its slot passes on at once
         started = true;
-        return run(user, client, tool, fn, o);
+        return run(product, user, client, tool, fn, o);
       });
       const waited = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
@@ -375,6 +383,7 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number): Worke
 
 /** The tenders server: `recommendations` comes with the card list (MCP Apps), its resource. */
 const TENDERS: Product = {
+  id: "tenders",
   name: "przetargi",
   instructions: INSTRUCTIONS,
   tools: TOOLS,
@@ -409,6 +418,8 @@ export const PANEL_VIEW = /^\/panel(?:\/(?:tenders(?:\/[^/]+)?|profile|market|co
 export const MOVED: Record<string, string> = { "/regulamin": "/terms" };
 const PLACEHOLDER = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>przetargi: panel</title>
 <p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój Claude (recommendations, get_profile).</p>`;
+const NO_ACCESS_PAGE = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>przetargi: brak dostępu</title>
+<p>${NO_ACCESS.tenders}</p>`;
 
 /** The origins a request may come from: BASE_URL's, and `https://<host>` of every MCP client host; most MCP clients
  * send no Origin at all. */
@@ -441,7 +452,8 @@ export function createServer(o: ServerOptions = {}) {
   const terms = web.termsPage();
   const landing = web.landingPage(s.MCP_RESOURCE_URL);
   const pool = o.pool ?? db.pool(POOL);
-  const worker = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000);
+  const workerOf = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000);
+  const worker = workerOf(TENDERS.id); // the panel's: it shows tenders
   const allowed = origins(s);
   const app = express();
   app.disable("x-powered-by");
@@ -465,7 +477,7 @@ export function createServer(o: ServerOptions = {}) {
     app.use("/.well-known/oauth-protected-resource" + (resource.pathname === "/" ? "" : resource.pathname), prm);
     const bearer = requireBearerAuth({ verifier: verifier(url), resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
     app.post(resource.pathname, bearer, express.json({ limit: MAX_MCP_BODY }), async (req, res) => {
-      const server = mcpServer(product, worker);
+      const server = mcpServer(product, workerOf(product.id));
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on("close", () => {
         void transport.close();
@@ -522,10 +534,20 @@ export function createServer(o: ServerOptions = {}) {
 
   app.get(PANEL_VIEW, PANEL_CSP, async (req, res) => {
     res.set("cache-control", "no-store").set("referrer-policy", "strict-origin");
-    if (!(await sessionUser(req, res))) {
+    const user = await sessionUser(req, res);
+    if (!user) {
       // the sign-in page takes no return path: its query is the signed OAuth request
       res.redirect(303, "/sign-in");
       return;
+    }
+    const conn = await pool.connect(); // the page runs no operation, so not through the worker
+    try {
+      if (!(await store.hasAccess(conn, user, TENDERS.id))) {
+        res.status(403).type("html").send(NO_ACCESS_PAGE);
+        return;
+      }
+    } finally {
+      conn.release();
     }
     if (existsSync(PANEL_DIST + "index.html")) res.sendFile(PANEL_DIST + "index.html");
     else res.type("html").send(PLACEHOLDER);
@@ -586,7 +608,8 @@ export function createServer(o: ServerOptions = {}) {
       const clients = await auth.clients(user);
       const conn = await pool.connect();
       try {
-        res.json(connection(clients, await telemetry.lastCalls(conn, user)));
+        if (await store.hasAccess(conn, user, TENDERS.id)) res.json(connection(clients, await telemetry.lastCalls(conn, user)));
+        else refused(res, new Refused(NO_ACCESS.tenders));
       } finally {
         conn.release();
       }

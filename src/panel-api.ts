@@ -206,7 +206,7 @@ export type SharedBody = z.infer<typeof SharedBody>;
 /** The answer of every POST (`/panel/api/feedback`, `/recommendations`, `/recording`, `/shared`, `/revoke`, `/profile`,
  * `/rule`): the service's text. */
 export const PanelReply = z.object({ text: z.string() });
-/** Any refusal: 400 (the service's message), 401 (signed out), 403 (account deleted, foreign origin), 409 (the profile
+/** Any refusal: 400 (the service's message), 401 (signed out), 403 (account deleted, no access, foreign origin), 409 (the profile
  * changed since the panel read it), 413, 429 (two calls of this account in flight), 503 (server busy, statement too
  * long). */
 export const PanelError = z.object({ error: z.string() });

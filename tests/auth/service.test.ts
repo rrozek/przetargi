@@ -20,6 +20,7 @@ test("signup requires an unused code under any email", { skip }, async () => {
   const code = await invite(conn, invited);
 
   assert.equal((await signUp(a)).status, 403); // no code
+  assert.equal((await signUp(a, await invite(conn, invited, "grants"))).status, 403); // a code of the other product (ADR 0008)
   assert.equal(await users(conn, a), 0);
   assert.equal((await signUp(a.toUpperCase(), code)).status, 200); // another address than the invited one
   assert.equal(await users(conn, a), 1);
@@ -27,6 +28,7 @@ test("signup requires an unused code under any email", { skip }, async () => {
   const row = (await conn.query("SELECT email, used_at IS NOT NULL AS used FROM app.invite WHERE code_hash = $1",
     [sha256(code)])).rows[0];
   assert.deepEqual(row, { email: a, used: true });
+  assert.deepEqual((await conn.query("SELECT product FROM app.access WHERE user_id = $1", [await userId(conn, a)])).rows, [{ product: "tenders" }]);
 
   assert.equal((await signUp(b, code)).status, 403); // a used code never opens a second account
   assert.equal(await users(conn, b), 0);
@@ -37,7 +39,7 @@ test("the sign-up hook and account deletion apply the invite rule of app.sql, as
   owner.emails.push(VECTOR.email);
   await conn.query('DELETE FROM auth."user" WHERE email = $1', [VECTOR.email]); // a run that failed half-way
   await conn.query("DELETE FROM app.invite WHERE code_hash = $1", [VECTOR.hash]);
-  await conn.query("SELECT app.add_invite($1, $2)", [VECTOR.code, email("vector")]);
+  await conn.query("SELECT app.add_invite($1, $2, 'tenders')", [VECTOR.code, email("vector")]);
   // the code as pasted, the address as typed: the hook trims and hashes the one, normalises the other
   const res = await signUp(VECTOR.email.toUpperCase(), VECTOR.typedCode);
   assert.equal(res.status, 200, await res.text());
@@ -150,6 +152,7 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
   const dbname = new URL(dsn).pathname.slice(1);
   const ownerConn = await db.connect(dsn);
   await db.applySchema(ownerConn);
+  await db.applySchema(ownerConn); // the blanket grant to serve reaches every table from the second apply
   await db.refresh(ownerConn); // ingest populates result_lot after the apply
   await ownerConn.end();
 
@@ -168,9 +171,13 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     for (const sql of ["SELECT 1 FROM app.invite LIMIT 1", "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
       "UPDATE app.invite SET used_at = now()", "DELETE FROM app.deleted_user", "INSERT INTO app.deleted_user VALUES ('u', now())",
       "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox",
-      "SELECT 1 FROM app.terms_acceptance LIMIT 1", "SELECT app.accept_terms('u', 't', 'p')"]) {
+      "SELECT 1 FROM app.terms_acceptance LIMIT 1", "SELECT app.accept_terms('u', 't', 'p')",
+      // ADR 0008: the app reads who may use what and gives access to nobody
+      "INSERT INTO app.access VALUES ('u', 'grants', now())", "DELETE FROM app.access", "UPDATE app.access SET product = 'grants'",
+      "SELECT app.join('c', 'grants', 'u', 'e', 't', 'p')"]) {
       await refused(serve, sql);
     }
+    assert.equal((await serve.query("SELECT count(*) FROM app.access")).rows[0].count, 0);
     assert.equal((await serve.query("SHOW statement_timeout")).rows[0].statement_timeout, "30s");
   } finally {
     await serve.end();
@@ -188,7 +195,8 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     for (const sql of ["SELECT 1 FROM bzp.notice LIMIT 1", "SELECT 1 FROM app.profile LIMIT 1",
       "SELECT 1 FROM app.feedback LIMIT 1", "SELECT 1 FROM app.invite LIMIT 1", "UPDATE app.invite SET code_hash = code_hash",
       "UPDATE app.invite SET used_at = now()", "DELETE FROM app.invite", "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
-      "SELECT app.add_invite('c', 'e')", "SELECT app.invite_hash('c')",
+      "SELECT app.add_invite('c', 'e', 'tenders')", "SELECT app.invite_hash('c')",
+      "SELECT 1 FROM app.access LIMIT 1", "INSERT INTO app.access VALUES ('u', 'grants', now())",
       "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox", "UPDATE app.mail_outbox SET address = ''",
       "SELECT 1 FROM app.recording LIMIT 1", "INSERT INTO app.recording(user_id, enabled, at) VALUES ('u', true, now())",
       "UPDATE app.recording SET enabled = false", "DELETE FROM app.recording",
@@ -199,12 +207,14 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     }
     // what the service does: append a mail, check, use and forget invites, record a yes
     await auth.query("INSERT INTO app.mail_outbox(address, subject, text, html) VALUES ('a@example.test', 's', 't', 'h')");
+    assert.equal((await auth.query("SELECT app.invite_unused('no-such-code', 'tenders') AS u")).rows[0].u, false);
+    assert.equal((await auth.query("SELECT app.join('no-such-code', 'tenders', 'u', 'a@example.test', 't', 'p') AS j")).rows[0].j, false);
+    // what an auth image from before app.join calls until a deploy replaces it
     assert.equal((await auth.query("SELECT app.invite_unused('no-such-code') AS u")).rows[0].u, false);
     assert.equal((await auth.query("SELECT app.use_invite('no-such-code', 'a@example.test') AS u")).rows[0].u, false);
     await auth.query("SELECT app.forget_invites('nobody@example.test')");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)"); // a second yes: no error, no change
-    // the sign-up hook records the accepted versions; a repeat is no error
     await auth.query("SELECT app.accept_terms('u-signup', '2026-12-18', '2026-12-18')");
     await auth.query("SELECT app.accept_terms('u-signup', '2026-12-18', '2026-12-18')");
   } finally {

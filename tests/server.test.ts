@@ -6,7 +6,7 @@ import { closeFirst } from "./helpers/first-after.ts"; // before helpers/db.ts: 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
-import { afterEach, before, test } from "node:test";
+import { afterEach, before, beforeEach, test } from "node:test";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -110,6 +110,10 @@ before(async () => {
   closeFirst(() => srv.pool.end());
   closeFirst(() => new Promise((r) => listener.close(r)));
 });
+
+// every account here may use the tenders; tests/grants-server.test.ts has the accounts that may not
+beforeEach(() => owner.query(`INSERT INTO app.access(user_id, product, at)
+  SELECT 'user-' || x, 'tenders', now() FROM unnest(ARRAY['a', 'b', 'c', 'new', 'other']) x`));
 
 afterEach(async () => {
   service.LIMITS.reply = service.MAX_REPLY;

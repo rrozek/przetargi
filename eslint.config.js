@@ -44,11 +44,11 @@ const ESCAPE = [
 ];
 const APP_SCHEMA = [
   {
-    selector: "Literal[value=/\\bapp\\.(profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance|grant_company|grant_application|grant_item)\\b/]",
+    selector: "Literal[value=/\\bapp\\.(access|profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance|grant_company|grant_application|grant_item)\\b/]",
     message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
   {
-    selector: "TemplateElement[value.raw=/\\bapp\\.(profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance|grant_company|grant_application|grant_item)\\b/]",
+    selector: "TemplateElement[value.raw=/\\bapp\\.(access|profile|feedback|assessment|card_set|report|market_report|dossier|bid|recording|deleted_user|invite|tool_call|mail_outbox|shared_conversation|terms_acceptance|grant_company|grant_application|grant_item)\\b/]",
     message: "schema app is read and written only in src/store.ts (per-user data, its lock and tombstone) and src/telemetry.ts (app.tool_call); add a function there",
   },
 ];
@@ -109,7 +109,7 @@ const importsBut = (...names) => ["error", { paths: IMPORTS.filter((p) => !names
 const FETCH = { name: "fetch", message: "network reads go through src/platforms/http.ts (R7) or src/auth.ts (the auth service)" };
 
 // The auth service (auth/src, its own package): pg only for its pool (auth.mjs), node:http only for its listeners
-// (server.mjs, Better Auth's node handler); schema app only through app.sql's functions (app.use_invite …, review M5),
+// (server.mjs, Better Auth's node handler); schema app only through app.sql's functions (app.join …, review M5),
 // except mail.mjs, which appends to app.mail_outbox (ADR 0004 § 3.1: the reset mails; role auth's one table grant)
 const AUTH_IMPORTS = [
   only("pg", "auth/src/auth.mjs", "use its `pool`"),
@@ -118,7 +118,7 @@ const AUTH_IMPORTS = [
 ];
 const AUTH_APP = APP_SCHEMA.map((r) => ({
   ...r,
-  message: "the auth service reaches schema app only through app.sql's functions (SELECT app.use_invite($1, $2), …); add one there, granted to role auth",
+  message: "the auth service reaches schema app only through app.sql's functions (SELECT app.join($1, …), …); add one there, granted to role auth",
 }));
 
 export default tseslint.config(

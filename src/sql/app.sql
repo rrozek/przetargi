@@ -264,3 +264,84 @@ DO $$ BEGIN
     GRANT SELECT, INSERT, UPDATE, DELETE ON app.grant_company, app.grant_application, app.grant_item TO serve;
   END IF;
 END $$;
+-- ADR 0008 § 2, § 3: which product an account may use; no row, no tool and no panel (S1). An invite code and an
+-- acceptance of the documents belong to one product; those written before are the tenders'
+CREATE TABLE IF NOT EXISTS app.access(user_id text NOT NULL, product text NOT NULL CHECK (product IN ('tenders', 'grants')),
+  at timestamptz NOT NULL, PRIMARY KEY (user_id, product));
+ALTER TABLE app.invite ADD COLUMN IF NOT EXISTS product text NOT NULL DEFAULT 'tenders' CHECK (product IN ('tenders', 'grants'));
+ALTER TABLE app.terms_acceptance ADD COLUMN IF NOT EXISTS product text NOT NULL DEFAULT 'tenders';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.key_column_usage WHERE table_schema = 'app' AND table_name = 'terms_acceptance'
+      AND constraint_name = 'terms_acceptance_pkey' AND column_name = 'product') THEN
+    ALTER TABLE app.terms_acceptance DROP CONSTRAINT terms_acceptance_pkey,
+      ADD CONSTRAINT terms_acceptance_pkey PRIMARY KEY (user_id, product, terms_version, privacy_version);
+  END IF;
+END $$;
+-- an invite is issued for one product; the function without one (created above on every apply) has no caller
+DROP FUNCTION app.add_invite(text, text);
+CREATE OR REPLACE FUNCTION app.add_invite(code text, email text, product text) RETURNS void LANGUAGE sql VOLATILE
+  SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.invite(code_hash, email, product) VALUES (app.invite_hash($1), app.invite_email($2), $3) $$;
+CREATE OR REPLACE FUNCTION app.invite_unused(code text, product text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT EXISTS (SELECT 1 FROM app.invite WHERE code_hash = app.invite_hash($1) AND product = $2 AND used_at IS NULL) $$;
+-- the one way to get access (S2, S3): the unused code of that product is marked with the account's address, access and
+-- the accepted versions are written, all or nothing; returns whether it did. A used code, a code of the other product,
+-- an account that already has the product and a deleted one change nothing. One UPDATE checks and marks the code, so two
+-- uses racing on it cannot both pass; one account racing with two codes fails on access's key and uses only one. The
+-- lock is store.ts's USER_LOCK (shared): a join either commits before `delete-user`, which erases it, or sees the tombstone
+CREATE OR REPLACE FUNCTION app.join(code text, product text, user_id text, email text, terms_version text,
+    privacy_version text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT pg_advisory_xact_lock_shared(1970496882, hashtext($3));
+        WITH used AS (UPDATE app.invite SET used_at = now(), email = app.invite_email($4)
+                       WHERE code_hash = app.invite_hash($1) AND product = $2 AND used_at IS NULL
+                         AND NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = $3 AND a.product = $2)
+                         AND NOT EXISTS (SELECT 1 FROM app.deleted_user WHERE sub = $3) RETURNING 1),
+             given AS (INSERT INTO app.access(user_id, product, at) SELECT $3, $2, now() FROM used),
+             accepted AS (INSERT INTO app.terms_acceptance(user_id, product, terms_version, privacy_version, at)
+                            SELECT $3, $2, $5, $6, now() FROM used ON CONFLICT DO NOTHING)
+        SELECT count(*) = 1 FROM used $$;
+-- app.invite_unused(text), app.use_invite and app.accept_terms stay only for an auth image from before app.join, which
+-- runs between `migrate` and its replacement during a deploy: they serve tenders codes only, and accept_terms, which that
+-- image calls after use_invite, gives the new account its access. Drop the three once no such image runs
+CREATE OR REPLACE FUNCTION app.invite_unused(code text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT app.invite_unused($1, 'tenders') $$;
+CREATE OR REPLACE FUNCTION app.use_invite(code text, email text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ WITH used AS (UPDATE app.invite SET used_at = now(), email = app.invite_email($2)
+                       WHERE code_hash = app.invite_hash($1) AND product = 'tenders' AND used_at IS NULL RETURNING 1)
+        SELECT count(*) = 1 FROM used $$;
+CREATE OR REPLACE FUNCTION app.accept_terms(user_id text, terms_version text, privacy_version text) RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.access(user_id, product, at) VALUES ($1, 'tenders', now()) ON CONFLICT DO NOTHING;
+        INSERT INTO app.terms_acceptance(user_id, terms_version, privacy_version, at) VALUES ($1, $2, $3, now())
+        ON CONFLICT DO NOTHING $$;
+REVOKE ALL ON FUNCTION app.add_invite(text, text, text), app.invite_unused(text, text),
+  app.join(text, text, text, text, text, text) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT EXECUTE ON FUNCTION app.invite_unused(text, text), app.join(text, text, text, text, text, text) TO auth;
+  END IF;
+  -- the blanket grant above reaches app.access from its second apply: revoked by name, then read-only
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.access FROM serve;
+    GRANT SELECT ON app.access TO serve;
+  END IF;
+END $$;
+-- S7: an account from before app.access (no row at all) gets tenders, and grants too when it saved anything for grants.
+-- An account that joined has a row (app.join commits before the account is written), so a later apply never adds to it.
+-- Before the auth service's first start schema auth has no tables. No acceptance is invented
+DO $$ BEGIN
+  IF to_regclass('auth."user"') IS NOT NULL THEN
+    INSERT INTO app.access(user_id, product, at)
+      SELECT u.id, p.product, now() FROM auth."user" u CROSS JOIN (VALUES ('tenders'), ('grants')) AS p(product)
+       WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)
+         AND (p.product = 'tenders'
+           OR EXISTS (SELECT 1 FROM app.grant_company g WHERE g.user_id = u.id)
+           OR EXISTS (SELECT 1 FROM app.grant_application g WHERE g.user_id = u.id)
+           OR EXISTS (SELECT 1 FROM app.grant_item g WHERE g.user_id = u.id))
+      ON CONFLICT DO NOTHING;
+  END IF;
+END $$;

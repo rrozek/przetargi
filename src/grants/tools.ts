@@ -103,4 +103,4 @@ export const TOOLS = {
   }),
 };
 
-export const GRANTS: Product = { name: "dotacje", instructions: INSTRUCTIONS, tools: TOOLS, start: "grants_start", recordAs: "grants/" };
+export const GRANTS: Product = { id: "grants", name: "dotacje", instructions: INSTRUCTIONS, tools: TOOLS, start: "grants_start", recordAs: "grants/" };
