@@ -304,7 +304,9 @@ CREATE OR REPLACE FUNCTION app.join(code text, product text, user_id text, email
         SELECT count(*) = 1 FROM used $$;
 -- app.invite_unused(text), app.use_invite and app.accept_terms stay only for an auth image from before app.join, which
 -- runs between `migrate` and its replacement during a deploy: they serve tenders codes only, and accept_terms, which that
--- image calls after use_invite, gives the new account its access. Drop the three once no such image runs
+-- image calls after use_invite, gives the new account its access. Not covered: a sign-up that called the old accept_terms
+-- just before the migration and wrote its account just after the backfill below has no access row until the next apply
+-- (deploy/README.md has the check). Drop the three once no such image runs
 CREATE OR REPLACE FUNCTION app.invite_unused(code text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
   AS $$ SELECT app.invite_unused($1, 'tenders') $$;
@@ -331,13 +333,15 @@ DO $$ BEGIN
   END IF;
 END $$;
 -- S7: an account from before app.access (no row at all) gets tenders, and grants too when it saved anything for grants.
--- An account that joined has a row (app.join commits before the account is written), so a later apply never adds to it.
+-- An account that joined has a row (app.join commits before the account is written), so a later apply never adds to it;
+-- an erased one gets none.
 -- Before the auth service's first start schema auth has no tables. No acceptance is invented
 DO $$ BEGIN
   IF to_regclass('auth."user"') IS NOT NULL THEN
     INSERT INTO app.access(user_id, product, at)
       SELECT u.id, p.product, now() FROM auth."user" u CROSS JOIN (VALUES ('tenders'), ('grants')) AS p(product)
        WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)
+         AND NOT EXISTS (SELECT 1 FROM app.deleted_user d WHERE d.sub = u.id)
          AND (p.product = 'tenders'
            OR EXISTS (SELECT 1 FROM app.grant_company g WHERE g.user_id = u.id)
            OR EXISTS (SELECT 1 FROM app.grant_application g WHERE g.user_id = u.id)

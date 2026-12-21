@@ -70,6 +70,10 @@ docker compose exec -T db pg_restore -l < "$tmp/in.dump" > /dev/null
 docker compose --profile auth stop
 phase=restore
 docker compose up -d --wait db
+# the comment on schema app says which app.sql is applied (src/db.ts migrate); pg_restore does not restore it, so it would
+# claim the current app.sql for an older dump's tables and `migrate` would skip them. Cleared first: if the restore then
+# fails, `migrate` only applies the same files again
+docker compose exec -T db psql -U przetargi -d przetargi -v ON_ERROR_STOP=1 -q -c "COMMENT ON SCHEMA app IS NULL"
 # only app, auth and doc, whatever the archive holds; one transaction: a failure leaves the schemas as they were
 docker compose exec -T db pg_restore -U przetargi -d przetargi -n app -n auth -n doc --clean --if-exists \
   --single-transaction --exit-on-error < "$tmp/in.dump"

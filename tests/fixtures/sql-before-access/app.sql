@@ -1,0 +1,266 @@
+-- Schema app: per-user data, the source of truth (backed up, never rebuilt). Read and written only by store.ts; every
+-- key but the invite's starts with user_id (= the auth token's `sub`). Applied by db.applySchema after schema.sql,
+-- under the same lock, with qualified names (search_path is bzp or bzp_next). Not part of the index fingerprint, so a
+-- change here never rebuilds `bzp`, and nothing here is ever dropped and recreated. Changes are forward-only and
+-- idempotent: append a statement (`ALTER TABLE app.x ADD COLUMN IF NOT EXISTS …`), never edit an applied one.
+-- `app` never references a `bzp` object (the rebuild swap drops `bzp_old` CASCADE); join by value.
+CREATE SCHEMA IF NOT EXISTS app;
+CREATE TABLE IF NOT EXISTS app.invite(code_hash text PRIMARY KEY,  -- sha256 hex of the one-time code, never the code
+  email text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), used_at timestamptz);
+CREATE TABLE IF NOT EXISTS app.profile(user_id text, version bigserial, doc jsonb NOT NULL, at timestamptz NOT NULL,
+  PRIMARY KEY(user_id, version));
+CREATE TABLE IF NOT EXISTS app.feedback(user_id text, id bigserial, line jsonb NOT NULL, at timestamptz NOT NULL,
+  PRIMARY KEY(user_id, id));
+CREATE TABLE IF NOT EXISTS app.assessment(user_id text, bzp_number text, company_sha text,
+  basis_published_at timestamptz, answer jsonb NOT NULL, client text NOT NULL, at timestamptz NOT NULL,
+  PRIMARY KEY(user_id, bzp_number, company_sha, basis_published_at));
+CREATE TABLE IF NOT EXISTS app.card_set(user_id text, run_id text,  -- run_id = the UTC day the set was served
+  doc jsonb NOT NULL, reasons jsonb NOT NULL, at timestamptz NOT NULL, PRIMARY KEY(user_id, run_id));
+CREATE TABLE IF NOT EXISTS app.report(user_id text PRIMARY KEY, profile_version bigint NOT NULL, md text NOT NULL,
+  at timestamptz NOT NULL);
+-- ADR 0006 § 7: every market report as data (market.MARKET, `schema` its version) with the keys of its inputs per
+-- segment; append-only, one row per user and `przetargi reports` run, deleted with the account
+CREATE TABLE IF NOT EXISTS app.market_report(user_id text, id bigserial, at timestamptz NOT NULL,
+  profile_version bigint NOT NULL, schema int NOT NULL, doc jsonb NOT NULL, inputs jsonb NOT NULL, PRIMARY KEY(user_id, id));
+-- Better Auth's sign-up hook checks and marks an invite as role `auth` (deploy/init.sql creates it); until then, no grant
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT USAGE ON SCHEMA app TO auth;
+    GRANT SELECT, UPDATE (used_at) ON app.invite TO auth;
+  END IF;
+END $$;
+-- Role `serve` (deploy/init.sql), the app server's: read-write on `app`, read-only on the index, nothing on `auth`.
+-- Re-given on every apply, so a table added above is covered. The index grant goes to the schema being applied
+-- (search_path: bzp, or bzp_next in a rebuild), so the rebuilt index carries it through the swap (ADR 0001, risk 21)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT USAGE ON SCHEMA app TO serve;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA app TO serve;
+    GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO serve', current_schema());
+    EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO serve', current_schema());
+  END IF;
+END $$;
+-- the cards.SCHEMA_ID the answer was checked against (an answer to another schema counts as none)
+ALTER TABLE app.assessment ADD COLUMN IF NOT EXISTS answer_schema text NOT NULL DEFAULT '';
+-- account deletion (auth's internal DELETE /internal/users/<id>) also deletes the user's invite row, its email
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT DELETE ON app.invite TO auth;
+  END IF;
+END $$;
+-- review 10 M4: the users `delete-user` erased (owner role only; the key is not `user_id`, so `UserStore.delete` keeps
+-- it). A write of `serve` checks it under the user's advisory lock, so a token issued before the delete stores nothing
+CREATE TABLE IF NOT EXISTS app.deleted_user(sub text PRIMARY KEY, at timestamptz NOT NULL);
+-- review 10 H1, M4, M5: after the blanket grant above (re-given on every apply), `serve` keeps nothing on app.invite
+-- (emails, code hashes: only the owner's `przetargi invite` and role `auth` use it) and only reads app.deleted_user;
+-- every statement of `serve` stops after 30 s (a session sees it from its next login: the pool reconnects)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.invite FROM serve;
+    REVOKE ALL ON app.deleted_user FROM serve;
+    GRANT SELECT ON app.deleted_user TO serve;
+    -- per database: a role-wide setting is one cluster-wide row that parallel test databases' applies raced on
+    -- ("tuple concurrently updated"); serve only ever connects to this database
+    EXECUTE format('ALTER ROLE serve IN DATABASE %I SET statement_timeout = %L', current_database(), '30s');
+  END IF;
+END $$;
+-- the company dossier (ADR 0003): versioned like app.profile, newest DOSSIER_VERSIONS kept; never sent to extraction
+CREATE TABLE IF NOT EXISTS app.dossier(user_id text, version bigserial, doc jsonb NOT NULL, at timestamptz NOT NULL,
+  PRIMARY KEY(user_id, version));
+-- a tracked tender's lines (bids.LINE: a status or a forwarded letter), append-only; tender_id joins bzp by value
+CREATE TABLE IF NOT EXISTS app.bid(user_id text, id bigserial, tender_id text NOT NULL, line jsonb NOT NULL,
+  at timestamptz NOT NULL, PRIMARY KEY(user_id, id));
+-- the blanket grant above runs before these tables exist on their first apply; named, so app.invite stays revoked
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.dossier, app.bid TO serve;
+    GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
+  END IF;
+END $$;
+-- owner decision 2026-12-13: a code opens one account under any email; the hook writes the account's email into the
+-- row it marks used, so account deletion (by that email) erases it
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT UPDATE (email) ON app.invite TO auth;
+  END IF;
+END $$;
+-- one row per tool call (telemetry.ts, audit Q7): metadata and arguments cut down, never a reply; deleted with the
+-- account (`user_id`) and after telemetry.RETENTION_DAYS (`przetargi reports`, daily). The blanket grant above runs
+-- before this table exists on its first apply: named
+CREATE TABLE IF NOT EXISTS app.tool_call(user_id text, id bigserial, at timestamptz NOT NULL, tool text NOT NULL,
+  client text NOT NULL, ms int NOT NULL, outcome text NOT NULL, reply_chars int, refusal text, args jsonb NOT NULL,
+  PRIMARY KEY(user_id, id));
+CREATE INDEX IF NOT EXISTS tool_call_at ON app.tool_call(at);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.tool_call TO serve;
+    GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO serve;
+  END IF;
+END $$;
+-- owner decision 2026-12-17: with the person's consent (one row per account that answered; no row: not asked yet) a
+-- call also keeps its full arguments (JSON text), reply and the agent's `kontekst`; withdrawing it clears them
+CREATE TABLE IF NOT EXISTS app.recording(user_id text PRIMARY KEY, enabled boolean NOT NULL, at timestamptz NOT NULL);
+ALTER TABLE app.tool_call ADD COLUMN IF NOT EXISTS full_args text, ADD COLUMN IF NOT EXISTS reply text,
+  ADD COLUMN IF NOT EXISTS context text;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, UPDATE ON app.recording TO serve;
+    GRANT UPDATE ON app.tool_call TO serve;
+  END IF;
+END $$;
+-- ADR 0004 § 3.1: password-reset mails (auth's sendResetPassword renders one row; `przetargi mail-outbox` prints and
+-- deletes due rows, deploy/mail-outbox.sh sends them on the host). A row holds the address and the rendered mail, no
+-- other user data. Role `auth` only appends; `serve` gets nothing (the blanket grant above reaches this table from its
+-- second apply, so it is revoked after it on every apply)
+CREATE TABLE IF NOT EXISTS app.mail_outbox(id bigserial PRIMARY KEY, address text NOT NULL, subject text NOT NULL,
+  text text NOT NULL, html text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT INSERT ON app.mail_outbox TO auth;
+    GRANT USAGE ON SEQUENCE app.mail_outbox_id_seq TO auth;
+    -- ADR 0004 § 3.5: the sign-up checkbox's yes to full recording (the user-create hook); no row = not asked
+    GRANT INSERT ON app.recording TO auth;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.mail_outbox FROM serve;
+  END IF;
+END $$;
+-- ADR 0004 § 3.11 (I17): profile and dossier versions count per user, 1..n, the next one max + 1 under the user's
+-- advisory lock (store.ts saveVersion). Runs once, while a version column still has its global-sequence default: each
+-- user's rows are renumbered by row_number over their old versions (through negatives, so the primary key never sees
+-- two equal numbers), the report's profile_version follows its profile (0 when that version was already dropped), then
+-- the default and its sequence go.
+DO $$ BEGIN
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'profile'
+      AND column_name = 'version') IS NOT NULL THEN
+    UPDATE app.report r SET profile_version = coalesce((SELECT m.n FROM (SELECT user_id, version,
+        row_number() OVER (PARTITION BY user_id ORDER BY version) AS n FROM app.profile) m
+      WHERE m.user_id = r.user_id AND m.version = r.profile_version), 0);
+    UPDATE app.profile p SET version = -m.n FROM (SELECT user_id, version,
+        row_number() OVER (PARTITION BY user_id ORDER BY version) AS n FROM app.profile) m
+      WHERE m.user_id = p.user_id AND m.version = p.version;
+    UPDATE app.profile SET version = -version;
+    ALTER TABLE app.profile ALTER COLUMN version DROP DEFAULT;
+    DROP SEQUENCE IF EXISTS app.profile_version_seq;
+  END IF;
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'dossier'
+      AND column_name = 'version') IS NOT NULL THEN
+    UPDATE app.dossier d SET version = -m.n FROM (SELECT user_id, version,
+        row_number() OVER (PARTITION BY user_id ORDER BY version) AS n FROM app.dossier) m
+      WHERE m.user_id = d.user_id AND m.version = d.version;
+    UPDATE app.dossier SET version = -version;
+    ALTER TABLE app.dossier ALTER COLUMN version DROP DEFAULT;
+    DROP SEQUENCE IF EXISTS app.dossier_version_seq;
+  END IF;
+END $$;
+-- review M5: one implementation of the invite rule and of the recording answer, called by role `auth` (the sign-up
+-- hooks, account deletion) and by store.ts (`przetargi invite`, set_recording). A code is stored as the sha256 hex of
+-- the code without surrounding whitespace, an address trimmed and lower-cased. The functions that write run as their
+-- owner (SECURITY DEFINER, fixed search_path), so `auth` needs no grant on app.invite or app.recording, only EXECUTE on
+-- the four it calls; PUBLIC gets none (a new function's default)
+CREATE OR REPLACE FUNCTION app.invite_hash(code text) RETURNS text LANGUAGE sql IMMUTABLE STRICT
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT encode(sha256(convert_to(regexp_replace($1, '^\s+|\s+$', '', 'g'), 'UTF8')), 'hex') $$;
+CREATE OR REPLACE FUNCTION app.invite_email(email text) RETURNS text LANGUAGE sql IMMUTABLE STRICT
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT lower(regexp_replace($1, '^\s+|\s+$', '', 'g')) $$;
+-- a new invite (store.invite: the owner's `przetargi invite`)
+CREATE OR REPLACE FUNCTION app.add_invite(code text, email text) RETURNS void LANGUAGE sql VOLATILE
+  SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.invite(code_hash, email) VALUES (app.invite_hash($1), app.invite_email($2)) $$;
+-- whether `code` is an unused invite, without using it (auth's /sign-up before Google)
+CREATE OR REPLACE FUNCTION app.invite_unused(code text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT EXISTS (SELECT 1 FROM app.invite WHERE code_hash = app.invite_hash($1) AND used_at IS NULL) $$;
+-- the sign-up hook: check and mark in one UPDATE (two sign-ups racing on one code cannot both pass); the row then
+-- holds the account's address, which account deletion erases (owner decision 2026-12-13)
+CREATE OR REPLACE FUNCTION app.use_invite(code text, email text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ WITH used AS (UPDATE app.invite SET used_at = now(), email = app.invite_email($2)
+                       WHERE code_hash = app.invite_hash($1) AND used_at IS NULL RETURNING 1)
+        SELECT count(*) = 1 FROM used $$;
+-- account deletion (auth's internal DELETE /internal/users/<id>): the invite rows holding the account's address
+CREATE OR REPLACE FUNCTION app.forget_invites(email text) RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ DELETE FROM app.invite WHERE email = app.invite_email($1) $$;
+-- the person's answer about full recording (store.setRecording: set_recording, the panel); the latest answer wins
+CREATE OR REPLACE FUNCTION app.record_consent(user_id text, enabled boolean) RETURNS void LANGUAGE sql VOLATILE
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now())
+        ON CONFLICT (user_id) DO UPDATE SET enabled = EXCLUDED.enabled, at = EXCLUDED.at $$;
+-- the sign-up checkbox's answer (auth's user-create hook): only a first answer, never over one the person gave later
+-- (review m2: role auth could otherwise overwrite any user's answer)
+CREATE OR REPLACE FUNCTION app.record_signup_consent(user_id text, enabled boolean) RETURNS void LANGUAGE sql VOLATILE
+  SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now()) ON CONFLICT (user_id) DO NOTHING $$;
+REVOKE ALL ON FUNCTION app.invite_hash(text), app.invite_email(text), app.add_invite(text, text),
+  app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text), app.record_consent(text, boolean),
+  app.record_signup_consent(text, boolean) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    -- the direct grants above (re-given on every apply) are taken back after them: the functions are auth's only way in
+    REVOKE ALL ON app.invite, app.recording FROM auth;
+    REVOKE ALL ON FUNCTION app.record_consent(text, boolean) FROM auth; -- granted before review m2
+    GRANT EXECUTE ON FUNCTION app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text),
+      app.record_signup_consent(text, boolean) TO auth;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT EXECUTE ON FUNCTION app.record_consent(text, boolean) TO serve;
+  END IF;
+END $$;
+-- owner decision 2026-12-18: using the app is consent to full recording, so no app.recording row now counts as on
+-- (telemetry.record, UserStore.recording); a row with enabled = false is the person's switch off (the panel or
+-- set_recording). No row is reset: auth's sign-up hook only ever wrote true and record_consent writes only what the
+-- person chose, so every stored false is an active no and stays. record_signup_consent stays (forward-only) unused.
+-- A claude.ai share link the person sends from the panel („Prześlij nam rozmowę”), with an optional comment; deleted
+-- with the account (UserStore.delete) and after telemetry.RETENTION_DAYS (telemetry.prune)
+CREATE TABLE IF NOT EXISTS app.shared_conversation(id bigserial PRIMARY KEY, user_id text NOT NULL, url text NOT NULL,
+  comment text, at timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS shared_conversation_at ON app.shared_conversation(at);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, DELETE ON app.shared_conversation TO serve;
+    GRANT USAGE ON SEQUENCE app.shared_conversation_id_seq TO serve;
+  END IF;
+END $$;
+-- ADR 0004 § 3.5, owner decision 2026-12-18 (reverses the sentence of the same day): a sign-up requires the person to
+-- tick acceptance of the terms (/regulamin) and the privacy policy (/privacy); the auth service's user-create hook
+-- refuses a sign-up without it and records here which versions were accepted (auth/src/terms.json, the documents'
+-- dates, which the pages show). One row per acceptance; deleted with the account (UserStore.delete: every app table
+-- with a user_id). Role auth writes only through app.accept_terms; serve gets nothing (the blanket grant above reaches
+-- this table on a later apply, so it is revoked by name)
+CREATE TABLE IF NOT EXISTS app.terms_acceptance(user_id text NOT NULL, terms_version text NOT NULL,
+  privacy_version text NOT NULL, at timestamptz NOT NULL, PRIMARY KEY (user_id, terms_version, privacy_version));
+CREATE OR REPLACE FUNCTION app.accept_terms(user_id text, terms_version text, privacy_version text) RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ INSERT INTO app.terms_acceptance(user_id, terms_version, privacy_version, at) VALUES ($1, $2, $3, now())
+        ON CONFLICT DO NOTHING $$;
+REVOKE ALL ON FUNCTION app.accept_terms(text, text, text) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    REVOKE ALL ON app.terms_acceptance FROM auth;
+    GRANT EXECUTE ON FUNCTION app.accept_terms(text, text, text) TO auth;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    REVOKE ALL ON app.terms_acceptance FROM serve;
+  END IF;
+END $$;
+-- ADR 0006 § 2: who wrote a profile version: `panel` (the panel's form) or the agent's OAuth client id
+-- (`update_profile`); NULL for the versions written before (only update_profile could write them)
+ALTER TABLE app.profile ADD COLUMN IF NOT EXISTS author text;
+-- ADR 0007 § 7: what a person saved for grant applications: the company's size and plans (versioned like app.dossier),
+-- one row per application and one per form question or requirement. Deleted with the account (UserStore.delete: every
+-- app table with a user_id). call_key joins grants.call by value: `snapshot` keeps the title, link and deadline when the
+-- call is gone
+CREATE TABLE IF NOT EXISTS app.grant_company(user_id text NOT NULL, version bigint NOT NULL, doc jsonb NOT NULL,
+  at timestamptz NOT NULL, PRIMARY KEY (user_id, version));
+CREATE TABLE IF NOT EXISTS app.grant_application(user_id text NOT NULL, call_key text NOT NULL, snapshot jsonb NOT NULL,
+  status text NOT NULL, form jsonb, at timestamptz NOT NULL, PRIMARY KEY (user_id, call_key));
+CREATE TABLE IF NOT EXISTS app.grant_item(user_id text NOT NULL, call_key text NOT NULL, key text NOT NULL,
+  doc jsonb NOT NULL, at timestamptz NOT NULL, PRIMARY KEY (user_id, call_key, key));
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON app.grant_company, app.grant_application, app.grant_item TO serve;
+  END IF;
+END $$;

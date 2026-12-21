@@ -53,6 +53,20 @@ docker compose run --rm job przetargi migrate         # schemat app/doc nowego k
 docker compose run --rm job przetargi check-phrases   # frazy wykluczeń zapisane przed RE2, których RE2 nie skompiluje
 ```
 
+Po deployu, który wprowadza dostęp per serwis (ADR 0008; `app.access`), sprawdź konta bez żadnego dostępu:
+
+```sh
+docker compose exec -T db psql -U przetargi -d przetargi -c 'SELECT u.id FROM auth."user" u WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)'
+```
+
+Wynik ma być pusty. Rejestracja, którą stary obraz `auth` kończył w trakcie migracji, mogła zostawić konto bez dostępu (narzędzia i
+panel mu odmawiają). Takie konto dostaje dostęp przy następnym zastosowaniu `app.sql`:
+
+```sh
+docker compose exec -T db psql -U przetargi -d przetargi -c 'COMMENT ON SCHEMA app IS NULL'   # migrate zastosuje schemat jeszcze raz
+docker compose run --rm job przetargi migrate
+```
+
 `check-phrases` wypisuje `<user_id>  <etykieta>  <powód>` dla każdej takiej frazy i kończy się kodem 1. Działanie i
 raporty jej nie potrzebują (przesiewanie ją pomija i zapisuje jedną linię `exclude phrase compile … failed` na stderr),
 ale osoba traci to wykluczenie, dopóki go nie poprawi: poproś ją o nowe brzmienie (agent zapisuje je przez
@@ -391,7 +405,8 @@ deploy/restore.sh s3://<bucket>/backup/przetargi.dump.age ~/przetargi-backup.key
 
 Pobiera i odszyfrowuje kopię (zły klucz albo uszkodzony plik kończy skrypt, zanim cokolwiek zostanie usunięte),
 zatrzymuje stos, w jednej transakcji zastępuje schematy `app`, `auth` i `doc` zawartością kopii (`pg_restore -n app -n auth -n doc`:
-nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii przepada), uruchamia usługę kont i usuwa każde
+nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii przepada; kopię sprzed zmiany schematu `migrate` doprowadza
+do bieżącego, zanim wstanie usługa kont), uruchamia usługę kont i usuwa każde
 konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`: nagrobek już
 jest w S3), potem `docker compose --profile auth up -d`. Gdy `pg_restore` się nie
 uda, schematy zostają, jakie były, a skrypt sam uruchamia stos z powrotem. Gdy nie uda się usuwanie kont z nagrobkami,

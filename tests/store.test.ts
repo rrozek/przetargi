@@ -1,9 +1,7 @@
 // store.ts and the app.sql migrations on the compose Postgres. Each test name says the regression it catches.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import * as db from "../src/db.ts";
@@ -213,39 +211,69 @@ test("two accounts using one code at once: one gets access, the other nothing (A
   }
 });
 
+/** The SQL files of the last commit before app.access (4b0f64a). */
+const BEFORE_ACCESS = Object.fromEntries(Object.entries(db.FILES).map(([key, file]) =>
+  [key, `${ROOT}tests/fixtures/sql-before-access/${path.basename(file)}`])) as unknown as db.SchemaFiles;
+const accessRows = async (c: db.Queryable) =>
+  (await db.rows<any>(c, "SELECT user_id, product FROM app.access ORDER BY 1, 2")).map((r) => `${r.user_id} ${r.product}`);
+
 test("accounts from before access per product keep the tenders, and grants when they used them; later applies add nothing (ADR 0008, S7)", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "przetargi-main-"));
   const c = await db.connect(await createDatabase("_access"));
   try {
-    // the SQL files of the last commit before app.access
-    const main = Object.fromEntries(Object.entries(db.FILES).map(([key, file]) => {
-      const name = path.basename(file);
-      writeFileSync(path.join(dir, name), execFileSync("git", ["show", `4b0f64a:src/sql/${name}`], { cwd: ROOT }));
-      return [key, path.join(dir, name)];
-    })) as unknown as db.SchemaFiles;
-    await db.applySchema(c, "bzp", main);
+    await db.applySchema(c, "bzp", BEFORE_ACCESS);
     await c.query(`CREATE SCHEMA auth; CREATE TABLE auth."user"(id text PRIMARY KEY, email text NOT NULL);
-      INSERT INTO auth."user" SELECT x, x || '@example.com' FROM unnest(ARRAY['plain', 'company', 'application', 'item']) x;
+      INSERT INTO auth."user" SELECT x, x || '@example.com' FROM unnest(ARRAY['plain', 'company', 'application', 'item', 'erased']) x;
+      INSERT INTO app.deleted_user VALUES ('erased', now());
       INSERT INTO app.grant_company VALUES ('company', 1, '{}', now()), ('no-account', 1, '{}', now());
       INSERT INTO app.grant_application VALUES ('application', 'fe:1', '{}', 'rozwazam', NULL, now());
       INSERT INTO app.grant_item VALUES ('item', 'fe:1', 'p-1', '{}', now());
-      INSERT INTO app.invite(code_hash, email, used_at) VALUES (app.invite_hash('used'), 'plain@example.com', now()), (app.invite_hash('sent'), 'b@example.com', NULL);
+      INSERT INTO app.invite(code_hash, email, used_at) VALUES (app.invite_hash('used'), 'plain@example.com', now()), (app.invite_hash('sent'), 'b@example.com', NULL),
+        (app.invite_hash('sent-2'), 'c@example.com', NULL);
       SELECT app.accept_terms('plain', '2026-12-18', '2026-12-18')`);
-    const access = async () => (await db.rows<any>(c, "SELECT user_id, product FROM app.access ORDER BY 1, 2")).map((r) => `${r.user_id} ${r.product}`);
     const old = ["application grants", "application tenders", "company grants", "company tenders", "item grants", "item tenders", "plain tenders"];
     assert.deepEqual(await db.migrate(c), { rebuildPending: false });
-    assert.deepEqual(await access(), old);
+    assert.deepEqual(await accessRows(c), old);
     assert.deepEqual(await db.rows(c, "SELECT user_id, product FROM app.terms_acceptance"), [{ user_id: "plain", product: "tenders" }]); // none invented
     assert.equal(await join(c, "used", "tenders", "x"), false);
     assert.equal(await join(c, "sent", "tenders", "sent"), true); // a code sent before the change opens the tenders
     // a grants-only account made later never gets the tenders
-    assert.equal(await join(c, await store.invite(c, "g@example.com", "grants"), "grants", "grants-only"), true);
-    await c.query(`INSERT INTO auth."user" VALUES ('grants-only', 'g@example.com'), ('sent', 'b@example.com')`);
+    const code = await store.invite(c, "g@example.com", "grants");
+    // the functions an auth image from before app.join calls during the deploy: a grants code opens nothing, a tenders one the tenders
+    const says = async (sql: string, ...args: string[]) => (await db.one<{ x: boolean }>(c, `SELECT ${sql} AS x`, args))!.x;
+    assert.equal(await says("app.invite_unused($1)", code), false);
+    assert.equal(await says("app.invite_unused($1, 'tenders')", code), false);
+    assert.equal(await says("app.use_invite($1, 'g@example.com')", code), false);
+    assert.equal(await says("app.invite_unused($1, 'grants')", code), true);
+    assert.equal(await says("app.invite_unused($1)", "sent-2"), true);
+    assert.equal(await says("app.use_invite($1, 'c@example.com')", "sent-2"), true);
+    await c.query("SELECT app.accept_terms('old-image', '2026-12-18', '2026-12-18')");
+    assert.deepEqual((await accessRows(c)).filter((r) => r.startsWith("old-image")), ["old-image tenders"]);
+    assert.equal(await join(c, code, "grants", "grants-only"), true);
+    await c.query(`INSERT INTO auth."user" VALUES ('grants-only', 'g@example.com'), ('sent', 'b@example.com'), ('old-image', 'c@example.com')`);
     await db.applySchema(c);
-    assert.deepEqual(await access(), [...old, "grants-only grants", "sent tenders"].sort());
+    assert.deepEqual(await accessRows(c), [...old, "grants-only grants", "old-image tenders", "sent tenders"].sort());
   } finally {
     await c.end();
-    rmSync(dir, { recursive: true });
+  }
+});
+
+test("a backup from before access per product, restored by restore.sh, is migrated before the stack serves it", async () => {
+  const script = readFileSync(ROOT + "deploy/restore.sh", "utf8");
+  const clear = /exec -T db psql .*-c "([^"]+)"/.exec(script)!;
+  assert.ok(clear.index < script.indexOf("pg_restore -U")); // a failure in between must not leave the old tables marked as current
+  const c = await db.connect(await createDatabase("_restore"));
+  try {
+    await db.applySchema(c);
+    await c.query(clear[1]);
+    // what `pg_restore -n app --clean` of that dump leaves: its tables, the schema's comment untouched
+    await c.query("DO $$ DECLARE t text; BEGIN FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'app' LOOP EXECUTE format('DROP TABLE app.%I CASCADE', t); END LOOP; END $$");
+    await c.query("DO $$ DECLARE f text; BEGIN FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE pronamespace = 'app'::regnamespace LOOP EXECUTE 'DROP FUNCTION ' || f || ' CASCADE'; END LOOP; END $$");
+    await c.query(readFileSync(BEFORE_ACCESS.app, "utf8"));
+    await c.query(`CREATE SCHEMA auth; CREATE TABLE auth."user"(id text PRIMARY KEY); INSERT INTO auth."user" VALUES ('plain')`);
+    await db.migrate(c);
+    assert.deepEqual(await accessRows(c), ["plain tenders"]);
+  } finally {
+    await c.end();
   }
 });
 
