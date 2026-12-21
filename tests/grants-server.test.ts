@@ -192,13 +192,24 @@ test("the recording switch works on the grants site: off erases the recorded con
   assert.equal((await post("grants", "recording", { enabled: true }, "user-grants")).status, 200);
 });
 
-test("the grants site does not start on a public host before its terms are approved; the privacy page describes it (ADR 0008 § 9)", async () => {
-  be("grants", "https://dotacje.example.test");
-  assert.throws(() => server.createServer({ pool }), /grants has no approved terms .* only on localhost/);
-  assert.match(web.privacyPage("x"), /<p id="dotacje"><strong>Dotacje\.<\/strong>.*delete_grants_data/s); // its other condition (ADR 0007 § 9)
-  // on localhost /terms says it is a draft, and never shows the tenders' terms
-  const terms = await (await fetch(url.grants + "/terms")).text();
-  assert.ok(terms.includes("Regulamin nie jest jeszcze zatwierdzony. Wersja robocza: szkic-niezatwierdzony."), terms);
+test("each site serves its own terms and the one privacy policy in its own masthead; the tenders pages look as before (ADR 0008 § 9)", async () => {
+  const page = async (site: Site, path: string) => (await fetch(url[site] + path)).text();
+  const [gTerms, gPrivacy, tTerms, tPrivacy] = [await page("grants", "/terms"), await page("grants", "/privacy"), await page("tenders", "/terms"), await page("tenders", "/privacy")];
+  assert.ok(gTerms.includes("<h1>Regulamin serwisu dotacje</h1>") && gTerms.includes("Wersja z 2026-12-21.") && !gTerms.includes("PROJEKT"), gTerms);
+  assert.ok(tTerms.includes("<h1>Regulamin serwisu przetargi</h1>") && tTerms.includes("Wersja z 2026-12-18."));
+  for (const p of [gPrivacy, tPrivacy]) assert.ok(p.includes("Wersja z 2026-12-21.") && p.includes('<p id="scalanie"><strong>Scalanie kont.</strong>'));
+  assert.match(gPrivacy, /<p id="dotacje"><strong>Dotacje\.<\/strong>.*delete_grants_data/s); // its other condition (ADR 0007 § 9)
+  const GRANTS_MAST = ['dotacje<span>.</span></a>', "Nabory i wnioski dla małych i średnich firm", "Zamknięta beta, konto z zaproszeniem", "--stamp: #0F6B45;", "--stamp: #74CFA2;"];
+  const TENDERS_MAST = ['przetargi<span>.</span></a>', "Przegląd zamówień publicznych, skrojony pod Twoją firmę", "Wydanie codzienne · 06:30", "--stamp: #B3261E;", "--stamp: #F2877B;", "Źródło: Biuletyn Zamówień Publicznych."];
+  for (const p of [gTerms, gPrivacy]) {
+    for (const w of GRANTS_MAST) assert.ok(p.includes(w), w);
+    for (const w of TENDERS_MAST) assert.ok(!p.includes(w), w);
+  }
+  for (const p of [tTerms, tPrivacy]) for (const w of TENDERS_MAST) assert.ok(p.includes(w), w);
+  // the tenders pages are the same document as before but for the approved privacy additions
+  assert.equal(tPrivacy, web.privacyPage("2026-12-21"));
+  assert.equal(gPrivacy, web.inGrantsChrome(tPrivacy));
+  assert.throws(() => web.inGrantsChrome(tPrivacy.replace("Wydanie codzienne · 06:30", "")), /lost its chrome piece/);
 });
 
 test("with BGK switched off (as in production) no page of the grants site names it, loans or guarantees; with it on, the landing does", async () => {
@@ -271,7 +282,6 @@ function copy(t: { after: (fn: () => void) => void }, edit: (words: Record<strin
 test("no invite mail is rendered for a public site whose terms have no version (deploy/invite.sh sends what it prints)", (t) => {
   const d = copy(t, (w) => {
     delete w.grants!.terms;
-    delete w.grants!.termsDraft;
   });
   const mail = (base: string, ...args: string[]) => spawnSync(process.execPath, [path.join(d, "src/cli.ts"), "invite-mail", ...args], { encoding: "utf8", input: "kod-zaproszenia",
     env: { ...process.env, PRODUCT: "grants", BASE_URL: base, PRZETARGI_CONTACT: "kontakt@example.test" } });

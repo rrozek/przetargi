@@ -232,7 +232,7 @@ async function inviteMail(o: { text?: boolean }): Promise<void> {
   const s = config.settings();
   const contact = process.env.PRZETARGI_CONTACT;
   if (!contact) throw new Exit("przetargi: missing environment: PRZETARGI_CONTACT (see .env.example)");
-  if (!o.text) web.versions(s.PRODUCT, s.BASE_URL); // no mail to a site where nobody may sign up yet (its terms are not approved)
+  if (!o.text) web.versions(s.PRODUCT); // no mail to a site where nobody may sign up yet (its terms are not approved)
   const content = web.inviteMail(s.PRODUCT, await stdinCode(), { baseUrl: s.BASE_URL, contact });
   const mail = content.Simple;
   if (o.text) process.stdout.write(`Subject: ${mail.Subject.Data}\n\n${mail.Body.Text.Data}`);

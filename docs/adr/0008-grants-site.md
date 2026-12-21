@@ -73,7 +73,9 @@ default); a merge by typed code (someone can be talked into sending it); an inve
 ## 9. Open
 
 - Public name: „dotacje”; „granty” may be used for the same thing (owner, 2026-12-21).
-- Legal, each approved on its own: terms for grants; the privacy policy naming the second site and the merge. Grants sign-up is closed until then.
+- Legal: approved by the owner on 2026-12-21 as three separate items and entered word for word: the grants terms
+  (`src/web/grants/regulamin.html`, version 2026-12-21), the privacy policy's additions naming both sites, access per site and the merge (version
+  2026-12-21 for both sites), and „konta dotacje” on the grants consent. Still open: a lawyer's review before the beta ends (ADR 0004 § 3.5).
 - Memory, measured 2026-12-21 in the evening: 525 MB available, 910 MB of swap used; the running pair takes 150 MB. The nightly peak is
   unmeasured. Fallback: the larger instance the owner approved in advance on 2026-12-10.
 - Proven live 2026-12-21 (`tests/auth/sites.test.ts`): a Claude client stored by tenders is linked to the grants resource at its first authorization there, and

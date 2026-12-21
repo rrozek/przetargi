@@ -470,13 +470,12 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) and a zod input with an optional `kontekst`.
   One process serves one product: `PRODUCT` (`tenders` or `grants`, required) picks its entry of `SITES` (MCP server, landing, terms page, panel), and the
   grants site is a second pair of containers (below) with its own `BASE_URL`, so issuer and audience differ and a token of one site is refused on the other
-  (`tests/grants-server.test.ts`, live in `tests/auth/sites.test.ts`). Its `/terms` is a marked draft
-  until the owner approves them.
+  (`tests/grants-server.test.ts`, live in `tests/auth/sites.test.ts`). Its `/terms` is `src/web/grants/regulamin.html`
+  (approved 2026-12-21), and its `/privacy` the one policy of both sites in the grants masthead (`web.inGrantsChrome`).
 - **Two sites, one pool of accounts (ADR 0008)**: `auth-grants` and `app-grants` (profile `grants`) are the images of `auth` and `app` with `PRODUCT=grants` on
   `GRANTS_BASE_URL`, the same database and `BETTER_AUTH_SECRET`; `auth-grants` starts after `auth` is healthy, so Better Auth's migrations never race. Words and
-  document versions per product: `auth/src/products.json`, read by both services. A product without an approved `terms` version (grants today) runs
-  only on localhost, on its marked draft: both services refuse to start elsewhere (`config.mjs`, `web.versions`), and the grants app also needs
-  `/privacy`'s section `id="dotacje"`. `/panel` without access redirects to `/join`.
+  document versions per product: `auth/src/products.json`, read by both services. A product without an approved `terms` version does not
+  start, on localhost neither (`config.mjs`, `web.versions`), and the grants app on a public host also needs `/privacy`'s section `id="dotacje"`. `/panel` without access redirects to `/join`.
   **MCP Apps** (ADR 0004 § 3.9, changed by the owner 2026-12-19): `rating_cards` (at most 5 tenders the person wants to rate; the one tool whose reply gives the panel's address) carries `_meta.ui.resourceUri = ui://przetargi/karty`; that
   resource is one self-contained page Vite builds from `panel/karty/` with `vite-plugin-singlefile` (the ext-apps App
   bridge bundled in; `web.cardsApp` serves `panel/karty/dist/index.html`, the Dockerfile's panel stage builds it), and

@@ -20,19 +20,18 @@ function fill(page: string, values: Record<string, string>): string {
   return _.template(page, { interpolate: /\$\{?([a-z_]+)\}?/g, escape: /($^)/, evaluate: /($^)/ })(values);
 }
 
-const SITE = z.object({ terms: z.iso.date().optional(), termsDraft: z.string().optional(), privacy: z.iso.date() });
+const SITE = z.object({ terms: z.iso.date().optional(), privacy: z.iso.date() });
 const VERSIONS = z.object({ tenders: SITE, grants: SITE }).parse(JSON.parse(readFileSync(PRODUCTS, "utf8")));
 
 /** The versions (dates) of the terms and the privacy policy that a sign-up on `product`'s site accepts and the auth
- * service records (app.terms_acceptance); the pages print them, so what was accepted is what was shown. A product whose
- * terms the owner has not approved has only a marked draft, for localhost: a public server refuses to start without the
- * approved version (ADR 0008 § 9; the auth service's config.mjs refuses the same). */
-export function versions(product: ProductId, baseUrl: string): { terms: string; privacy: string } {
-  const { terms, termsDraft, privacy } = VERSIONS[product];
+ * service records (app.terms_acceptance); the pages print them, so what was accepted is what was shown. A product
+ * without the version of approved terms does not start, nor is its invite mail rendered: nobody may sign up to terms
+ * that are not there (ADR 0008 § 9; the auth service's config.mjs refuses the same). */
+export function versions(product: ProductId): { terms: string; privacy: string } {
+  const { terms, privacy } = VERSIONS[product];
   if (terms) return { terms, privacy };
-  if (termsDraft && isLocal(baseUrl)) return { terms: termsDraft, privacy };
-  throw new ConfigError(`przetargi: ${product} has no approved terms (no "terms" version in auth/src/products.json), so it runs only ` +
-    "on localhost: nobody may sign up on a public host before the owner approves them (ADR 0008 § 9)");
+  throw new ConfigError(`przetargi: ${product} has no approved terms (no "terms" version in auth/src/products.json): ` +
+    "nobody may sign up before the owner approves them (ADR 0008 § 9)");
 }
 /** Whether a server at `baseUrl` is a development one. */
 export const isLocal = (baseUrl: string) => ["localhost", "127.0.0.1"].includes(new URL(baseUrl).hostname);
@@ -45,9 +44,31 @@ function controller(): Record<keyof typeof PRIVACY_KEYS, string> {
   return _.mapValues(PRIVACY_KEYS, (k) => _.escape(process.env[k]));
 }
 
-/** `/privacy` (ADR 0001 § 9) with the controller, the contact and its version. */
-export function privacyPage(version: string): string {
-  return fill(read("privacy.html"), { ...controller(), privacy_version: version });
+/** What a legal page of the tenders site (privacy.html) shows of its site, and the same on the grants site: the colours
+ * of its landing, its masthead and footer (ADR 0008 § 2). The text in between is one document for both sites. */
+const GRANTS_CHROME: [string, string][] = [
+  ["<title>Prywatność: przetargi</title>", "<title>Prywatność: dotacje</title>"],
+  ["--paper: #F4EFE4; --sheet: #FFFDF8; --ink: #1B1A17; --muted: #5C564C; --muted2: #4A453D; --rule: #CFC6B4;\n    --stamp: #B3261E; --link: #9E2A1F; --link-hover: #6E1A12;",
+    "--paper: #EDF2EE; --sheet: #FBFDFB; --ink: #14201A; --muted: #4F5E55; --muted2: #3A4840; --rule: #BECBC2;\n    --stamp: #0F6B45; --link: #0F6240; --link-hover: #0A4029;"],
+  ["--paper: #1C1A16; --sheet: #26231D; --ink: #EDE6D6; --muted: #B5AC9A; --muted2: #D2C9B6; --rule: #4A453D;\n    --stamp: #F2877B; --link: #F4A493; --link-hover: #FFC9BC;",
+    "--paper: #131A16; --sheet: #1A231E; --ink: #E3ECE6; --muted: #9FB0A6; --muted2: #C3D0C8; --rule: #3A4A41;\n    --stamp: #74CFA2; --link: #86D9AF; --link-hover: #B5EFD0;"],
+  ["<span>Wydanie codzienne · 06:30</span>", "<span>Zamknięta beta, konto z zaproszeniem</span>"],
+  ['<a class="brand" href="/">przetargi<span>.</span></a>', '<a class="brand" href="/">dotacje<span>.</span></a>'],
+  ['<span class="motto">Przegląd zamówień publicznych, skrojony pod Twoją firmę</span>', '<span class="motto">Nabory i wnioski dla małych i średnich firm</span>'],
+  ["<span>Źródło: Biuletyn Zamówień Publicznych. Kod serwisu jest otwarty (licencja MIT).</span>", "<span>Kod serwisu jest otwarty (licencja MIT).</span>"],
+];
+/** `page` with the grants site's chrome; each piece must be there once, so a change of the page cannot leave one red. */
+export function inGrantsChrome(page: string): string {
+  return GRANTS_CHROME.reduce((html, [tenders, grants]) => {
+    if (html.split(tenders).length !== 2) throw new Error(`web: a legal page lost its chrome piece ${JSON.stringify(tenders.slice(0, 40))}`);
+    return html.replace(tenders, grants);
+  }, page);
+}
+
+/** `/privacy` (ADR 0001 § 9) with the controller, the contact and its version, in the chrome of `product`'s site. */
+export function privacyPage(version: string, product: ProductId = "tenders"): string {
+  const page = fill(read("privacy.html"), { ...controller(), privacy_version: version });
+  return product === "grants" ? inGrantsChrome(page) : page;
 }
 
 /** `/terms` of the tenders site (ADR 0004 § 3.5): the terms, with the service provider (the controller), the contact and its version. */
@@ -65,11 +86,9 @@ export function landingPage(product: ProductId, values: { mcp_url: string } & Re
 export const placeholderPage = (brand: string, title: string, html: string) =>
   `<!doctype html><html lang="pl"><meta charset="utf-8"><title>${brand}: ${title}</title>\n${html}`;
 
-/** `/terms` of the grants site: the terms are not approved yet, so only the draft's notice exists (localhost). An approved
- * version without the page that holds it stops the start. */
+/** `/terms` of the grants site (grants/regulamin.html, approved 2026-12-21) with the controller, the contact and its version. */
 export function grantsTermsPage(version: string): string {
-  if (version !== VERSIONS.grants.termsDraft) throw new ConfigError(`przetargi: the grants terms of ${version} have no page yet`);
-  return placeholderPage("dotacje", "regulamin", `<p>Regulamin nie jest jeszcze zatwierdzony. Wersja robocza: ${_.escape(version)}.</p>`);
+  return fill(read(DIR.grants + "regulamin.html"), { ...controller(), terms_version: version });
 }
 
 export const INVITE_SUBJECT: Record<ProductId, string> = { tenders: "Zaproszenie do przetargi", grants: "Zaproszenie do serwisu dotacje" };

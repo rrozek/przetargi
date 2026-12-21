@@ -165,8 +165,9 @@ function consentText(p, consent) {
   const app = consent?.name || host(p.get("client_id") ?? "");
   const account = consent?.email ? `: <b>${escape(consent.email)}</b>` : "";
   // the two sites' servers read and write different things (ADR 0007); both sentences are the ones the owner approved,
-  // word for word („konta przetargi” in both): a legal control, changed only with the owner's yes (CLAUDE.md)
-  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta przetargi${account}. Będzie mógł ${config.SITE.consent}.</p>` +
+  // word for word, „konta przetargi” on the tenders site and „konta dotacje” on the grants one (owner, 2026-12-21): a legal
+  // control, changed only with the owner's yes (CLAUDE.md)
+  return `<p><b>${escape(app)}</b> prosi o dostęp do Twojego konta ${config.SITE.brand}${account}. Będzie mógł ${config.SITE.consent}.</p>` +
     `<p class="hint consent-to">Po zgodzie wrócisz do ${escape(host(p.get("redirect_uri") ?? ""))}.</p>`;
 }
 

@@ -24,12 +24,11 @@ if (!Object.hasOwn(PRODUCTS, env.PRODUCT)) {
   process.exit(2);
 }
 const SITE = PRODUCTS[env.PRODUCT];
-// A sign-up records the accepted terms, so without approved ones nobody signs up on a public host (ADR 0008 § 9); on
-// localhost the marked draft stands in. The app refuses the same (src/web.ts, versions)
-const local = ["localhost", "127.0.0.1"].includes(new URL(env.BASE_URL).hostname);
-if (!SITE.terms && !(local && SITE.termsDraft)) {
-  console.error(`auth: ${env.PRODUCT} has no approved terms (no "terms" version in auth/src/products.json), so it runs only on ` +
-    "localhost: nobody may sign up on a public host before the owner approves them (ADR 0008 § 9)");
+// A sign-up records the accepted terms, so without the version of approved ones nobody signs up (ADR 0008 § 9). The
+// app refuses the same (src/web.ts, versions)
+if (!SITE.terms) {
+  console.error(`auth: ${env.PRODUCT} has no approved terms (no "terms" version in auth/src/products.json): ` +
+    "nobody may sign up before the owner approves them (ADR 0008 § 9)");
   process.exit(2);
 }
 const [OTHER] = Object.keys(PRODUCTS).filter((p) => p !== env.PRODUCT);
@@ -46,7 +45,7 @@ export const config = {
   ...env,
   SITE, // this product's entry of products.json
   // the versions of /terms and /privacy a sign-up or /join accepts here (the documents' dates; the app prints the same)
-  TERMS: { terms: SITE.terms ?? SITE.termsDraft, privacy: SITE.privacy },
+  TERMS: { terms: SITE.terms, privacy: SITE.privacy },
   OTHER: { product: OTHER, ...PRODUCTS[OTHER] }, // the other site, whose accounts are the same accounts
   GOOGLE: google[0] ? { clientId: google[0], clientSecret: google[1] } : null,
   // cookies the service sets itself (the invite carried through Google sign-up) are Secure behind https

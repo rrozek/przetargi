@@ -267,8 +267,9 @@ wspólne. Ciasteczka i tokeny są osobne: na każdym adresie osoba loguje się z
 w jednej tabeli: nowe hasło wylogowuje z obu serwisów, „Wyloguj” tylko z tego, w którym ktoś kliknął. Dostęp do serwisu daje kod zaproszenia do niego; osoba, która ma już
 konto, wpisuje kod na `/join`. Bez `GRANTS_BASE_URL` w `.env` nic się nie zmienia: stos przetargów działa sam.
 
-**Blokada:** na publicznym adresie oba kontenery odmawiają startu, dopóki regulamin dotacji nie jest zatwierdzony (wersja `terms` dla
-`grants` w `auth/src/products.json`, strona regulaminu i sekcja `id="dotacje"` w `/privacy`). Na localhost zastępuje go oznaczony szkic.
+**Blokada:** kontener bez wersji regulaminu swojego serwisu (`terms` w `auth/src/products.json`) odmawia startu, także na localhost; serwis
+dotacji na publicznym adresie potrzebuje też sekcji `id="dotacje"` w `/privacy`. Regulamin dotacji zatwierdził właściciel 2026-12-21
+(`src/web/grants/regulamin.html`, wersja 2026-12-21; `/privacy` jedna dla obu serwisów, wersja 2026-12-21).
 
 Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone, a ich działający blok nginx ma `location = /join` („Pierwszy deploy”):
 
@@ -313,7 +314,7 @@ deploy/invite.sh --grants osoba@firma.pl    # to samo dla serwisu dotacji (takż
 ```
 
 `--grants` wydaje kod do dotacji, bierze treść z `src/web/grants/invite-mail.*` i linkuje do `GRANTS_BASE_URL` (musi być w `.env`). Adres nadawcy jest ten sam, z nazwą
-`dotacje`. Dopóki regulamin dotacji nie jest zatwierdzony, wysyłka na publiczny adres jest odrzucana, a kod unieważniany; podgląd działa.
+`dotacje`. Gdy serwis nie ma wersji regulaminu, wysyłka jest odrzucana, a kod unieważniany; podgląd działa.
 
 Skrypt wydaje jednorazowy kod (`przetargi invite` w kontenerze `job`; konto można nim założyć na dowolny adres, decyzja 2026-12-13), składa z nim e-mail
 (`przetargi invite-mail`: tekst i HTML z `src/web/invite-mail.txt` i `.html`; główny przycisk „Załóż konto” otwiera

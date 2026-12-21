@@ -543,8 +543,8 @@ export interface ServerOptions {
 export function createServer(o: ServerOptions = {}) {
   const s = config.settings();
   const site = SITES[s.PRODUCT];
-  const versions = web.versions(s.PRODUCT, s.BASE_URL); // no approved terms: no start on a public host
-  const privacy = web.privacyPage(versions.privacy); // rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
+  const versions = web.versions(s.PRODUCT); // no approved terms: no start
+  const privacy = web.privacyPage(versions.privacy, s.PRODUCT); // rendered once: missing PRZETARGI_CONTROLLER/CONTACT stop the start
   if (site.privacySection && !web.isLocal(s.BASE_URL) && !privacy.includes(site.privacySection)) {
     throw new config.ConfigError(`przetargi: PRODUCT is ${s.PRODUCT}, but the privacy page has no section ${site.privacySection} (ADR 0007 § 9)`);
   }

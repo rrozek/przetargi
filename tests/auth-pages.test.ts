@@ -4,8 +4,11 @@
 // Each test name says the regression it catches.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import _ from "lodash";
 import * as web from "../src/web.ts";
 
@@ -222,7 +225,7 @@ test("the user-create hook records the accepted versions under the new account's
 });
 
 test("the versions the auth service records are the ones the pages print", () => {
-  assert.deepEqual(config.TERMS, web.versions("tenders", config.BASE_URL));
+  assert.deepEqual(config.TERMS, web.versions("tenders"));
   process.env.PRZETARGI_CONTROLLER = "Usługodawca";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
   assert.ok(web.termsPage(config.TERMS.terms).includes(`Wersja z ${config.TERMS.terms}.`));
@@ -236,20 +239,26 @@ function auth(env: Record<string, string>, code: string) {
 }
 const src = (name: string) => JSON.stringify(new URL(`../auth/src/${name}`, import.meta.url).href);
 
-test("the auth service does not start without a known PRODUCT, nor for grants on a public host before their terms are approved (ADR 0008 § 9)", () => {
-  const start = (env: Record<string, string>) => auth(env, `const { config } = await import(${src("config.mjs")}); console.log(config.TERMS.terms)`);
+test("the auth service does not start without a known PRODUCT, nor for a product without the version of approved terms (ADR 0008 § 9)", (t) => {
+  const start = (env: Record<string, string>, at = src("config.mjs")) => auth(env, `const { config } = await import(${at}); console.log(JSON.stringify(config.TERMS))`);
   assert.match(start({ PRODUCT: "" }).err, /missing environment: PRODUCT/);
   assert.match(start({ PRODUCT: "both" }).err, /PRODUCT must be tenders or grants, got 'both'/);
-  assert.equal(start({ PRODUCT: "tenders" }).status, 0);
-  const open = start({ PRODUCT: "grants" });
-  assert.equal(open.status, 2);
-  assert.match(open.err, /grants has no approved terms .* only on localhost/);
-  // on localhost the marked draft, the one the app prints
-  const local = start({ PRODUCT: "grants", BASE_URL: "http://localhost:3003" });
-  assert.deepEqual([local.status, local.out.trim()], [0, "szkic-niezatwierdzony"]);
-  assert.equal(web.versions("grants", "http://localhost:3003").terms, "szkic-niezatwierdzony");
-  // /privacy is one document for both sites, so it has one version
-  assert.equal(web.versions("grants", "http://localhost:3003").privacy, config.TERMS.privacy);
+  // the approved versions (2026-12-21): the grants terms of that day, one privacy policy for both sites; the tenders terms as they were
+  assert.deepEqual(JSON.parse(start({ PRODUCT: "tenders" }).out), { terms: "2026-12-18", privacy: "2026-12-21" });
+  assert.deepEqual(JSON.parse(start({ PRODUCT: "grants" }).out), { terms: "2026-12-21", privacy: "2026-12-21" });
+  assert.deepEqual(web.versions("grants"), { terms: "2026-12-21", privacy: "2026-12-21" });
+  // without a terms version it stops, on localhost too: there is no draft to stand in any more
+  const d = mkdtempSync(path.join(tmpdir(), "auth-terms-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  cpSync(new URL("../auth/src", import.meta.url), d, { recursive: true });
+  const words = JSON.parse(readFileSync(path.join(d, "products.json"), "utf8"));
+  delete words.grants.terms;
+  writeFileSync(path.join(d, "products.json"), JSON.stringify(words));
+  for (const BASE_URL of ["https://dotacje.example.test", "http://localhost:3003"]) {
+    const none = start({ PRODUCT: "grants", BASE_URL }, JSON.stringify(pathToFileURL(path.join(d, "config.mjs")).href));
+    assert.equal(none.status, 2, none.err);
+    assert.match(none.err, /grants has no approved terms/);
+  }
 });
 
 test("the grants site's pages carry its own name and the approved consent sentence, with the same required terms box", async () => {
@@ -267,7 +276,8 @@ test("the grants site's pages carry its own name and the approved consent senten
   for (const c of stamps) assert.ok(up.includes(`--dot:${c};`), c);
   assert.ok(up.includes(".brand span{color:var(--dot)}"), "the brand's dot is drawn in --dot");
   assert.match(await html("/sign-up"), /--dot:var\(--destructive\);/);
-  assert.ok(consent.includes("<b>Claude</b> prosi o dostęp do Twojego konta przetargi: <b>a@example.test</b>. Będzie mógł" +
+  // the approved sentence, with „konta dotacje” on this site only (owner, 2026-12-21)
+  assert.ok(consent.includes("<b>Claude</b> prosi o dostęp do Twojego konta dotacje: <b>a@example.test</b>. Będzie mógł" +
     " czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski.</p>"), consent);
 });
 

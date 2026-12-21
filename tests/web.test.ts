@@ -88,7 +88,7 @@ test("the grants invite opens the grants site's sign-up, promises no grant and a
   }
 });
 
-const V = web.versions("tenders", "https://przetargi.example.test");
+const V = web.versions("tenders");
 
 test("/privacy escapes the controller and refuses to render without its settings", () => {
   process.env.PRZETARGI_CONTROLLER = "Administrator <b>X</b>";
@@ -100,7 +100,7 @@ test("/privacy escapes the controller and refuses to render without its settings
   assert.throws(() => web.privacyPage(V.privacy), /PRZETARGI_CONTACT/);
 });
 
-test("/terms fills the provider, the contact and its version, is marked a draft, and refuses without its settings", () => {
+test("/terms fills the provider, the contact and its version, keeps its note on the lawyer, and refuses without its settings", () => {
   process.env.PRZETARGI_CONTROLLER = "Usługodawca <b>X</b>";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
   const page = web.termsPage(V.terms);
@@ -142,4 +142,25 @@ test("the card list page is the self-contained Vite build: the App bridge inline
 test("the card list says the host passed no card list, not that there are no cards (review m4)", () => {
   const page = web.cardsApp();
   assert.ok(page.includes("Host nie przekazał listy przetargów") && page.includes("Nie ma przetargów na liście."));
+});
+
+test("the grants terms: §§ 6-11 are the tenders' text with exactly the three approved differences, and § 4 names the merge", () => {
+  process.env.PRZETARGI_CONTROLLER = "Usługodawca";
+  process.env.PRZETARGI_CONTACT = "kontakt@example.test";
+  const words = (html: string) => html.slice(html.indexOf("<h2>§ 6."), html.indexOf("</article>")).replace(/\s+/g, " ");
+  const tenders = words(web.termsPage("2026-12-18"));
+  const grants = web.grantsTermsPage("2026-12-21");
+  const DIFFERENCES: [string, string][] = [
+    ["codzienna lista może się spóźnić lub nie powstać", "lista naborów może być nieaktualna"],
+    ["za nieprzyjęcie lub odrzucenie oferty, przekroczenie terminu, błąd analizy AI, błąd lub niekompletność danych z BZP",
+      "za nieprzyznanie, odrzucenie, zmniejszenie lub obowiązek zwrotu dofinansowania, przekroczenie terminu, błąd agenta AI, błąd lub niekompletność danych ze źródeł"],
+    ["(szczegóły w <a href=\"/privacy\">informacji o przetwarzaniu danych</a>).", "(szczegóły w <a href=\"/privacy\">informacji o przetwarzaniu danych</a>). Usunięcie konta usuwa dane w obu serwisach; same dane do dotacji usuniesz wcześniej przez agenta."],
+  ];
+  assert.equal(words(grants), DIFFERENCES.reduce((s, [from, to]) => {
+    assert.equal(s.split(from).length, 2, from);
+    return s.replace(from, to);
+  }, tenders));
+  assert.ok(grants.includes("Wersja z 2026-12-21.") && grants.includes("Serwis prowadzi Usługodawca"));
+  assert.match(grants.replace(/\s+/g, " "), /Scalenia nie można cofnąć\. Nie scalamy kont, które mają dane w tym samym serwisie\./);
+  assert.doesNotMatch(grants, /PROJEKT|niezatwierdzon|\$\{?[a-z_]/);
 });

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!-- The grants site's terms, approved by the owner on 2026-12-21 (ADR 0008 § 9) and written without a lawyer, like the
+     tenders' ones (../regulamin.html), whose §§ 6-11 they repeat with the three approved differences. Changing them: a
+     new date in auth/src/products.json (grants `terms`, the version every sign-up or /join on this site accepts and
+     app.terms_acceptance records) and notice to the users (§ 10). -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regulamin: dotacje</title>
+<style>
+  /* the brand fonts, served by the app (/fonts, web/fonts/README.md) */
+  @font-face { font-family: "Fraunces"; font-weight: 600; font-display: swap; src: url(/fonts/Fraunces-SemiBold.woff2) format("woff2"); }
+  @font-face { font-family: "Fraunces"; font-weight: 800; font-display: swap; src: url(/fonts/Fraunces-ExtraBold.woff2) format("woff2"); }
+  @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 400; font-display: swap; src: url(/fonts/Fraunces-Italic.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(/fonts/IBMPlexSans-Regular-Latin1.woff2) format("woff2");
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(/fonts/IBMPlexSans-Regular-Latin2.woff2) format("woff2");
+    unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url(/fonts/IBMPlexSans-SemiBold-Latin1.woff2) format("woff2");
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url(/fonts/IBMPlexSans-SemiBold-Latin2.woff2) format("woff2");
+    unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(/fonts/IBMPlexMono-Medium-Latin1.woff2) format("woff2");
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(/fonts/IBMPlexMono-Medium-Latin2.woff2) format("woff2");
+    unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+  :root {
+    --paper: #EDF2EE; --sheet: #FBFDFB; --ink: #14201A; --muted: #4F5E55; --muted2: #3A4840; --rule: #BECBC2;
+    --stamp: #0F6B45; --link: #0F6240; --link-hover: #0A4029;
+    --display: "Fraunces", Georgia, "Times New Roman", serif;
+    --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --paper: #131A16; --sheet: #1A231E; --ink: #E3ECE6; --muted: #9FB0A6; --muted2: #C3D0C8; --rule: #3A4A41;
+    --stamp: #74CFA2; --link: #86D9AF; --link-hover: #B5EFD0; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.65 var(--sans); }
+  a { color: var(--link); text-underline-offset: 3px; }
+  a:hover { color: var(--link-hover); }
+  a:focus-visible { outline: 2px solid var(--stamp); outline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+  .mast { padding-top: 22px; }
+  .dateline { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .dateline nav { display: flex; gap: 22px; font-weight: 600; }
+  .dateline nav a { color: var(--ink); text-decoration: none; }
+  .dateline nav a:hover { text-decoration: underline; }
+  .plate { border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 14px; padding: 14px 0 10px;
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; }
+  .brand { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 10vw, 48px); letter-spacing: -0.03em;
+    line-height: 1; color: var(--ink); text-decoration: none; }
+  .brand span { color: var(--stamp); }
+  .brand:hover { color: var(--ink); }
+  .motto { font-family: var(--display); font-style: italic; font-size: 18px; color: var(--muted); }
+  article { max-width: 44rem; padding: 48px 0 64px; }
+  .kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--stamp); }
+  h1 { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 5vw, 42px); line-height: 1.1;
+    letter-spacing: -0.02em; margin: 10px 0 20px; text-wrap: balance; }
+  h2 { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em;
+    margin: 40px 0 12px; padding-top: 14px; border-top: 1px solid var(--rule); text-wrap: balance; }
+  p { margin: 0 0 14px; }
+  ul { margin: 0 0 14px; padding-left: 1.2em; }
+  li { margin: 6px 0; }
+  strong { font-weight: 600; }
+  .lead { font-size: 19px; color: var(--muted2); }
+  footer { border-top: 3px solid var(--ink); }
+  footer .wrap { padding-top: 22px; padding-bottom: 40px; display: flex; flex-wrap: wrap; justify-content: space-between;
+    gap: 10px 24px; font-size: 14px; color: var(--muted); }
+  footer nav { display: flex; gap: 18px; }
+  @media (max-width: 36rem) { .wrap { padding: 0 20px; } .motto { font-size: 16px; } article { padding: 32px 0 48px; } }
+</style>
+</head>
+<body>
+<header class="mast"><div class="wrap">
+  <div class="dateline">
+    <span>Zamknięta beta, konto z zaproszeniem</span>
+    <nav><a href="/panel">Panel</a><a href="/sign-in">Zaloguj się</a></nav>
+  </div>
+  <div class="plate">
+    <a class="brand" href="/">dotacje<span>.</span></a>
+    <span class="motto">Nabory i wnioski dla małych i średnich firm</span>
+  </div>
+</div></header>
+
+<main class="wrap"><article>
+<div class="kicker">Regulamin</div>
+<h1>Regulamin serwisu dotacje</h1>
+
+<p>Wersja z $terms_version. Wersja testowa (beta) dostępna na zaproszenie.</p>
+
+<p class="lead">Regulamin określa, na jakich zasadach korzystasz z serwisu dotacje. Uzyskując do niego dostęp, akceptujesz go
+razem z <a href="/privacy">informacją o przetwarzaniu danych osobowych</a>. Jeśli się z nim nie zgadzasz, nie zakładaj
+konta albo je usuń (§ 9).</p>
+
+<h2>§ 1. Usługodawca i kontakt</h2>
+<p>Serwis prowadzi $controller (dalej: usługodawca). Kontakt we wszystkich sprawach dotyczących serwisu, także
+reklamacji i usunięcia konta: $contact.</p>
+
+<h2>§ 2. Co robi serwis</h2>
+<ul>
+  <li>Codziennie pobiera z publicznych źródeł ogłoszenia o naborach wniosków o dotacje i inne dofinansowanie dla firm,
+    w tym pożyczki i gwarancje. Aktualną listę źródeł i to, czego serwis nie obejmuje, podaje Twój agent.</li>
+  <li>Udostępnia nabory i ich dokumenty (np. regulamin, wzór wniosku) Twojemu własnemu agentowi AI (np. Claude), którego
+    łączysz z serwisem przez protokół MCP, oraz pokazuje nabory w panelu w przeglądarce.</li>
+  <li>Pomaga przygotować wniosek: przechowuje dane Twojej firmy, wymagania, pytania i odpowiedzi, które zapisze Twój
+    agent.</li>
+  <li>Odpowiedzi do wniosku i ocenę, czy nabór pasuje do firmy, przygotowuje Twój agent AI, nie usługodawca.</li>
+</ul>
+
+<h2>§ 3. Czego serwis nie robi</h2>
+<ul>
+  <li><strong>Nie obiecuje dofinansowania.</strong> O przyznaniu dotacji, pożyczki lub gwarancji decyduje instytucja,
+    która prowadzi nabór. Oznaczenie, że firmy mogą składać wnioski, nie znaczy, że Twoja firma spełnia warunki.</li>
+  <li><strong>Nie udziela porad prawnych, podatkowych ani finansowych.</strong> Decyzja o złożeniu wniosku i jego treść
+    należą do Ciebie; w razie wątpliwości skonsultuj się ze specjalistą albo z instytucją.</li>
+  <li><strong>Agent AI może się mylić.</strong> Zawsze sprawdź warunki, terminy i kwoty w ogłoszeniu i regulaminie
+    naboru u instytucji.</li>
+  <li><strong>Nie składa wniosków.</strong> Serwis i Twój agent przygotowują wyłącznie projekty. Wniosek sprawdzasz,
+    podpisujesz i składasz sam. Za prawdziwość oświadczeń we wniosku odpowiadasz Ty.</li>
+  <li><strong>Dane ze źródeł pokazujemy takie, jakie są.</strong> Mogą zawierać błędy, być niepełne albo zmienić się po
+    pobraniu. Serwis nie gwarantuje, że znajdzie każdy nabór dla Twojej firmy.</li>
+</ul>
+
+<h2>§ 4. Konto, zaproszenie i serwis przetargi</h2>
+<ul>
+  <li>Dostęp do serwisu uzyskujesz wyłącznie z jednorazowym kodem zaproszenia od usługodawcy. Kod działa raz.</li>
+  <li>Przy rejestracji podajesz adres e-mail i hasło albo logujesz się kontem Google, oraz akceptujesz ten regulamin i
+    informację o przetwarzaniu danych osobowych.</li>
+  <li>Usługodawca prowadzi też serwis przetargi. Konta obu serwisów są wspólne, a dostęp do każdego osobny. Jeśli masz
+    już konto w przetargach, kod dodaje do niego dostęp do dotacji; informujemy o tym, zanim potwierdzisz.</li>
+  <li>Jeśli masz dwa konta na różne adresy, możesz je scalić po zalogowaniu na oba. Zostaje jedno konto i jego sposób
+    logowania, dane z drugiego przechodzą do niego, a drugie jest usuwane. Scalenia nie można cofnąć. Nie scalamy kont,
+    które mają dane w tym samym serwisie.</li>
+  <li>Konto jest dla jednej osoby, działającej we własnym imieniu albo w imieniu firmy. Dbasz o poufność hasła i o to,
+    którym agentom AI dajesz dostęp do konta; zgodę dla agenta cofasz w panelu lub zmieniając hasło.</li>
+  <li>Usługodawca może zawiesić lub usunąć konto, które narusza § 5, po wcześniejszej wiadomości na adres e-mail konta,
+    chyba że naruszenie zagraża bezpieczeństwu serwisu.</li>
+</ul>
+
+<h2>§ 5. Zasady korzystania</h2>
+<p>Korzystając z serwisu, nie możesz: obchodzić limitów i zabezpieczeń, próbować dostać się do cudzych kont lub danych
+ani zakłócać działania serwisu; masowo pobierać danych z serwisu w celu odtworzenia go lub odsprzedaży; przekazywać
+treści bezprawnych ani danych osób trzecich bez podstawy prawnej; udostępniać konta osobom trzecim. Regulamin nie
+ogranicza korzystania z publicznych ogłoszeń o naborach poza serwisem.</p>
+
+<h2>§ 6. Dostępność (wersja beta)</h2>
+<p>Serwis jest w fazie testów i jest bezpłatny. Działa w miarę możliwości, bez gwarancji dostępności (bez SLA): może
+mieć przerwy, błędy i zmiany funkcji, a lista naborów może być nieaktualna. Usługodawca może zakończyć
+wersję beta; zawiadomi o tym na adres e-mail konta co najmniej 14 dni wcześniej, z wyjątkiem sytuacji, gdy wymaga tego
+bezpieczeństwo serwisu lub prawo.</p>
+
+<h2>§ 7. Odpowiedzialność</h2>
+<p>Serwis jest bezpłatnym narzędziem pomocniczym w wersji testowej. W granicach dopuszczalnych przez prawo usługodawca
+nie odpowiada za skutki decyzji podjętych na podstawie informacji z serwisu, w szczególności za nieprzyznanie,
+odrzucenie, zmniejszenie lub obowiązek zwrotu dofinansowania, przekroczenie terminu, błąd agenta AI, błąd lub
+niekompletność danych ze źródeł, ani za działanie
+Twojego agenta AI i jego dostawcy. Nie wyłącza to odpowiedzialności za szkodę wyrządzoną umyślnie ani innej
+odpowiedzialności, której prawo nie pozwala wyłączyć.</p>
+
+<h2>§ 8. Zapis wywołań narzędzi</h2>
+<p>Serwis zapisuje wywołania narzędzi przez Twojego agenta i panel (dziennik), a domyślnie także ich pełny przebieg,
+żeby ulepszać aplikację. Zapis przebiegu wyłączysz w każdej chwili przełącznikiem w panelu. Co dokładnie zapisujemy,
+na jakiej podstawie i jak długo, opisuje <a href="/privacy">informacja o przetwarzaniu danych osobowych</a>.</p>
+
+<h2>§ 9. Usunięcie konta</h2>
+<p>Możesz w każdej chwili zrezygnować z serwisu i poprosić o usunięcie konta, pisząc na adres kontaktowy z adresu
+e-mail konta. Usuwamy konto i wszystkie dane z nim związane; z kopii zapasowych znikają najpóźniej po 31 dniach
+(szczegóły w <a href="/privacy">informacji o przetwarzaniu danych</a>). Usunięcie konta usuwa dane w obu serwisach;
+same dane do dotacji usuniesz wcześniej przez agenta.</p>
+
+<h2>§ 10. Zmiany regulaminu</h2>
+<p>Usługodawca może zmienić regulamin, np. przy zmianie funkcji serwisu lub przepisów. O zmianie zawiadomi na adres
+e-mail konta co najmniej 14 dni przed jej wejściem w życie; nowa wersja ma nową datę na tej stronie. Jeśli nie
+akceptujesz zmiany, możesz przed tą datą usunąć konto (§ 9).</p>
+
+<h2>§ 11. Prawo i kontakt</h2>
+<p>Do regulaminu stosuje się prawo polskie. Reklamacje i pytania wysyłaj na adres kontaktowy: $contact. Odpowiemy w
+ciągu 14 dni. Spory rozstrzyga sąd właściwy według przepisów ogólnych; jeśli korzystasz z serwisu jako konsument,
+przysługują Ci uprawnienia, których regulamin nie może ograniczyć.</p>
+</article></main>
+
+<footer><div class="wrap">
+  <span>Kod serwisu jest otwarty (licencja MIT).</span>
+  <nav><a href="/">Strona główna</a><a href="/panel">Panel</a><a href="/sign-in">Logowanie</a><a href="/privacy">Prywatność</a></nav>
+</div></footer>
+</body>
+</html>
