@@ -260,6 +260,18 @@ test("the grants site's pages carry its own name and the approved consent senten
     " czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski.</p>"), consent);
 });
 
+test("the reset mail names the site it was asked for on, and links to it", () => {
+  const mail = (env: Record<string, string>) => {
+    const r = auth(env, `const { resetMail } = await import(${src("mail.mjs")}); console.log(JSON.stringify(resetMail("t")))`);
+    assert.equal(r.status, 0, r.err);
+    return JSON.parse(r.out) as { subject: string; text: string; html: string };
+  };
+  assert.equal(mail({ PRODUCT: "tenders" }).subject, "Ustaw nowe hasło w przetargach");
+  const m = mail({ PRODUCT: "grants", BASE_URL: "http://localhost:3003" });
+  assert.equal(m.subject, "Ustaw nowe hasło w dotacjach");
+  for (const part of [m.text, m.html]) assert.ok(part.includes("http://localhost:3003/reset-password?token=t") && !/przetarg/.test(part), part);
+});
+
 test("/join says whose account it is and that it becomes one for both sites, before the code and the unchecked, required box", async () => {
   const page = await html("/join", { account: "<b>a@example.test", values: { invite: "kod" } });
   const said = page.slice(0, page.indexOf("<form"));

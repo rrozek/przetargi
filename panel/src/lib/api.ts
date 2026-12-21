@@ -2,17 +2,17 @@
 // its zod schemas stay on the server) and Better Auth's sign-out and Google linking. Every request goes through
 // `request`; components never call fetch (the lint config refuses it outside this file).
 import type {
-  FeedbackBody, PanelConnection, PanelState, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody,
+  CallsBody, FeedbackBody, GrantApplication, GrantCall, GrantsPanelState, PanelCalls, PanelCommon, PanelConnection, PanelState, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody,
 } from "../../../src/panel-api.ts";
 
-export type { FeedbackBody, PanelConnection, PanelState, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody };
+export type { CallsBody, FeedbackBody, GrantApplication, GrantCall, GrantsPanelState, PanelCalls, PanelCommon, PanelConnection, PanelState, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody };
 export type Profile = NonNullable<PanelState["profile"]>;
 export type Market = NonNullable<PanelState["market"]>;
 export type Segment = Market["segments"][number];
 export type Fact = Segment["open"];
 export type PanelCard = NonNullable<PanelState["card_set"]>["cards"][number];
 export type Rating = NonNullable<PanelCard["ocena"]>;
-export type Client = PanelState["clients"][number];
+export type Client = PanelCommon["clients"][number];
 
 /** A refused request: the HTTP status and the message to show. */
 export class ApiError extends Error {
@@ -56,8 +56,11 @@ async function request<T>(path: string, init: { method?: "GET" | "POST"; body?: 
   return out as T;
 }
 
-/** `GET /panel/api/state`: everything the panel shows. */
-export const getState = () => request<PanelState>("/panel/api/state");
+/** `GET /panel/api/state`: everything the site's panel shows (PanelState or GrantsPanelState). */
+export const getState = <S extends PanelCommon>() => request<S>("/panel/api/state");
+
+/** `POST /panel/api/calls` (the grants site): the calls that fit the filters. */
+export const postCalls = (body: CallsBody) => request<PanelCalls>("/panel/api/calls", { method: "POST", body });
 
 /** `GET /panel/api/connection`: the connect step's live status alone (clients, connected), cheap to poll. */
 export const getConnection = () => request<PanelConnection>("/panel/api/connection");

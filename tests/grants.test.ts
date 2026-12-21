@@ -15,7 +15,9 @@ import { BGK, parseCatalogue, parseProduct } from "../src/grants/bgk.ts";
 import { EU } from "../src/grants/eu.ts";
 import { FE, parseDetail, parseList } from "../src/grants/fe.ts";
 import { NCBR, who as ncbrWho } from "../src/grants/ncbr.ts";
+import * as panel from "../src/grants/panel.ts";
 import * as grants from "../src/grants/service.ts";
+import { GrantsPanelState, PanelCalls } from "../src/panel-api.ts";
 import { scrub } from "../src/platforms/html.ts";
 import { ROOT } from "../src/paths.ts";
 import { Deferred, Transient, type Transport } from "../src/platforms/http.ts";
@@ -306,6 +308,53 @@ async function seeded(c: db.Conn) {
   await calls.setDocument(c, "fe:a", 1, { status: "read", fetched_at: NOW.toString(), pages: [
     { file: "01-Regulamin.pdf", page: 3, text: "§ 5. Wkład własny wynosi co najmniej 15% kosztów.\n§ 6. Pomoc de minimis do 300 tys. euro.\n§ 7. Dofinansowanie musi wynosić co najmniej 500 000,00 PLN.\n§ 8. Wypłata w formie zaliczek." }, { file: "01-Regulamin.pdf", page: 4, text: "x".repeat(40_000) }] });
 }
+
+test("find_grants answers word for word as before the panel shared its selection (fixtures/grants/find-replies.txt, written by the code before the split)", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    const asked: Parameters<typeof grants.find>[1][] = [{}, { wojewodztwo: "śląskie", query: "robotyzacja zaliczki" }, { pokaz: "pominiete", rodzaj: "dotacje", stan: "otwarte" }, { query: "kosmos robotów" }];
+    const replies = [];
+    for (const a of asked) replies.push(render(await grants.find(as(c), a)));
+    assert.equal(replies.join("\n=====\n") + "\n", file("find-replies.txt"));
+  });
+});
+
+test("the panel lists the calls find_grants gives Claude, in the same order, and counts the same ones as left out", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    for (const [region, wojewodztwo] of [[undefined, undefined], ["PL24", "śląskie"]] as const)
+      for (const query of [undefined, "zrodla ROBOTYZACJI", "robotyzacja zaliczki", "kosmos"])
+        for (const kind of [undefined, "dotacje", "pozyczki"] as const) {
+          const shown = PanelCalls.parse(await panel.list(as(c), { region, query, kind }));
+          const agent = await grants.find(as(c), { wojewodztwo, query, rodzaj: kind });
+          const left = await grants.find(as(c), { wojewodztwo, query, rodzaj: kind, pokaz: "pominiete" });
+          const said = JSON.stringify([region, query, kind]);
+          assert.deepEqual(shown.calls.map((k) => k.id), (untrusted(agent) ?? []).map((x: any) => x.grant_id), said);
+          assert.equal(shown.left_out.reduce((n, x) => n + x.count, 0), (untrusted(left) ?? []).length, said);
+          for (const x of shown.left_out) assert.ok(agent.text.includes(`${x.count}: ${x.reason}`), `${said}: ${x.reason}`);
+        }
+    const { calls: all } = await panel.list(as(c), {});
+    assert.deepEqual(all.filter((k) => k.company === "check").map((k) => k.id), ["fe:d"]); // an unsure call is never shown as a sure one (G2)
+    assert.deepEqual(all.find((k) => k.id === "fe:a")!.deadline, { day: "2027-02-26", time: null, days_left: 69 }); // the day itself, not the midnight that ends it
+  });
+});
+
+test("the panel shows an application's open requirements and questions and the saved company data", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    await grants.saveCompany(as(c), { dane: { obrot_pln: 1200000, plany: [{ co: "robot", koszt_pln: 300000 }] } });
+    await grants.save(as(c), { grant_id: "fe:a", status: "w_przygotowaniu", formularz: { nazwa: "Wzór", skad: "od_osoby" }, pozycje: [
+      { klucz: "w1", rodzaj: "wymaganie", dotyczy: "kwoty", tresc: "co najmniej 500 tys.", zrodlo: "§ 7", stan: "niespelnione" },
+      { klucz: "w2", rodzaj: "wymaganie", dotyczy: "pomoc", tresc: "de minimis", zrodlo: "§ 6", stan: "gotowe" },
+      { klucz: "p1", rodzaj: "pytanie", tresc: "Opis projektu", zrodlo: "wzór", stan: "szkic", brakuje: "liczba godzin", kto: "osoba", termin: "2027-01-10" }] });
+    const s = GrantsPanelState.omit({ account: true, clients: true, connected: true, mcp_url: true, other_panel: true }).parse(await panel.state(as(c)));
+    const [a] = s.applications;
+    assert.deepEqual([a.id, a.status, a.closed, a.changed, a.requirements, a.questions], ["fe:a", "w przygotowaniu", false, null, { done: 1, total: 2 }, { done: 0, total: 1 }]);
+    assert.deepEqual(a.open.map((i) => [i.kind, i.text, i.unmet, i.missing, i.due]), [["requirement", "co najmniej 500 tys.", true, null, null], ["question", "Opis projektu", false, "liczba godzin", "2027-01-10"]]);
+    assert.deepEqual(s.company.map((f) => f.label), ["Obrót w ostatnim roku", "Plany"]);
+    assert.equal((await panel.state(as(c, "user-b"))).applications.length, 0);
+  });
+});
 
 test("a new person finds calls before saving anything, and every call left out is counted with its reason (G2)", async () => {
   await withConn(async (c) => {

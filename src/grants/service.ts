@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import _ from "lodash";
 import { z } from "zod";
 import * as cards from "../cards.ts";
+import type * as db from "../db.ts";
 import type { Page } from "../extract.ts";
 import { WEB } from "../paths.ts";
 import { WARSAW } from "../platforms/match.ts";
@@ -12,7 +13,7 @@ import { type Dossier, PROVINCES } from "../profile.ts";
 import { type Call, MAX_ARG, MAX_TEXT, RECORDING, Refused, type Reply, schemaErrors } from "../service.ts";
 import { Capped, type GrantApplication } from "../store.ts";
 import * as calls from "./calls.ts";
-import { listed, lookups, onlyCompanies, sha, words } from "./core.ts";
+import { listed, lookups, onlyCompanies, sha, type Source, words } from "./core.ts";
 
 const INTERVIEW = readFileSync(WEB + "dotacje.md", "utf8");
 export const PAGE_ROWS = 12; // calls in one find_grants reply
@@ -53,10 +54,10 @@ export const COMPANY = z.strictObject({
   })).max(5).optional(),
   fakty: z.array(str(500, "fakt do wniosków, słowami osoby, np. udział eksportu, certyfikat")).max(40).optional(),
 });
-type Company = z.infer<typeof COMPANY>;
+export type Company = z.infer<typeof COMPANY>;
 
 export const STATUSES = ["rozwazam", "w_przygotowaniu", "zlozony", "przyznany", "odrzucony", "rezygnacja"] as const;
-const SENT = ["zlozony", "przyznany", "odrzucony", "rezygnacja"]; // nothing left to prepare
+export const SENT: readonly string[] = ["zlozony", "przyznany", "odrzucony", "rezygnacja"]; // nothing left to prepare
 export const FORM = z.strictObject({
   nazwa: str(300, "nazwa wzoru wniosku, jak na dokumencie"),
   skad: z.enum(["dokument", "strona", "od_osoby"]).meta({ description: "dokument: z grant_document; strona: adres, pod którym jest; od_osoby: plik albo treść od osoby" }),
@@ -88,7 +89,7 @@ type Item = z.infer<typeof ITEM>;
 type Form = z.infer<typeof FORM>;
 
 /** What a call looked like when the person last read it: it survives the call's removal and shows what changed since. */
-interface Snapshot {
+export interface Snapshot {
   title: string;
   url: string;
   deadline: string | null;
@@ -99,29 +100,32 @@ interface Snapshot {
 
 // --- how a call reads ---
 
-const warsaw = (iso: string) => Temporal.Instant.from(iso).toZonedDateTimeISO(WARSAW);
+export const warsaw = (iso: string) => Temporal.Instant.from(iso).toZonedDateTimeISO(WARSAW);
 const dmy = (d: { day: number; month: number; year: number }) => `${String(d.day).padStart(2, "0")}.${String(d.month).padStart(2, "0")}.${d.year}`;
-/** The last day of a deadline: a day without an hour is stored as the midnight that ends it. */
-const lastDay = (k: { deadline: string; deadline_exact: boolean }) =>
-  (k.deadline_exact ? warsaw(k.deadline) : warsaw(k.deadline).subtract({ seconds: 1 })).toPlainDate();
+/** The last day of a deadline in Warsaw, its hour when the source gives one, and the days left; null without a deadline. A day without
+ * an hour is stored as the midnight that ends it. */
+export function due(k: { deadline: string | null; deadline_exact: boolean }, now: Temporal.Instant): { day: Temporal.PlainDate; time: string | null; left: number } | null {
+  if (!k.deadline) return null;
+  const at = warsaw(k.deadline);
+  const day = (k.deadline_exact ? at : at.subtract({ seconds: 1 })).toPlainDate();
+  return { day, time: k.deadline_exact ? at.toPlainTime().toString({ smallestUnit: "minute" }) : null, left: now.toZonedDateTimeISO(WARSAW).toPlainDate().until(day).days };
+}
 
 function until(k: { deadline: string | null; deadline_exact: boolean }, now: Temporal.Instant): string {
-  if (!k.deadline) return "źródło nie podaje terminu";
-  const day = lastDay({ deadline: k.deadline, deadline_exact: k.deadline_exact });
-  const left = now.toZonedDateTimeISO(WARSAW).toPlainDate().until(day).days;
-  const when = k.deadline_exact
-    ? `${dmy(day)}, godz. ${warsaw(k.deadline).toPlainTime().toString({ smallestUnit: "minute" })}`
-    : `${dmy(day)} (godzinę sprawdź w regulaminie)`;
+  const d = due(k, now);
+  if (!d) return "źródło nie podaje terminu";
+  const { day, time, left } = d;
+  const when = time ? `${dmy(day)}, godz. ${time}` : `${dmy(day)} (godzinę sprawdź w regulaminie)`;
   return `${when}; ${left < 0 ? "termin minął" : left === 0 ? "to dziś" : left === 1 ? "został 1 dzień" : `zostało dni: ${left}`}`;
 }
 
-const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/, "") + " … (skrót)");
-const part = (k: calls.Call, heading: RegExp) => k.sections.find((s) => heading.test(s.heading))?.text;
+export const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/, "") + " … (skrót)");
+export const part = (k: calls.Call, heading: RegExp) => k.sections.find((s) => heading.test(s.heading))?.text;
 const short = (k: calls.Call, heading: RegExp, max: number) => {
   const t = part(k, heading);
   return t === undefined || /^n\/?d\.?$/i.test(t) ? undefined : cut(t.replace(/\s*\n\s*/g, " "), max);
 };
-const regionsOf = (k: calls.Call) =>
+export const regionsOf = (k: calls.Call) =>
   k.regions === null ? "źródło nie podaje" : k.regions.includes("PL") ? "cała Polska" : k.regions.map((r) => PROVINCES[r] ?? r).join(", ");
 const COMPANY_SAYS = { yes: "tak, firmy są wśród wnioskodawców", check: "nie wiadomo: sprawdź w źródle", no: "nie" } as const;
 const sourceOf = (k: { source: string; fetched_at: string }) => {
@@ -146,14 +150,16 @@ const facts = (k: calls.Call, now: Temporal.Instant) => ({
   zrodlo: sourceOf(k),
 });
 
-/** Names the sources whose list is old or was never read whole. */
-async function staleness(c: Call): Promise<string> {
+/** The sources whose list is old (with its instant) or was never read whole (null). */
+export async function stale(c: Call): Promise<{ source: Source; listed_at: string | null }[]> {
   const runs = await calls.sourceRuns(c.conn);
-  const old = calls.active().flatMap((s) => {
-    const at = runs.find((r) => r.source === s.id)?.listed_at;
-    if (at && Temporal.Instant.compare(Temporal.Instant.from(at).add(STALE), c.now) > 0) return [];
-    return [`${s.name} (${at ? `ostatnia pełna lista ${dmy(warsaw(at))}` : "jeszcze nie pobrane"})`];
-  });
+  return calls.active().map((source) => ({ source, listed_at: runs.find((r) => r.source === source.id)?.listed_at ?? null }))
+    .filter((x) => !x.listed_at || Temporal.Instant.compare(Temporal.Instant.from(x.listed_at).add(STALE), c.now) <= 0);
+}
+
+/** Names them to the agent. */
+async function staleness(c: Call): Promise<string> {
+  const old = (await stale(c)).map((x) => `${x.source.name} (${x.listed_at ? `ostatnia pełna lista ${dmy(warsaw(x.listed_at))}` : "jeszcze nie pobrane"})`);
   return old.length ? ` Uwaga, nieaktualne źródła: ${old.join("; ")}: powiedz o tym osobie.` : "";
 }
 
@@ -215,24 +221,32 @@ export async function saveCompany(c: Call, a: { dane: Record<string, unknown> })
   };
 }
 
-/** Open and planned calls a company may apply to, in a region: a call is left out only for a reason the source gives, and every
- * reply counts what was left out and why (G2). */
-export async function find(c: Call, a: { wojewodztwo?: string | null; query?: string | null; stan?: string | null; rodzaj?: string | null; pokaz?: string | null; strona?: number | null }):
-  Promise<Reply> {
-  bounded("query", a.query, MAX_TEXT);
-  bounded("wojewodztwo", a.wojewodztwo);
-  const named = a.wojewodztwo ? [a.wojewodztwo] : _.uniq((await companyOf(c))?.plany?.flatMap((p) => p.wojewodztwo ?? []) ?? []);
-  const codes = named.map((n) => _.findKey(PROVINCES, (v) => words(v) === words(n)) ?? (n.toUpperCase() in PROVINCES ? n.toUpperCase() : null));
-  if (codes.includes(null)) throw new Refused(`wojewodztwo: jedno z: ${REGIONS.join(", ")}.`);
+/** One call as the selection judged it. */
+export interface Judged {
+  k: calls.Call;
+  out: string | null; // why it is left out; null: it is shown
+  where: 0 | 1 | 2; // the searched words: 0 in the title (or none asked), 1 in the announcement, 2 some only in the documents
+  documents: { name: string; no: number }[]; // where = 2: the documents with a word the announcement does not have
+}
+export interface Selection {
+  fit: Judged[]; // the best first
+  out: Judged[];
+  left_out: { reason: string; count: number }[]; // `out` counted by reason (G2)
+  words: number; // how many words were looked for
+  alone: number[]; // of several words, how many calls have each
+}
+
+/** Open and planned calls a company may apply to: a call is left out only for a reason the source gives, and what was left out is counted
+ * with its reason (G2). The one rule behind `find_grants` and the panel's „Nabory”; `regions` are PL02–PL32, [] = every one. */
+export async function select(conn: db.Conn, now: Temporal.Instant, a: { regions: string[]; query?: string | null; stan?: string | null; rodzaj?: string | null }): Promise<Selection> {
   const looked = lookups(a.query ?? "");
-  const inDocuments = _.groupBy(looked.length ? await calls.documentsWith(c.conn, looked) : [], "call_key");
+  const inDocuments = _.groupBy(looked.length ? await calls.documentsWith(conn, looked) : [], "call_key");
   const textOf = _.memoize((k: calls.Call) => words([k.title, ...k.sections.map((s) => s.text)].join("\n")));
   const has = (k: calls.Call, i: number) => textOf(k).includes(looked[i]) || (inDocuments[k.key] ?? []).some((d) => d.has[i]);
-  // where the words are: 0 in the title, 1 in the announcement, 2 some only in the documents
   const wordsIn = (k: calls.Call) => (looked.every((w) => words(k.title).includes(w)) ? 0 : looked.every((w) => textOf(k).includes(w)) ? 1 : 2);
   // how near the place is: its own region, the whole country, not said by the source, another region
-  const near = (k: calls.Call) => (k.regions === null ? 2 : k.regions.includes("PL") ? 1 : !codes.length || _.intersection(k.regions, codes).length ? 0 : 3);
-  const all = await calls.open(c.conn, c.now);
+  const near = (k: calls.Call) => (k.regions === null ? 2 : k.regions.includes("PL") ? 1 : !a.regions.length || _.intersection(k.regions, a.regions).length ? 0 : 3);
+  const all = await calls.open(conn, now);
   // the EU funds portal repeats NCBR's calls by their number; NCBR's own entry has the documents
   const otherState = (k: calls.Call) => Boolean(a.stan) && k.planned !== (a.stan === "planowane");
   const ncbr = new Set(all.filter((k) => k.source === "ncbr" && k.company !== "no" && !otherState(k)).map((k) => callNumber(k.title)));
@@ -242,24 +256,45 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
   const otherKind = (k: calls.Call) => Boolean(a.rodzaj) && (k.kind === "grant") !== (a.rodzaj === "dotacje");
   const place = (k: calls.Call) => otherState(k) ? `stan inny niż ${a.stan}` : otherKind(k) ? `nie są to ${a.rodzaj === "dotacje" ? "dotacje" : "pożyczki ani gwarancje"}` :
     atBgk(k) ? "ten sam nabór jest na liście jako wpis BGK" : k.source === "fe" && callNumber(k.title) && ncbr.has(callNumber(k.title)) ? "ten sam nabór jest na liście jako wpis NCBR" : k.company === "no" ? "firmy nie są wśród wnioskodawców" : near(k) === 3 ? "tylko dla innego województwa" : null;
-  const judged = all.map((k) => ({ k, out: place(k) ?? (looked.every((_w, i) => has(k, i)) ? null : "nie ma szukanych słów w ogłoszeniu ani w dokumentach, które mamy") }));
+  const judged = all.map((k): Judged => {
+    const out = place(k) ?? (looked.every((_w, i) => has(k, i)) ? null : "nie ma szukanych słów w ogłoszeniu ani w dokumentach, które mamy");
+    const where = out ? 0 : wordsIn(k);
+    return { k, out, where, documents: where === 2 ? inDocuments[k.key].filter((d) => d.has.some((yes, i) => yes && !textOf(k).includes(looked[i]))) : [] };
+  });
   const [out, fit] = _.partition(judged, "out");
-  const left = a.pokaz === "pominiete";
   // whether companies may apply, grants before loans, where the words are, calls meant only for companies, the place; the nearest deadline (calls.open's order) within these
-  const rows = _.sortBy(left ? out : fit, [(x) => (x.k.company === "yes" ? 0 : 1), (x) => (x.k.kind === "grant" ? 0 : 1), (x) => (left ? 0 : wordsIn(x.k)), (x) => (onlyCompanies(part(x.k, /^Kto/i) ?? "") ? 0 : 1), (x) => near(x.k)]);
+  const best = (rows: Judged[]) => _.sortBy(rows, [(x) => (x.k.company === "yes" ? 0 : 1), (x) => (x.k.kind === "grant" ? 0 : 1), (x) => x.where, (x) => (onlyCompanies(part(x.k, /^Kto/i) ?? "") ? 0 : 1), (x) => near(x.k)]);
+  return {
+    fit: best(fit), out: best(out), left_out: Object.entries(_.countBy(out, "out")).map(([reason, count]) => ({ reason, count })), words: looked.length,
+    alone: looked.length > 1 ? looked.map((_w, i) => judged.filter((x) => !place(x.k) && has(x.k, i)).length) : [],
+  };
+}
+
+/** `select` in the agent's words, by pages; without `wojewodztwo` the regions of the saved plans. */
+export async function find(c: Call, a: { wojewodztwo?: string | null; query?: string | null; stan?: string | null; rodzaj?: string | null; pokaz?: string | null; strona?: number | null }):
+  Promise<Reply> {
+  bounded("query", a.query, MAX_TEXT);
+  bounded("wojewodztwo", a.wojewodztwo);
+  const named = a.wojewodztwo ? [a.wojewodztwo] : _.uniq((await companyOf(c))?.plany?.flatMap((p) => p.wojewodztwo ?? []) ?? []);
+  const codes = named.map((n) => _.findKey(PROVINCES, (v) => words(v) === words(n)) ?? (n.toUpperCase() in PROVINCES ? n.toUpperCase() : null));
+  if (codes.includes(null)) throw new Refused(`wojewodztwo: jedno z: ${REGIONS.join(", ")}.`);
+  const s = await select(c.conn, c.now, { ...a, regions: codes as string[] });
+  const { fit, out } = s;
+  const left = a.pokaz === "pominiete";
+  const rows = left ? out : fit;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_ROWS));
   const page = Math.min(Math.max(1, a.strona ?? 1), pages);
-  const reasons = Object.entries(_.countBy(out, "out")).map(([r, n]) => `${n}: ${r}`).join("; ");
+  const reasons = s.left_out.map((x) => `${x.count}: ${x.reason}`).join("; ");
   const sure = fit.filter((x) => x.k.company === "yes");
   const planned = sure.filter((x) => x.k.planned).length;
   const repaid = sure.filter((x) => x.k.kind !== "grant").length;
   const within = [planned ? `planowane: ${planned}` : "", repaid ? `pożyczki i gwarancje: ${repaid}` : ""].filter(Boolean).join(", ");
-  const asked = [codes.length ? codes.map((x) => PROVINCES[x!]).join(", ") : "wszystkie województwa", looked.length ? `słowa: ${looked.length}` : ""].filter(Boolean).join("; ");
+  const asked = [codes.length ? codes.map((x) => PROVINCES[x!]).join(", ") : "wszystkie województwa", s.words ? `słowa: ${s.words}` : ""].filter(Boolean).join("; ");
   const count = `Nabory (${asked}). Dla firm: ${sure.length}${within ? ` (w tym ${within})` : ""}. Niepewne, na końcu listy: ${fit.length - sure.length}. ` +
     `Pominięte: ${reasons || "żadne"}${out.length ? " (lista: pokaz=pominiete)" : ""}. Strona ${page} z ${pages}. `;
   const tips = "Ogłoszenia mówią językiem funduszy: maszyna to też „środki trwałe”, eksport to „promocja”, „targi”, „internacjonalizacja”, fotowoltaika to „OZE” albo „energia”, sklep internetowy " +
     "albo program to „cyfryzacja”. ";
-  const alone = looked.length > 1 ? `Osobno: ${lookupsCount(a.query!, (i) => judged.filter((x) => !place(x.k) && has(x.k, i)).length)}. ` : "";
+  const alone = s.alone.length ? `Osobno: ${lookupsCount(a.query!, (i) => s.alone[i])}. ` : "";
   const next = left
     ? ""
     : rows.length
@@ -267,12 +302,12 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
         "do kiedy, czy może startować i co trzeba sprawdzić. Potem zaproponuj jeden nabór i zadaj jedno pytanie. Pula to pieniądze na cały nabór, nie dla jednej firmy. „dofinansowanie_najwyzej” to górna granica: stawka " +
         "dla tej firmy i najmniejsza kwota są w regulaminie, nie licz z niej wkładu. „czy_dla_firm: tak” znaczy tylko, że firmy są wśród wnioskodawców. " +
         (repaid ? "Gdy `rodzaj` to pożyczka albo gwarancja, powiedz to w pierwszych słowach: to nie dotacja, pożyczkę się spłaca; pokaż ją osobno, po dotacjach; same pożyczki i gwarancje: rodzaj=pozyczki. " : "") +
-        (looked.length ? "`slowa_tylko_w`: słowa padają tylko w dokumencie, często mimochodem: sprawdź je tam przez szukaj. " : "") +
-        (looked.length && fit.every((x) => wordsIn(x.k) === 2) ? `Żadne ogłoszenie nie mówi o tym wprost, spróbuj też innych słów. ${tips}` : "")
-      : `Nic nie pasuje do tych warunków. ${alone}${tips}${looked.length ? "Spróbuj takich słów, potem bez słów. " : ""}Jeśli nadal nic, powiedz osobie wprost, że teraz takiego naboru w bazie nie ma. ${gaps()}`;
+        (s.words ? "`slowa_tylko_w`: słowa padają tylko w dokumencie, często mimochodem: sprawdź je tam przez szukaj. " : "") +
+        (s.words && fit.every((x) => x.where === 2) ? `Żadne ogłoszenie nie mówi o tym wprost, spróbuj też innych słów. ${tips}` : "")
+      : `Nic nie pasuje do tych warunków. ${alone}${tips}${s.words ? "Spróbuj takich słów, potem bez słów. " : ""}Jeśli nadal nic, powiedz osobie wprost, że teraz takiego naboru w bazie nie ma. ${gaps()}`;
   return {
     text: count + next + (await staleness(c)),
-    untrusted: cards.plain(rows.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS).map(({ k, out: reason }) => left
+    untrusted: cards.plain(rows.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS).map(({ k, out: reason, where, documents }) => left
       ? { grant_id: k.key, tytul: k.title, pominiety_bo: reason, gdzie: regionsOf(k), czy_dla_firm: k.company_why, link: k.url }
       : {
           ...facts(k, c.now),
@@ -284,7 +319,7 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
           dofinansowanie_najwyzej: short(k, /^(?:Poziom|Ile można otrzymać)/i, 250),
           warunki: k.kind === "grant" ? undefined : short(k, /^O (?:produkcie|gwarancji)/i, 450),
           pula_na_caly_nabor: short(k, /pula środków/i, 120),
-          slowa_tylko_w: looked.length && wordsIn(k) === 2 ? inDocuments[k.key].filter((d) => d.has.some((yes, i) => yes && !textOf(k).includes(looked[i]))).slice(0, 3).map((d) => `${cut(d.name, 80)} (nr ${d.no})`) : undefined,
+          slowa_tylko_w: where === 2 ? documents.slice(0, 3).map((d) => `${cut(d.name, 80)} (nr ${d.no})`) : undefined,
         })),
   };
 }
@@ -403,7 +438,7 @@ export async function document(c: Call, a: { grant_id: string; nr: number; stron
 
 // --- the application ---
 
-const plainWords = (s: string) => ({ rozwazam: "rozważam", w_przygotowaniu: "w przygotowaniu", zlozony: "złożony" })[s] ?? s;
+export const plainWords = (s: string) => ({ rozwazam: "rozważam", w_przygotowaniu: "w przygotowaniu", zlozony: "złożony" })[s] ?? s;
 
 async function snapshotOf(c: Call, k: calls.Call): Promise<Snapshot> {
   const docs = await calls.documents(c.conn, k.key);
@@ -412,7 +447,7 @@ async function snapshotOf(c: Call, k: calls.Call): Promise<Snapshot> {
 }
 
 /** What differs between the call the person read and the call now, in words; null when nothing does. */
-async function changed(c: Call, s: Snapshot, k: calls.Call): Promise<string | null> {
+export async function changed(c: Call, s: Snapshot, k: calls.Call): Promise<string | null> {
   if (s.content_sha === k.content_sha) return null;
   const now = await snapshotOf(c, k);
   const names = _.uniq([...Object.keys(s.parts), ...Object.keys(now.parts)]).filter((n) => s.parts[n] !== now.parts[n]);
@@ -420,7 +455,7 @@ async function changed(c: Call, s: Snapshot, k: calls.Call): Promise<string | nu
   return what.length ? what.join(", ") : "tytuł albo daty";
 }
 
-const items = async (c: Call, key: string) => (await c.store.grantItems(key)).map((i) => ({ klucz: i.key, ...(i.doc as Item) }))
+export const items = async (c: Call, key: string) => (await c.store.grantItems(key)).map((i) => ({ klucz: i.key, ...(i.doc as Item) }))
   .sort((x, y) => x.rodzaj.localeCompare(y.rodzaj) || x.klucz.localeCompare(y.klucz, "pl", { numeric: true }));
 
 /** The one thing to do now, who does it and by when (ADR 0007 § 8): the reply of `mine` starts with it. */

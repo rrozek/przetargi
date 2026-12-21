@@ -286,8 +286,8 @@ Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone:
    przeładowanie. Sprawdzenie z zewnątrz: `https://<grants-host>/.well-known/oauth-protected-resource/mcp` podaje `<grants-host>` w `resource` i
    `authorization_servers`, a istniejący konektor przetargów dalej działa.
 
-Kod do dotacji: `docker compose run --rm -T job przetargi invite --product grants <email>` (wypisany raz; link to
-`https://<grants-host>/sign-up?code=<kod>`). E-mail z `deploy/invite.sh` jest na razie tylko o przetargach.
+Zaproszenie do dotacji: `deploy/invite.sh --grants <email>` (sekcja „Zaproszenia”). Ręcznie, bez e-maila: `docker compose run --rm -T job przetargi
+invite --product grants <email>` (kod wypisany raz; link to `https://<grants-host>/sign-up?code=<kod>`).
 
 Dawny adres `<host>/mcp/grants` już nie działa. Dane zostały na koncie; jego właściciel dodaje w Claude konektor
 `https://<grants-host>/mcp`. `GRANTS_MCP_RESOURCE_URL` w `.env` nic już nie robi: usuń go.
@@ -301,7 +301,11 @@ nie sprawdzają dostępu.
 ```sh
 deploy/invite.sh --dry-run osoba@firma.pl   # podgląd: tekst e-maila z kodem-zaślepką; niczego nie wydaje ani nie wysyła
 deploy/invite.sh osoba@firma.pl             # wydaje kod i wysyła zaproszenie: "sent to osoba@firma.pl, message id …"
+deploy/invite.sh --grants osoba@firma.pl    # to samo dla serwisu dotacji (także z --dry-run)
 ```
+
+`--grants` wydaje kod do dotacji, bierze treść z `src/web/grants/invite-mail.*` i linkuje do `GRANTS_BASE_URL` (musi być w `.env`). Adres nadawcy jest ten sam, z nazwą
+`dotacje`. Dopóki regulamin dotacji nie jest zatwierdzony, wysyłka na publiczny adres jest odrzucana, a kod unieważniany; podgląd działa.
 
 Skrypt wydaje jednorazowy kod (`przetargi invite` w kontenerze `job`; konto można nim założyć na dowolny adres, decyzja 2026-12-13), składa z nim e-mail
 (`przetargi invite-mail`: tekst i HTML z `src/web/invite-mail.txt` i `.html`; główny przycisk „Załóż konto” otwiera

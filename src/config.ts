@@ -48,6 +48,7 @@ export type Settings = {
   AUTH_INTERNAL_TOKEN: string;
   ALLOWED_CLIENT_HOSTS: string[];
   AUTH_ISSUER: string;
+  OTHER_BASE_URL: string | null; // optional: the other site's origin, for the link between the panels (ADR 0008 § 4)
 };
 
 let cached: Settings | undefined;
@@ -68,6 +69,7 @@ export function settings(): Settings {
     PRODUCT: product,
     ALLOWED_CLIENT_HOSTS: s.ALLOWED_CLIENT_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     AUTH_ISSUER: s.BASE_URL + "/api/auth", // Better Auth's issuer = its baseURL + basePath
+    OTHER_BASE_URL: process.env.OTHER_BASE_URL?.replace(/\/+$/, "") || null,
   };
   return cached;
 }

@@ -224,7 +224,7 @@ async function grantsList(o: { source?: string[]; company?: grants.Company; json
   for (const r of runs) io.out(`# ${r.source}: listed whole ${r.listed_at ?? "never"}, last run ${r.tried_at}: ${r.outcome}`);
 }
 
-/** The invite e-mail with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with `--text` the
+/** The invite e-mail of the site PRODUCT and BASE_URL name, with the code from stdin: the JSON `--content` of `aws sesv2 send-email`, or with `--text` the
  * subject and the plain text (deploy/invite.sh --dry-run). It names no address (the code works under any e-mail) and no
  * one who invites. */
 async function inviteMail(o: { text?: boolean }): Promise<void> {
@@ -232,7 +232,8 @@ async function inviteMail(o: { text?: boolean }): Promise<void> {
   const s = config.settings();
   const contact = process.env.PRZETARGI_CONTACT;
   if (!contact) throw new Exit("przetargi: missing environment: PRZETARGI_CONTACT (see .env.example)");
-  const content = web.inviteMail(await stdinCode(), { baseUrl: s.BASE_URL, mcpUrl: s.MCP_RESOURCE_URL, contact });
+  if (!o.text) web.versions(s.PRODUCT, s.BASE_URL); // no mail to a site where nobody may sign up yet (its terms are not approved)
+  const content = web.inviteMail(s.PRODUCT, await stdinCode(), { baseUrl: s.BASE_URL, contact });
   const mail = content.Simple;
   if (o.text) process.stdout.write(`Subject: ${mail.Subject.Data}\n\n${mail.Body.Text.Data}`);
   else io.out(JSON.stringify(content));

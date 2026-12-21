@@ -7,11 +7,11 @@ import * as mcp from "../src/mcp.ts";
 import * as web from "../src/web.ts";
 
 const CODE = "Zx9_k-Q2wErTyUiOp3aSdF";
-const OPTS = { baseUrl: "https://przetargi.example.test/", mcpUrl: "https://przetargi.example.test/mcp", contact: "kontakt@example.test" };
+const OPTS = { baseUrl: "https://przetargi.example.test/", contact: "kontakt@example.test" };
 const SIGN_UP = `https://przetargi.example.test/sign-up?code=${CODE}`;
 
 function parts(o: Partial<typeof OPTS> = {}, code = CODE): [string, string] {
-  const body = web.inviteMail(code, { ...OPTS, ...o }).Simple.Body;
+  const body = web.inviteMail("tenders", code, { ...OPTS, ...o }).Simple.Body;
   return [body.Text.Data, body.Html.Data];
 }
 
@@ -73,7 +73,19 @@ test("the invite names no one who invites (owner 2026-12-18), and the subject st
   assert.ok(page.includes(">Zaproszenie do przetargi</h1>") && page.includes(">Zapraszamy Cię do przetargi: przetargi publiczne"));
   assert.ok(text.startsWith("Zaproszenie do przetargi\n\nZapraszamy Cię do przetargi: przetargi publiczne"));
   for (const part of [text, page]) assert.ok(!part.includes("zaprasza Cię") && !part.includes("Właściciel serwisu"), part);
-  assert.equal(web.inviteMail(CODE, OPTS).Simple.Subject.Data, web.INVITE_SUBJECT);
+  assert.equal(web.inviteMail("tenders", CODE, OPTS).Simple.Subject.Data, "Zaproszenie do przetargi");
+});
+
+test("the grants invite opens the grants site's sign-up, promises no grant and asks nobody for a second account", () => {
+  const { Subject, Body } = web.inviteMail("grants", CODE, { ...OPTS, baseUrl: "https://dotacje.example.test/" }).Simple;
+  assert.equal(Subject.Data, "Zaproszenie do serwisu dotacje");
+  for (const part of [Body.Text.Data, Body.Html.Data]) {
+    assert.ok(part.includes(`https://dotacje.example.test/sign-up?code=${CODE}`) && !part.includes("przetargi.example.test"), part);
+    assert.doesNotMatch(part, /\$\{?[a-z_]/);
+    const flat = part.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    assert.ok(flat.includes("nie obiecuje dotacji") && flat.includes("Masz już konto w serwisie przetargi? Nie zakładaj drugiego"), flat);
+    assert.equal(part.split(CODE).length, 3);
+  }
 });
 
 const V = web.versions("tenders", "https://przetargi.example.test");
@@ -104,7 +116,7 @@ test("/terms fills the provider, the contact and its version, is marked a draft,
 test("the landing and /privacy link /terms, and /terms links /privacy", () => {
   process.env.PRZETARGI_CONTROLLER = "Usługodawca";
   process.env.PRZETARGI_CONTACT = "kontakt@example.test";
-  for (const page of [web.landingPage("https://przetargi.example.test/mcp"), web.privacyPage(V.privacy)]) {
+  for (const page of [web.landingPage("tenders", { mcp_url: "https://przetargi.example.test/mcp" }), web.privacyPage(V.privacy)]) {
     assert.ok(page.includes('<a href="/terms">Regulamin</a>'));
   }
   assert.ok(web.privacyPage(V.privacy).includes(`Wersja z ${V.privacy}.`));
@@ -112,7 +124,7 @@ test("the landing and /privacy link /terms, and /terms links /privacy", () => {
 });
 
 test("the landing names this deployment's MCP endpoint, escaped", () => {
-  const page = web.landingPage("https://przetargi.example.test/mcp?a=<b>");
+  const page = web.landingPage("tenders", { mcp_url: "https://przetargi.example.test/mcp?a=<b>" });
   assert.ok(page.includes("<pre>https://przetargi.example.test/mcp?a=&lt;b&gt;</pre>"));
 });
 

@@ -19,6 +19,11 @@ export function active(): Source[] {
   return SOURCES.filter((s) => !off.includes(s.id));
 }
 
+/** A source's name for a person: „Narodowe Centrum Badań i Rozwoju”. */
+export const nameOf = (s: Source) => s.name.split(/[,(]/)[0].trim();
+/** Whether loans and guarantees are read too: only BGK has them. */
+export const lends = () => active().some((s) => s.id === "bgk");
+
 /** G1: in the source's latest complete listing and before its deadline; $1 is now. */
 const OPEN = "k.listed AND (k.deadline IS NULL OR k.deadline > $1)";
 // how old a read call may get: the page changes without its list row. Under a day, so that a daily run never skips one

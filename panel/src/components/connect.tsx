@@ -6,24 +6,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { postRevoke, type Client, type PanelState } from "@/lib/api.ts";
+import { postRevoke, type Client, type PanelCommon } from "@/lib/api.ts";
 import { when } from "@/lib/format.ts";
 import { lastUsed } from "@/lib/last-used.ts";
-
-/** The first message to send once Claude is connected (the start guide's step 2 and the invite e-mail's). */
-export const FIRST_PROMPT = "Skonfiguruj mój profil przetargów";
+import { useSite } from "@/lib/site.ts";
 
 /** How long the connect step waits for the first call before it lists the usual reasons (review 2026-12-18). */
 export const NO_CONNECTION_HINT_MS = 2 * 60 * 1000;
-
-// the first conversation (the landing page's prompts): what to paste into Claude once connected
-const PROMPTS: [string, string][] = [
-  [FIRST_PROMPT, "Claude zada dwa pytania o Twoją firmę, zapisze profil i od razu pokaże pierwsze przetargi."],
-  ["Pokaż mi rekomendacje przetargów na ten tydzień", "Claude pobierze listę na dziś i przeanalizuje każdy przetarg; wynik zobaczysz też w zakładce Przetargi."],
-  ["Znajdź otwarte przetargi na [czego szukasz] w [województwo]", "Claude przeszuka otwarte ogłoszenia z BZP."],
-  ["Ten przetarg mi nie pasuje, bo [powód]", "Claude zapisze Twoją opinię; podobne przetargi nie wrócą."],
-  ["Jak wygląda rynek w mojej branży?", "Rynek w Twojej branży z ostatnich 24 miesięcy: liczba ofert, ceny, zwycięzcy."],
-];
 
 function CopyButton({ text, label = "Kopiuj" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -83,22 +72,22 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
 
 /** The account model, said once and plainly: one account is one company, any number of Claude apps see the same. */
 export function AccountModel({ email }: { email: string | null }) {
+  const site = useSite();
   return (
     <Alert role="note">
       <InfoIcon />
       <AlertTitle>Jedno konto = jedna firma</AlertTitle>
       <AlertDescription>
         <p>
-          Jeden profil, jedna lista przetargów, dane Twojej firmy. Możesz połączyć z nim dowolnie wiele aplikacji Claude
+          {site.connect.holds} Możesz połączyć z nim dowolnie wiele aplikacji Claude
           (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo.
         </p>
         <p>
-          Przy łączeniu zaloguj się tym samym kontem przetargi, na którym jesteś teraz:{" "}
-          <b className="text-foreground">{email ?? "to konto"}</b>. Inne konto przetargi to osobny profil i osobna
-          lista.
+          Przy łączeniu zaloguj się tym samym {site.account}, na którym jesteś teraz:{" "}
+          <b className="text-foreground">{email ?? "to konto"}</b>. {site.connect.another}
         </p>
         <p>
-          Konto Claude może być na inny adres e-mail: to bez znaczenia. Claude łączy się z kontem przetargi, którym
+          Konto Claude może być na inny adres e-mail: to bez znaczenia. Claude łączy się z kontem {site.brand}, którym
           zalogujesz się w oknie otwartym po kliknięciu <b>Połącz</b>.
         </p>
       </AlertDescription>
@@ -107,7 +96,8 @@ export function AccountModel({ email }: { email: string | null }) {
 }
 
 /** Where to click: copy the address, add the custom connector, sign in with this account and allow access. */
-export function ConnectSteps({ state }: { state: PanelState }) {
+export function ConnectSteps({ state }: { state: PanelCommon }) {
+  const site = useSite();
   const email = <b className="text-foreground">{state.account.email ?? "to samo konto"}</b>;
   return (
     <ol className="grid">
@@ -117,25 +107,25 @@ export function ConnectSteps({ state }: { state: PanelState }) {
       <Step n={2} done={state.connected} title="Dodaj konektor w Claude">
         <p>
           W claude.ai albo w aplikacji Claude na komputer otwórz <b>Ustawienia</b> → <b>Konektory</b> →{" "}
-          <b>Dodaj własny konektor</b> (Settings → Connectors → Add custom connector). Nazwa: <code>przetargi</code>,
+          <b>Dodaj własny konektor</b> (Settings → Connectors → Add custom connector). Nazwa: <code>{site.brand}</code>,
           adres: wklej skopiowany. Na darmowym planie Claude możesz mieć jeden własny konektor.
         </p>
         <p>
-          Na planie Team lub Enterprise: poproś administratora o dodanie konektora przetargi z tym adresem, potem kliknij{" "}
+          Na planie Team lub Enterprise: poproś administratora o dodanie konektora {site.brand} z tym adresem, potem kliknij{" "}
           <b>Połącz</b>.
         </p>
       </Step>
-      <Step n={3} done={state.connected} title="Zaloguj się kontem przetargi i zezwól na dostęp">
+      <Step n={3} done={state.connected} title={`Zaloguj się ${site.account} i zezwól na dostęp`}>
         {/* an account made with Google has no password: the e-mail fields of the sign-in page are not its way in */}
         {state.account.google.linked ? (
           <p>
-            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie do przetargi: kliknij{" "}
+            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie {site.signInTo}: kliknij{" "}
             <b>Kontynuuj z Google</b> i wybierz {email}, potem kliknij <b>Zezwól</b>. Adres Twojego konta Claude nie
             ma znaczenia.
           </p>
         ) : (
           <p>
-            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie do przetargi: zaloguj się kontem{" "}
+            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie {site.signInTo}: zaloguj się kontem{" "}
             {email}, potem kliknij <b>Zezwól</b>. Adres Twojego konta Claude nie ma znaczenia.
           </p>
         )}
@@ -149,6 +139,7 @@ export function ConnectSteps({ state }: { state: PanelState }) {
 
 /** The usual reasons a connection does not show up, after NO_CONNECTION_HINT_MS of waiting. */
 function NoConnectionHint({ email }: { email: string | null }) {
+  const site = useSite();
   return (
     <Alert role="note">
       <InfoIcon />
@@ -156,7 +147,7 @@ function NoConnectionHint({ email }: { email: string | null }) {
       <AlertDescription>
         <ol className="list-decimal pl-5">
           <li>
-            przy łączeniu zalogowano się innym kontem przetargi niż <b className="text-foreground">{email ?? "to konto"}</b>: w Claude usuń
+            przy łączeniu zalogowano się innym {site.account} niż <b className="text-foreground">{email ?? "to konto"}</b>: w Claude usuń
             konektor i dodaj go ponownie;
           </li>
           <li>
@@ -171,7 +162,10 @@ function NoConnectionHint({ email }: { email: string | null }) {
 /** The live status: waiting for the first call of this account's Claude (after a while, the usual reasons), then
  * which app was used and when. Screen readers hear only its changes (one live region that stays mounted), not the
  * polling. */
-export function Status({ state }: { state: PanelState }) {
+export function Status({ state }: { state: PanelCommon }) {
+  const site = useSite();
+  // an account of both sites may have given its consent on the other one: that says nothing about this connector
+  const consented = state.clients.length > 0 && !(site.connect.both && state.other_panel);
   const called = state.clients.filter((c) => c.last_call);
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -199,19 +193,19 @@ export function Status({ state }: { state: PanelState }) {
                     {lastUsed(c.last_call?.at)}
                   </span>
                 ))
-              : "Twój Claude już korzysta z przetargów."}
+              : `Twój Claude już korzysta z ${site.using}.`}
           </AlertDescription>
         </Alert>
       ) : (
         <>
           <p className="flex items-center gap-2">
             <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
-            Czekam, aż Twój Claude pierwszy raz użyje przetargów… Sprawdzam co chwilę.
+            Czekam, aż Twój Claude pierwszy raz użyje {site.using}… Sprawdzam co chwilę.
           </p>
-          {state.clients.length > 0 && (
+          {consented && (
             <p>
               Zgoda jest już udzielona ({state.clients.map((c) => c.name ?? c.client_id).join(", ")}); wyślij teraz
-              wiadomość w czacie z włączonym konektorem <code>przetargi</code>.
+              wiadomość w czacie z włączonym konektorem <code>{site.brand}</code>.
             </p>
           )}
           {late && <NoConnectionHint email={state.account.email} />}
@@ -223,6 +217,7 @@ export function Status({ state }: { state: PanelState }) {
 
 /** One connected app with „Odłącz”: a second click confirms; the auth service drops its consent and tokens. */
 function ConnectedApp({ client }: { client: Client }) {
+  const site = useSite();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
   const revoke = useMutation({
@@ -248,7 +243,7 @@ function ConnectedApp({ client }: { client: Client }) {
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {confirm && <span className="text-sm text-muted-foreground">Claude w tej aplikacji przestanie widzieć Twoje przetargi.</span>}
+        {confirm && <span className="text-sm text-muted-foreground">{site.connect.loses}</span>}
         {confirm && (
           <Button variant="ghost" size="sm" onClick={() => setConfirm(false)} disabled={revoke.isPending}>
             Anuluj
@@ -271,13 +266,14 @@ function ConnectedApp({ client }: { client: Client }) {
 
 /** The apps this account authorised, each with „Odłącz”. */
 function ConnectedApps({ clients }: { clients: Client[] }) {
+  const site = useSite();
   return (
     <Card>
       <CardHeader>
         <CardTitle>Połączone aplikacje</CardTitle>
         <CardDescription>
           Aplikacje Claude, którym dałeś dostęp do tego konta. Odłączona aplikacja traci dostęp w ciągu 15 minut. Żeby
-          połączyć ją znowu, kliknij w Claude <b>Połącz</b> przy konektorze przetargi.
+          połączyć ją znowu, kliknij w Claude <b>Połącz</b> przy konektorze {site.brand}.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -296,36 +292,45 @@ function ConnectedApps({ clients }: { clients: Client[] }) {
 }
 
 /** „Połącz Claude”: the account model, where to click with the live status, the connected apps, the first prompts. */
-export function Connect({ state, onOpenGuide }: { state: PanelState; onOpenGuide: () => void }) {
+export function Connect({ state, onOpenGuide }: { state: PanelCommon; onOpenGuide?: () => void }) {
+  const { connect } = useSite();
   return (
     <div className="grid gap-6">
       <Card>
         <CardHeader>
           <CardTitle>Połącz Claude z tym kontem</CardTitle>
           <CardDescription>
-            Claude łączy się z przetargami przez konektor: czyta przetargi, pyta Cię na start o firmę i robi analizę
-            AI przetargów na Twoim koncie. Ten panel pokazuje wyniki.
+            {connect.intro}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6">
           <AccountModel email={state.account.email} />
+          {connect.both && state.other_panel && (
+            <Alert role="note">
+              <InfoIcon />
+              <AlertTitle>{connect.both.title}</AlertTitle>
+              <AlertDescription>{connect.both.text}</AlertDescription>
+            </Alert>
+          )}
           <ConnectSteps state={state} />
-          <div>
-            <Button variant="outline" size="sm" onClick={onOpenGuide}>
-              Otwórz przewodnik startowy
-            </Button>
-          </div>
+          {onOpenGuide && (
+            <div>
+              <Button variant="outline" size="sm" onClick={onOpenGuide}>
+                Otwórz przewodnik startowy
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
       <ConnectedApps clients={state.clients} />
       <Card>
         <CardHeader>
           <CardTitle>Pierwsza rozmowa</CardTitle>
-          <CardDescription>Wklej do Claude po kolei; słowa w nawiasach zastąp swoimi.</CardDescription>
+          <CardDescription>{connect.promptsHint}</CardDescription>
         </CardHeader>
         <CardContent>
           <ol className="grid gap-4">
-            {PROMPTS.map(([prompt, what]) => (
+            {connect.prompts.map(([prompt, what]) => (
               <li key={prompt} className="grid gap-1">
                 <CopyRow text={prompt} />
                 <p className="text-sm text-muted-foreground">{what}</p>

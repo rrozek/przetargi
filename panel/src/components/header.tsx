@@ -4,10 +4,13 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { linkGoogle, signOut, type PanelState } from "@/lib/api.ts";
+import { linkGoogle, signOut, type PanelCommon } from "@/lib/api.ts";
+import { useSite } from "@/lib/site.ts";
 
-/** Who is signed in, Google linking when the auth service has it, the theme and sign-out. */
-export function Header({ account }: { account: PanelState["account"] | undefined }) {
+/** The site, a link to the other one for an account of both, who is signed in, Google linking when the auth service has it, the theme and sign-out. */
+export function Header({ state }: { state: PanelCommon | undefined }) {
+  const site = useSite();
+  const account = state?.account;
   const { resolvedTheme, setTheme } = useTheme();
   // a failed sign-out keeps the person here and says so: on a shared computer a silent failure leaves the session live
   const out = useMutation({
@@ -23,9 +26,16 @@ export function Header({ account }: { account: PanelState["account"] | undefined
   return (
     <header className="border-b bg-background/95">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-        <a href="/" className="text-lg font-semibold tracking-tight">
-          przetargi
-        </a>
+        <div className="flex flex-wrap items-baseline gap-x-4">
+          <a href="/" className="text-lg font-semibold tracking-tight">
+            {site.brand}
+          </a>
+          {state?.other_panel && (
+            <a href={state.other_panel} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              {site.other}
+            </a>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {account && (
             <span className="text-muted-foreground">

@@ -109,7 +109,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `bids.ts` | ADR 0003: a tracked tender's line (`LINE`, `STATUSES`, `LETTER_KINDS`), the quoted law (`PZP`, `WADIUM_LAW`, `WADIUM_CAP`), the bid brief (`BRIEF`), `questionDay`, `plan` (pure: dates as sourced `Num`, gaps against the dossier, the BZP result apart from the stated status; JSON only), `nearest` | 260 |
 | `service.ts` | the per-user operations behind the MCP tools and the panel: `searchTenders`, `tenderDetails`, `nicheStats` (one `NICHE_CPV` bound for the check and the description), `marketReport` (one segment of the latest stored market report), `getProfile` (opens with `Konto: <email>`), `updateProfile`, `recommendations` (one served `card_set` per UTC day; `isOpen` once for the set, timed), `submitAssessment` (zod `ANSWER`, served-set membership, validity key), `recordFeedback` (`checkFeedback`, chips of the card, server-set `at`/`run_id`/`via`, `mergeFeedback`), `ratingCards` (at most `MAX_RATING_CARDS` served tenders as clickable cards, the only reply with the panel's address: `panelLink`, `<BASE_URL>/panel/tenders` or one tender under it), `fetchDocuments` (ADR 0002 § 11), `setRecording`, `sessionNote`; ADR 0003: `getDossier`, `updateDossier`, `deleteDossier`, `trackBid`, `addLetter`, `bidPlan`, `myBids`, `forgetBid`; `panel` (the panel's view); `Reply` + `render` (the `<dane_bzp>` fence), every reply ≤ `MAX_REPLY` | 840 |
 | `server.ts` | the app server (express 5 + helmet): MCP at `/mcp` (stateless streamable HTTP, `requireBearerAuth` with the `auth.verifyToken` verifier, protected-resource metadata; `TOOLS`: Polish title, description, hints, zod input (which also types the service operation's arguments) and optional `ui` view per tool, plus `kontekst`; a tool with `ui` (`recommendations`: `ui://przetargi/karty`) registered as an MCP App), the worker (caller only from the token or session, `PER_USER` calls in flight, `POOL` connections, `SLOT_WAIT_S`, the deleted-user refusal, every call recorded by `telemetry`), the Origin check, `/`, `/privacy`, `/copy.js`, `/fonts/:name`, the panel app and its API | 640 |
-| `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelState` with `market`, `PanelConnection`, `FeedbackBody`, `RevokeBody`, `ProfilePatch`, `RuleBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
+| `panel-api.ts` | the panel's HTTP API as zod schemas (`PanelCommon`, `PanelState` with `market`, `GrantsPanelState`, `CallsBody` and `PanelCalls`, `PanelConnection`, `FeedbackBody`, `RevokeBody`, `ProfilePatch`, `RuleBody`, `PanelReply`, `PanelError`): what `server.ts` answers and the panel app builds against | 110 |
 | `web.ts` | the pages served from `src/web/` with the values only the deployment knows: `privacyPage`, `termsPage`, `TERMS` (the versions), `landingPage`, `inviteMail`, `COPY_JS`, `FONTS`, `cardsApp` (the card list Vite builds into one file, `panel/karty/dist/index.html`) | 70 |
 | `auth.ts` | the app's side of the auth service: `verifyToken` (jose against its JWKS), `sessionUser` (get-session with its `Set-Cookie`), `user` (the account's e-mail and Google state), `clients` (the OAuth clients it authorised), `revokeClient` (the panel's „Odłącz”), `deleteUser` | 130 |
 | `platforms/` | ADR 0002: the adapter interface (`core.ts`: `Tender`, `Doc`, `Found`, `Unsupported`, `MODES`: `auto`, `on_demand`, `list`, `link`; `index.ts`: `ADAPTERS`, `KNOWN_DOMAINS` for `normalise` and `adapterFor`, `DOMAINS` = what `Http` may reach, never a `link` platform's), `http.ts` (`Http`: GET only, robots.txt, per-domain gap, R7 hop check with `redirect: manual`, walls, size caps, a tough-cookie jar), `match.ts` (`pick`: the one deadline + title rule, D12), `html.ts` (htmlparser2 + css-select) and one module per platform (`ezamowienia`, `platformazakupowa`, `ezamawiajacy`, `logintrade`, `eb2b`) | — |
@@ -118,7 +118,7 @@ stay JS `RegExp`s (`profile.pyRegex`, `u` flag).
 | `convert.ts` | documents → page text in the network-less `convert` container: kind by magic bytes, archives bounded (D7; yauzl, 7z), LibreOffice, `pdftotext`, every tool under `timeout` in its own process group, a worker process per set | 720 |
 | `extract.ts` | the one Claude SDK importer: one Messages API call per chunk of pages, `SCHEMA` fields each with (file, page, quote), `grounded` (D4), cost and worst case, key-free errors (D9) | 300 |
 | `mcp.ts` | what an MCP server of this app is, for both products: `tool` (title, description, hints, zod input), `Product` (`name`, `instructions`, `tools`, `start`, `recordAs`), `verifier`, `mcpServer(product, worker)`; `server.ts` mounts the one of its site (`SITES`, by `PRODUCT`) at `MCP_RESOURCE_URL` | 120 |
-| `grants/` | ADR 0007, the grants product: `core.ts` (what a source yields, `applicants`: may a company apply), one file per source (`fe`, `ncbr`, `eu`, `bgk`), `calls.ts` (schema `grants`, the one module naming it; `SOURCES`, `OPEN`, the run), `docs.ts` (regulations and forms through the convert container into Postgres), `service.ts` (the operations behind the tools), `tools.ts` (the tools and the instructions) | 1650 |
+| `grants/` | ADR 0007, the grants product: `core.ts` (what a source yields, `applicants`: may a company apply), one file per source (`fe`, `ncbr`, `eu`, `bgk`), `calls.ts` (schema `grants`, the one module naming it; `SOURCES`, `OPEN`, the run), `docs.ts` (regulations and forms through the convert container into Postgres), `service.ts` (`select`, the one rule on which calls fit, and the operations behind the tools), `panel.ts` (what the grants panel shows: the same `select`, the applications and company data read-only), `tools.ts` (the tools and the instructions) | 1650 |
 | `cli.ts` | `przetargi fetch\|ingest\|bk-fetch\|grants-fetch\|grants-docs\|grants\|reports\|invite [--product tenders\|grants] <email>\|invite-mail <email>\|invite-revoke\|delete-user <id>\|mail-outbox\|serve\|docs-fetch\|docs-convert\|docs-extract\|usage\|transcript` (commander; `invite-mail` and `invite-revoke` read the code on stdin, for `deploy/invite.sh`; `mail-outbox` prints JSON lines for `deploy/mail-outbox.sh`); with `server.ts` the only clock reader | 280 |
 | a user's profile (schema `app`; `profile.example.toml` tracked) | every CPV, keyword, phrase, limit and cap (no CPV literal in code) | — |
 
@@ -470,8 +470,8 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) and a zod input with an optional `kontekst`.
   One process serves one product: `PRODUCT` (`tenders` or `grants`, required) picks its entry of `SITES` (MCP server, landing, terms page, panel), and the
   grants site is a second pair of containers (below) with its own `BASE_URL`, so issuer and audience differ and a token of one site is refused on the other
-  (`tests/grants-server.test.ts`, live in `tests/auth/sites.test.ts`). Until its pages are written the grants site has placeholders for `/`, `/terms` and
-  `/panel` and no `/panel/api`.
+  (`tests/grants-server.test.ts`, live in `tests/auth/sites.test.ts`). Its `/terms` is a marked draft
+  until the owner approves them.
 - **Two sites, one pool of accounts (ADR 0008)**: `auth-grants` and `app-grants` (profile `grants`) are the images of `auth` and `app` with `PRODUCT=grants` on
   `GRANTS_BASE_URL`, the same database and `BETTER_AUTH_SECRET`; `auth-grants` starts after `auth` is healthy, so Better Auth's migrations never race. Words and
   document versions per product: `auth/src/products.json`, read by both services. A product without an approved `terms` version (grants today) runs
@@ -584,12 +584,14 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   (one account = one company, any number of Claude apps: claude.ai and the desktop app) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
   not reach IMDS), From `PRZETARGI_MAIL_FROM`. The code is never printed; a failed send revokes it
   (`store.revokeInvite`, by its hash, unused rows only) rather than show it, so no valid code exists that nobody
-  received.
+  received. `--grants` does the same for the grants site: a grants code, `src/web/grants/invite-mail.*`, links to `GRANTS_BASE_URL`, the sender's display
+  name „dotacje”; a mail for a site without approved terms is refused (`cli.inviteMail`) and the code revoked. The reset mail names the site it was asked for on.
 - **Landing (`/`)**: `src/web/landing.html` (Polish, the brand fonts) says what the service is and
   how to connect Claude to `MCP_RESOURCE_URL` (claude.ai or the desktop app, custom connector; Claude Code is not an
   allowed client) and the first prompts to send; its CSP is `/privacy`'s plus `script-src 'self'` for `/copy.js`
   (the copy buttons, revalidated, hidden without it). Fonts are served from `/fonts/<name>` (woff2 only, cached for a
-  year, `src/web/fonts/README.md`).
+  year, `src/web/fonts/README.md`). The grants site's is `src/web/grants/landing.html`: the same type and system in its own green, the sources it names come from
+  `calls.active()`, no example call or figure.
 - **Panel (`/panel`, ADR 0004 § 3.3, 3.4, 3.10)**: a React + shadcn/ui + Tailwind app in `panel/`, built by Vite into
   `panel/dist`, which the app serves under `/panel` (`index.html`, for `/panel` and every view's address
   `server.PANEL_VIEW`: `/panel/tenders`, `/panel/tenders/<card_id, URI-encoded>`, `/panel/profile`, `/panel/market`,
@@ -635,6 +637,14 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   the statement timeout, telemetry with client `panel`); a refusal is 403 (deleted user, no access), 429 (busy user), 503 (busy
   server, too long) or 400 with the service's message. Times show in Europe/Warsaw. Sign-out is Better Auth's `POST
   /api/auth/sign-out`.
+- **The two panels (ADR 0008 § 4)**: one `panel/` with two pages, `index.html` (tenders, `App.tsx`) and `grants.html` (`GrantsApp.tsx`), over one shell (`components/shell.tsx`:
+  header, loading, error, the connection poll); what they say differently is one record per site (`lib/site.ts`). In `server.ts` a site's `Panel` holds its addresses, page, `state` and
+  POSTs: `recording`, `shared` and `revoke` are on both sites, `feedback`, `recommendations`, `profile` and `rule` only on tenders, `calls` only on grants (elsewhere 404). The grants
+  addresses are `/panel/calls` (the first tab, useful without Claude), `/panel/applications` (read-only), `/panel/connect` and `/panel/share`. `POST /panel/api/calls` (`{region?, query?,
+  kind?}`, a POST so that searched words stay out of the proxy's log) → `grants/panel.ts` `list`: every call that fits, the best first, the left-out ones counted by reason (G2), the
+  stale sources. Its rule is find_grants' own `select`; the agent's text is pinned by `fixtures/grants/find-replies.txt`. „Zapytaj Claude” copies a question that names the call by its id,
+  never by the source's title (untrusted text). `connected` and a client's last use count the calls to that site's tools only; an app's consent is one per account, so „Odłącz” and the
+  recording switch act on both sites. `other_panel` (`OTHER_BASE_URL`, set by compose) links the panels for an account that may open both.
 
 ## Known limitations
 

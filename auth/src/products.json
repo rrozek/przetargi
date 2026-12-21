@@ -2,6 +2,7 @@
   "tenders": {
     "brand": "przetargi",
     "to": "przetargów",
+    "in": "przetargach",
     "terms": "2026-12-18",
     "privacy": "2026-12-19",
     "signIn": "Zaloguj się do przetargi. Tym samym kontem łączysz Claude.",
@@ -11,6 +12,7 @@
   "grants": {
     "brand": "dotacje",
     "to": "dotacji",
+    "in": "dotacjach",
     "termsDraft": "szkic-niezatwierdzony",
     "privacy": "2026-12-19",
     "signIn": "Zaloguj się do serwisu dotacje. Tym samym kontem łączysz Claude.",

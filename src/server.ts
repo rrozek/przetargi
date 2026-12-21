@@ -22,10 +22,13 @@ import * as bids from "./bids.ts";
 import * as cards from "./cards.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
-import { FeedbackBody, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody, type PanelConnection, type PanelState } from "./panel-api.ts";
+import { CallsBody, FeedbackBody, ProfilePatch, RecordingBody, RevokeBody, RuleBody, SharedBody, type GrantsPanelState, type PanelCommon,
+  type PanelConnection, type PanelState, type Served } from "./panel-api.ts";
 import { PANEL_DIST } from "./paths.ts";
 import { SEGMENTS } from "./market.ts";
 import { FAILED, hint, maybe, mcpServer, object, type Product, READ, text, type Tool, tool, verifier, type Work, type Worker, WRITE } from "./mcp.ts";
+import * as calls from "./grants/calls.ts";
+import * as grantsPanel from "./grants/panel.ts";
 import { GRANTS } from "./grants/tools.ts";
 import { CAN_BID, VERDICTS } from "./profile.ts";
 import * as service from "./service.ts";
@@ -38,10 +41,10 @@ export const POOL = 4; // pooled connections = calls running at once; a further 
 export const PER_USER = 2; // calls of one user in flight; a further one is refused at once
 export const SLOT_WAIT_S = 60; // seconds a call waits for a connection before it is refused (role `serve` stops a statement after 30 s)
 export const BUSY_USER = `Masz już ${PER_USER} wywołania w toku: poczekaj na ich wynik i wywołuj narzędzia po kolei.`;
-/** The panel's „Odłącz” done: the app's refresh tokens and consent are gone, an access token it holds lives out its
+/** The panel's „Odłącz” done, on the site whose connector is `connector`: the app's refresh tokens and consent are gone, an access token it holds lives out its
  * 15 minutes (auth.revokeClient). */
-export const REVOKED = "Odłączono. Ta aplikacja traci dostęp do Twojego konta w ciągu 15 minut. Żeby połączyć ją znowu," +
-  " kliknij w Claude Połącz przy konektorze przetargi.";
+export const revoked = (connector: string) => "Odłączono. Ta aplikacja traci dostęp do Twojego konta w ciągu 15 minut. Żeby połączyć ją znowu," +
+  ` kliknij w Claude Połącz przy konektorze ${connector}.`;
 export const BUSY = "Serwer zajęty, spróbuj za chwilę.";
 export const TOO_LONG = "Zapytanie trwało za długo i zostało przerwane; spróbuj za chwilę.";
 export const GONE = "To konto zostało usunięte; nic nie zapisano.";
@@ -397,34 +400,106 @@ const TENDERS: Product = {
   },
 };
 
+// --- the panels ---
+
+/** One POST of a panel's API: its body checked, its operation run through the worker and recorded as `tool`. Returns the answer. */
+type PanelPost = (call: { worker: Worker; user: string; recordAs: string; body: unknown }) => Promise<object>;
+function post<S extends z.ZodType, R>(p: {
+  tool: string;
+  body: S;
+  invalid: string | ((e: z.ZodError) => string);
+  run: (c: Call, a: z.output<S>, user: string) => Promise<R>;
+  answer: (out: R) => object;
+  work?: (a: z.output<S>) => Work<R>;
+}): PanelPost {
+  return async ({ worker, user, recordAs, body }) => {
+    const parsed = p.body.safeParse(body); // the types the operation assumes; the values it checks itself
+    if (!parsed.success) throw new Refused(typeof p.invalid === "string" ? p.invalid : p.invalid(parsed.error));
+    return p.answer(await worker(user, PANEL_CLIENT, recordAs + p.tool, (c) => p.run(c, parsed.data, user), p.work?.(parsed.data)));
+  };
+}
+/** The answer and the record of an operation that replies with a sentence. */
+const says = (r: { text: string }) => ({ text: r.text });
+const words = (r: { text: string }) => r.text;
+const recorded = (args: Record<string, unknown>) => ({ args, reply: words });
+
+/** What both panels have: the recording switch, a shared conversation, „Odłącz”; `connector` is the site's name in Claude. */
+const accountPosts = (connector: string): Record<string, PanelPost> => ({
+  recording: post({ tool: "set_recording", body: RecordingBody, invalid: "Oczekiwane pole enabled: true albo false.", run: service.panelRecording, answer: says, work: recorded }),
+  shared: post({ tool: "share_conversation", body: SharedBody, invalid: (e) => e.issues[0]?.message ?? "Niepoprawny link.", run: service.shareConversation, answer: says,
+    work: () => ({ reply: words }) }),
+  // what this account granted one app goes in the auth service (its user from the session, never the body)
+  revoke: post({ tool: "revoke_client", body: RevokeBody, invalid: "Oczekiwane pole client_id.", answer: says, work: recorded,
+    run: async (_c, a, user) => ({ text: (await auth.revokeClient(user, a.client_id)) ? revoked(connector) : "Ta aplikacja nie ma już dostępu do Twojego konta." }) }),
+});
+
+/** A site's panel: its addresses, its built page, what `state` holds beside PanelCommon, and its POSTs under /panel/api. */
+interface Panel {
+  view: RegExp;
+  page: string;
+  state: (c: Call) => Promise<Omit<PanelState, Served> | Omit<GrantsPanelState, Served>>;
+  posts: Record<string, PanelPost>;
+}
+/** The tenders panel's own addresses, each the app's index.html (the panel routes them in the browser, panel/src/App.tsx): `/panel`,
+ * a tab (`/panel/tenders`, `/panel/profile`, `/panel/market`, `/panel/connect`, `/panel/share`) and one tender
+ * (`/panel/tenders/<card_id, URI-encoded>`, service.panelLink). Anything else under /panel is a file or the API. */
+export const PANEL_VIEW = /^\/panel(?:\/(?:tenders(?:\/[^/]+)?|profile|market|connect|share))?\/?$/;
+const TENDERS_PANEL: Panel = {
+  view: PANEL_VIEW,
+  page: "index.html",
+  state: async (c) => (await service.panel(c)) as Omit<PanelState, Served>,
+  posts: {
+    ...accountPosts("przetargi"),
+    feedback: post({ tool: "record_feedback", body: FeedbackBody, invalid: (e) => (e.issues[0]?.path.length ? "Niepoprawne pola opinii." : "Oczekiwany obiekt JSON."), run: service.recordFeedback, answer: says, work: recorded }),
+    recommendations: post({ tool: "recommendations", body: z.unknown(), invalid: "", run: (c) => service.recommendations(c), answer: says,
+      work: () => ({ reply: words, timings: (r) => r.timings }) }),
+    // ADR 0006 § 3: the panel's edit of the profile; the keys it may set are ProfilePatch's, the values the service checks
+    profile: post({ tool: "update_profile", body: ProfilePatch, invalid: "Niepoprawne pola profilu.", run: service.panelProfile, answer: says, work: recorded }),
+    // ADR 0006 § 5: „Cofnij regułę” / „Przywróć”
+    rule: post({ tool: "record_feedback", body: RuleBody, invalid: "Niepoprawne pola reguły.", run: service.panelRule, answer: says, work: recorded }),
+  },
+};
+/** The grants panel (panel/src/GrantsApp.tsx): `/panel` and its tabs. */
+const GRANTS_PANEL: Panel = {
+  view: /^\/panel(?:\/(?:calls|applications|connect|share))?\/?$/,
+  page: "grants.html",
+  state: grantsPanel.state,
+  posts: {
+    ...accountPosts("dotacje"),
+    // a POST only so that the searched words stay out of the proxy's log
+    calls: post({ tool: "find_grants", body: CallsBody, invalid: "Niepoprawne filtry naborów.", run: grantsPanel.list, answer: (r) => r, work: (args) => ({ args }) }),
+  },
+};
+
 /** What one site serves, the only place where the two differ in this server (ADR 0008 § 2). */
 interface Site {
   mcp: Product;
   landing: (mcpUrl: string) => string;
   terms: (version: string) => string;
   privacySection?: string; // what /privacy must hold before this product may run on a public host
-  panel: string | null; // the built panel's index.html, with its files and its API; null = only `noPanel`
-  noPanel: string; // /panel without that file
+  panel: Panel;
+  noPanel: string; // /panel without its built page
+  other: store.ProductId; // the site OTHER_BASE_URL is
 }
 const SITES: Record<store.ProductId, Site> = {
   tenders: {
     mcp: TENDERS,
-    landing: web.landingPage,
+    landing: (mcp_url) => web.landingPage("tenders", { mcp_url }),
     terms: web.termsPage,
-    panel: PANEL_DIST + "index.html",
+    panel: TENDERS_PANEL,
     noPanel: web.placeholderPage("przetargi", "panel",
       "<p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój Claude (recommendations, get_profile).</p>"),
+    other: "grants",
   },
-  // placeholders until the grants pages are written (ADR 0008 § 7, step 3)
   grants: {
     mcp: GRANTS,
-    landing: (mcpUrl) => web.placeholderPage("dotacje", "strona w przygotowaniu",
-      `<p>Strona jest w przygotowaniu. Adres konektora dla Claude: ${_.escape(mcpUrl)}</p>\n<p><a href="/sign-in">Zaloguj się</a></p>`),
+    landing: (mcp_url) => web.landingPage("grants", { mcp_url, sources: calls.active().map(calls.nameOf).join(", "),
+      loans: calls.lends() ? " Obok dotacji są też unijne pożyczki, które się spłaca, i gwarancje kredytu." : "" }),
     terms: web.grantsTermsPage,
     privacySection: 'id="dotacje"', // ADR 0007 § 9: the server stores new things about a person
-    panel: null,
-    noPanel: web.placeholderPage("dotacje", "panel",
-      "<p>Panel jest w przygotowaniu. Nabory i Twoje wnioski pokazuje Twój Claude (find_grants, my_application).</p>"),
+    panel: GRANTS_PANEL,
+    noPanel: web.placeholderPage("dotacje", "panel", "<p>Panel jest w przygotowaniu. Nabory i Twoje wnioski pokazuje Twój Claude (find_grants, my_application).</p>"),
+    other: "tenders",
   },
 };
 
@@ -442,10 +517,6 @@ const PANEL_CSP = csp({ scriptSrc: ["'self'"], connectSrc: ["'self'"], styleSrc:
   imgSrc: ["'self'", "data:"] });
 // a font never changes under its name (web/fonts/README.md): cached for a year, never revalidated
 const FONT_CACHE = "public, max-age=31536000, immutable";
-/** The panel's own addresses, each the app's index.html (the panel routes them in the browser, panel/src/App.tsx): `/panel`,
- * a tab (`/panel/tenders`, `/panel/profile`, `/panel/market`, `/panel/connect`, `/panel/share`) and one tender
- * (`/panel/tenders/<card_id, URI-encoded>`, service.panelLink). Anything else under /panel is a file or the API. */
-export const PANEL_VIEW = /^\/panel(?:\/(?:tenders(?:\/[^/]+)?|profile|market|connect|share))?\/?$/;
 /** Paths renamed to English (owner 2026-12-18), each answered with a permanent redirect (308) to its new path. */
 export const MOVED: Record<string, string> = { "/regulamin": "/terms" };
 
@@ -554,7 +625,7 @@ export function createServer(o: ServerOptions = {}) {
     res.status(REFUSED_STATUS[e.message] ?? 400).json({ error: e.message });
   };
 
-  app.get(PANEL_VIEW, PANEL_CSP, async (req, res) => {
+  app.get(site.panel.view, PANEL_CSP, async (req, res) => {
     res.set("cache-control", "no-store").set("referrer-policy", "strict-origin");
     const user = await sessionUser(req, res);
     if (!user) {
@@ -571,7 +642,7 @@ export function createServer(o: ServerOptions = {}) {
     } finally {
       conn.release();
     }
-    if (site.panel && existsSync(site.panel)) res.sendFile(site.panel);
+    if (existsSync(PANEL_DIST + site.panel.page)) res.sendFile(PANEL_DIST + site.panel.page);
     else res.type("html").send(site.noPanel);
   });
   const api = express.Router();
@@ -595,18 +666,18 @@ export function createServer(o: ServerOptions = {}) {
     }
     try {
       const [account, clients] = await Promise.all([auth.user(user), auth.clients(user)]);
-      const view = await worker(user, PANEL_CLIENT, "panel_state", async (c) => ({
-        ...(await service.panel(c)),
-        calls: await telemetry.lastCalls(c.conn, user),
+      const { view, calls, both } = await worker(user, PANEL_CLIENT, site.mcp.recordAs + "panel_state", async (c) => ({
+        view: await site.panel.state(c),
+        calls: await telemetry.lastCalls(c.conn, user, s.PRODUCT),
+        both: s.OTHER_BASE_URL !== null && (await store.hasAccess(c.conn, user, site.other)),
       }));
-      const { calls, ...rest } = view;
-      const state: PanelState = {
+      const served: Pick<PanelCommon, Served> = {
         account: { email: account?.email ?? null, google: account?.google ?? { enabled: false, linked: false } },
         ...connection(clients, calls),
         mcp_url: s.MCP_RESOURCE_URL,
-        ...(rest as Omit<PanelState, "account" | "clients" | "connected" | "mcp_url">),
+        other_panel: both ? `${s.OTHER_BASE_URL}/panel` : null,
       };
-      res.json(state);
+      res.json({ ...served, ...view });
     } catch (e) {
       refused(res, e);
     }
@@ -629,7 +700,7 @@ export function createServer(o: ServerOptions = {}) {
       const clients = await auth.clients(user);
       const conn = await pool.connect();
       try {
-        if (await store.hasAccess(conn, user, s.PRODUCT)) res.json(connection(clients, await telemetry.lastCalls(conn, user)));
+        if (await store.hasAccess(conn, user, s.PRODUCT)) res.json(connection(clients, await telemetry.lastCalls(conn, user, s.PRODUCT)));
         else refused(res, new Refused(NO_ACCESS[s.PRODUCT]));
       } finally {
         conn.release();
@@ -638,146 +709,22 @@ export function createServer(o: ServerOptions = {}) {
       polling.delete(user);
     }
   });
-  api.post("/feedback", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    if (!_.isPlainObject(req.body)) {
-      res.status(400).json({ error: "Oczekiwany obiekt JSON." });
-      return;
-    }
-    const body = FeedbackBody.safeParse(req.body); // the types the service assumes; the values it checks itself
-    if (!body.success) {
-      res.status(400).json({ error: "Niepoprawne pola opinii." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "record_feedback", (c) => service.recordFeedback(c, body.data),
-        { args: body.data, reply: (r) => r.text });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  api.post("/recommendations", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "recommendations", (c) => service.recommendations(c),
-        { reply: (r) => r.text, timings: (r) => r.timings });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  // ADR 0006 § 3: the panel's edit of the profile; the keys it may set are ProfilePatch's, the values the service checks
-  api.post("/profile", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    const body = ProfilePatch.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: "Niepoprawne pola profilu." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "update_profile", (c) => service.panelProfile(c, body.data),
-        { args: body.data, reply: (r) => r.text });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  // ADR 0006 § 5: „Cofnij regułę” / „Przywróć”
-  api.post("/rule", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    const body = RuleBody.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: "Niepoprawne pola reguły." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "record_feedback", (c) => service.panelRule(c, body.data),
-        { args: body.data, reply: (r) => r.text });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  api.post("/recording", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    const body = RecordingBody.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: "Oczekiwane pole enabled: true albo false." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "set_recording", (c) => service.panelRecording(c, body.data),
-        { args: body.data, reply: (r) => r.text });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  api.post("/shared", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    const body = SharedBody.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: body.error.issues[0]?.message ?? "Niepoprawny link." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "share_conversation", (c) => service.shareConversation(c, body.data),
-        { reply: (r) => r.text });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  // „Odłącz”: what this account granted one app goes in the auth service (its user from the session, never the body)
-  api.post("/revoke", express.json({ limit: MAX_BODY }), async (req, res) => {
-    const user = await sessionUser(req, res);
-    if (!user) {
-      res.status(401).json({ error: "Zaloguj się ponownie." });
-      return;
-    }
-    const body = RevokeBody.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: "Oczekiwane pole client_id." });
-      return;
-    }
-    try {
-      const reply = await worker(user, PANEL_CLIENT, "revoke_client", async () => ({
-        text: (await auth.revokeClient(user, body.data.client_id)) ? REVOKED : "Ta aplikacja nie ma już dostępu do Twojego konta.",
-      }), { args: body.data, reply: (r) => r.text });
-      res.json({ text: reply.text });
-    } catch (e) {
-      refused(res, e);
-    }
-  });
-  if (site.panel) {
-    app.use("/panel", PANEL_CSP, express.static(PANEL_DIST, { index: false, fallthrough: true }));
-    app.use("/panel/api", api);
+  for (const [name, run] of Object.entries(site.panel.posts)) {
+    api.post("/" + name, express.json({ limit: MAX_BODY }), async (req, res) => {
+      const user = await sessionUser(req, res);
+      if (!user) {
+        res.status(401).json({ error: "Zaloguj się ponownie." });
+        return;
+      }
+      try {
+        res.json(await run({ worker, user, recordAs: site.mcp.recordAs, body: req.body }));
+      } catch (e) {
+        refused(res, e);
+      }
+    });
   }
+  app.use("/panel", PANEL_CSP, express.static(PANEL_DIST, { index: false, fallthrough: true }));
+  app.use("/panel/api", api);
 
   app.use((err: { type?: string; status?: number }, _req: Request, res: Response, next: NextFunction) => {
     if (res.headersSent) return next(err);

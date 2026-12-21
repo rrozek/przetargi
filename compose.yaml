@@ -38,6 +38,7 @@ x-auth-client: &auth-client
   AUTH_INTERNAL_URL: http://auth:3001
   AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?set AUTH_INTERNAL_TOKEN in .env}
   ALLOWED_CLIENT_HOSTS: ${ALLOWED_CLIENT_HOSTS:?set ALLOWED_CLIENT_HOSTS in .env}  # the app's Origin check (src/server.ts)
+  OTHER_BASE_URL: ${GRANTS_BASE_URL:-}  # the link between the panels, for an account of both sites; empty = none
 
 services:
   db:
@@ -246,6 +247,7 @@ services:
       PRODUCT: grants
       BASE_URL: ${GRANTS_BASE_URL:-}
       MCP_RESOURCE_URL: ${GRANTS_BASE_URL:-}/mcp
+      OTHER_BASE_URL: ${BASE_URL}
       AUTH_INTERNAL_URL: http://auth-grants:3001
     ports:
       - "${PRZETARGI_BIND_ADDR:-127.0.0.1}:${PRZETARGI_GRANTS_APP_PORT:-8001}:8000"

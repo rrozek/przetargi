@@ -5,7 +5,7 @@ import { PROVINCES } from "../profile.ts";
 import * as calls from "./calls.ts";
 import * as service from "./service.ts";
 
-const BGK = calls.active().some((s) => s.id === "bgk");
+const BGK = calls.lends();
 const INSTRUCTIONS = `Dotacje: nabory wniosków o dotacje i dofinansowanie dla małych i średnich firm w Polsce (Fundusze Europejskie, NCBR,${BGK ? " BGK," : ""}
 małe granty z projektów UE)${BGK ? ", a obok nich pożyczki i gwarancje unijne z BGK" : ""}. Pomagasz firmie znaleźć nabór i przygotować wniosek. Osoba prowadzi firmę i zwykle nie zna języka funduszy.
 - Zacznij od grants_start: mówi, co już wiemy i jaki jest następny krok każdego wniosku.

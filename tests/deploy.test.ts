@@ -69,6 +69,25 @@ test("mail-outbox.sh sends each printed mail as SES content and skips a line tha
   });
 });
 
+test("invite.sh --grants issues a grants code and links the mail to the grants site; without it the tenders invite is as before", (t) => {
+  // the stub answers as the job container would: the code, then the mail for the site its settings name
+  const docker = `printf '%s\\n' "$*" >> "$STUB/calls"
+case "$*" in *"przetargi invite --product"*) echo issued; echo abcdefghijklmnop1234;; *invite-mail*) echo "{\\"code\\":\\"$(cat)\\"}";; *) exit 9;; esac`;
+  const env = MAIL_ENV + "GRANTS_BASE_URL=https://dotacje.example.test\n";
+  const site = "-e PRODUCT=grants -e BASE_URL=https://dotacje.example.test -e MCP_RESOURCE_URL=https://dotacje.example.test/mcp ";
+  for (const [args, product, set, from] of [[["--grants"], "grants", site, "dotacje"], [[], "tenders", "", "przetargi"]] as const) {
+    const { dir, run } = checkout(t, "invite.sh", env, { docker, aws: SES });
+    const r = run(...args, "ola@example.com");
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!(r.stdout + r.stderr).includes("abcdefghijklmnop1234")); // the code never reaches the terminal
+    assert.deepEqual(fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n"),
+      [`compose run --rm -T ${set}job przetargi invite --product ${product} ola@example.com`, `compose run --rm -T ${set}job przetargi invite-mail`]);
+    assert.ok(fs.readFileSync(path.join(dir, "sent-0"), "utf8").includes(`--from-email-address ${from} <noreply@example.com> --destination ToAddresses=ola@example.com`));
+  }
+  const { run } = checkout(t, "invite.sh", MAIL_ENV, { docker, aws: SES });
+  assert.match(run("--grants", "ola@example.com").stderr, /set GRANTS_BASE_URL/); // never a grants code with a tenders link
+});
+
 test("mail-outbox.sh with nothing due sends nothing, prints nothing and succeeds", (t) => {
   const { run } = checkout(t, "mail-outbox.sh", MAIL_ENV, { docker: "true", aws: "exit 99" });
   const r = run();

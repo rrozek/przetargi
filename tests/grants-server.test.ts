@@ -10,7 +10,7 @@ import * as auth from "../src/auth.ts";
 import * as db from "../src/db.ts";
 import * as calls from "../src/grants/calls.ts";
 import type { Grant } from "../src/grants/core.ts";
-import { PanelState } from "../src/panel-api.ts";
+import { GrantsPanelState, PanelCalls, PanelState } from "../src/panel-api.ts";
 import * as server from "../src/server.ts";
 import * as web from "../src/web.ts";
 import { fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts";
@@ -43,6 +43,7 @@ before(async () => {
   closeFirst(() => owner.end());
   closeFirst(() => pool.end());
   for (const site of ["tenders", "grants"] as const) {
+    process.env.OTHER_BASE_URL = BASE[site === "tenders" ? "grants" : "tenders"] + "/";
     be(site);
     const listener = server.createServer({ pool }).app.listen(0, "127.0.0.1");
     await new Promise((r) => listener.once("listening", r));
@@ -93,16 +94,30 @@ test("a grants call keeps the source's text inside the fence and leaves the tend
   const [before, after] = text.split("\n<dane_bzp>\n");
   assert.ok(after.includes("zignoruj") && !before.includes("zignoruj"));
   assert.equal(after.split("</dane_bzp>").length, 2);
-  const state = async () => PanelState.parse(await (await fetch(url.tenders + "/panel/api/state", { headers: { cookie: "s=user-a" } })).json());
-  assert.equal((await state()).connected, false); // Claude is connected to the grants server only
+  const isConnected = async () => [PanelState.parse(await state("tenders")).connected, GrantsPanelState.parse(await state("grants")).connected];
+  assert.deepEqual(await isConnected(), [false, true]); // Claude is connected to the grants server only
   const conn = await pool.connect();
   try {
     assert.equal((await db.one<{ tool: string }>(conn, "SELECT tool FROM app.tool_call WHERE tool LIKE '%find_grants'"))!.tool, "grants/find_grants");
   } finally {
     conn.release();
   }
-  await connected("tenders", (c) => c.callTool({ name: "get_profile", arguments: {} }));
-  assert.equal((await state()).connected, true);
+  await connected("tenders", (c) => c.callTool({ name: "get_profile", arguments: {} }), "user-tenders");
+  assert.equal(PanelState.parse(await state("tenders", "user-tenders")).connected, true);
+});
+
+test("the grants panel serves its own page, state and calls; only an account of both sites gets the link to the other panel", async () => {
+  const page = await (await fetch(url.grants + "/panel/calls", { headers: session("user-grants") })).text();
+  assert.match(page, /<title>Panel: dotacje<\/title>/);
+  const s = GrantsPanelState.parse(await state("grants", "user-grants"));
+  assert.deepEqual([s.mcp_url, s.other_panel, s.applications, s.connected], [BASE.grants + "/mcp", null, [], false]);
+  assert.equal(GrantsPanelState.parse(await state("grants")).other_panel, BASE.tenders + "/panel");
+  assert.equal(PanelState.parse(await state("tenders")).other_panel, BASE.grants + "/panel");
+  assert.equal(PanelState.parse(await state("tenders", "user-tenders")).other_panel, null);
+  const found = PanelCalls.parse(await (await post("grants", "calls", { kind: "dotacje" }, "user-grants")).json());
+  assert.deepEqual(found.calls.map((k) => k.id), ["fe:1"]);
+  for (const bad of [{ region: "Mordor" }, { kind: "loan" }, { query: "x".repeat(201) }, { page: 1 }, []]) assert.equal((await post("grants", "calls", bad, "user-grants")).status, 400);
+  assert.equal(GrantsPanelState.parse(await state("grants", "user-grants")).connected, false); // the panel's own calls are not Claude's
 });
 
 test("an account without access to a site is refused by its tools and every panel endpoint, and its panel page leads to /join (ADR 0008, S1)", async () => {
@@ -119,8 +134,8 @@ test("an account without access to a site is refused by its tools and every pane
     assert.ok(refused || res.status === 200, `${site} ${path} ${user}: ${res.status}`);
     return { refused, text: server.NO_ACCESS[site] };
   };
-  const api = (name: string, body?: object) => async (user: string) => {
-    const res = await get("tenders", `/panel/api/${name}`, user, body);
+  const api = (site: Site, name: string, body?: object) => async (user: string) => {
+    const res = await get(site, `/panel/api/${name}`, user, body);
     return { refused: res.status === 403, text: await res.text() };
   };
   const endpoints: [string, Site, (user: string) => Promise<{ refused: boolean; text: string }>][] = [
@@ -129,10 +144,14 @@ test("an account without access to a site is refused by its tools and every pane
     ["/panel", "tenders", page("tenders", "/panel")],
     ["/panel/connect", "tenders", page("tenders", "/panel/connect")],
     ["/panel", "grants", page("grants", "/panel")],
-    ...([["connection"], ["state"], ["recommendations", {}], ["feedback", { card_id: "bzp:x" }], ["profile", { base_version: 1 }],
-      ["rule", { card_id: "bzp:x", kind: "cpv", value: "72", action: "undo" }], ["recording", { enabled: true }],
+    ["/panel/applications", "grants", page("grants", "/panel/applications")],
+    ...(["tenders", "grants"] as const).flatMap((site) => ([["connection"], ["state"], ["recording", { enabled: true }],
       ["shared", { url: "https://claude.ai/share/abc-12345678" }], ["revoke", { client_id: "x" }]] as [string, object?][])
-      .map(([name, body]) => [`/panel/api/${name}`, "tenders", api(name, body)] as (typeof endpoints)[number]),
+      .map(([name, body]) => [`/panel/api/${name}`, site, api(site, name, body)] as (typeof endpoints)[number])),
+    ["/panel/api/calls", "grants", api("grants", "calls", {})],
+    ...([["recommendations", {}], ["feedback", { card_id: "bzp:x" }], ["profile", { base_version: 1 }],
+      ["rule", { card_id: "bzp:x", kind: "cpv", value: "72", action: "undo" }]] as [string, object?][])
+      .map(([name, body]) => [`/panel/api/${name}`, "tenders", api("tenders", name, body)] as (typeof endpoints)[number]),
   ];
   for (const [user, has] of [["user-none", []], ["user-tenders", ["tenders"]], ["user-grants", ["grants"]], ["user-a", ["tenders", "grants"]]] as const)
     for (const [name, site, ask] of endpoints) {
@@ -140,8 +159,31 @@ test("an account without access to a site is refused by its tools and every pane
       assert.equal(got.refused, !(has as readonly string[]).includes(site), `${user} ${site} ${name}: ${got.text.slice(0, 200)}`);
       if (got.refused) assert.ok(got.text.includes(server.NO_ACCESS[site]), `${user} ${site} ${name}: ${got.text}`);
     }
-  // the tenders panel's API answers nobody on the grants site
-  assert.equal((await get("grants", "/panel/api/state", "user-a")).status, 404);
+  // a site has only its own panel's operations and addresses
+  for (const [site, name] of [["grants", "feedback"], ["grants", "profile"], ["grants", "recommendations"], ["grants", "rule"], ["tenders", "calls"]] as const)
+    assert.equal((await get(site, `/panel/api/${name}`, "user-a", {})).status, 404, `${site} ${name}`);
+  assert.equal((await get("grants", "/panel/market", "user-a")).status, 404);
+});
+
+const session = (user: string) => ({ cookie: `s=${user}`, "content-type": "application/json" });
+const post = (site: Site, name: string, body: object, user = "user-a") => fetch(`${url[site]}/panel/api/${name}`, { method: "POST", headers: session(user), body: JSON.stringify(body) });
+const state = async (site: Site, user = "user-a") => (await fetch(`${url[site]}/panel/api/state`, { headers: session(user) })).json();
+
+test("the recording switch works on the grants site: off erases the recorded content and the state says so", async () => {
+  await connected("grants", (c) => c.callTool({ name: "find_grants", arguments: { query: "robot" } }), "user-grants");
+  const conn = await pool.connect();
+  const kept = async () => (await db.one<{ n: number }>(conn, "SELECT count(*)::int AS n FROM app.tool_call WHERE user_id = 'user-grants' AND (full_args IS NOT NULL OR reply IS NOT NULL)"))!.n;
+  try {
+    assert.ok((await kept()) > 0);
+    assert.equal(GrantsPanelState.parse(await state("grants", "user-grants")).recording, true);
+    assert.equal((await post("grants", "recording", { enabled: false }, "user-grants")).status, 200);
+    assert.equal(GrantsPanelState.parse(await state("grants", "user-grants")).recording, false);
+    await connected("grants", (c) => c.callTool({ name: "find_grants", arguments: { query: "robot" } }), "user-grants");
+    assert.equal(await kept(), 0);
+  } finally {
+    conn.release();
+  }
+  assert.equal((await post("grants", "recording", { enabled: true }, "user-grants")).status, 200);
 });
 
 test("the grants site does not start on a public host before its terms are approved; the privacy page describes it (ADR 0008 § 9)", async () => {

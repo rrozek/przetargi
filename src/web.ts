@@ -10,6 +10,8 @@ import type { ProductId } from "./store.ts";
 
 export const PRIVACY_KEYS = { controller: "PRZETARGI_CONTROLLER", contact: "PRZETARGI_CONTACT" } as const;
 
+/** Where each site's own landing and invite mail are, under web/ (ADR 0008 § 2). */
+const DIR: Record<ProductId, string> = { tenders: "", grants: "grants/" };
 const read = (name: string) => readFileSync(WEB + name, "utf8");
 
 /** A page's `$name` / `${name}` placeholders (Python's string.Template, which the templates were written for) filled
@@ -53,9 +55,10 @@ export function termsPage(version: string): string {
   return fill(read("regulamin.html"), { ...controller(), terms_version: version });
 }
 
-/** `/` of the tenders site: what the service is and how to connect an agent to `mcpUrl` (the deployment's MCP_RESOURCE_URL). */
-export function landingPage(mcpUrl: string): string {
-  return fill(read("landing.html"), { mcp_url: _.escape(mcpUrl) });
+/** `/` of `product`'s site: what the service is and how to connect an agent to `mcp_url` (the deployment's MCP_RESOURCE_URL); the grants
+ * page also names the sources this host reads. */
+export function landingPage(product: ProductId, values: { mcp_url: string } & Record<string, string>): string {
+  return fill(read(DIR[product] + "landing.html"), _.mapValues(values, _.escape));
 }
 
 /** A bare page of `brand` that stands in for one not written yet; `html` is trusted. */
@@ -69,25 +72,25 @@ export function grantsTermsPage(version: string): string {
   return placeholderPage("dotacje", "regulamin", `<p>Regulamin nie jest jeszcze zatwierdzony. Wersja robocza: ${_.escape(version)}.</p>`);
 }
 
-export const INVITE_SUBJECT = "Zaproszenie do przetargi";
+export const INVITE_SUBJECT: Record<ProductId, string> = { tenders: "Zaproszenie do przetargi", grants: "Zaproszenie do serwisu dotacje" };
 
 /** The sign-up link of an invite: the auth service's /sign-up fills and checks the code from it. */
 export const signUpUrl = (baseUrl: string, code: string) => `${baseUrl.replace(/\/+$/, "")}/sign-up?code=${encodeURIComponent(code)}`;
 
-/** The invite e-mail (`deploy/invite.sh`) as the `--content` of `aws sesv2 send-email`: the plain text and the HTML
+/** The invite e-mail of `product`'s site (`deploy/invite.sh`) as the `--content` of `aws sesv2 send-email`: the plain text and the HTML
  * part from `invite-mail.txt` and `.html`, whose button opens /sign-up with the code filled in. It names no address:
  * the code works under any e-mail. Only the HTML part is escaped; every placeholder must be filled. The connector's
- * address is not in it (`mcpUrl` is ignored): the panel's start guide gives it, next to where to paste it. */
-export function inviteMail(code: string, o: { baseUrl: string; mcpUrl?: string; contact: string }) {
+ * address is not in it: the panel gives it, next to where to paste it. */
+export function inviteMail(product: ProductId, code: string, o: { baseUrl: string; contact: string }) {
   const values = { code, signup_url: signUpUrl(o.baseUrl, code), base_url: o.baseUrl.replace(/\/+$/, ""),
     contact: o.contact };
   const part = (name: string, esc: (s: string) => string) => ({
-    Data: fill(read(`invite-mail.${name}`), _.mapValues(values, esc)),
+    Data: fill(read(`${DIR[product]}invite-mail.${name}`), _.mapValues(values, esc)),
     Charset: "UTF-8",
   });
   return {
     Simple: {
-      Subject: { Data: INVITE_SUBJECT, Charset: "UTF-8" },
+      Subject: { Data: INVITE_SUBJECT[product], Charset: "UTF-8" },
       Body: { Text: part("txt", String), Html: part("html", _.escape) },
     },
   };

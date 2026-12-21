@@ -7,11 +7,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { postRecording, postShared, type PanelState } from "@/lib/api.ts";
+import { postRecording, postShared, type PanelCommon } from "@/lib/api.ts";
+import { useSite } from "@/lib/site.ts";
 
 /** „Prześlij nam rozmowę”: a claude.ai share link and an optional comment (the server checks the link), and the switch
  * of full recording (owner decision 2026-12-18: on by default, one switch turns it off). */
-export function Share({ state }: { state: PanelState }) {
+export function Share({ state }: { state: PanelCommon }) {
   return (
     <div className="grid gap-6">
       <SendConversation />
@@ -21,6 +22,7 @@ export function Share({ state }: { state: PanelState }) {
 }
 
 function SendConversation() {
+  const site = useSite();
   const [url, setUrl] = useState("");
   const [comment, setComment] = useState("");
   const send = useMutation({
@@ -41,7 +43,7 @@ function SendConversation() {
       <CardHeader>
         <CardTitle>Prześlij nam rozmowę</CardTitle>
         <CardDescription>
-          Rozmowa z Claude o przetargach bardzo pomaga nam ulepszać aplikację: widzimy, o co prosisz i gdzie coś nie działa.
+          Rozmowa z Claude o {site.about} bardzo pomaga nam ulepszać aplikację: widzimy, o co prosisz i gdzie coś nie działa.
         </CardDescription>
       </CardHeader>
       <CardContent>

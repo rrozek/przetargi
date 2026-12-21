@@ -47,8 +47,8 @@ export const PanelCard = z.looseObject({
   ocena: Rating.nullable(),
 });
 
-/** `GET /panel/api/state`. */
-export const PanelState = z.object({
+/** The part of `GET /panel/api/state` that both sites' panels have. */
+export const PanelCommon = z.object({
   /** The signed-in account (the panel's header). */
   account: z.object({
     email: z.string().nullable(),
@@ -70,6 +70,17 @@ export const PanelState = z.object({
   connected: z.boolean(),
   /** The MCP endpoint to connect Claude to. */
   mcp_url: z.string(),
+  /** The other site's panel, when this account may open it too (ADR 0008 § 4); else null. */
+  other_panel: z.string().nullable(),
+  /** Whether the account's conversations are recorded in full: on unless the person switched it off. */
+  recording: z.boolean(),
+});
+export type PanelCommon = z.infer<typeof PanelCommon>;
+/** The keys server.ts fills for both sites; a site's own `state` gives the rest. */
+export type Served = Exclude<keyof PanelCommon, "recording">;
+
+/** `GET /panel/api/state` of the tenders site. */
+export const PanelState = PanelCommon.extend({
   /** The latest profile (ADR 0006 § 5): who wrote it and when, per key path where its value comes from, the exclusions
    * learned from ratings (each with its card), and the questions still open. */
   profile: z
@@ -116,15 +127,89 @@ export const PanelState = z.object({
     profile_version: z.number(),
     segments: z.array(Segment),
   }).nullable(),
-  /** Whether the account's conversations are recorded in full: on unless the person switched it off. */
-  recording: z.boolean(),
 });
 export type PanelState = z.infer<typeof PanelState>;
 
 /** `GET /panel/api/connection`: the connect step's live status alone (one telemetry query and the auth service's client
  * list, no tool-call row), which the panel polls with a growing interval until `connected` (review M2). */
-export const PanelConnection = PanelState.pick({ clients: true, connected: true });
+export const PanelConnection = PanelCommon.pick({ clients: true, connected: true });
 export type PanelConnection = z.infer<typeof PanelConnection>;
+
+// --- the grants site ---
+
+/** A deadline's last day in Warsaw (YYYY-MM-DD), its hour when the source gives one, and the days left (negative: it passed). */
+export const Deadline = z.object({ day: z.string(), time: z.string().nullable(), days_left: z.number() });
+
+/** One call in „Nabory”. Its texts are the source's: escape. */
+export const GrantCall = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string(),
+  kind: z.enum(["grant", "loan", "guarantee"]),
+  planned: z.boolean(),
+  opens_on: z.string().nullable(),
+  deadline: Deadline.nullable(),
+  regions: z.string(),
+  /** `check`: the source does not say clearly whether a company may apply. */
+  company: z.enum(["yes", "check"]),
+  who: z.string(),
+  what: z.string().nullable(),
+  source: z.string(),
+  licence: z.string(),
+  /** The day (YYYY-MM-DD, Warsaw) the source was read. */
+  read_on: z.string(),
+  /** A searched word is only in the call's documents, not in its announcement. */
+  only_in_documents: z.boolean(),
+});
+export type GrantCall = z.infer<typeof GrantCall>;
+
+/** `POST /panel/api/calls` (JSON): the filters of „Nabory”; a missing one does not filter. */
+export const CallsBody = z.strictObject({
+  region: z.enum(Object.keys(PROVINCES) as [string, ...string[]]).optional(),
+  query: z.string().max(200).optional(),
+  kind: z.enum(["dotacje", "pozyczki"]).optional(),
+});
+export type CallsBody = z.infer<typeof CallsBody>;
+
+/** Its answer: every call that fits, the best first; the ones left out, counted by reason; the sources not read for days. */
+export const PanelCalls = z.object({
+  calls: z.array(GrantCall),
+  left_out: z.array(z.object({ reason: z.string(), count: z.number() })),
+  stale: z.array(z.object({ source: z.string(), listed_on: z.string().nullable() })),
+  /** Whether loans and guarantees are read too. */
+  lends: z.boolean(),
+  gaps: z.string(),
+});
+export type PanelCalls = z.infer<typeof PanelCalls>;
+
+const Count = z.object({ done: z.number(), total: z.number() });
+/** One application in „Moje wnioski”, read-only: the person prepares it with Claude. */
+export const GrantApplication = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string(),
+  status: z.string(),
+  /** The call takes no applications any more, or the source took it down. */
+  closed: z.boolean(),
+  deadline: Deadline.nullable(),
+  /** What changed in the announcement since it was last read; null: nothing. */
+  changed: z.string().nullable(),
+  requirements: Count,
+  questions: Count,
+  open: z.array(z.object({ kind: z.enum(["requirement", "question"]), text: z.string(), missing: z.string().nullable(), who: z.string().nullable(),
+    due: z.string().nullable(), unmet: z.boolean() })),
+});
+export type GrantApplication = z.infer<typeof GrantApplication>;
+
+/** `GET /panel/api/state` of the grants site. */
+export const GrantsPanelState = PanelCommon.extend({
+  /** The company data saved for grants, as lines to read. */
+  company: z.array(z.object({ label: z.string(), values: z.array(z.string()) })),
+  applications: z.array(GrantApplication),
+});
+export type GrantsPanelState = z.infer<typeof GrantsPanelState>;
+
+// --- the POSTs ---
 
 /** `POST /panel/api/feedback` (JSON, ≤ 16 KB): one rating of a card of the latest sets; `verdict` and/or `can_bid`.
  * `run_id` and `at` are the server's; other keys are ignored. */

@@ -1,10 +1,11 @@
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ExternalLinkIcon, LoaderCircleIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { AccountModel, ConnectSteps, CopyRow, FIRST_PROMPT } from "@/components/connect.tsx";
+import { AccountModel, ConnectSteps, CopyRow } from "@/components/connect.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { PanelState } from "@/lib/api.ts";
+import { FIRST_PROMPT } from "@/lib/site.ts";
 import { firstStep, type WizardStep } from "@/lib/wizard.ts";
 
 const STEPS = ["Połącz Claude", "Pierwsza rozmowa", "Gotowe"] as const;

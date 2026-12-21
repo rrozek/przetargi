@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotacje: nabory i wnioski dla małych i średnich firm</title>
+<meta name="description" content="Otwarte i planowane nabory dotacji dla firm w jednym miejscu, a wniosek przygotujesz ze swoim Claude.">
+<style>
+  /* the brand fonts, served by the app (/fonts, web/fonts/README.md) */
+  @font-face { font-family: "Fraunces"; font-weight: 600; font-display: swap; src: url(/fonts/Fraunces-SemiBold.woff2) format("woff2"); }
+  @font-face { font-family: "Fraunces"; font-weight: 800; font-display: swap; src: url(/fonts/Fraunces-ExtraBold.woff2) format("woff2"); }
+  @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 400; font-display: swap; src: url(/fonts/Fraunces-Italic.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(/fonts/IBMPlexSans-Regular-Latin1.woff2) format("woff2");
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(/fonts/IBMPlexSans-Regular-Latin2.woff2) format("woff2");
+    unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url(/fonts/IBMPlexSans-SemiBold-Latin1.woff2) format("woff2");
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url(/fonts/IBMPlexSans-SemiBold-Latin2.woff2) format("woff2");
+    unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(/fonts/IBMPlexMono-Medium-Latin1.woff2) format("woff2");
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(/fonts/IBMPlexMono-Medium-Latin2.woff2) format("woff2");
+    unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+  :root {
+    --paper: #EDF2EE; --sheet: #FBFDFB; --ink: #14201A; --muted: #4F5E55; --muted2: #3A4840; --rule: #BECBC2;
+    --stamp: #0F6B45; --tint: #DCE9E0; --link: #0F6240; --link-hover: #0A4029; --code: #14201A; --code-ink: #EDF2EE;
+    --display: "Fraunces", Georgia, "Times New Roman", serif;
+    --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --paper: #131A16; --sheet: #1A231E; --ink: #E3ECE6; --muted: #9FB0A6; --muted2: #C3D0C8; --rule: #3A4A41;
+    --stamp: #74CFA2; --tint: #213229; --link: #86D9AF; --link-hover: #B5EFD0; --code: #0B100D; --code-ink: #E3ECE6;
+    color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: var(--link); text-underline-offset: 3px; }
+  a:hover { color: var(--link-hover); }
+  a:focus-visible { outline: 2px solid var(--stamp); outline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+  h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; }
+  h3 { font-size: 18px; font-weight: 600; margin: 0 0 4px; line-height: 1.35; }
+
+  /* masthead: a line of links, then the name plate between a heavy and a thin rule */
+  .mast { padding-top: 22px; }
+  .dateline { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    font-size: 14px; color: var(--muted); }
+  .dateline nav { display: flex; gap: 22px; font-weight: 600; }
+  .dateline nav a { color: var(--ink); text-decoration: none; }
+  .dateline nav a.cta { color: var(--link); }
+  .dateline nav a:hover { text-decoration: underline; }
+  .plate { border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 14px; padding: 14px 0 10px;
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; }
+  .brand { font-family: var(--display); font-weight: 800; font-size: clamp(40px, 11vw, 56px); letter-spacing: -0.03em;
+    line-height: 1; color: var(--ink); text-decoration: none; }
+  .brand span { color: var(--stamp); }
+  .brand:hover { color: var(--ink); }
+  .motto { font-family: var(--display); font-style: italic; font-size: 19px; color: var(--muted); }
+
+  section { border-bottom: 1px solid var(--rule); }
+  .hero { display: flex; flex-wrap: wrap; gap: 48px; padding: 56px 0 64px; }
+  .hero > div { flex: 1 1 480px; min-width: 0; }
+  h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.04; letter-spacing: -0.025em; margin: 0 0 22px; }
+  .lead { font-size: 19px; color: var(--muted2); margin: 0 0 30px; max-width: 34rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn { background: var(--ink); color: var(--paper); text-decoration: none; font-weight: 600; padding: 12px 22px;
+    min-height: 48px; display: inline-flex; align-items: center; }
+  .btn:hover { color: var(--paper); background: var(--muted2); }
+  .actions .plain { color: var(--ink); font-weight: 600; padding: 12px 6px; }
+
+  /* the application as a paper form: each cell says who does it; the last one, the person's alone, is the filled one */
+  figure { flex: 1 1 420px; min-width: 0; margin: 0; }
+  .form { background: var(--sheet); border: 2px solid var(--ink); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+  .form .name { grid-column: 1 / -1; background: var(--tint); font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.25; padding: 14px 16px; margin: 0; }
+  .form > div { border-top: 1px solid var(--ink); padding: 9px 16px 14px; }
+  .form .half + .half { border-left: 1px solid var(--ink); }
+  .form .full { grid-column: 1 / -1; }
+  .form dt { font-size: 14px; color: var(--muted); }
+  .form dd { margin: 3px 0 0; font-weight: 600; line-height: 1.35; }
+  .form .sign { background: var(--stamp); color: var(--sheet); }
+  .form .sign dt { color: inherit; }
+  figcaption { margin-top: 14px; font-size: 15px; color: var(--muted); }
+
+  .band { padding: 56px 0; }
+  h2 { font-size: clamp(28px, 4vw, 34px); letter-spacing: -0.015em; line-height: 1.15; margin: 0 0 30px; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
+  .cols > div { border-top: 1px solid var(--ink); padding-top: 16px; }
+  .cols h3 { margin-bottom: 6px; }
+  .not { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px 48px; }
+  .not dl { margin: 0; }
+  .not dl > div { padding: 14px 0; border-top: 1px solid var(--rule); }
+  .not dl > div:first-child { border-top: 0; padding-top: 4px; }
+  .not dt { font-weight: 600; font-size: 18px; line-height: 1.35; }
+  .not dd { margin: 4px 0 0; color: var(--muted2); font-size: 15px; max-width: 38rem; }
+  .cols p, .steps p { margin: 0; color: var(--muted2); font-size: 15px; }
+
+  #start { display: flex; flex-wrap: wrap; gap: 48px; padding: 56px 0 64px; border-bottom: 0; }
+  #start > div { flex: 1 1 300px; min-width: 0; }
+  #start h2 { margin-bottom: 14px; }
+  #start > div > p { color: var(--muted2); margin: 0; }
+  .steps { flex: 2 1 560px; min-width: 0; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--rule); }
+  .steps > li { display: flex; gap: 22px; padding: 18px 0; border-top: 1px solid var(--rule); }
+  .steps > li > div { min-width: 0; }
+  .steps .n { font-family: var(--display); font-size: 30px; font-weight: 800; color: var(--stamp); width: 36px; flex: none; line-height: 1.1; }
+  .steps p + p { margin-top: 8px; }
+  .need { font-size: 15px; color: var(--muted2); margin: -12px 0 30px; max-width: 34rem; padding-left: 12px;
+    border-left: 3px solid var(--stamp); }
+  code { font: 500 0.9em var(--mono); }
+  .copyrow { display: flex; gap: 8px; align-items: stretch; margin-top: 10px; }
+  .copyrow + p { margin-top: 14px; }
+  .copyrow pre { margin: 0; flex: 1 1 auto; min-width: 0; }
+  .copy { flex: none; font: 600 13px var(--sans); letter-spacing: 0.04em; padding: 0 14px; min-height: 44px; min-width: 7.5rem;
+    background: var(--sheet); color: var(--ink); border: 1.5px solid var(--ink); cursor: pointer; }
+  .copy:hover { background: var(--ink); color: var(--paper); }
+  .copy:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+  pre { margin: 10px 0 0; background: var(--code); color: var(--code-ink); border: 1px solid var(--rule); padding: 12px 14px;
+    font: 500 15px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; font-variant-ligatures: none; }
+  kbd { font: 600 0.92em var(--sans); background: var(--sheet); border: 1px solid var(--rule); padding: 0 5px; white-space: nowrap; }
+
+  footer { border-top: 3px solid var(--ink); }
+  footer .wrap { padding-top: 22px; padding-bottom: 40px; display: flex; flex-wrap: wrap; justify-content: space-between;
+    gap: 10px 24px; font-size: 14px; color: var(--muted); }
+  footer nav { display: flex; gap: 18px; }
+
+  @media (max-width: 52rem) { .cols, .not { grid-template-columns: 1fr; } }
+  @media (max-width: 36rem) {
+    .wrap { padding: 0 20px; }
+    .motto { font-size: 16px; }
+    .hero { padding: 36px 0 48px; gap: 40px; }
+    .lead { font-size: 17px; }
+    .band, #start { padding: 40px 0; }
+    .form > div { padding: 9px 12px 12px; }
+    .steps > li { gap: 14px; }
+    .steps .n { width: 26px; font-size: 26px; }
+    .copyrow { flex-direction: column; }
+    .copy { align-self: start; }
+  }
+</style>
+</head>
+<body>
+<header class="mast"><div class="wrap">
+  <div class="dateline">
+    <span>Zamknięta beta, konto z zaproszeniem</span>
+    <nav><a href="/panel">Panel</a><a class="cta" href="/sign-in">Zaloguj się</a></nav>
+  </div>
+  <div class="plate">
+    <a class="brand" href="/">dotacje<span>.</span></a>
+    <span class="motto">Nabory i wnioski dla małych i średnich firm</span>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Znajdź dotację dla firmy. Wniosek przygotuj z Claude.</h1>
+      <p class="lead">Zbieramy w jednym miejscu nabory, czyli ogłoszenia, w których instytucje przyjmują wnioski o pieniądze
+        dla firm. Przy każdym widzisz termin, województwo, kto może się zgłosić i link do źródła.</p>
+      <p class="lead">Gdy coś pasuje, Twój własny Claude czyta z Tobą zasady i pomaga napisać wniosek, pytanie po pytaniu.</p>
+      <div class="actions">
+        <a class="btn" href="/sign-up">Załóż konto z kodem</a>
+        <a class="plain" href="#start">Jak zacząć</a>
+      </div>
+    </div>
+    <figure>
+      <dl class="form">
+        <div class="name" role="presentation">Wniosek o dofinansowanie: kto co robi</div>
+        <div class="half"><dt>Nabór</dt><dd>wybierasz z listy w panelu</dd></div>
+        <div class="half"><dt>Kto może składać</dt><dd>Claude sprawdza w zasadach</dd></div>
+        <div class="full"><dt>Co firma chce zrobić i po co</dt><dd>opowiadasz Claude własnymi słowami</dd></div>
+        <div class="half"><dt>Koszty i wkład własny</dt><dd>Claude pyta, Ty podajesz kwoty</dd></div>
+        <div class="half"><dt>Załączniki</dt><dd>Claude robi listę, Ty zbierasz</dd></div>
+        <div class="full"><dt>Odpowiedzi na pytania wniosku</dt><dd>Claude pisze projekt, Ty poprawiasz</dd></div>
+        <div class="full sign"><dt>Podpis i złożenie</dt><dd>tylko Ty, w systemie instytucji</dd></div>
+      </dl>
+      <figcaption>Każdy nabór ma własny wzór wniosku i własne pytania.</figcaption>
+    </figure>
+  </section>
+
+  <section class="band">
+    <h2>Co dostajesz</h2>
+    <div class="cols">
+      <div><h3>Listę naborów, od razu po założeniu konta</h3><p>Lista działa w panelu także bez Claude. Zawężasz ją województwem
+        i słowami, na przykład „maszyny” albo „szkolenia”. Gdy źródło nie mówi jasno, czy firma może się zgłosić, piszemy to wprost.$loans</p></div>
+      <div><h3>Pomoc przy wniosku w zwykłej rozmowie</h3><p>Claude pyta o firmę i plany, czyta regulamin i wzór wniosku, spisuje
+        wymagania i układa z Tobą odpowiedzi. Zaczyna od tego, co mogłoby Cię wykluczyć, żeby nie pisać na próżno.</p></div>
+      <div><h3>Stan każdego wniosku</h3><p>W panelu widzisz, co już gotowe, czego brakuje, kto ma to zrobić i ile dni zostało
+        do końca naboru.</p></div>
+    </div>
+  </section>
+
+  <section class="band not">
+    <h2>Czego serwis nie robi</h2>
+    <dl>
+      <div><dt>Nie składa wniosków</dt><dd>Niczego nie wysyłamy do instytucji ani nie podpisujemy. Wniosek składasz samodzielnie, na stronie
+        wskazanej w naborze.</dd></div>
+      <div><dt>Nie obiecuje dotacji</dt><dd>O pieniądzach decyduje instytucja. Claude może się pomylić, dlatego przed złożeniem sprawdź
+        wniosek z regulaminem.</dd></div>
+      <div><dt>Nie zna wszystkich programów</dt><dd>Codziennie czytamy te źródła: $sources. Nie mamy między innymi dofinansowania szkoleń
+        z urzędów pracy ani programów gmin. O nich bezpłatnie doradzi najbliższy Punkt Informacyjny Funduszy Europejskich.</dd></div>
+    </dl>
+  </section>
+
+  <section id="start">
+    <div>
+      <h2>Jak zacząć</h2>
+      <p>Nabory zobaczysz zaraz po założeniu konta. Claude podłączysz wtedy, gdy będzie potrzebny.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="n" aria-hidden="true">1</span><div><h3>Weź kod zaproszenia</h3><p>Dostajesz go e-mailem od nas. Działa raz,
+        a konto założysz na dowolny adres e-mail.</p></div></li>
+      <li><span class="n" aria-hidden="true">2</span><div><h3>Załóż konto</h3><p><a href="/sign-up">Wpisz kod</a>, e-mail i hasło. Jeśli masz już
+        konto w serwisie przetargi, <a href="/sign-in">zaloguj się</a> nim i wpisz kod: drugie konto nie jest potrzebne.</p></div></li>
+      <li><span class="n" aria-hidden="true">3</span><div><h3>Przejrzyj nabory w panelu</h3><p>Wybierz województwo, wpisz, na co szukasz
+        pieniędzy, i otwórz te nabory, które brzmią znajomo.</p></div></li>
+      <li><span class="n" aria-hidden="true">4</span><div><h3>Połącz Claude</h3><p>Potrzebujesz konta Claude, wystarczy darmowe (na nim możesz mieć
+        jeden własny konektor). W claude.ai albo w aplikacji Claude na komputer otwórz <kbd>Ustawienia</kbd>, <kbd>Konektory</kbd>,
+        <kbd>Dodaj własny konektor</kbd>. Nazwa: <code>dotacje</code>, adres:</p>
+        <div class="copyrow"><pre>$mcp_url</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj adres</button></div>
+        <p>Kliknij <kbd>Połącz</kbd> i zaloguj się kontem z tego serwisu. Potem napisz w nowym czacie:</p>
+        <div class="copyrow"><pre>Znajdź dotację dla mojej firmy</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div></div></li>
+    </ol>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>Kod serwisu jest otwarty (licencja MIT).</span>
+  <nav><a href="/panel">Panel</a><a href="/sign-in">Logowanie</a><a href="/terms">Regulamin</a><a href="/privacy">Prywatność</a></nav>
+</div></footer>
+<script src="/copy.js"></script>
+</body>
+</html>

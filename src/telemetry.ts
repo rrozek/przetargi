@@ -12,7 +12,7 @@ import _ from "lodash";
 import * as db from "./db.ts";
 import { logFailure } from "./log.ts";
 import { counts, mostCommon, quantiles, roundHalfEven } from "./stats.ts";
-import { USER_LOCK } from "./store.ts";
+import { type ProductId, USER_LOCK } from "./store.ts";
 
 export { logFailure };
 
@@ -87,21 +87,21 @@ export async function record(c: db.Conn, call: Call): Promise<void> {
   }
 }
 
-/** The latest recorded call of `user` per client (the agent's `azp`, or „panel”), newest first: the panel's
- * „Połączony Claude” status (ADR 0004 § 3.3, 3.4). */
+/** The latest recorded call of `user` to `product`'s tools per client (the agent's `azp`, or „panel”), newest first: that
+ * product's panel's „Połączony Claude” status (ADR 0004 § 3.3, 3.4; ADR 0008 § 4). */
 export interface LastCall {
   client: string;
   tool: string;
   at: string;
 }
-/** The grants server's tools are recorded under this prefix (ADR 0007 § 8): the panel's „połączony” is about the tenders. */
+/** The grants site's calls are recorded under this prefix (ADR 0007 § 8): a panel's „połączony” is about its own product. */
 export const GRANTS = "grants/";
-export async function lastCalls(c: db.Queryable, user: string): Promise<LastCall[]> {
+export async function lastCalls(c: db.Queryable, user: string, product: ProductId): Promise<LastCall[]> {
   const rows = await db.rows<LastCall>(
     c,
-    `SELECT * FROM (SELECT DISTINCT ON (client) client, tool, at FROM app.tool_call WHERE user_id = $1 AND tool NOT LIKE '${GRANTS}%'
+    `SELECT * FROM (SELECT DISTINCT ON (client) client, tool, at FROM app.tool_call WHERE user_id = $1 AND (tool LIKE '${GRANTS}%') = $2
        ORDER BY client, at DESC, id DESC) x ORDER BY at DESC`,
-    [user],
+    [user, product === "grants"],
   );
   return rows.map((r) => ({ ...r, at: db.iso(r.at)! }));
 }
