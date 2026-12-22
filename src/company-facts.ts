@@ -26,11 +26,11 @@ export const tendersFacts = (profile: Profile | undefined, dossier: Dossier | un
   const c = profile?.company;
   const rows: [string, (string | undefined)[]][] = [
     ["Firma", [dossier?.firma?.nazwa]],
-    ["Czym się zajmujesz", [c?.executor]],
-    ["Co umiesz najlepiej", [c?.competences]],
-    ["Czego szukasz", [c?.interests]],
+    ["Czym firma się zajmuje", [c?.executor]],
+    ["Co firma umie najlepiej", [c?.competences]],
+    ["Czego firma szuka w przetargach", [c?.interests]],
     ["Referencje", c?.references ?? []],
-    ["Gdzie pracujesz", [profile?.region?.provinces?.map((p) => PROVINCES[p]).join(", ")]],
+    ["Gdzie firma pracuje", [profile?.region?.provinces?.map((p) => PROVINCES[p]).join(", ")]],
   ];
   return rows.map(([label, vs]) => ({ label, values: vs.filter((v): v is string => Boolean(v)) })).filter((f) => f.values.length);
 };

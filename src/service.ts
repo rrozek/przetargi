@@ -26,7 +26,7 @@ import { counts, mostCommon } from "./stats.ts";
 import * as store from "./store.ts";
 
 export const MAX_PROFILE_BYTES = 64_000; // a stored profile document (profile.validate bounds what screening reads)
-export const MAX_DOSSIER_BYTES = 30_000; // well under MAX_REPLY: get_dossier and bid_plan serve it whole
+export const MAX_DOSSIER_BYTES = 30_000; // well under MAX_REPLY: get_dossier and bid_plan serve it whole (z_dotacji beside it gives way)
 export const MAX_TEXT = 1000; // a search query or a feedback reason
 export const MAX_NOTE = 8000; // a session_note
 export const MAX_ARG = 100; // a number, code or id argument (bzp number, card id, CPV, province, buyer id, order type)
@@ -482,7 +482,7 @@ async function fromGrants(c: Call): Promise<Json | null> {
     rok_zalozenia: g.rok_zalozenia,
     zatrudnienie: g.zatrudnienie,
     obrot_pln: g.obrot_pln,
-    plany: g.plany?.map((x) => cut(x.co, 300)),
+    plany: g.plany?.map((x) => cut(x.co, 300)), // at most 5 (grants COMPANY)
     wojewodztwa: _.uniq(g.plany?.flatMap((x) => x.wojewodztwo ?? []) ?? []),
     fakty: g.fakty?.slice(-10).map((x) => cut(x, 300)), // the last ten: the newest when the agent adds facts at the end
   }, (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== ""));
@@ -525,9 +525,16 @@ export async function getProfile(c: Call): Promise<Reply> {
     ...(_.isEmpty(untrusted) ? {} : { untrusted }),
   };
   // the profile is served whole (update_profile takes all of it); the grants data beside it gives way first
-  if (!grants || render(reply).length <= MAX_REPLY) return reply;
-  const rest = _.omit(untrusted, "z_dotacji");
-  return { ...reply, text: reply.text.replace(" " + FROM_GRANTS, ""), untrusted: _.isEmpty(rest) ? undefined : rest };
+  return grants ? withinReply(reply, FROM_GRANTS) : reply;
+}
+
+/** `reply` without `z_dotacji` and its instruction when only that brings it within MAX_REPLY (ADR 0008 § 4a): the
+ * person's own data on this site is served whole; when it alone is too long, dropping the grants data would not help. */
+function withinReply(reply: Reply, instruction: string): Reply {
+  if (render(reply).length <= MAX_REPLY) return reply;
+  const rest = _.omit(reply.untrusted as { [k: string]: Json }, "z_dotacji");
+  const less = { ...reply, text: reply.text.replace(" " + instruction, ""), untrusted: _.isEmpty(rest) ? undefined : rest };
+  return render(less).length <= MAX_REPLY ? less : reply;
 }
 
 /** The person's switch for recording their calls in full; false also deletes what was recorded. */
@@ -852,12 +859,12 @@ export async function getDossier(c: Call): Promise<Reply> {
   const [row, grants] = [await c.store.dossier(), await fromGrants(c)];
   const shared: { [k: string]: Json } = grants ? { z_dotacji: grants } : {};
   if (!row) return { text: TECZKA, own: { schemat_teczki: DOSSIER_SCHEMA }, ...(grants ? { untrusted: shared } : {}) };
-  return {
+  return withinReply({
     text: `Twoja firma, wersja ${row.version}. Zmiana: update_dossier ze wszystkimi danymi. Usunięcie: delete_dossier.` +
       (grants ? " " + DOSSIER_FROM_GRANTS : ""),
     own: { wersja: row.version, schemat_teczki: DOSSIER_SCHEMA },
     untrusted: cards.plain({ teczka: row.doc, ...shared }),
-  };
+  }, DOSSIER_FROM_GRANTS);
 }
 const DOSSIER_FROM_GRANTS =
   "W `z_dotacji` jest to, co osoba zapisała o firmie przy dotacjach (to samo konto). Gdy czegoś z tego brakuje w danych " +

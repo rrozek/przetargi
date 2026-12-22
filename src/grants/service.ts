@@ -227,26 +227,30 @@ export async function start(c: Call): Promise<Reply> {
   if (!company && !applications.length) {
     return { text: INTERVIEW + tail, ...(firma ? { untrusted: cards.plain({ twoja_firma: firma }) } : {}) };
   }
-  const mine: { grant_id: string; tytul: unknown; status: unknown; termin: unknown; nastepny_krok: unknown }[] = [];
+  const listed: { order: string; row: { grant_id: string; tytul: unknown; status: unknown; termin: unknown; nastepny_krok: unknown } }[] = [];
   for (const a of applications) {
     const k = await calls.one(c.conn, a.call_key, c.now);
     const s = a.snapshot as Snapshot;
-    mine.push({ grant_id: a.call_key, tytul: s.title, status: plainWords(a.status), termin: until(k ?? s, c.now), nastepny_krok: await nextStep(c, a, k) });
+    const d = (k ?? s).deadline;
+    // the nearest deadline first, then the ones without a deadline, then the ones past it
+    const order = d === null ? "1" : Temporal.Instant.compare(Temporal.Instant.from(d), c.now) < 0 ? `2${d}` : `0${d}`;
+    listed.push({ order, row: { grant_id: a.call_key, tytul: s.title, status: plainWords(a.status), termin: until(k ?? s, c.now), nastepny_krok: await nextStep(c, a, k) } });
   }
-  const reply = (shown: typeof mine, shared: typeof firma): Reply => ({
+  const mine = _.sortBy(listed, "order").map((x) => x.row);
+  const reply = (shown: typeof mine): Reply => ({
     text: (mine.length
-      ? "Wnioski osoby są w `wnioski`, każdy z następnym krokiem: zacznij od tego z najbliższym terminem i zaproponuj jego krok."
+      ? "Wnioski osoby są w `wnioski`, każdy z następnym krokiem, od najbliższego terminu: zacznij od pierwszego i zaproponuj jego krok."
       : "Osoba zapisała dane firmy, nie ma jeszcze wniosku: wywołaj find_grants i pokaż jej najlepsze nabory.") +
-      (shown.length < mine.length ? ` Pokazano ${shown.length} z ${mine.length} wniosków (odpowiedź byłaby za długa); pozostałe: my_application(grant_id).` +
-        ` Ich grant_id: ${mine.slice(shown.length).map((m) => m.grant_id).join(", ")}.` : "") +
+      (shown.length < mine.length ? ` Pokazano ${shown.length} z ${mine.length} wniosków (odpowiedź byłaby za długa): pozostałe, z dalszym terminem, są w \`pozostale_wnioski\`; każdy otworzy my_application(grant_id).` : "") +
       " Danych, które już są, nie zbieraj drugi raz." +
-      (shared ? " Co z `twoja_firma` (dane z przetargów) nie jest jeszcze w `dane_do_dotacji`, np. PKD albo województwo, przełóż na dane do dotacji i zapisz przez save_company, gdy osoba potwierdzi." : "") + tail,
-    untrusted: cards.plain({ dane_do_dotacji: company ?? {}, ...(shared ? { twoja_firma: shared } : {}), wnioski: shown }),
+      (firma ? " Co z `twoja_firma` (dane z przetargów) nie jest jeszcze w `dane_do_dotacji`, np. PKD albo województwo, przełóż na dane do dotacji i zapisz przez save_company, gdy osoba potwierdzi." : "") + tail,
+    untrusted: cards.plain({ dane_do_dotacji: company ?? {}, ...(firma ? { twoja_firma: firma } : {}), wnioski: shown,
+      ...(shown.length < mine.length ? { pozostale_wnioski: mine.slice(shown.length).map((m) => m.grant_id) } : {}) }),
   });
-  // within MAX_REPLY: the applications furthest down go first (named by id), then the tenders data
+  // within MAX_REPLY: the applications with the furthest deadline give way (named by id); the company data is bounded
   let shown = mine;
-  while (shown.length > 1 && render(reply(shown, firma)).length > MAX_REPLY) shown = shown.slice(0, -1);
-  return render(reply(shown, firma)).length > MAX_REPLY ? reply(shown, null) : reply(shown, firma);
+  while (shown.length > 1 && render(reply(shown)).length > MAX_REPLY) shown = shown.slice(0, -1);
+  return reply(shown);
 }
 
 /** Saves the given keys over the stored ones; a key with null is removed. */

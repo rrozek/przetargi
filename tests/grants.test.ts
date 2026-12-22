@@ -717,31 +717,47 @@ test("„Twoja firma” and both panels show what the other site saved about the
     assert.match(saved.text, /zaproponuj uzupełnienie i zapisz je przez update_dossier dopiero po jej „tak”/);
     assert.deepEqual((await service.panel(as(c))).shared, [{ label: "Forma prawna", values: ["sp. z o.o."] }, { label: "Obrót w ostatnim roku", values: [`${(900_000).toLocaleString("pl-PL")} zł`] },
       { label: "Plany", values: ["frezarka; województwo śląskie"] }]);
-    assert.deepEqual((await panel.state(as(c))).shared, [{ label: "Firma", values: ["Stolarnia Sp. z o.o."] }, { label: "Czym się zajmujesz", values: ["Stolarnia"] },
-      { label: "Czego szukasz", values: ["meble"] }, { label: "Referencje", values: ["szkoła"] }, { label: "Gdzie pracujesz", values: ["śląskie"] }]); // an empty text is left out
+    assert.deepEqual((await panel.state(as(c))).shared, [{ label: "Firma", values: ["Stolarnia Sp. z o.o."] }, { label: "Czym firma się zajmuje", values: ["Stolarnia"] },
+      { label: "Czego firma szuka w przetargach", values: ["meble"] }, { label: "Referencje", values: ["szkoła"] }, { label: "Gdzie firma pracuje", values: ["śląskie"] }]); // an empty text is left out
     assert.deepEqual([(await service.panel(as(c, "user-b"))).shared, (await panel.state(as(c, "user-b"))).shared], [[], []]);
   });
 });
 
 test("the start replies stay within MAX_REPLY: far applications are named by id, then the other site's data gives way", async () => {
   await withConn(async (c) => {
-    const many = Object.fromEntries(Array.from({ length: 30 }, (_x, i) => [`m${i}`, { title: `Nabór ${i} ` + "x".repeat(1500) }]));
+    // saved in order m0…m29, deadlines the other way round: m29 is nearest, so the earliest saved give way
+    const many = Object.fromEntries(Array.from({ length: 30 }, (_x, i) => [`m${i}`, { title: `Nabór ${i} ` + "x".repeat(1500),
+      deadline: NOW.add({ hours: 24 * (40 - i) }).toString() }]));
     await run(c, [source(many), source(CLOSED, { id: "ncbr" }), source(CLOSED, { id: "eu" }), source(CLOSED, { id: "bgk" })]);
     for (let i = 0; i < 30; i++) await grants.save(as(c), { grant_id: `fe:m${i}`, pozycje: [REQ] });
     const r = await grants.start(as(c));
     assert.ok(render(r).length <= MAX_REPLY);
-    const shown = untrusted(r).wnioski.length;
-    assert.ok(shown > 0 && shown < 30);
-    assert.match(r.text, new RegExp(`Pokazano ${shown} z 30 wniosków.*fe:m`));
+    const shown: string[] = untrusted(r).wnioski.map((w: { grant_id: string }) => w.grant_id);
+    assert.ok(shown.length > 0 && shown.length < 30);
+    const nearest = Array.from({ length: 30 }, (_x, i) => `fe:m${29 - i}`);
+    assert.deepEqual(shown, nearest.slice(0, shown.length)); // the nearest deadlines, nearest first
+    assert.deepEqual(untrusted(r).pozostale_wnioski, nearest.slice(shown.length)); // exactly the rest, inside the fence
+    assert.match(r.text, new RegExp(`Pokazano ${shown.length} z 30 wniosków`));
+    assert.doesNotMatch(r.text, /fe:m/); // the ids are data, not instructions
     const long = (n: number) => "x".repeat(n);
     const ex = profile.example();
     await new store.UserStore(c, "user-a", NOW).saveProfile({ ...ex, company: { executor: long(4000), competences: long(4000), interests: long(4000),
       references: Array.from({ length: 20 }, () => long(1000)) }, pools: { ...ex.pools, core: { ...ex.pools.core, keywords: Array.from({ length: 30 }, (_x, i) => `słowo${i} ${long(150)}`) } } });
-    await grants.saveCompany(as(c), { dane: { fakty: Array.from({ length: 18 }, () => long(490)), pkd: Array.from({ length: 10 }, () => long(195)) } });
+    await grants.saveCompany(as(c), { dane: { fakty: Array.from({ length: 14 }, () => long(490)), pkd: Array.from({ length: 10 }, () => long(195)),
+      plany: Array.from({ length: 5 }, () => ({ co: long(600) })) } });
     const p = await service.getProfile(as(c));
     assert.equal(untrusted(p)?.z_dotacji, undefined); // the whole profile stays, the grants data gives way
     assert.doesNotMatch(p.text, /W `z_dotacji`/);
     assert.equal((p.own as any).profil.company.executor.length, 4000); // served whole
+    assert.ok(render(p).length <= MAX_REPLY);
+    await new store.UserStore(c, "user-a", NOW).saveProfile(profile.example());
+    assert.ok(untrusted(await service.getProfile(as(c))).z_dotacji); // when it fits, it stays
+    // „Twoja firma” near its 30 000 bytes: the dossier is served whole, the grants data gives way
+    await new store.UserStore(c, "user-a", NOW).saveDossier({ firma: { nazwa: "Firma", nip: "5270010985" }, referencje: Array.from({ length: 16 }, () => ({ przedmiot: long(1840) })) });
+    const d = await service.getDossier(as(c));
+    assert.ok(render(d).length <= MAX_REPLY && untrusted(d).teczka.referencje.length === 16);
+    assert.equal(untrusted(d).z_dotacji, undefined);
+    assert.doesNotMatch(d.text, /W `z_dotacji`/);
   });
 });
 

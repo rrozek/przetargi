@@ -64,8 +64,9 @@ into the other site's shape and saves it there only after the person's „tak”
   one the agent proposes what is missing (e.g. the turnover) and saves it after the person's „tak”.
 - Both panels show the other site's company data read-only (`shared`, `src/company-facts.ts`), with a link to the
   other panel for an account of both.
-- Within `MAX_REPLY`: `grants_start` drops the applications furthest down (naming their ids), then `twoja_firma`;
-  `get_profile` serves the profile whole and drops `z_dotacji` first.
+- Within `MAX_REPLY`: `grants_start` lists the applications nearest deadline first and drops those with the furthest
+  deadline (their ids in `pozostale_wnioski`, inside the fence); `get_profile` and `get_dossier` serve the person's own
+  data whole and drop `z_dotacji` with its instruction only when that brings the reply within the limit.
 - Each site's agent hears of the other (`service.otherSite`, at `grants_start` and `get_profile`): for an account of
   both, the other connector's address and that the company data is shared; otherwise only that the site exists and an
   invite code opens it, to say only when the person asks about it.
