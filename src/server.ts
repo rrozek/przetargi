@@ -79,6 +79,8 @@ przetargów z jej listy.
 - Osoba może też zmienić profil w panelu. Co zmieniła od Twojego ostatniego get_profile, get_profile pokazuje w polu
   z_panelu_profil (recommendations mówi, że jest): powiedz jej, że to widzisz („W panelu zmieniłeś…”), pracuj dalej na
   profilu z get_profile, nie na tym, co pamiętasz, i nie zapisuj tych zmian ponownie.
+- Co osoba zapisała o firmie przy dotacjach (to samo konto), get_profile pokazuje w polu z_dotacji: korzystaj z tego i nie
+  pytaj o to ponownie; profilu przetargów na tej podstawie sam nie zmieniaj.
 - Osobie mówisz zwykłymi słowami, nigdy surowymi wartościami pól: jedna pozycja listy to „przetarg”, lista to „lista
   na dziś”, Twoja ocena to „analiza AI”, ocena osoby to „Twoja opinia”; decyzje go, rozwaz, no_go, do_oceny to
   „Warto startować”, „Do przemyślenia”, „Odpuść”, „Czeka na analizę AI”; kwalifikacja spelniasz, brakuje, niejasne,
@@ -316,7 +318,7 @@ const SQLSTATE_QUERY_CANCELED = "57014"; // role `serve`'s statement_timeout
 const canceled = (e: unknown) => (e as { code?: string })?.code === SQLSTATE_QUERY_CANCELED;
 
 /** The worker of `product`. */
-function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number, product: store.ProductId): Worker {
+function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number, product: store.ProductId, otherUrl: string | null = null): Worker {
   const inflight = new Map<string, number>();
   const limit = pLimit(POOL);
 
@@ -331,7 +333,10 @@ function makeWorker(pool: ReturnType<typeof db.pool>, slotWaitMs: number, produc
         fullArgs: o.args ?? {}, context: o.context ?? null };
       try {
         const account = () => auth.user(user).then((u) => u?.email ?? null, () => null);
-        const out = await fn({ conn, store: new store.UserStore(conn, user, now), client, now, account });
+        const otherProduct = SITES[product].other;
+        const other = otherUrl === null ? undefined : { name: otherProduct === "grants" ? "dotacje" as const : "przetargi" as const,
+          mcp: `${otherUrl}/mcp`, access: () => store.hasAccess(conn, user, otherProduct) };
+        const out = await fn({ conn, store: new store.UserStore(conn, user, now), client, now, account, other });
         const reply = o.reply?.(out) ?? null;
         Object.assign(rec, { outcome: "ok", reply, replyChars: reply === null ? null : reply.length });
         const timings = o.timings?.(out);
@@ -551,7 +556,7 @@ export function createServer(o: ServerOptions = {}) {
   const terms = site.terms(versions.terms);
   const landing = site.landing(s.MCP_RESOURCE_URL);
   const pool = o.pool ?? db.pool(POOL);
-  const worker = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000, s.PRODUCT);
+  const worker = makeWorker(pool, o.slotWaitMs ?? SLOT_WAIT_S * 1000, s.PRODUCT, s.OTHER_BASE_URL);
   const allowed = origins(s);
   const app = express();
   app.disable("x-powered-by");

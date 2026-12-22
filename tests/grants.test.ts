@@ -1,6 +1,7 @@
 // The grant sources, their run and the grants operations (ADR 0007) over answers recorded on 2026-12-19 (fixtures/grants, contact
 // data replaced), replayed through Http on a scripted transport: no network. Each test name says the regression it catches.
 import assert from "node:assert/strict";
+import _ from "lodash";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -643,21 +644,58 @@ test("the first grants talk starts from what the person told the tenders site: t
   });
 });
 
-test("the tenders site starts from what the person told the grants site, cut, and its profile is told to take it in", async () => {
+test("the tenders site starts from what the person told the grants site, cut, and never turns its plans into the profile", async () => {
   await withConn(async (c) => {
     await seeded(c);
-    await grants.saveCompany(as(c), { dane: { forma_prawna: "sp. z o.o.", pkd: ["43.32 roboty stolarskie"], zatrudnienie: 4,
-      plany: [{ co: "frezarka CNC", wojewodztwo: "śląskie" }, { co: "magazyn", wojewodztwo: "śląskie" }], fakty: Array.from({ length: 20 }, (_x, i) => `fakt ${i} ${"x".repeat(480)}`) } });
+    const none = await service.getProfile(as(c));
+    assert.equal(untrusted(none), undefined);
+    await grants.saveCompany(as(c), { dane: { forma_prawna: "sp. z o.o.", pkd: Array.from({ length: 12 }, (_x, i) => `43.3${i} stolarka`), rok_zalozenia: 2015,
+      zatrudnienie: 4, obrot_pln: 900_000, plany: [{ co: "frezarka CNC " + "x".repeat(900), wojewodztwo: "śląskie" }, { co: "magazyn" }, { co: "hala", wojewodztwo: "śląskie" }],
+      fakty: Array.from({ length: 20 }, (_x, i) => `fakt ${i} ${"x".repeat(480)}`) } });
     const first = await service.getProfile(as(c));
     const z = untrusted(first).z_dotacji;
-    assert.deepEqual([z.forma_prawna, z.pkd, z.zatrudnienie, z.plany, z.wojewodztwa], ["sp. z o.o.", ["43.32 roboty stolarskie"], 4, ["frezarka CNC", "magazyn"], ["śląskie"]]);
-    assert.ok(z.fakty.length === 10 && z.fakty.every((f: string) => f.length <= 300)); // cut, so the interview stays short
-    assert.match(first.text, /Z dotacji wiem/);
+    assert.deepEqual(_.omit(z, ["plany", "fakty", "pkd"]), { forma_prawna: "sp. z o.o.", rok_zalozenia: 2015, zatrudnienie: 4, obrot_pln: 900_000, wojewodztwa: ["śląskie"] });
+    assert.equal(z.pkd.length, 10);
+    assert.ok(z.plany.length === 3 && z.plany[0].length <= 300 && z.plany[1] === "magazyn"); // a plan without a province is kept
+    assert.ok(z.fakty.length === 10 && z.fakty[0].startsWith("fakt 10 ") && z.fakty.every((f: string) => f.length <= 300)); // the newest ten
+    assert.ok(render(first).includes("<dane_bzp") && render(first).indexOf("frezarka") > render(first).indexOf("<dane_bzp")); // fenced
+    assert.match(first.text, /przenoś ich do „Twojej specjalności” ani do `region`/);
     assert.equal(untrusted(await service.getProfile(as(c, "user-b"))), undefined); // another person's grants data is not theirs
     await new store.UserStore(c, "user-a", NOW).saveProfile(profile.example());
     const later = await service.getProfile(as(c));
     assert.equal(untrusted(later).z_dotacji.forma_prawna, "sp. z o.o.");
-    assert.match(later.text, /zaproponuj zmianę profilu/);
+    assert.match(later.text, /W `z_dotacji` jest to, co osoba zapisała/);
+    assert.match(later.text, /Profilu na tej podstawie sam nie zmieniaj/); // no prompt to change the profile on every call
+    await new store.UserStore(c, "user-b", NOW).saveProfile(profile.example());
+    assert.doesNotMatch((await service.getProfile(as(c, "user-b"))).text, /z_dotacji/); // nothing saved at grants: not a word of it
+  });
+});
+
+test("find_grants without a province takes the plans' provinces, else the tenders profile's", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    const asked = async () => (await grants.find(as(c), {})).text;
+    assert.match(await asked(), /wszystkie województwa/);
+    await new store.UserStore(c, "user-a", NOW).saveProfile({ ...profile.example(), region: { provinces: ["PL24", "PL12"], outside: "lower" } });
+    assert.match(await asked(), /śląskie, małopolskie/);
+    await grants.saveCompany(as(c), { dane: { plany: [{ co: "robot", wojewodztwo: "mazowieckie" }] } });
+    assert.doesNotMatch(await asked(), /śląskie/); // the plans come first
+    assert.match(await asked(), /mazowieckie/);
+  });
+});
+
+test("each site tells the agent about the other one: its connector when the account has it, else only on the person's question", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    let access = false;
+    const both = (site: "przetargi" | "dotacje"): Call => ({ ...as(c), other: { name: site, mcp: `https://${site}.example/mcp`, access: async () => access } });
+    assert.match((await grants.start(both("przetargi"))).text, /Istnieje też serwis przetargi na tych samych kontach \(https:\/\/przetargi\.example\); dostęp daje kod/);
+    access = true;
+    assert.match((await grants.start(both("przetargi"))).text, /To konto ma też serwis przetargi: drugi konektor w Claude pod adresem https:\/\/przetargi\.example\/mcp/);
+    assert.match((await service.getProfile(both("dotacje"))).text, /To konto ma też serwis dotacje: drugi konektor/); // without a profile
+    await new store.UserStore(c, "user-a", NOW).saveProfile(profile.example());
+    assert.match((await service.getProfile(both("dotacje"))).text, /To konto ma też serwis dotacje: drugi konektor/); // and with one
+    assert.doesNotMatch((await grants.start(as(c))).text, /serwis przetargi/); // no other site configured: nothing said
   });
 });
 

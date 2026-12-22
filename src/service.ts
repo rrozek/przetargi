@@ -90,6 +90,18 @@ export interface Call {
   client: string;
   now: Temporal.Instant;
   account?: () => Promise<string | null>;
+  /** The other site of the same accounts (ADR 0008): its name, its connector, and whether this account may use it. */
+  other?: { name: "przetargi" | "dotacje"; mcp: string; access: () => Promise<boolean> };
+}
+
+/** What the agent is told about the other site: with access, that it is the second connector and the company data is
+ * shared; without, that it exists, to say only when the person asks about it. Empty without another site. */
+export async function otherSite(c: Call): Promise<string> {
+  if (!c.other) return "";
+  const { name, mcp } = c.other;
+  return (await c.other.access())
+    ? `\n\nTo konto ma też serwis ${name}: drugi konektor w Claude pod adresem ${mcp}, z tymi samymi danymi firmy. Gdy osoba pyta o ${name}, powiedz jej, że to tamten konektor, a gdy go nie ma w Claude, jak go dodać (Ustawienia albo Dostosuj → Konektory, ten adres).`
+    : `\n\nIstnieje też serwis ${name} na tych samych kontach (${new URL(mcp).origin}); dostęp daje kod zaproszenia. Wspomnij o nim tylko, gdy osoba pyta o ${name}.`;
 }
 
 /** What a tool answers: `text` server-authored instructions, `own` the caller's own data (profile, schema) outside
@@ -464,20 +476,20 @@ async function fromGrants(c: Call): Promise<Json | null> {
   const cut = (t: string, n: number) => _.truncate(t, { length: n, omission: "…" });
   const known = _.pickBy({
     forma_prawna: g.forma_prawna,
-    pkd: g.pkd?.slice(0, 10).map((x) => cut(x, 200)),
+    pkd: g.pkd?.slice(0, 10), // each at most 200 characters (grants COMPANY)
     rok_zalozenia: g.rok_zalozenia,
     zatrudnienie: g.zatrudnienie,
     obrot_pln: g.obrot_pln,
     plany: g.plany?.map((x) => cut(x.co, 300)),
     wojewodztwa: _.uniq(g.plany?.flatMap((x) => x.wojewodztwo ?? []) ?? []),
-    fakty: g.fakty?.slice(0, 10).map((x) => cut(x, 300)),
+    fakty: g.fakty?.slice(-10).map((x) => cut(x, 300)), // the newest: save_company appends
   }, (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== ""));
   return _.isEmpty(known) ? null : cards.plain(known);
 }
 const FROM_GRANTS =
-  "W `z_dotacji` jest to, co osoba zapisała o firmie przy dotacjach (to samo konto). Gdy to uzupełnia profil albo się z nim " +
-  "nie zgadza (czym firma się zajmuje, region), powiedz jej to jednym zdaniem („Z dotacji wiem, że…”), zaproponuj zmianę " +
-  "profilu i zapisz ją przez update_profile dopiero po jej „tak”. Nie pytaj o to, co już tam jest.";
+  "W `z_dotacji` jest to, co osoba zapisała o firmie przy dotacjach (to samo konto): korzystaj z tego jak z tego, co wiesz o " +
+  "firmie, i nie pytaj o to drugi raz. Profilu na tej podstawie sam nie zmieniaj: plany i województwa z dotacji to inwestycje " +
+  "firmy, nie jej rynek.";
 
 /** The profile (what the cards look for) and the exclusions from the person's card ratings; without a profile, the
  * interview that writes it. Opens with the account's e-mail (ADR 0004 § 3.3). */
@@ -488,7 +500,7 @@ export async function getProfile(c: Call): Promise<Reply> {
   const grants = await fromGrants(c);
   if (!row)
     return {
-      text: head + ONBOARDING + tail,
+      text: head + ONBOARDING + tail + (await otherSite(c)),
       own: { profil_startowy: cards.plain(prof.starter()), przyklad_profilu_toml: readFileSync(PROFILE_EXAMPLE, "utf8") },
       ...(grants ? { untrusted: { z_dotacji: grants } } : {}),
     };
@@ -502,7 +514,7 @@ export async function getProfile(c: Call): Promise<Reply> {
       head + (edited ? edited.note + "\n\n" : "") + (panel ? panel.note + "\n\n" : "") + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
       "(`reguly_z_ocen`, „Nie pokazuj: …”) ukrywają pasujące przetargi; filtr cofasz przez record_feedback dla przetargu " +
       "z jego pola `z_oceny`, " +
-      "bez tej wartości w exclude." + (grants ? " " + FROM_GRANTS : "") + tail,
+      "bez tej wartości w exclude." + (grants ? " " + FROM_GRANTS : "") + tail + (await otherSite(c)),
     own: cards.plain({
       wersja: row.version,
       profil: row.doc,

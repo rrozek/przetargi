@@ -56,8 +56,13 @@ into the other site's shape and saves it there only after the person's „tak”
 - `grants_start` serves `twoja_firma`: the dossier's `firma` and `finanse` and the tenders profile's `company` texts and
   provinces (by name), cut to about 7 000 characters (ADR 0007 § 7).
 - `get_profile` serves `z_dotacji`: the grants company's legal form, PKD, founding year, staff, turnover, plans,
-  provinces and facts, cut to about 6 500 characters; with no profile the interview starts from it, with one the
-  agent proposes the changes it implies.
+  provinces and the newest facts, cut to about 6 500 characters. With no profile the interview's first question
+  becomes a confirmation of it, and the person's answer goes into `company`; with one it is context only. The plans
+  and their provinces are the company's investments, not its market: never carried into `core` or `region`.
+- `find_grants` with no province takes the plans' provinces, else the tenders profile's `region`.
+- Each site's agent hears of the other (`service.otherSite`, at `grants_start` and `get_profile`): for an account of
+  both, the other connector's address and that the company data is shared; otherwise only that the site exists and an
+  invite code opens it, to say only when the person asks about it.
 - The privacy policy (2026-12-22) names both reads. Open risk: neither reply is capped as a whole (the stored profile
   and the applications can be long on their own).
 

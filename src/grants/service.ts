@@ -10,7 +10,7 @@ import type { Page } from "../extract.ts";
 import { WEB } from "../paths.ts";
 import { WARSAW } from "../platforms/match.ts";
 import { type Dossier, PROVINCES } from "../profile.ts";
-import { type Call, MAX_ARG, MAX_TEXT, RECORDING, Refused, type Reply, schemaErrors } from "../service.ts";
+import { type Call, MAX_ARG, MAX_TEXT, otherSite, RECORDING, Refused, type Reply, schemaErrors } from "../service.ts";
 import { Capped, type GrantApplication } from "../store.ts";
 import * as calls from "./calls.ts";
 import { listed, lookups, onlyCompanies, sha, type Source, words } from "./core.ts";
@@ -210,7 +210,8 @@ const companyOf = async (c: Call) => (await c.store.grantCompany<Company>())?.do
 export async function start(c: Call): Promise<Reply> {
   const [company, applications, dossier, recording] = [await companyOf(c), await c.store.grantApplications(), (await c.store.dossier<Dossier>())?.doc,
     await c.store.recording()];
-  const tail = `${await staleness(c)}\n\n${recording ? RECORDING.on.replace(", a na koniec pracy wyślij session_note", "") : RECORDING.off.replace(" i nie wysyłaj session_note", "")}`;
+  const tail = `${await staleness(c)}\n\n${recording ? RECORDING.on.replace(", a na koniec pracy wyślij session_note", "") : RECORDING.off.replace(" i nie wysyłaj session_note", "")}` +
+    (await otherSite(c));
   // what the tenders product already knows („Twoja firma” and the profile's company): the person never says it twice
   const profile = (await c.store.profile())?.doc;
   const known = _.pickBy({
@@ -316,7 +317,10 @@ export async function find(c: Call, a: { wojewodztwo?: string | null; query?: st
   Promise<Reply> {
   bounded("query", a.query, MAX_TEXT);
   bounded("wojewodztwo", a.wojewodztwo);
-  const named = a.wojewodztwo ? [a.wojewodztwo] : _.uniq((await companyOf(c))?.plany?.flatMap((p) => p.wojewodztwo ?? []) ?? []);
+  // no province named: the plans' provinces, else where the person works by the tenders profile (ADR 0008 § 4a)
+  const inPlans = _.uniq((await companyOf(c))?.plany?.flatMap((p) => p.wojewodztwo ?? []) ?? []);
+  const named = a.wojewodztwo ? [a.wojewodztwo]
+    : inPlans.length ? inPlans : ((await c.store.profile())?.doc.region?.provinces ?? []).map((p) => PROVINCES[p]);
   const codes = named.map((n) => _.findKey(PROVINCES, (v) => words(v) === words(n)) ?? (n.toUpperCase() in PROVINCES ? n.toUpperCase() : null));
   if (codes.includes(null)) throw new Refused(`wojewodztwo: jedno z: ${REGIONS.join(", ")}.`);
   const s = await select(c.conn, c.now, { ...a, regions: codes as string[] });

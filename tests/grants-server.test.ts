@@ -126,6 +126,15 @@ test("the grants panel serves its own page, state and calls; only an account of 
   assert.equal(GrantsPanelState.parse(await state("grants", "user-grants")).connected, false); // the panel's own calls are not Claude's
 });
 
+test("each site's agent hears of the other site: its connector for an account of both, else that it exists (ADR 0008 § 4a)", async () => {
+  const said = (site: Site, name: string, user?: string) => connected(site, async (c) =>
+    ((await c.callTool({ name, arguments: {} })) as { content: { text: string }[] }).content.map((x) => x.text).join("\n"), user);
+  assert.ok((await said("grants", "grants_start")).includes(`To konto ma też serwis przetargi: drugi konektor w Claude pod adresem ${BASE.tenders}/mcp`));
+  assert.ok((await said("tenders", "get_profile")).includes(`To konto ma też serwis dotacje: drugi konektor w Claude pod adresem ${BASE.grants}/mcp`));
+  assert.ok((await said("grants", "grants_start", "user-grants")).includes(`Istnieje też serwis przetargi na tych samych kontach (${BASE.tenders})`));
+  assert.ok((await said("tenders", "get_profile", "user-tenders")).includes(`Istnieje też serwis dotacje na tych samych kontach (${BASE.grants})`));
+});
+
 test("an account without access to a site is refused by its tools and every panel endpoint, and its panel page leads to /join (ADR 0008, S1)", async () => {
   type Reply = { content: { text: string }[]; isError?: boolean };
   const tool = (site: Site, name: string) => (user: string) => connected(site, async (c) => {
