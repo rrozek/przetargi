@@ -626,12 +626,19 @@ test("the first grants talk starts from what the person told the tenders site: t
       company: { executor: "Firma remontowa", competences: "", interests: "drogi gminne", references: ["remont szkoły"] } });
     await tenders.saveDossier({ firma: { nazwa: "Firma" } });
     const r = await grants.start(as(c));
-    assert.match(r.text, /Z przetargów wiem/);
     assert.deepEqual(untrusted(r), { twoja_firma: { firma: { nazwa: "Firma" }, czym_sie_zajmuje: "Firma remontowa", zainteresowania: "drogi gminne",
       referencje: ["remont szkoły"], wojewodztwa: ["małopolskie", "śląskie"] } }); // an empty field is left out, provinces by name
     assert.equal(untrusted(await grants.start(as(c, "user-b"))), undefined); // another person's tenders data is not theirs
     await grants.saveCompany(as(c), { dane: { zatrudnienie: 3 } });
-    assert.equal(untrusted(await grants.start(as(c))).twoja_firma.czym_sie_zajmuje, "Firma remontowa"); // still beside the saved grants data
+    const saved = await grants.start(as(c));
+    assert.equal(untrusted(saved).twoja_firma.czym_sie_zajmuje, "Firma remontowa"); // still beside the saved grants data
+    assert.match(saved.text, /przełóż na dane do dotacji/); // and what is not in the grants data yet is carried over
+    // the longest profile the tenders site takes, beside the largest grants data: one reply
+    const long = (n: number) => "x".repeat(n);
+    await tenders.saveProfile({ ...profile.example(), company: { executor: long(4000), competences: long(4000), interests: long(4000),
+      references: Array.from({ length: 20 }, () => long(1000)) } });
+    await grants.saveCompany(as(c), { dane: { fakty: Array.from({ length: 22 }, () => long(490)) } });
+    assert.ok(render(await grants.start(as(c))).length < MAX_REPLY);
   });
 });
 

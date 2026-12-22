@@ -18,7 +18,11 @@ import { listed, lookups, onlyCompanies, sha, type Source, words } from "./core.
 const INTERVIEW = readFileSync(WEB + "dotacje.md", "utf8");
 export const PAGE_ROWS = 12; // calls in one find_grants reply
 export const PART = 28_000; // characters of document text or of an application in one reply (service.MAX_REPLY with its frame)
-const MAX_COMPANY = 12_000; // characters of the saved company data: grants_start serves it whole, beside the applications
+const MAX_COMPANY = 12_000; // characters of the saved company data: grants_start serves it whole, beside the applications and the tenders data below
+// what grants_start serves of the tenders profile's company (up to 3 × 4000 + 20 × 1000 there), so its reply stays within MAX_REPLY
+const SHARED_TEXT = 1_500;
+const SHARED_REFERENCES = 8;
+const SHARED_REFERENCE = 300;
 export const MAX_HITS = 12; // fragments of one search in a document
 const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whole for this long is named in the replies
 
@@ -212,11 +216,11 @@ export async function start(c: Call): Promise<Reply> {
   const known = _.pickBy({
     firma: dossier?.firma,
     finanse: dossier?.finanse,
-    czym_sie_zajmuje: profile?.company?.executor,
-    kompetencje: profile?.company?.competences,
-    zainteresowania: profile?.company?.interests,
-    referencje: profile?.company?.references,
-    wojewodztwa: profile?.region?.provinces.map((p) => PROVINCES[p]),
+    czym_sie_zajmuje: profile?.company?.executor && cut(profile.company.executor, SHARED_TEXT),
+    kompetencje: profile?.company?.competences && cut(profile.company.competences, SHARED_TEXT),
+    zainteresowania: profile?.company?.interests && cut(profile.company.interests, SHARED_TEXT),
+    referencje: profile?.company?.references?.slice(0, SHARED_REFERENCES).map((r) => cut(r, SHARED_REFERENCE)),
+    wojewodztwa: profile?.region?.provinces?.map((p) => PROVINCES[p]),
   }, (v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)));
   const firma = _.isEmpty(known) ? null : known;
   if (!company && !applications.length) {
@@ -232,7 +236,8 @@ export async function start(c: Call): Promise<Reply> {
     text: (mine.length
       ? "Wnioski osoby są w `wnioski`, każdy z następnym krokiem: zacznij od tego z najbliższym terminem i zaproponuj jego krok."
       : "Osoba zapisała dane firmy, nie ma jeszcze wniosku: wywołaj find_grants i pokaż jej najlepsze nabory.") +
-      " Danych, które już są, nie zbieraj drugi raz." + tail,
+      " Danych, które już są, nie zbieraj drugi raz." +
+      (firma ? " Co z `twoja_firma` (dane z przetargów) nie jest jeszcze w `dane_do_dotacji`, np. PKD albo województwo, przełóż na dane do dotacji i zapisz przez save_company, gdy osoba potwierdzi." : "") + tail,
     untrusted: cards.plain({ dane_do_dotacji: company ?? {}, ...(firma ? { twoja_firma: firma } : {}), wnioski: mine }),
   };
 }

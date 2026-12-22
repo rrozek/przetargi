@@ -82,7 +82,7 @@ conversation; the agent saves its questions all the same.
 
 ## 7. The person's data (schema `app`, `store.ts` only)
 
-- `grant_company(user_id, version, doc, at)`: size facts, where and what is planned; 5 versions. `save_company` merges the keys it is given. The dossier („Twoja firma”) is read so nothing is typed twice, never changed.
+- `grant_company(user_id, version, doc, at)`: size facts, where and what is planned; 5 versions. `save_company` merges the keys it is given. The dossier („Twoja firma”) and the tenders profile's company and provinces (ADR 0008, one account) are read so nothing is typed twice, never changed: `grants_start` serves them as `twoja_firma`, cut so its reply stays within `MAX_REPLY`, and the agent carries them over into the grants data once the person confirms.
 - `grant_application(user_id, call_key, snapshot, status, form, at)`: the snapshot (title, link, deadline, content hash) survives a lost `grants` schema and shows which headings changed
   until the agent says they were read (`przeczytane_zmiany`).
 - `grant_item(user_id, call_key, key, doc, at)`: one row per form question or requirement, so two conversations never overwrite each other's work.
