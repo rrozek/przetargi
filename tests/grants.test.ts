@@ -24,6 +24,7 @@ import { Deferred, Transient, type Transport } from "../src/platforms/http.ts";
 import { type Call, MAX_REPLY, Refused, render } from "../src/service.ts";
 import * as store from "../src/store.ts";
 import * as profile from "../src/profile.ts";
+import * as service from "../src/service.ts";
 import { testDsn, withConn } from "./helpers/db.ts";
 import { response, scripted } from "./helpers/platforms.ts";
 
@@ -639,6 +640,24 @@ test("the first grants talk starts from what the person told the tenders site: t
       references: Array.from({ length: 20 }, () => long(1000)) } });
     await grants.saveCompany(as(c), { dane: { fakty: Array.from({ length: 22 }, () => long(490)) } });
     assert.ok(render(await grants.start(as(c))).length < MAX_REPLY);
+  });
+});
+
+test("the tenders site starts from what the person told the grants site, cut, and its profile is told to take it in", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    await grants.saveCompany(as(c), { dane: { forma_prawna: "sp. z o.o.", pkd: ["43.32 roboty stolarskie"], zatrudnienie: 4,
+      plany: [{ co: "frezarka CNC", wojewodztwo: "śląskie" }, { co: "magazyn", wojewodztwo: "śląskie" }], fakty: Array.from({ length: 20 }, (_x, i) => `fakt ${i} ${"x".repeat(480)}`) } });
+    const first = await service.getProfile(as(c));
+    const z = untrusted(first).z_dotacji;
+    assert.deepEqual([z.forma_prawna, z.pkd, z.zatrudnienie, z.plany, z.wojewodztwa], ["sp. z o.o.", ["43.32 roboty stolarskie"], 4, ["frezarka CNC", "magazyn"], ["śląskie"]]);
+    assert.ok(z.fakty.length === 10 && z.fakty.every((f: string) => f.length <= 300)); // cut, so the interview stays short
+    assert.match(first.text, /Z dotacji wiem/);
+    assert.equal(untrusted(await service.getProfile(as(c, "user-b"))), undefined); // another person's grants data is not theirs
+    await new store.UserStore(c, "user-a", NOW).saveProfile(profile.example());
+    const later = await service.getProfile(as(c));
+    assert.equal(untrusted(later).z_dotacji.forma_prawna, "sp. z o.o.");
+    assert.match(later.text, /zaproponuj zmianę profilu/);
   });
 });
 

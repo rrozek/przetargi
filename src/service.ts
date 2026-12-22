@@ -454,27 +454,55 @@ async function profileFromPanel(c: Call): Promise<{ note: string; versions: Json
 const ONBOARDING = readFileSync(WEB + "onboarding.md", "utf8");
 const TECZKA = readFileSync(WEB + "teczka.md", "utf8");
 
+/** What the person saved on the grants site (ADR 0008, one account), cut to a few thousand characters: the tenders
+ * interview and profile start from it, so nothing is said twice. Null when nothing is saved there. */
+async function fromGrants(c: Call): Promise<Json | null> {
+  type Saved = { forma_prawna?: string; pkd?: string[]; rok_zalozenia?: number; zatrudnienie?: number; obrot_pln?: number;
+    plany?: { co: string; wojewodztwo?: string }[]; fakty?: string[] };
+  const g = (await c.store.grantCompany<Saved>())?.doc;
+  if (!g) return null;
+  const cut = (t: string, n: number) => _.truncate(t, { length: n, omission: "…" });
+  const known = _.pickBy({
+    forma_prawna: g.forma_prawna,
+    pkd: g.pkd?.slice(0, 10).map((x) => cut(x, 200)),
+    rok_zalozenia: g.rok_zalozenia,
+    zatrudnienie: g.zatrudnienie,
+    obrot_pln: g.obrot_pln,
+    plany: g.plany?.map((x) => cut(x.co, 300)),
+    wojewodztwa: _.uniq(g.plany?.flatMap((x) => x.wojewodztwo ?? []) ?? []),
+    fakty: g.fakty?.slice(0, 10).map((x) => cut(x, 300)),
+  }, (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== ""));
+  return _.isEmpty(known) ? null : cards.plain(known);
+}
+const FROM_GRANTS =
+  "W `z_dotacji` jest to, co osoba zapisała o firmie przy dotacjach (to samo konto). Gdy to uzupełnia profil albo się z nim " +
+  "nie zgadza (czym firma się zajmuje, region), powiedz jej to jednym zdaniem („Z dotacji wiem, że…”), zaproponuj zmianę " +
+  "profilu i zapisz ją przez update_profile dopiero po jej „tak”. Nie pytaj o to, co już tam jest.";
+
 /** The profile (what the cards look for) and the exclusions from the person's card ratings; without a profile, the
  * interview that writes it. Opens with the account's e-mail (ADR 0004 § 3.3). */
 export async function getProfile(c: Call): Promise<Reply> {
   const [row, recording, email] = [await c.store.profile(), await c.store.recording(), await (c.account?.() ?? null)];
   const head = `Konto: ${email ?? "adresu nie udało się odczytać"}\n\n`;
   const tail = "\n\n" + recordingText(recording);
+  const grants = await fromGrants(c);
   if (!row)
     return {
       text: head + ONBOARDING + tail,
       own: { profil_startowy: cards.plain(prof.starter()), przyklad_profilu_toml: readFileSync(PROFILE_EXAMPLE, "utf8") },
+      ...(grants ? { untrusted: { z_dotacji: grants } } : {}),
     };
   const f = prof.foldFeedback(row.doc, await c.store.feedback());
   const panel = await fromPanel(c);
   const edited = await profileFromPanel(c);
-  const untrusted = { ...(panel ? { z_panelu: panel.ratings } : {}), ...(edited ? { z_panelu_profil: edited.versions } : {}) };
+  const untrusted = { ...(panel ? { z_panelu: panel.ratings } : {}), ...(edited ? { z_panelu_profil: edited.versions } : {}),
+    ...(grants ? { z_dotacji: grants } : {}) };
   return {
     text:
       head + (edited ? edited.note + "\n\n" : "") + (panel ? panel.note + "\n\n" : "") + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
       "(`reguly_z_ocen`, „Nie pokazuj: …”) ukrywają pasujące przetargi; filtr cofasz przez record_feedback dla przetargu " +
       "z jego pola `z_oceny`, " +
-      "bez tej wartości w exclude." + tail,
+      "bez tej wartości w exclude." + (grants ? " " + FROM_GRANTS : "") + tail,
     own: cards.plain({
       wersja: row.version,
       profil: row.doc,

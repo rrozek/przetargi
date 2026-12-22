@@ -48,6 +48,19 @@ Added 2026-12-21 (owner, after the review of the first panel):
 - **Kind.** A BGK product whose page announces a call is stored as `grant` (ADR 0007 § 3); when its title is „Kredyt …” the panel names it
   „Kredyt z dofinansowaniem” (the subsidy repays part of a credit), never „Dotacja”. The agent's row is unchanged.
 
+## 4a. One company, both sites (owner, 2026-12-22: "te dane powinny być współdzielone pomiędzy aplikacjami … w razie jakichś braków dopytujemy")
+
+What the person said about the company on one site is read by the other, never written by it: the agent translates it
+into the other site's shape and saves it there only after the person's „tak”, asking only for what is missing.
+
+- `grants_start` serves `twoja_firma`: the dossier's `firma` and `finanse` and the tenders profile's `company` texts and
+  provinces (by name), cut to about 7 000 characters (ADR 0007 § 7).
+- `get_profile` serves `z_dotacji`: the grants company's legal form, PKD, founding year, staff, turnover, plans,
+  provinces and facts, cut to about 6 500 characters; with no profile the interview starts from it, with one the
+  agent proposes the changes it implies.
+- The privacy policy (2026-12-22) names both reads. Open risk: neither reply is capped as a whole (the stored profile
+  and the applications can be long on their own).
+
 ## 5. Merge (before the first invite: owner, 2026-12-21, "Robimy scalanie a potem wyślę kody do kolegi")
 
 Signed in as A, the person starts the merge and signs in as B in the same browser; the page names both accounts and what moves, and needs both live
