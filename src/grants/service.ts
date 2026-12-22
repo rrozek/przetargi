@@ -22,17 +22,23 @@ const MAX_COMPANY = 12_000; // characters of the saved company data: grants_star
 export const MAX_HITS = 12; // fragments of one search in a document
 const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whole for this long is named in the replies
 
-/** What the base does not hold, in the person's words (the panel's „Czego tu nie ma”), each with what Claude is told
- * besides (`more`): so that "nothing found" is never read as "nothing exists". */
-export const notInBase = (): { say: string; more?: string }[] => [
-  ...calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => ({ say: `${s.name}: tego źródła teraz nie odczytujemy` })),
-  { say: "dofinansowanie szkoleń i dotacje z urzędów pracy", more: " (KFS)" }, { say: "wojewódzkie fundusze ochrony środowiska", more: " (WFOŚiGW)" },
-  { say: "nabory tylko ze strony PARP" }, { say: "programy PFR i inwestycje kapitałowe", more: " (np. dla start-upów)" },
-  { say: "programy gmin i regionów spoza funduszy UE" }, { say: calls.lends() ? "pożyczki i gwarancje inne niż unijne z BGK" : "pożyczki i gwarancje" },
-  { say: "ulgi podatkowe" }];
+/** What the base does not hold, so that "nothing found" is never read as "nothing exists": `panel` in the panel's
+ * „Czego tu nie ma” (shorter), `agent` in what Claude is told (gaps). */
+export const notInBase = (): { panel: string; agent: string }[] => {
+  const same = (words: string) => ({ panel: words, agent: words });
+  return [
+    ...calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => same(`${s.name}: tego źródła teraz nie odczytujemy`)),
+    { panel: "dofinansowanie szkoleń i dotacje z urzędów pracy", agent: "dofinansowanie szkoleń z KFS i dotacje z urzędów pracy" },
+    { panel: "wojewódzkie fundusze ochrony środowiska", agent: "wojewódzkie fundusze ochrony środowiska (WFOŚiGW)" },
+    { panel: "nabory tylko ze strony PARP i programy PFR", agent: "nabory ogłaszane tylko na stronie PARP, programy PFR (np. dla start-upów) i inwestycje kapitałowe" },
+    { panel: "programy gmin", agent: "programy gmin i regionów spoza funduszy UE" },
+    calls.lends() ? { panel: "pożyczki i gwarancje spoza funduszy UE", agent: "pożyczki i gwarancje inne niż unijne z BGK" } : same("pożyczki i gwarancje"),
+    same("ulgi podatkowe"),
+  ];
+};
 /** notInBase as the replies say it. */
 export const gaps = () => {
-  const all = notInBase().map((x) => x.say + (x.more ?? ""));
+  const all = notInBase().map((x) => x.agent);
   return `Poza bazą są m.in.: ${all.slice(0, -1).join(", ")} oraz ${all.at(-1)}. Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.`;
 };
 

@@ -502,6 +502,24 @@ test("a source switched off is not read, its old calls are not shown, and the re
   });
 });
 
+test("what the base lacks is said whole to Claude and in the panel, with BGK read and switched off", () => {
+  const BGK_OFF = "Bank Gospodarstwa Krajowego (bgk.pl): tego źródła teraz nie odczytujemy";
+  const told = (loans: string, off = "") => `Poza bazą są m.in.: ${off}dofinansowanie szkoleń z KFS i dotacje z urzędów pracy, wojewódzkie fundusze ochrony ` +
+    "środowiska (WFOŚiGW), nabory ogłaszane tylko na stronie PARP, programy PFR (np. dla start-upów) i inwestycje kapitałowe, programy gmin i regionów " +
+    `spoza funduszy UE, ${loans} oraz ulgi podatkowe. Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.`;
+  const shown = (loans: string, ...off: string[]) => [...off, "dofinansowanie szkoleń i dotacje z urzędów pracy", "wojewódzkie fundusze ochrony środowiska",
+    "nabory tylko ze strony PARP i programy PFR", "programy gmin", loans, "ulgi podatkowe"];
+  assert.equal(grants.gaps(), told("pożyczki i gwarancje inne niż unijne z BGK"));
+  assert.deepEqual(grants.notInBase().map((x) => x.panel), shown("pożyczki i gwarancje spoza funduszy UE"));
+  process.env.GRANTS_SOURCES_OFF = "bgk";
+  try {
+    assert.equal(grants.gaps(), told("pożyczki i gwarancje", `${BGK_OFF}, `));
+    assert.deepEqual(grants.notInBase().map((x) => x.panel), shown("pożyczki i gwarancje", BGK_OFF));
+  } finally {
+    delete process.env.GRANTS_SOURCES_OFF;
+  }
+});
+
 test("a regulation is read by parts that fit a reply and searched by words, with the page", async () => {
   await withConn(async (c) => {
     await seeded(c);

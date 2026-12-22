@@ -40,7 +40,7 @@ export async function list(c: Call, a: CallsBody): Promise<PanelCalls> {
     }),
     left_out: _.orderBy(s.left_out, "count", "desc"),
     stale: (await service.stale(c)).map((x) => ({ source: calls.nameOf(x.source), listed_on: x.listed_at && day(x.listed_at) })),
-    missing: service.notInBase().map((x) => x.say),
+    missing: service.notInBase().map((x) => x.panel),
   };
 }
 

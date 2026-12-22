@@ -242,6 +242,12 @@ test("with BGK switched off (as in production) no page of the grants site names 
     `process.stdout.write([GRANTS.instructions, ...Object.values(GRANTS.tools).map((t) => t.description)].join("\\n"))`],
   { encoding: "utf8", env: { ...process.env, GRANTS_SOURCES_OFF: off } });
   assert.match(told("").stdout, /BGK/);
+  // find_grants' own description: with BGK read it offers its loans and never says they are missing; switched off, it says so
+  const find = (off: string) => spawnSync(process.execPath, ["--input-type=module", "-e",
+    `const { GRANTS } = await import(${JSON.stringify(pathToFileURL(ROOT + "src/grants/tools.ts").href)}); process.stdout.write(GRANTS.tools.find_grants.description)`],
+  { encoding: "utf8", env: { ...process.env, GRANTS_SOURCES_OFF: off } }).stdout;
+  assert.ok(find("").includes("`rodzaj`: domyślnie dotacje, a po nich pożyczki i gwarancje unijne z BGK.") && !/nie mamy w bazie/.test(find("")), find(""));
+  assert.ok(find("bgk").includes("`rodzaj`: dotacje; pożyczek i gwarancji teraz nie mamy w bazie.") && !/BGK/.test(find("bgk")), find("bgk"));
   const off = told("bgk");
   assert.equal(off.status, 0, off.stderr);
   // only where the replies say the source is not read now
