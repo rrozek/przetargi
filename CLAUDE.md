@@ -55,6 +55,10 @@ privacy policy, the terms, consent and opt-out switches, and what is recorded ab
 remove, weaken or replace one (for example by a "by using the app you agree" sentence) unless the owner approved that
 exact change on its own; a proposal that touches one says so in its first words ("removes the sign-up checkbox"), never
 inside a list of wording changes. Their tests (the checkbox in the sign-up page, the refusal without it) stay.
+During the closed beta (invited friends only) the owner lets the wording of the privacy policy and the terms change
+without asking, so they keep up with what the code does: change both in the same commit as the code, bump the
+version, and name the change in the report. The checkbox, its refusal, the switches and their tests still follow the
+rule above. Solid texts are written before the service opens to the public.
 
 ## Deploy
 
