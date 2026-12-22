@@ -52,7 +52,7 @@ const ENV = z.object({
   ALLOWED_CLIENT_HOSTS: z.string().transform((v) => v.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
   OTHER_BASE_URL: noSlash.optional().transform((v) => v || null).refine((v) => v === null || isOrigin(v), {
     error: (i) => `OTHER_BASE_URL must be the other site's http(s) origin without a path, got '${String(i.input)}'`,
-  }),
+  }).transform((v) => v && URL.parse(v)!.origin), // as the browser writes it: lower case, no default port
 });
 function isOrigin(raw: string): boolean {
   const u = URL.parse(raw);

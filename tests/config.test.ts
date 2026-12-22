@@ -29,9 +29,19 @@ test("a server without PRODUCT, or with an unknown one, does not start and says 
   }
 });
 
+test("the addresses lose a trailing slash (else the issuer is `…//api/auth` and every token is refused) and the client hosts are lower case", () => {
+  settings("https://przetargi.example.test/", "http://auth.example.test//", " Claude.AI ,client.example.test,");
+  process.env.MCP_RESOURCE_URL = "https://przetargi.example.test/mcp/";
+  const s = config.settings();
+  assert.deepEqual([s.BASE_URL, s.MCP_RESOURCE_URL, s.AUTH_INTERNAL_URL, s.AUTH_ISSUER, s.ALLOWED_CLIENT_HOSTS],
+    ["https://przetargi.example.test", "https://przetargi.example.test/mcp", "http://auth.example.test", "https://przetargi.example.test/api/auth", ["claude.ai", "client.example.test"]]);
+  settings("https://przetargi.example.test", "http://auth.example.test");
+});
+
 test("OTHER_BASE_URL is the other site's origin or nothing: a path, another scheme or a typo stops the start", () => {
   settings("https://przetargi.example.test", "http://auth.example.test");
-  for (const [value, is] of [["https://dotacje.example.test/", "https://dotacje.example.test"], ["http://localhost:3003", "http://localhost:3003"], ["", null]] as const) {
+  for (const [value, is] of [["https://dotacje.example.test/", "https://dotacje.example.test"], ["http://localhost:3003", "http://localhost:3003"], ["", null],
+    ["HTTP://Dotacje.Example.TEST", "http://dotacje.example.test"], ["https://dotacje.example.test:443", "https://dotacje.example.test"]] as const) {
     process.env.OTHER_BASE_URL = value;
     config.resetSettings();
     assert.equal(config.settings().OTHER_BASE_URL, is);
