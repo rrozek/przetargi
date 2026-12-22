@@ -482,7 +482,7 @@ async function fromGrants(c: Call): Promise<Json | null> {
     obrot_pln: g.obrot_pln,
     plany: g.plany?.map((x) => cut(x.co, 300)),
     wojewodztwa: _.uniq(g.plany?.flatMap((x) => x.wojewodztwo ?? []) ?? []),
-    fakty: g.fakty?.slice(-10).map((x) => cut(x, 300)), // the newest: save_company appends
+    fakty: g.fakty?.slice(-10).map((x) => cut(x, 300)), // the last ten: the newest when the agent adds facts at the end
   }, (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== ""));
   return _.isEmpty(known) ? null : cards.plain(known);
 }
