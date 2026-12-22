@@ -14,6 +14,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY src ./src
+COPY auth/src/products.json ./auth/src/products.json
 WORKDIR /app/panel
 COPY panel/package.json panel/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -27,7 +28,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY profile.example.toml ./
-# the products' document versions (src/web.ts prints them; the auth service records the ones a sign-up accepts)
+# the products, their words and document versions (src/products.ts imports it; the auth service reads the same file)
 COPY auth/src/products.json ./auth/src/products.json
 # where src/server.ts serves /panel from, and the MCP Apps card list (src/web.ts cardsApp, one self-contained page)
 COPY --from=panel /app/panel/dist ./panel/dist
