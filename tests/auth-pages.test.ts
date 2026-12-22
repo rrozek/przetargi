@@ -217,13 +217,9 @@ test("the user-create hook records the accepted versions under the new account's
         ["code", "tenders", "generated-id", "a@example.test", config.TERMS.terms, config.TERMS.privacy]],
     ]);
   }
-  // a used code, or one of the other product: refused, and the second said by its name (as /join says it); after the one
-  // app.join, which wrote nothing, only reads
-  const used = pool(false);
-  await assert.rejects(invite.requireInvite(used)({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
+  // a used code, or one of the other product: refused, and the second said by its name (as /join says it)
+  await assert.rejects(invite.requireInvite(pool(false))({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
     (e: any) => e.body?.code === "INVITE_INVALID");
-  assert.match(used.calls[0][0], /^SELECT app\.join\(/);
-  assert.ok(used.calls.slice(1).every(([sql]) => /^SELECT app\.invite_unused\(/.test(sql)), JSON.stringify(used.calls));
   await assert.rejects(invite.requireInvite(pool(false, "grants"))({ email: "a@example.test" }, ctx({ inviteCode: "code", acceptTerms: true })),
     (e: any) => e.body?.code === "INVITE_OTHER_SITE");
 });

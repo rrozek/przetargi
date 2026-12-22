@@ -126,6 +126,9 @@ test("the confirmation names both accounts, what moves, which sign-in remains an
     assert.ok(page.includes(words), words);
   assert.ok(!page.includes("<b>b@example.test"), "the address is escaped");
   assert.ok(!(await html("/merge/confirm", { merging: { ...MERGING, recordingOff: false } })).includes("zapis przebiegu"));
+  // the tenders data in the words of products.json (the grants' above)
+  assert.ok((await html("/merge/confirm", { merging: { ...MERGING, moves: ["tenders"] } }))
+    .includes("dane z serwisu przetargi (profil, opinie, analizy, teczka firmy i śledzone przetargi); dostęp do serwisów"));
 });
 
 test("the refusal and the start page say the accepted words; the refusal names the product, that nothing changed and what to do next", async () => {
@@ -134,6 +137,11 @@ test("the refusal and the start page say the accepted words; the refusal names t
     "Co możesz zrobić: korzystać z obu kont osobno", `<a href="/privacy">polityce prywatności</a>`])
     assert.ok(refused.includes(words), words);
   assert.ok(!refused.includes(`value="confirm"`));
+  // the product in conflict, not this site: on the tenders site a conflict in grants data names dotacje
+  assert.ok((await html("/merge/refused", { merging: { ...MERGING, conflict: "grants" }, status: 409 })).includes("mają dane w serwisie <b>dotacje</b>"));
+  // the start page says first which account stays (ADR 0008 § 5), and the browser does not fill B's sign-in with A's
   const start = await html("/merge", { account: { id: "id-a", email: "a@example.test" } });
-  assert.ok(start.includes("Nie scalamy kont, które mają dane w tym samym serwisie."));
+  for (const words of ["Jesteś zalogowany jako <b>a@example.test</b>. To konto zostanie.", "Nie scalamy kont, które mają dane w tym samym serwisie.",
+    `name="step" value="sign-in"`, `type="email" autocomplete="off"`, `type="password" autocomplete="off"`])
+    assert.ok(start.includes(words), words);
 });
