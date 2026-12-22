@@ -233,6 +233,16 @@ test("with BGK switched off (as in production) no page of the grants site names 
   }
   const mail = web.inviteMail("grants", "kod", { baseUrl: BASE.grants, contact: "kontakt@example.test" }).Simple.Body;
   for (const part of [mail.Text.Data, mail.Html.Data]) assert.doesNotMatch(part, LOANS);
+  // nor what Claude is told: the server's instructions and every tool's description, read at its start
+  const told = (off: string) => spawnSync(process.execPath, ["--input-type=module", "-e",
+    `const { GRANTS } = await import(${JSON.stringify(pathToFileURL(ROOT + "src/grants/tools.ts").href)}); ` +
+    `process.stdout.write([GRANTS.instructions, ...Object.values(GRANTS.tools).map((t) => t.description)].join("\\n"))`],
+  { encoding: "utf8", env: { ...process.env, GRANTS_SOURCES_OFF: off } });
+  assert.match(told("").stdout, /BGK/);
+  const off = told("bgk");
+  assert.equal(off.status, 0, off.stderr);
+  // only where the replies say the source is not read now
+  assert.doesNotMatch(off.stdout.replaceAll("Bank Gospodarstwa Krajowego (bgk.pl): tego źródła teraz nie odczytujemy", ""), /BGK|Gospodarstwa Krajowego/);
   // the auth service does not know the sources, so its words never name them
   assert.doesNotMatch(JSON.stringify(JSON.parse(readFileSync(PRODUCTS, "utf8")).grants), LOANS);
 });

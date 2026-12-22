@@ -47,7 +47,8 @@ export const TOOLS = {
     hints: READ,
     description: "Otwarte i planowane nabory, w których mogą startować firmy: dotacje na maszyny, badania i rozwój, cyfryzację, energię, eksport, szkolenia. `query`: słowa w ogłoszeniu albo " +
       "dokumentach naboru, wszystkie muszą wystąpić, końcówki zwykle nie mają znaczenia, przy krótkich słowach spróbuj innej formy (np. „robotyzacja”, „targi”); zacznij od jednego słowa. `wojewodztwo`: gdzie projekt będzie realizowany (domyślnie z zapisanych planów). " +
-      "`stan`: domyślnie otwarte i planowane razem. `rodzaj`: domyślnie dotacje, a po nich pożyczki i gwarancje unijne z BGK. `pokaz`=pominiete: czego nie pokazujemy i dlaczego.",
+      "`stan`: domyślnie otwarte i planowane razem. `rodzaj`: " + (BGK ? "domyślnie dotacje, a po nich pożyczki i gwarancje unijne z BGK" : "dotacje; pożyczek i gwarancji teraz nie mamy w bazie") +
+      ". `pokaz`=pominiete: czego nie pokazujemy i dlaczego.",
     input: {
       wojewodztwo: hint(z.string(), { enum: Object.values(PROVINCES) }).nullish(),
       query: maybe(),
