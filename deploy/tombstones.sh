@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 
 dest=$(env_key PRZETARGI_S3_BACKUP)
 : "${dest:?set PRZETARGI_S3_BACKUP (s3://<bucket>/backup) in .env}"
+# a failed query stops the script here (set -e): read inside `< <(…)` would see an empty list and report 0 merges
+merges=$(docker compose run --rm -T job przetargi merges)
 n=0
 while read -r at merged into; do
   [ -n "${at:-}" ] || continue
@@ -18,5 +20,5 @@ while read -r at merged into; do
   done
   aws s3api put-object $(s3_args "${dest%/}/merged/$at/$merged/$into") > /dev/null
   n=$((n + 1))
-done < <(docker compose run --rm -T job przetargi merges)
+done <<< "$merges"
 echo "tombstones: $n merge(s) in ${dest%/}/merged/"

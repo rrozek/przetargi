@@ -17,7 +17,8 @@ replay() {  # the auth service must run: delete-user deletes the account through
   docker compose --profile auth up -d --wait auth
   local ids merges
   # merges first, oldest first (the keys start with the time): a merged account deleted later is then deleted too.
-  # merge-replay deletes the merged account when the merge cannot be done again (przetargi merge-replay)
+  # merge-replay deletes the merged account only when the database has a tombstone of either; else it keeps both and says
+  # so (`merge-replay: KEPT`, deploy/README.md)
   merges=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/merged/" --prefix) --query 'Contents[].Key' --output text)
   for key in $(tr '\t' '\n' <<< "$merges" | sort); do
     [ "$key" = None ] && continue
@@ -82,13 +83,14 @@ esac
 age -d -i "$identity" -o "$tmp/in.dump" "$tmp/in.age"
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -l < "$tmp/in.dump" > /dev/null
-# the merges done since the last backup are only in the database that is replaced: out to S3 first
-deploy/tombstones.sh
 
-# nothing writes app or auth during the replace; db comes back alone
+# nothing writes app or auth during the replace (no merge either); db comes back alone
 docker compose --profile auth --profile grants stop
 phase=restore
 docker compose up -d --wait db
+# the merges done since the last backup are only in the database that is replaced: out to S3 first, with nothing
+# running that could merge after the copy
+deploy/tombstones.sh
 # the comment on schema app says which app.sql is applied (src/db.ts migrate); pg_restore does not restore it, so it would
 # claim the current app.sql for an older dump's tables and `migrate` would skip them. Cleared first: if the restore then
 # fails, `migrate` only applies the same files again

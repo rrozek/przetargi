@@ -132,6 +132,27 @@ test("restore.sh copies the live database's merges to S3 before replacing it, th
   assert.match(stopped.stderr, /FAILED in the tombstone replay/);
 });
 
+test("restore.sh copies the merges out only once the stack is stopped, so no merge lands after the copy", (t) => {
+  const r = restore(t, "");
+  const stop = r.all.indexOf(STOP);
+  const out = r.all.findIndex((c) => c.includes("put-object --bucket bucket --key backup/merged/"));
+  assert.ok(stop >= 0 && stop < out, r.all.join("\n"));
+});
+
+test("a failing `przetargi merges` stops the backup and the restore before anything is replaced or uploaded", (t) => {
+  const r = restore(t, "*przetargi merges");
+  assert.notEqual(r.status, 0);
+  assert.ok(!r.all.some((c) => c.includes("pg_restore -U") || c.includes("put-object")), r.all.join("\n"));
+  assert.deepEqual(r.calls.slice(-2), [TENDERS_UP, BOTH_UP]); // the old data is served again
+  const { dir, run } = checkout(t, "backup.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\nPRZETARGI_BACKUP_RECIPIENT=age1x\n", {
+    docker: COMPOSE, aws: S3, age: `while [ "$1" != -o ]; do shift; done; cat > "$1"`,
+  });
+  fs.writeFileSync(path.join(dir, "fail"), "*przetargi merges");
+  const b = run();
+  assert.notEqual(b.status, 0);
+  assert.ok(!fs.readFileSync(path.join(dir, "calls"), "utf8").includes("pg_dump"));
+});
+
 test("delete-user.sh tombstones every account merged into the deleted one before deleting it", (t) => {
   const { dir, run } = checkout(t, "delete-user.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n", { docker: COMPOSE, aws: S3 });
   fs.writeFileSync(path.join(dir, "merged-into"), "b1\nc1\n");

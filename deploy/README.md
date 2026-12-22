@@ -62,19 +62,23 @@ sudo nginx -T 2>/dev/null | grep -c 'location = /join'    # 1 dla samych przetar
 sudo nginx -T 2>/dev/null | grep -c 'location = /merge'   # tak samo
 ```
 
-Po deployu, który wprowadza dostęp per serwis (ADR 0008; `app.access`), sprawdź konta bez żadnego dostępu:
+Deploy, który wprowadza dostęp per serwis i scalanie kont (ADR 0008, pierwszy po `main` z `app.access`), dokładnie w tej kolejności.
+Nowe `app.sql` usuwa funkcje rejestracji, których woła stary obraz `auth`, więc żadna usługa kont nie działa, gdy biegnie `migrate`:
 
 ```sh
-docker compose exec -T db psql -U przetargi -d przetargi -c 'SELECT u.id FROM auth."user" u WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)'
+sudo systemctl start przetargi-backup.service       # 1. kopia starym kodem, przed `git pull` (nowy backup.sh woła `przetargi merges`, którego stary obraz nie ma)
+git pull
+docker compose --profile auth --profile job build   # 2. obrazy app, auth i convert
+docker compose --profile auth --profile grants stop auth auth-grants   # 3. obie usługi kont (auth-grants tylko, gdy już jest); rejestracja i logowanie stoją do kroku 6
+docker compose run --rm job przetargi migrate       # 4. app.access, app.join, scalanie; usuwa funkcje starego obrazu
+docker compose run --rm job przetargi check-phrases
+sudo nginx -T 2>/dev/null | grep -c 'location = /join'    # 5. blok nginx z /join i /merge (niżej)
+docker compose --profile auth up -d                 # 6. nowe auth i app (z nim jednorazowy ingest)
+docker compose exec -T db psql -U przetargi -d przetargi -c 'SELECT u.id FROM auth."user" u WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)'   # 7. pusto
 ```
 
-Wynik ma być pusty. Rejestracja, którą stary obraz `auth` kończył w trakcie migracji, mogła zostawić konto bez dostępu (narzędzia i
-panel mu odmawiają). Takie konto dostaje dostęp przy następnym zastosowaniu `app.sql`:
-
-```sh
-docker compose exec -T db psql -U przetargi -d przetargi -c 'COMMENT ON SCHEMA app IS NULL'   # migrate zastosuje schemat jeszcze raz
-docker compose run --rm job przetargi migrate
-```
+Krok 7 ma zwrócić pusty wynik: każde konto sprzed zmiany dostaje przetargi (a dotacje, gdy ma ich dane). Potem, gdy
+przetargi są sprawdzone, serwis dotacji (sekcja „Serwis dotacji”). Każdy następny deploy idzie zwykłą „Aktualizacją kodu”.
 
 `check-phrases` wypisuje `<user_id>  <etykieta>  <powód>` dla każdej takiej frazy i kończy się kodem 1. Działanie i
 raporty jej nie potrzebują (przesiewanie ją pomija i zapisuje jedną linię `exclude phrase compile … failed` na stderr),
@@ -106,12 +110,16 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
 - `przetargi-docs-requests.timer` (co 5 min) uruchamia `deploy/docs-requests.sh`: przetargi, o które poprosił agent
   osoby (`fetch_documents`, ADR 0002 D11) → `docs-fetch --requested` → `docs-convert` → `docs-extract`. Gdy kroki
   dokumentów nocnego przebiegu trzymają `data/docs/.lock`, tura jest pomijana.
-- Aktualizacja kodu: `git pull && docker compose --profile auth --profile job build && docker compose --profile auth up -d`
+- Profile stosu: `P=$(. deploy/env.sh; stack_profiles)` daje `--profile auth`, a gdy `.env` ma `GRANTS_BASE_URL` (serwis dotacji),
+  `--profile auth --profile grants`. Każde `up`, `stop` i `build` niżej idzie z `$P`: inaczej para dotacji zostaje na starym obrazie
+  po migracji schematu albo przy starych kluczach.
+- Aktualizacja kodu: `git pull && P=$(. deploy/env.sh; stack_profiles) && docker compose $P --profile job build && docker compose $P up -d`
   (`--profile job` buduje też obraz `convert`, który ma `pull_policy: never`: bez niego nocna konwersja biegnie na starym kodzie).
   Kolejność w `up` pilnuje schematu: `dbinit` → `migrate` (funkcje `app.sql`, których woła usługa kont) → `auth` i
   `ingest`; nowy obraz `auth` nie wstaje przed schematem nowego kodu. `migrate` czeka na blokadę zapisu indeksu, więc
   w trakcie nocnego `ingest` (do ~40 min przy przebudowie) `up` czeka razem z nim; wynik: `docker compose logs migrate`.
-  Ręcznie, bez `up`: `docker compose run --rm job przetargi migrate` przed startem nowego obrazu `auth`. Zmiana `schema.sql` sprawia, że
+  Ręcznie, bez `up`: `docker compose run --rm job przetargi migrate` przed startem nowego obrazu `auth`. Deploy, którego `app.sql`
+  usuwa funkcję wołaną przez działającą usługę kont, najpierw zatrzymuje `auth` i `auth-grants` (jak przy ADR 0008, wyżej). Zmiana `schema.sql` sprawia, że
   następny `ingest` przebudowuje cały indeks (~40 min, limit startu 2 h); stary indeks działa do końca przebudowy.
 - `przetargi-bk.timer` (06:10, 10:10, 14:10, 18:10 i 22:10 czasu warszawskiego, każde uruchomienie przesunięte o
   losowe do 20 min) uruchamia `przetargi bk-fetch` w kontenerze `job` (ADR 0005): otwarte ogłoszenia Bazy
@@ -124,14 +132,14 @@ sudo systemctl enable --now przetargi-compose.service przetargi-daily.timer prze
   z Portalu Funduszy Europejskich, NCBR, portalu UE i BGK (`grants-fetch`, ok. 110 zapytań listy i strony nowych albo zmienionych naborów, co 2 s), potem
   dokumenty naborów dla firm: `grants-docs` → `convert` → `grants-docs` (tekst trafia do Postgresa, pliki są kasowane). Źródło, które
   nie odpowiada, oddało niepełną listę albo zmieniło szablon, kończy usługę błędem (alarm); zapisane nabory zostają.
-  Źródło, które odrzuca adres serwera (BGK z AWS), wyłącza `GRANTS_SOURCES_OFF=bgk` w `.env` (potem `docker compose --profile auth --profile grants up -d --no-deps app app-grants`; bez serwisu dotacji samo `app`);
+  Źródło, które odrzuca adres serwera (BGK z AWS), wyłącza `GRANTS_SOURCES_OFF=bgk` w `.env` (potem `docker compose --profile auth --profile grants up -d --no-deps app app-grants`; bez serwisu dotacji `docker compose --profile auth up -d --no-deps app`);
   próba ręczna mimo wyłączenia: `docker compose run --rm job przetargi grants-fetch --source bgk`.
   Podgląd: `docker compose run --rm job przetargi grants --company yes`. Schemat `grants` nie trafia do kopii zapasowej.
   Serwer MCP i strony dotacji to osobna para kontenerów (sekcja „Serwis dotacji”).
 - `przetargi-backup.timer` (03:15 czasu warszawskiego) uruchamia `deploy/backup.sh` (sekcja „Kopie zapasowe”).
 - `przetargi-mail.timer` (co minutę) uruchamia `deploy/mail-outbox.sh`: e-maile z `app.mail_outbox` (reset hasła,
   sekcja „Reset hasła”).
-- Ponowne uruchomienie stosu: `docker compose --profile auth stop && docker compose --profile auth up -d`. `docker compose restart` nie czeka,
+- Ponowne uruchomienie stosu: `P=$(. deploy/env.sh; stack_profiles); docker compose $P stop && docker compose $P up -d`. `docker compose restart` nie czeka,
   aż `db` będzie gotowa (pomija `depends_on`), więc `ingest` może wystartować przed bazą.
 - Logi: `journalctl -u przetargi-compose.service -u przetargi-daily.service -u przetargi-backup.service`,
   `docker compose logs ingest`. Logi kontenerów są rotowane (`x-logging` w `compose.yaml`: 3 pliki po 10 MB na
@@ -257,7 +265,8 @@ Google powstaje tylko ze strony rejestracji, z kodem zaproszenia. Klucze (raz):
    `przetargi`. „Authorized JavaScript origins”: `<BASE_URL>` (np. `https://<host>`). „Authorized redirect URIs”:
    dokładnie `<BASE_URL>/api/auth/callback/google`.
 4. Client ID i Client secret do `.env` na hoście: `GOOGLE_CLIENT_ID=…` i `GOOGLE_CLIENT_SECRET=…` (oba albo żaden:
-   jeden bez drugiego zatrzymuje usługę `auth`). Potem `docker compose --profile auth up -d auth`.
+   jeden bez drugiego zatrzymuje usługę `auth`). Potem `docker compose --profile auth up -d auth`, a z serwisem dotacji
+   `docker compose --profile auth --profile grants up -d auth auth-grants` (oba czytają te klucze).
 5. Sprawdzenie: `https://<host>/sign-in` pokazuje „Kontynuuj z Google”; kliknięcie prowadzi na ekran zgody Google
    z nazwą `przetargi`, a po nim, dla adresu bez konta, z powrotem na `/sign-in` z komunikatem „nie ma konta z tym
    adresem Google”.
@@ -280,8 +289,9 @@ Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone, a i
    redirect URI `https://<grants-host>/api/auth/callback/google`.
 3. `.env`: `GRANTS_BASE_URL=https://<grants-host>` (bez ukośnika na końcu; adres MCP to `<GRANTS_BASE_URL>/mcp`), a gdy porty 3003 i 8001 są
    zajęte, `PRZETARGI_GRANTS_AUTH_PORT` i `PRZETARGI_GRANTS_APP_PORT`.
-4. `docker compose --profile auth --profile grants up -d --wait auth-grants app-grants`. `auth-grants` startuje dopiero, gdy `auth` jest zdrowe:
-   obie usługi stosują przy starcie migracje schematu `auth`. Od tej pory każde `up`, `stop` i `build` z tego pliku ma oba
+4. `docker compose --profile auth --profile grants up -d --wait auth-grants app-grants`, potem
+   `docker compose --profile auth --profile grants up -d --no-deps app` (panel przetargów dostaje link do panelu dotacji, `OTHER_BASE_URL`).
+   `auth-grants` startuje dopiero, gdy `auth` jest zdrowe: obie usługi stosują przy starcie migracje schematu `auth`. Od tej pory każde `up`, `stop` i `build` z tego pliku ma oba
    profile (`--profile auth --profile grants`); `restore.sh` rozpoznaje parę po `GRANTS_BASE_URL`.
 5. Start hosta, `sudo systemctl edit przetargi-compose.service`:
 
@@ -368,7 +378,9 @@ docker compose exec -T db psql -U przetargi -d przetargi -c "SELECT model, statu
 
 ## Kopie zapasowe (`deploy/backup.sh`, `przetargi-backup.timer`)
 
-Co noc (03:15) `backup.sh` robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki, teczki firm, śledzone przetargi i pisma), `auth` (konta,
+Co noc (03:15) `backup.sh` najpierw kopiuje scalenia kont (`deploy/tombstones.sh`: puste obiekty
+`<PRZETARGI_S3_BACKUP>/merged/<czas>/<scalone konto>/<konto, do którego weszło>`, poza każdą kopią; błąd zapytania kończy
+skrypt bez kopii, więc alarm i `backup.sh check` go widzą), potem robi `pg_dump -Fc` schematów `app` (zaproszenia, profile, oceny, wyniki, teczki firm, śledzone przetargi i pisma), `auth` (konta,
 sesje, zgody, klucz podpisu) i `doc` (stan pobrania dokumentów i opłacone wyciągi) w kontenerze `db`, szyfruje go na hoście `age` do klucza publicznego
 `PRZETARGI_BACKUP_RECIPIENT` i wysyła do `PRZETARGI_S3_BACKUP` jako nową wersję **jednego** obiektu
 `przetargi.dump.age` (kubełek z wersjonowaniem; starsze kopie to starsze wersje). Indeksu (`bzp`) nie
@@ -451,8 +463,9 @@ Konto usuwa się **tylko** przez `deploy/delete-user.sh <id użytkownika>` (`aut
 wprost `przetargi delete-user`. Skrypt najpierw zapisuje nagrobek: pusty obiekt
 `<PRZETARGI_S3_BACKUP>/deleted/<id>`, poza każdą kopią, potem uruchamia
 `docker compose run --rm -T job przetargi delete-user <id>` (konto w usłudze kont, potem każdy wiersz w `app`).
-`restore.sh` po odtworzeniu usuwa jeszcze raz każde konto z nagrobkiem, więc kopia sprzed usunięcia nie przywraca
-konta. Ponowne uruchomienie jest bezpieczne (konta już nie ma, 0 wierszy). Nagrobki nie wygasają (sam losowy
+Nagrobek dostaje też każde konto scalone z usuwanym (ADR 0008 § 5, także przez wcześniejsze scalenie: `przetargi merged-into`), bo kopia
+sprzed scalenia ma je jako osobne konto z danymi, które teraz są usuwane. `restore.sh` po odtworzeniu usuwa jeszcze raz każde konto z
+nagrobkiem, więc kopia sprzed usunięcia nie przywraca konta. Ponowne uruchomienie jest bezpieczne (konta już nie ma, 0 wierszy). Nagrobki nie wygasają (sam losowy
 identyfikator, bez e-maila).
 
 ### Odtworzenie (`deploy/restore.sh`)
@@ -463,13 +476,24 @@ deploy/restore.sh s3://<bucket>/backup/przetargi.dump.age ~/przetargi-backup.key
 ```
 
 Pobiera i odszyfrowuje kopię (zły klucz albo uszkodzony plik kończy skrypt, zanim cokolwiek zostanie usunięte),
-zatrzymuje stos, w jednej transakcji zastępuje schematy `app`, `auth` i `doc` zawartością kopii (`pg_restore -n app -n auth -n doc`:
-nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii przepada; kopię sprzed zmiany schematu `migrate` doprowadza
-do bieżącego, zanim wstanie usługa kont), uruchamia usługę kont i usuwa każde
-konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`: nagrobek już
-jest w S3), potem `docker compose --profile auth up -d`. Gdy `pg_restore` się nie
-uda, schematy zostają, jakie były, a skrypt sam uruchamia stos z powrotem. Gdy nie uda się usuwanie kont z nagrobkami,
-skrypt zatrzymuje stos (w bazie są wtedy usunięte konta) i każe po naprawie uruchomić `deploy/restore.sh --replay`.
+zatrzymuje cały stos (oba serwisy), kopiuje do S3 scalenia kont zrobione od ostatniej kopii (`deploy/tombstones.sh`; po
+zatrzymaniu, więc żadne scalenie nie przychodzi po kopii), w jednej transakcji zastępuje schematy `app`, `auth` i `doc`
+zawartością kopii (`pg_restore -n app -n auth -n doc`: nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii
+przepada; kopię sprzed zmiany schematu `migrate` doprowadza do bieżącego, zanim wstanie usługa kont), uruchamia usługę kont i:
+
+1. powtarza każde scalenie z `merged/`, od najstarszego (`przetargi merge-replay <scalone> <zostające>` w kontenerze `job`):
+   oba konta są w kopii, więc scala je znowu; kopia ma nagrobek któregoś z nich, więc scalone konto usuwa; inaczej (konto
+   zostające powstało po kopii albo oba mają dane jednego serwisu) zostawia oba i wypisuje `merge-replay: KEPT …`. Takie
+   konto znowu się loguje, choć strona scalania mówiła, że przestanie: sprawdź wyjście skryptu, a każdą linię `KEPT`
+   wyjaśnij z osobą (jedno z kont usuwa za jej zgodą `deploy/delete-user.sh`);
+2. usuwa każde konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`:
+   nagrobek już jest w S3);
+3. uruchamia najpierw przetargi (`docker compose --profile auth up -d`), potem parę dotacji, gdy `.env` ma `GRANTS_BASE_URL`:
+   para, która nie wstanie, nie zatrzymuje przetargów (skrypt mówi wtedy, że dane są odtworzone, a stos nie wstał cały).
+
+Gdy nie uda się kopia scaleń albo `pg_restore`, schematy zostają, jakie były, a skrypt sam uruchamia stos z powrotem. Gdy nie
+uda się krok 1 albo 2, skrypt zatrzymuje stos (w bazie są wtedy konta usunięte albo scalone od kopii) i każe po naprawie
+uruchomić `deploy/restore.sh --replay`.
 Między startem usługi kont a końcem usuwania (sekundy) usunięte konto mogłoby się zalogować; jego sesje usuwa
 usuwanie, wydany w tym czasie token dostępu działa do 15 minut (ADR 0001 ryzyko 37). Odszyfrowany zrzut (skróty haseł,
 zaszyfrowany klucz podpisu) leży w katalogu `mktemp -d` (0700) do końca skryptu. Indeks zostaje. Na nowym hoście: najpierw `.env` z kopii
