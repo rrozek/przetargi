@@ -4,6 +4,9 @@
 -- under the same lock, with qualified names (search_path is bzp or bzp_next). Not part of the index fingerprint, so a
 -- change here never rebuilds `bzp`, and nothing here is ever dropped and recreated. Changes are forward-only and
 -- idempotent: append a statement (`ALTER TABLE app.x ADD COLUMN IF NOT EXISTS …`), never edit an applied one.
+-- The one exception (ADR 0008, before its first deploy): the applied CREATEs of app.invite_unused(text), app.use_invite
+-- and app.accept_terms were removed, as the DROP below removes those functions from a database that has them; an
+-- applied database ends in the same state. The statements from app.access on were edited until that deploy.
 -- `app` never references a `bzp` object (the rebuild swap drops `bzp_old` CASCADE); join by value.
 CREATE SCHEMA IF NOT EXISTS app;
 CREATE TABLE IF NOT EXISTS app.invite(code_hash text PRIMARY KEY,  -- sha256 hex of the one-time code, never the code
@@ -371,8 +374,10 @@ BEGIN
   INSERT INTO app.terms_acceptance(user_id, product, terms_version, privacy_version, at)
     SELECT a, product, terms_version, privacy_version, at FROM app.terms_acceptance WHERE user_id = b ON CONFLICT DO NOTHING;
   IF EXISTS (SELECT 1 FROM app.recording WHERE user_id IN (a, b) AND NOT enabled) THEN
-    INSERT INTO app.recording(user_id, enabled, at) VALUES (a, false, now())
-      ON CONFLICT (user_id) DO UPDATE SET enabled = false, at = CASE WHEN app.recording.enabled THEN EXCLUDED.at ELSE app.recording.at END;
+    -- off since a switched it off, else since b did: the time each account's switch was set stays
+    INSERT INTO app.recording(user_id, enabled, at)
+      SELECT a, false, r.at FROM app.recording r WHERE r.user_id IN (a, b) AND NOT r.enabled ORDER BY r.user_id = a DESC LIMIT 1
+      ON CONFLICT (user_id) DO UPDATE SET enabled = false, at = EXCLUDED.at;
     -- b's calls are a's now: this clears the content recorded on both, as the switch does (store.setRecording)
     UPDATE app.tool_call SET full_args = NULL, reply = NULL, context = NULL WHERE user_id = a;
   END IF;
@@ -380,8 +385,9 @@ BEGIN
   DELETE FROM app.terms_acceptance WHERE user_id = b;
   DELETE FROM app.recording WHERE user_id = b;
   SELECT email INTO b_email FROM auth."user" WHERE id = b;
-  -- the used code holds b's address; an unused one sent to it is a code, and may still open a site for a
-  DELETE FROM app.invite WHERE email = app.invite_email(b_email) AND used_at IS NOT NULL;
+  -- every invite row holding b's address, used or not, as account deletion erases them (the privacy text: b goes with
+  -- its address)
+  PERFORM app.forget_invites(b_email);
   PERFORM app.forget_mail(b_email);
   DELETE FROM auth.verification WHERE value = b; -- a reset link's row names the account
   DELETE FROM auth."user" WHERE id = b;

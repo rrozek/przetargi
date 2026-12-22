@@ -94,6 +94,7 @@ const COMPOSE = `printf '%s\\n' "$*" >> "$STUB/calls"
 [ -f "$STUB/fail" ] && [[ "$*" == $(cat "$STUB/fail") ]] && exit 1
 [[ "$*" == *"przetargi merges" ]] && { cat "$STUB/merges" 2>/dev/null; exit 0; }
 [[ "$*" == *"przetargi merged-into "* ]] && { cat "$STUB/merged-into" 2>/dev/null; exit 0; }
+[[ "$*" == *"przetargi merge-replay "* ]] && { set -- $*; grep -s "^merge-replay: [A-Z ]* $8 " "$STUB/replay" || echo "merge-replay: $8 merged into $9"; exit 0; }
 cat > /dev/null < /dev/null; exit 0`;
 // `aws s3api`: the listing of deleted/ and of merged/ (tab-separated, as the CLI prints keys, newest first to prove the
 // sort), every call logged
@@ -103,13 +104,14 @@ case "$*" in
   *"--prefix backup/merged/"*) printf 'backup/merged/000001766400000002/b2/a2\\tbackup/merged/000001766300000001/b1/a1\\n' ;;
 esac`;
 /** restore.sh of a local file with one account deleted and two merged since; the docker call matching `fail` fails. */
-function restore(t: { after: (fn: () => void) => void }, fail: string, env = "GRANTS_BASE_URL=https://dotacje.example.test\n", ...args: string[]) {
+function restore(t: { after: (fn: () => void) => void }, fail: string, { env = "GRANTS_BASE_URL=https://dotacje.example.test\n", args = [] as string[], replay = "" } = {}) {
   const { dir, run } = checkout(t, "restore.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n" + env, {
     docker: COMPOSE, aws: S3, age: `while [ "$1" != -o ]; do shift; done; : > "$2"`,
   });
   fs.writeFileSync(path.join(dir, "merges"), "000001766500000000 b3 a3\n");
   fs.writeFileSync(path.join(dir, "dump.age"), "");
   if (fail) fs.writeFileSync(path.join(dir, "fail"), fail);
+  fs.writeFileSync(path.join(dir, "replay"), replay); // what merge-replay prints for an account other than "merged into"
   const r = run(...(args.length ? args : [path.join(dir, "dump.age"), path.join(dir, "key")]));
   const all = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n");
   const calls = all.filter((c) => !c.startsWith("aws "));
@@ -130,6 +132,19 @@ test("restore.sh copies the live database's merges to S3 before replacing it, th
   // a merged account back as its own: nothing may serve it
   assert.deepEqual(stopped.calls.slice(-2), ["compose run --rm -T job przetargi merge-replay b1 a1", STOP]);
   assert.match(stopped.stderr, /FAILED in the tombstone replay/);
+});
+
+test("restore.sh ends with how many merges could not be replayed and whom it deleted for them, also when the replay fails after; nothing when all were", (t) => {
+  const SUMMARY = /could not be replayed/;
+  assert.doesNotMatch(restore(t, "").stdout, SUMMARY);
+  const lost = (fail: string) => restore(t, fail, { replay: "merge-replay: NOT REPLAYED b1 into a1 (conflict:tenders), deleting b1\n" });
+  const r = lost("");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^merge-replay: NOT REPLAYED b1 into a1/m); // each replay's own line is shown as it runs
+  assert.equal(r.stdout.trim().split("\n").at(-1), "restore: 1 merge(s) could not be replayed; B deleted: b1 (into a1) (deploy/README.md, Odtworzenie: tell each person)");
+  const failed = lost("*merge-replay b2 a2");
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stdout.trim().split("\n").at(-1)!, /^restore: 1 merge\(s\) could not be replayed; B deleted: b1 \(into a1\) /);
 });
 
 test("restore.sh copies the merges out only once the stack is stopped, so no merge lands after the copy", (t) => {
@@ -183,11 +198,11 @@ const STOP = "compose --profile auth --profile grants stop";
 
 test("restore.sh brings the tenders up before the grants pair, and a pair that cannot start stops nothing", (t) => {
   for (const args of [[], ["--replay"]]) {
-    const ok = restore(t, "", undefined, ...args);
+    const ok = restore(t, "", { args });
     assert.equal(ok.status, 0, ok.stderr);
     assert.ok(ok.calls.includes("compose run --rm -T job przetargi delete-user gone"));
     assert.deepEqual(ok.after, [TENDERS_UP, BOTH_UP]);
-    const broken = restore(t, "*--profile grants up*", undefined, ...args);
+    const broken = restore(t, "*--profile grants up*", { args });
     assert.notEqual(broken.status, 0);
     assert.deepEqual(broken.after, [TENDERS_UP, BOTH_UP]); // no stop after it
     assert.match(broken.stderr, /the data is restored, but the stack did not start whole/);
@@ -207,9 +222,9 @@ test("restore.sh stops everything when the deletions were not replayed, and star
 });
 
 test("stack_profiles names the grants pair only when .env has its address", (t) => {
-  assert.deepEqual(restore(t, "", "").after, [TENDERS_UP]);
-  assert.deepEqual(restore(t, "", "GRANTS_BASE_URL=\n").after, [TENDERS_UP]);
-  assert.deepEqual(restore(t, "", "GRANTS_BASE_URL=\"https://dotacje.example.test\" # the pair\n").after, [TENDERS_UP, BOTH_UP]);
+  assert.deepEqual(restore(t, "", { env: "" }).after, [TENDERS_UP]);
+  assert.deepEqual(restore(t, "", { env: "GRANTS_BASE_URL=\n" }).after, [TENDERS_UP]);
+  assert.deepEqual(restore(t, "", { env: "GRANTS_BASE_URL=\"https://dotacje.example.test\" # the pair\n" }).after, [TENDERS_UP, BOTH_UP]);
 });
 
 test("mail-outbox.sh with nothing due sends nothing, prints nothing and succeeds", (t) => {

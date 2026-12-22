@@ -510,6 +510,11 @@ export async function merge(c: db.Queryable, a: string, b: string): Promise<stri
   return (await db.one<{ r: string }>(c, "SELECT app.merge($1, $2) AS r", [a, b]))!.r;
 }
 
+/** Whether the auth service has an account `id` (merge-replay after a restore: an account the backup does not hold). Owner role. */
+export async function hasAccount(c: db.Queryable, id: string): Promise<boolean> {
+  return (await db.one(c, `SELECT 1 FROM auth."user" WHERE id = $1`, [id])) !== undefined;
+}
+
 /** Every merged account with the one it went into and when (`at`: epoch milliseconds, 15 digits, so that the order of the
  * text is the order of time), oldest first (deploy/tombstones.sh copies them out of the backups). */
 export async function merges(c: db.Queryable): Promise<{ at: string; sub: string; merged_into: string }[]> {

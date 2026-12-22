@@ -84,15 +84,18 @@ first (the lock every write and `delete` takes), then both `auth."user"` rows `F
 closed and changes nothing until it gets one. Both holding data of one product: `conflict:<product>`, nothing written, the page says „Nie scalamy
 kont, które mają dane w tym samym serwisie” and names the product. Otherwise every data and moved row gets `user_id = A`; access and acceptances
 are united; recording off on either account sets A's off and clears the recorded content (`full_args`, `reply`, `context`) of every call of A
-(B's are A's now); B's united rows, the invite code B used, B's queued mail and reset links are deleted (an unused code sent to B's address stays a code); `auth."user"` B is deleted (sessions, Google and password
+(B's are A's now); B's united rows, every invite row holding B's address (used or not, as account deletion erases them: the privacy policy deletes B with its address), B's queued mail and reset links are deleted; `auth."user"` B is deleted (sessions, Google and password
 sign-ins, OAuth consents and tokens cascade); the tombstone `app.deleted_user(B, merged_into = A)` is written. B's auth account is deleted in the
 same transaction, so there is no state in between to retry. A token of B still within its lifetime is refused: B has no access row (S1), and a
 write of B finds the tombstone.
 
 **Backups.** The auth service cannot reach S3, so `deploy/tombstones.sh` copies every merge to `PRZETARGI_S3_BACKUP/merged/<epoch ms>/<B>/<A>`
-before every backup and, with the stack stopped, before a restore replaces the database. `restore.sh` replays them oldest first (`przetargi merge-replay B A`: merges
-again; deletes B when the restored database has a tombstone of B or A; otherwise keeps both as the backup has them and says
-so), then the deletions. `delete-user.sh` also tombstones every account merged into the one deleted, also
+before every backup and, with the stack stopped, before a restore replaces the database. `restore.sh` replays them oldest first, then the
+deletions. The rule (`przetargi merge-replay B A`, decided 2026-12-22 from the privacy policy's promise that B never comes back from a backup):
+B in the restored database and the merge done again: merged. B there and the merge cannot be done again (both hold data of one product, A gone
+or tombstoned): B is deleted all the same (`merge-replay: NOT REPLAYED`), and `restore.sh` ends with `restore: N merge(s) could not be
+replayed; B deleted: …`, also when it fails later; the owner tells each person (runbook, Odtworzenie). B not in the restored database
+(made after the backup, merged or deleted before it), or B = A: nothing, and nothing printed. `delete-user.sh` also tombstones every account merged into the one deleted, also
 through an earlier merge (`przetargi merged-into`), so S8 holds for a backup from before a merge.
 
 **Threat model.**

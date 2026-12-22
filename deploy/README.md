@@ -77,8 +77,15 @@ docker compose --profile auth up -d                 # 6. nowe auth i app (z nim 
 docker compose exec -T db psql -U przetargi -d przetargi -c 'SELECT u.id FROM auth."user" u WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)'   # 7. pusto
 ```
 
-Krok 7 ma zwrócić pusty wynik: każde konto sprzed zmiany dostaje przetargi (a dotacje, gdy ma ich dane). Potem, gdy
-przetargi są sprawdzone, serwis dotacji (sekcja „Serwis dotacji”). Każdy następny deploy idzie zwykłą „Aktualizacją kodu”.
+Krok 7 ma zwrócić pusty wynik: każde konto sprzed zmiany dostaje przetargi (a dotacje, gdy ma ich dane). Konto, które
+mimo to jest na liście (narzędzia i panel mu odmawiają), dostaje dostęp przy następnym zastosowaniu `app.sql`:
+
+```sh
+docker compose exec -T db psql -U przetargi -d przetargi -c 'COMMENT ON SCHEMA app IS NULL'   # migrate zastosuje schemat jeszcze raz
+docker compose run --rm job przetargi migrate
+```
+
+Potem, gdy przetargi są sprawdzone, serwis dotacji (sekcja „Serwis dotacji”). Każdy następny deploy idzie zwykłą „Aktualizacją kodu”.
 
 `check-phrases` wypisuje `<user_id>  <etykieta>  <powód>` dla każdej takiej frazy i kończy się kodem 1. Działanie i
 raporty jej nie potrzebują (przesiewanie ją pomija i zapisuje jedną linię `exclude phrase compile … failed` na stderr),
@@ -481,11 +488,14 @@ zatrzymaniu, więc żadne scalenie nie przychodzi po kopii), w jednej transakcji
 zawartością kopii (`pg_restore -n app -n auth -n doc`: nic innego, nawet gdy archiwum ma więcej; wszystko zapisane od kopii
 przepada; kopię sprzed zmiany schematu `migrate` doprowadza do bieżącego, zanim wstanie usługa kont), uruchamia usługę kont i:
 
-1. powtarza każde scalenie z `merged/`, od najstarszego (`przetargi merge-replay <scalone> <zostające>` w kontenerze `job`):
-   oba konta są w kopii, więc scala je znowu; kopia ma nagrobek któregoś z nich, więc scalone konto usuwa; inaczej (konto
-   zostające powstało po kopii albo oba mają dane jednego serwisu) zostawia oba i wypisuje `merge-replay: KEPT …`. Takie
-   konto znowu się loguje, choć strona scalania mówiła, że przestanie: sprawdź wyjście skryptu, a każdą linię `KEPT`
-   wyjaśnij z osobą (jedno z kont usuwa za jej zgodą `deploy/delete-user.sh`);
+1. powtarza każde scalenie z `merged/`, od najstarszego (`przetargi merge-replay <scalone> <zostające>` w kontenerze `job`).
+   Scalone konto nigdy nie wraca z kopii (polityka prywatności, ADR 0008 § 5): oba konta są w kopii, więc scala je znowu;
+   scalone konto jest w kopii, a scalić się nie da (oba mają dane jednego serwisu, konta zostającego nie ma albo ma nagrobek),
+   więc scalone konto i tak usuwa, z jego danymi, i wypisuje `merge-replay: NOT REPLAYED …`; scalonego konta w kopii nie ma
+   (powstało po niej albo było scalone lub usunięte przed nią), więc nic nie robi i nic nie wypisuje. Skrypt kończy się wtedy
+   linią `restore: N merge(s) could not be replayed; B deleted: <scalone> (into <zostające>) …` (także gdy coś później się nie uda): napisz do każdej
+   z tych osób (adres zostającego konta: `SELECT email FROM auth."user" WHERE id = '<zostające>'`, gdy jest), że scalenie
+   przepadło z odtworzeniem i drugie konto usunęliśmy;
 2. usuwa każde konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`:
    nagrobek już jest w S3);
 3. uruchamia najpierw przetargi (`docker compose --profile auth up -d`), potem parę dotacji, gdy `.env` ma `GRANTS_BASE_URL`:

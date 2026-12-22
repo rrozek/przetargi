@@ -3,7 +3,8 @@
 #   deploy/restore.sh <s3://…/przetargi.dump.age | local file> <age identity file> [S3 version id]
 #   deploy/restore.sh --replay     only the tombstone replay and the start (after a failed replay)
 # Replaces those schemas as they are now (users, invites, profiles, feedback, sessions made since the backup are lost),
-# then merges again every two accounts merged since (deploy/tombstones.sh, ADR 0008 § 5) and deletes again every
+# then merges again every two accounts merged since, or deletes the merged one when that cannot be done (deploy/tombstones.sh,
+# ADR 0008 § 5; the count and the ids are the last line), and deletes again every
 # account deleted since (the tombstones deploy/delete-user.sh writes). The index (`bzp`) is
 # not touched. The stack is stopped while the schemas are replaced, and started again after.
 set -euo pipefail
@@ -15,15 +16,17 @@ dest=$(env_key PRZETARGI_S3_BACKUP)
 
 replay() {  # the auth service must run: delete-user deletes the account through its internal listener
   docker compose --profile auth up -d --wait auth
-  local ids merges
+  local ids merges out
   # merges first, oldest first (the keys start with the time): a merged account deleted later is then deleted too.
-  # merge-replay deletes the merged account only when the database has a tombstone of either; else it keeps both and says
-  # so (`merge-replay: KEPT`, deploy/README.md)
+  # merge-replay merges again, or deletes the merged account when it cannot (`merge-replay: NOT REPLAYED`): it never
+  # comes back from the backup; those are summed up at the end (deploy/README.md, Odtworzenie)
   merges=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/merged/" --prefix) --query 'Contents[].Key' --output text)
   for key in $(tr '\t' '\n' <<< "$merges" | sort); do
     [ "$key" = None ] && continue
     IFS=/ read -r -a part <<< "${key#*merged/}"  # <when>/<merged>/<into>
-    docker compose run --rm -T job przetargi merge-replay "${part[1]}" "${part[2]}"
+    out=$(docker compose run --rm -T job przetargi merge-replay "${part[1]}" "${part[2]}")
+    [ -z "$out" ] || printf '%s\n' "$out"
+    if grep -q '^merge-replay: NOT REPLAYED' <<< "$out"; then not_replayed="$not_replayed ${part[1]} (into ${part[2]})"; fi
   done
   ids=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/deleted/" --prefix) --query 'Contents[].Key' --output text)
   for key in $ids; do
@@ -40,11 +43,11 @@ start_stack() {
 }
 
 phase=start
+not_replayed=""  # the merged accounts deleted because their merge could not be done again (replay)
 on_exit() {
   local rc=$?
   rm -rf "${tmp:-}"
-  [ "$rc" = 0 ] && return
-  case $phase in
+  [ "$rc" = 0 ] || case $phase in
     restore)  # pg_restore runs in one transaction: a failure leaves the schemas as they were
       echo "restore: FAILED (exit $rc), app, auth and doc are unchanged; starting the stack again" >&2
       start_stack ;;
@@ -55,6 +58,11 @@ on_exit() {
       echo "restore: FAILED in the tombstone replay (exit $rc): the stack is stopped, deleted accounts are back in" \
         "the database. Fix the cause, then: deploy/restore.sh --replay" >&2 ;;
   esac
+  # the last line, whatever happened after: the owner tells each person that the merge was lost (deploy/README.md)
+  if [ -n "$not_replayed" ]; then
+    echo "restore: $(grep -o "(into" <<< "$not_replayed" | wc -l | tr -d ' ') merge(s) could not be replayed; B deleted:$not_replayed" \
+      "(deploy/README.md, Odtworzenie: tell each person)"
+  fi
 }
 trap on_exit EXIT
 

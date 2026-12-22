@@ -255,18 +255,19 @@ async function inviteRevoke(arg: string | undefined): Promise<void> {
   io.out(`invite-revoke: ${revoked ? "revoked" : "no unused invite with this code"}`);
 }
 
-/** A merge after a restore (ADR 0008 § 5): the restored backup may be older than it. Merged again when both accounts are
- * there; the merged one is deleted when the restored database has a tombstone of either (it was merged or deleted
- * before the backup). Otherwise (`into` created after the backup, or both hold data of one product) both are kept, as
- * the backup has them, and the line says so for the owner (deploy/README.md, Odtworzenie). */
+/** The line deploy/restore.sh counts for the summary it prints at its end. */
+const NOT_REPLAYED = "merge-replay: NOT REPLAYED";
+
+/** A merge after a restore (ADR 0008 § 5): the restored backup may be older than it, and the merged account never comes
+ * back from it (the privacy policy). Merged again when both accounts are there. When that cannot be done (both hold data
+ * of one product, or the remaining account is gone) the merged account is deleted all the same and the line says so:
+ * the owner tells the person (deploy/README.md, Odtworzenie). Nothing when the backup has no account of `merged`. */
 async function mergeReplay(merged: string, into: string): Promise<void> {
   const r = await withConn((c) => store.merge(c, into, merged));
   if (r === "merged") return io.out(`merge-replay: ${merged} merged into ${into}`);
-  if (await withConn(async (c) => (await store.deleted(c, merged)) || (await store.deleted(c, into)))) {
-    io.out(`merge-replay: ${merged} not merged (${r}), deleting it`);
-    return deleteUser(merged);
-  }
-  io.out(`merge-replay: KEPT ${merged} and ${into} as the backup has them (${r}); deploy/README.md, Odtworzenie`);
+  if (r === "same" || !(await withConn((c) => store.hasAccount(c, merged)))) return;
+  io.out(`${NOT_REPLAYED} ${merged} into ${into} (${r}), deleting ${merged}`);
+  return deleteUser(merged);
 }
 
 /** The account (sessions, tokens and consents cascade) first, so no new token is issued, then every app row with the
