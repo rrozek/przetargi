@@ -132,9 +132,10 @@ test("confirming needs both live sessions in the one request, a fresh B from thi
   assert.ok((await exists(b.id)) && (await exists(c.id)));
   assert.equal((await post(a, { ...form, a: c.id, b: b.id }, sealed)).status, 409);
   await unchanged("ids");
-  // B's merge session fresh but expired (ended by Better Auth's own expiry): refused like none
+  // B's merge session fresh but expired (ended by Better Auth's own expiry): refused like none. Only this newest session
+  // of B: `sealed` stays live, so the age check below is the one that refuses it
   const ended = await signInB(a, b);
-  await q(`UPDATE auth.session SET "expiresAt" = now() - interval '1 second' WHERE "userId" = $1 AND "createdAt" > now() - interval '1 minute'`, b.id);
+  await q(`UPDATE auth.session SET "expiresAt" = now() - interval '1 second' WHERE id = (SELECT id FROM auth.session WHERE "userId" = $1 ORDER BY "createdAt" DESC LIMIT 1)`, b.id);
   const expired = await post(a, form, ended);
   assert.equal(expired.headers.get("location"), "/merge?error=expired");
   await unchanged("expired");

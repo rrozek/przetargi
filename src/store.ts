@@ -510,11 +510,9 @@ export async function merge(c: db.Queryable, a: string, b: string): Promise<stri
   return (await db.one<{ r: string }>(c, "SELECT app.merge($1, $2) AS r", [a, b]))!.r;
 }
 
-/** The e-mail of the auth service's account `id`, undefined when there is none (merge-replay after a restore: an account
- * the backup does not hold; the address is read before the account is deleted, the owner's only way to reach the person).
- * Owner role. */
-export async function accountEmail(c: db.Queryable, id: string): Promise<string | undefined> {
-  return (await db.one<{ email: string }>(c, `SELECT email FROM auth."user" WHERE id = $1`, [id]))?.email;
+/** Whether the auth service has an account `id` (merge-replay after a restore: an account the backup does not hold). Owner role. */
+export async function hasAccount(c: db.Queryable, id: string): Promise<boolean> {
+  return (await db.one(c, `SELECT 1 FROM auth."user" WHERE id = $1`, [id])) !== undefined;
 }
 
 /** Whether `id` has rows in a table of schema `app` with a `user_id` and no tombstone: what an account deleted from the

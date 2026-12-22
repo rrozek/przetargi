@@ -101,11 +101,11 @@ cat > /dev/null < /dev/null; exit 0`;
 // sort), every call logged
 const S3 = `printf 'aws %s\\n' "$*" >> "$STUB/calls"
 case "$*" in
-  *"--prefix backup/deleted/"*) echo backup/deleted/gone ;;
+  *"--prefix backup/deleted/"*) cat "$STUB/deleted-keys" 2>/dev/null || echo backup/deleted/gone ;;
   *"--prefix backup/merged/"*) cat "$STUB/merged-keys" 2>/dev/null || printf 'backup/merged/000001766400000002/b2/a2\\tbackup/merged/000001766300000001/b1/a1\\n' ;;
 esac`;
 /** restore.sh of a local file with one account deleted and two merged since; the docker call matching `fail` fails. */
-function restore(t: { after: (fn: () => void) => void }, fail: string, { env = "GRANTS_BASE_URL=https://dotacje.example.test\n", args = [] as string[], replay = "", failAfter = "", keys = "" } = {}) {
+function restore(t: { after: (fn: () => void) => void }, fail: string, { env = "GRANTS_BASE_URL=https://dotacje.example.test\n", args = [] as string[], replay = "", failAfter = "", keys = "", deleted = "" } = {}) {
   const { dir, run } = checkout(t, "restore.sh", "PRZETARGI_S3_BACKUP=s3://bucket/backup\n" + env, {
     docker: COMPOSE, aws: S3, age: `while [ "$1" != -o ]; do shift; done; : > "$2"`,
   });
@@ -114,6 +114,7 @@ function restore(t: { after: (fn: () => void) => void }, fail: string, { env = "
   if (fail) fs.writeFileSync(path.join(dir, "fail"), fail);
   if (failAfter) fs.writeFileSync(path.join(dir, "fail-after"), failAfter);
   if (keys) fs.writeFileSync(path.join(dir, "merged-keys"), keys); // the merged/ listing, tab-separated, in place of b1/a1 and b2/a2
+  if (deleted) fs.writeFileSync(path.join(dir, "deleted-keys"), deleted); // the deleted/ listing, in place of `gone`
   fs.writeFileSync(path.join(dir, "replay"), replay); // what merge-replay prints for an account other than "merged into"
   const r = run(...(args.length ? args : [path.join(dir, "dump.age"), path.join(dir, "key")]));
   const all = fs.readFileSync(path.join(dir, "calls"), "utf8").trim().split("\n");
@@ -137,36 +138,44 @@ test("restore.sh copies the live database's merges to S3 before replacing it, th
   assert.match(stopped.stderr, /FAILED in the tombstone replay/);
 });
 
-test("restore.sh ends with how many merges could not be replayed, whom it deleted for them with their e-mails, and where the remaining account went on; also when the replay fails after; nothing when all were", (t) => {
+test("restore.sh ends with how many merges could not be replayed, whom it deleted for them by id, and where the remaining account went on; never an account deleted since; also when the replay fails after; nothing when all were", (t) => {
   const SUMMARY = /could not be replayed/;
-  const TAIL = "(deploy/README.md, Odtworzenie: tell each person)";
+  const TAIL = "(deploy/README.md, Odtworzenie)";
   const last = (r: { stdout: string }) => r.stdout.trim().split("\n").at(-1);
   assert.doesNotMatch(restore(t, "").stdout, SUMMARY);
-  const B1 = "merge-replay: NOT REPLAYED b1 into a1 (conflict:tenders), deleting b1 <b1@example.test>\n";
-  const B2 = "merge-replay: NOT REPLAYED b2 into a2 (gone), deleting b2 <b2@example.test>\n";
+  const B1 = "merge-replay: NOT REPLAYED b1 into a1 (conflict:tenders), deleting b1\n";
+  const B2 = "merge-replay: NOT REPLAYED b2 into a2 (gone), deleting b2\n";
   const lost = (fail: string, more = {}) => restore(t, fail, { replay: B1, ...more });
   const r = lost("");
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^merge-replay: NOT REPLAYED b1 into a1 .* <b1@example\.test>$/m); // each replay's own line is shown as it runs
-  assert.equal(last(r), `restore: 1 merge(s) could not be replayed; B deleted: b1 <b1@example.test> (into a1) ${TAIL}`);
+  assert.match(r.stdout, /^merge-replay: NOT REPLAYED b1 into a1 .*, deleting b1$/m); // each replay's own line is shown as it runs
+  assert.equal(last(r), `restore: 1 merge(s) could not be replayed; B deleted: b1 (into a1) ${TAIL}`);
+  assert.doesNotMatch(r.stdout, /@/); // ids only: B's e-mail is not used after the merge (the privacy policy)
   const failed = lost("*merge-replay b2 a2");
   assert.notEqual(failed.status, 0);
-  assert.equal(last(failed), `restore: 1 merge(s) could not be replayed; B deleted: b1 <b1@example.test> (into a1) ${TAIL}`);
+  assert.equal(last(failed), `restore: 1 merge(s) could not be replayed; B deleted: b1 (into a1) ${TAIL}`);
   // the lost merge's own replay fails after its line (B's account deleted, its rows not): the line, the name, then stopped
   const halfway = lost("", { failAfter: "*merge-replay b1 a1" });
   assert.notEqual(halfway.status, 0);
   assert.match(halfway.stdout, /^merge-replay: NOT REPLAYED b1 into a1/m);
-  assert.equal(last(halfway), `restore: 1 merge(s) could not be replayed; B deleted: b1 <b1@example.test> (into a1) ${TAIL}`);
+  assert.equal(last(halfway), `restore: 1 merge(s) could not be replayed; B deleted: b1 (into a1) ${TAIL}`);
   assert.match(halfway.stderr, /FAILED in the tombstone replay/);
   assert.ok(!halfway.calls.some((c) => c.includes("merge-replay b2 a2") || c.includes("delete-user")), halfway.calls.join("\n"));
   // two lost: the count and both, oldest first
   const two = lost("", { replay: B1 + B2 });
-  assert.equal(last(two), `restore: 2 merge(s) could not be replayed; B deleted: b1 <b1@example.test> (into a1) b2 <b2@example.test> (into a2) ${TAIL}`);
+  assert.equal(last(two), `restore: 2 merge(s) could not be replayed; B deleted: b1 (into a1) b2 (into a2) ${TAIL}`);
   // a1 merged into c1 after, and c1 into d1: the person is reachable as d1; a2 was not merged on
   const keys = ["000001766300000001/b1/a1", "000001766400000002/b2/a2", "000001766500000003/a1/c1", "000001766600000004/c1/d1"]
     .map((k) => `backup/merged/${k}`).join("\t") + "\n";
   const on = lost("", { replay: B1 + B2, keys });
-  assert.equal(last(on), `restore: 2 merge(s) could not be replayed; B deleted: b1 <b1@example.test> (into a1, now d1) b2 <b2@example.test> (into a2) ${TAIL}`);
+  assert.equal(last(on), `restore: 2 merge(s) could not be replayed; B deleted: b1 (into a1, now d1) b2 (into a2) ${TAIL}`);
+  // deleted since (a tombstone in deleted/): b1 never named, nor d1 as where a1 went on; the deletions still run
+  const del = lost("", { replay: B1 + B2, deleted: "backup/deleted/gone\tbackup/deleted/b1\n" });
+  assert.equal(del.status, 0, del.stderr);
+  assert.equal(last(del), `restore: 1 merge(s) could not be replayed; B deleted: b2 (into a2) ${TAIL}`);
+  assert.deepEqual(del.calls.filter((c) => c.includes("delete-user")), ["compose run --rm -T job przetargi delete-user gone", "compose run --rm -T job przetargi delete-user b1"]);
+  assert.equal(last(lost("", { replay: B1, keys, deleted: "backup/deleted/d1\n" })), `restore: 1 merge(s) could not be replayed; B deleted: b1 (into a1) ${TAIL}`);
+  assert.doesNotMatch(lost("", { replay: B1, deleted: "backup/deleted/b1\n" }).stdout, SUMMARY);
 });
 
 test("restore.sh copies the merges out only once the stack is stopped, so no merge lands after the copy", (t) => {

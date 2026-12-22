@@ -149,7 +149,7 @@ test("the accounts merged into one, also through one merged into it, are found f
   });
 });
 
-test("merge-replay after a restore: B goes into A; B in the backup and not mergeable is deleted and named with its e-mail; B left halfway by a failed replay is deleted and named; B not in it, or the same, is nothing", async (t) => {
+test("merge-replay after a restore: B goes into A; B in the backup and not mergeable is deleted and named by id; B left halfway by a failed replay is deleted and named; B not in it, or the same, is nothing", async (t) => {
   const fake = await fakeAuth();
   t.after(async () => {
     mock.restoreAll();
@@ -182,20 +182,20 @@ test("merge-replay after a restore: B goes into A; B in the backup and not merge
       else await ins(c, "INSERT INTO app.deleted_user(sub, at) VALUES ('a', now())");
       const r = await replay(c);
       assert.deepEqual(r.deleted, ["b"], why);
-      // with b's e-mail, read before the deletion: the owner's only way to reach the person (H2)
-      assert.match(r.out, /^merge-replay: NOT REPLAYED b into a \((conflict:tenders|gone)\), deleting b <b@example\.test>$/m, why);
+      // ids only: b's e-mail is not used after the merge (the privacy policy)
+      assert.match(r.out, /^merge-replay: NOT REPLAYED b into a \((conflict:tenders|gone)\), deleting b$/m, why);
       assert.equal(await count(c, "app.profile WHERE user_id = 'a'"), why === "conflict" ? 1 : 0, why); // a keeps its own
     });
   }
   // b's account deleted by an earlier replay that failed before its app rows went (no tombstone yet): deleted now and
-  // named, the e-mail pointed to in the earlier run's output; a rerun after that says nothing
+  // named; a rerun after that says nothing
   await withConn(async (c) => {
     await accounts(c, "a", "b");
     await grants(c, "b");
     await ins(c, `DELETE FROM auth."user" WHERE id = 'b'`);
     const r = await replay(c);
     assert.deepEqual(r.deleted, ["b"]);
-    assert.equal(r.out.split("\n")[0], "merge-replay: NOT REPLAYED b into a (gone), deleting b <e-mail in the output of the earlier run>");
+    assert.equal(r.out.split("\n")[0], "merge-replay: NOT REPLAYED b into a (gone), deleting b");
     assert.deepEqual([await count(c, "app.grant_company WHERE user_id = 'b'"), await count(c, "app.access WHERE user_id = 'b'"), await store.deleted(c, "b")], [0, 0, true]);
     assert.deepEqual(await replay(c), { out: "", deleted: [] });
   });

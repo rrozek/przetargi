@@ -494,14 +494,13 @@ przepada; kopię sprzed zmiany schematu `migrate` doprowadza do bieżącego, zan
    więc scalone konto i tak usuwa, z jego danymi, i wypisuje `merge-replay: NOT REPLAYED …`; scalonego konta w kopii nie ma
    (powstało po niej albo było scalone lub usunięte przed nią), więc nic nie robi i nic nie wypisuje. Konto scalone bez
    konta w usłudze kont, ale z danymi i bez nagrobka (powtórka, która padła w połowie usuwania), też usuwa i wypisuje.
-   Linia `NOT REPLAYED` kończy się adresem e-mail scalonego konta, odczytanym przed usunięciem (`<adres>`; po powtórce,
-   która padła w połowie: `<e-mail in the output of the earlier run>`, adres jest wtedy w wyjściu tamtego uruchomienia).
-   Wyjście idzie tylko na Twój terminal, nie do logów: zapisz te adresy, zanim go zamkniesz. Skrypt kończy się wtedy linią
-   `restore: N merge(s) could not be replayed; B deleted: <scalone> <adres> (into <zostające>[, now <dalej>]) …` (także
-   gdy coś później się nie uda, także gdy padła sama ta powtórka); `now <dalej>` jest wtedy, gdy zostające konto scalono
-   potem z kolejnym (według kluczy `merged/`): osoba ma teraz to konto. Napisz do każdej z tych osób na adres z tej linii
-   (i na adres konta `<dalej>` albo zostającego, gdy jest: `SELECT email FROM auth."user" WHERE id = '<id>'`), że scalenie
-   przepadło z odtworzeniem i drugie konto usunęliśmy razem z jego danymi;
+   Linie `NOT REPLAYED` i podsumowanie mają same identyfikatory, bez adresów e-mail (polityka prywatności nie przewiduje
+   użycia adresu scalonego konta po scaleniu). Skrypt kończy się wtedy linią
+   `restore: N merge(s) could not be replayed; B deleted: <scalone> (into <zostające>[, now <dalej>]) …` (także gdy coś
+   później się nie uda, także gdy padła sama ta powtórka); `now <dalej>` jest wtedy, gdy zostające konto scalono potem
+   z kolejnym (według kluczy `merged/`). Konta z nagrobkiem w `deleted/` (usunięte od kopii) linia nie wymienia ani jako
+   scalonego, ani jako `<dalej>`. Czy i jak powiadomić kogokolwiek, decydujesz sam, osobno w każdym przypadku (otwarte
+   ryzyko: polityka prywatności tego nie opisuje);
 2. usuwa każde konto z nagrobkiem (`przetargi delete-user` w kontenerze `job`, wprost, nie przez `deploy/delete-user.sh`:
    nagrobek już jest w S3);
 3. uruchamia najpierw przetargi (`docker compose --profile auth up -d`), potem parę dotacji, gdy `.env` ma `GRANTS_BASE_URL`:
