@@ -243,10 +243,10 @@ test("the auth service does not start without a known PRODUCT, nor for a product
   const start = (env: Record<string, string>, at = src("config.mjs")) => auth(env, `const { config } = await import(${at}); console.log(JSON.stringify(config.TERMS))`);
   assert.match(start({ PRODUCT: "" }).err, /missing environment: PRODUCT/);
   assert.match(start({ PRODUCT: "both" }).err, /PRODUCT must be tenders or grants, got 'both'/);
-  // the approved versions (2026-12-21): the grants terms of that day, one privacy policy for both sites; the tenders terms as they were
-  assert.deepEqual(JSON.parse(start({ PRODUCT: "tenders" }).out), { terms: "2026-12-18", privacy: "2026-12-21" });
-  assert.deepEqual(JSON.parse(start({ PRODUCT: "grants" }).out), { terms: "2026-12-21", privacy: "2026-12-21" });
-  assert.deepEqual(web.versions("grants"), { terms: "2026-12-21", privacy: "2026-12-21" });
+  // the approved versions: the grants terms of 2026-12-21, one privacy policy for both sites (2026-12-22); the tenders terms as they were
+  assert.deepEqual(JSON.parse(start({ PRODUCT: "tenders" }).out), { terms: "2026-12-18", privacy: "2026-12-22" });
+  assert.deepEqual(JSON.parse(start({ PRODUCT: "grants" }).out), { terms: "2026-12-21", privacy: "2026-12-22" });
+  assert.deepEqual(web.versions("grants"), { terms: "2026-12-21", privacy: "2026-12-22" });
   // without a terms version it stops, on localhost too: there is no draft to stand in any more
   const d = mkdtempSync(path.join(tmpdir(), "auth-terms-"));
   t.after(() => rmSync(d, { recursive: true, force: true }));

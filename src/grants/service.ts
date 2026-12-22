@@ -207,8 +207,18 @@ export async function start(c: Call): Promise<Reply> {
   const [company, applications, dossier, recording] = [await companyOf(c), await c.store.grantApplications(), (await c.store.dossier<Dossier>())?.doc,
     await c.store.recording()];
   const tail = `${await staleness(c)}\n\n${recording ? RECORDING.on.replace(", a na koniec pracy wyślij session_note", "") : RECORDING.off.replace(" i nie wysyłaj session_note", "")}`;
-  // what „Twoja firma” (the tenders product) already knows: the person never types it twice
-  const firma = dossier && _.pickBy({ firma: dossier.firma, finanse: dossier.finanse }, Boolean);
+  // what the tenders product already knows („Twoja firma” and the profile's company): the person never says it twice
+  const profile = (await c.store.profile())?.doc;
+  const known = _.pickBy({
+    firma: dossier?.firma,
+    finanse: dossier?.finanse,
+    czym_sie_zajmuje: profile?.company?.executor,
+    kompetencje: profile?.company?.competences,
+    zainteresowania: profile?.company?.interests,
+    referencje: profile?.company?.references,
+    wojewodztwa: profile?.region?.provinces.map((p) => PROVINCES[p]),
+  }, (v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)));
+  const firma = _.isEmpty(known) ? null : known;
   if (!company && !applications.length) {
     return { text: INTERVIEW + tail, ...(firma ? { untrusted: cards.plain({ twoja_firma: firma }) } : {}) };
   }

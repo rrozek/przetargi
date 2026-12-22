@@ -23,6 +23,7 @@ import { ROOT } from "../src/paths.ts";
 import { Deferred, Transient, type Transport } from "../src/platforms/http.ts";
 import { type Call, MAX_REPLY, Refused, render } from "../src/service.ts";
 import * as store from "../src/store.ts";
+import * as profile from "../src/profile.ts";
 import { testDsn, withConn } from "./helpers/db.ts";
 import { response, scripted } from "./helpers/platforms.ts";
 
@@ -614,6 +615,23 @@ test("a person's applications are theirs and are deleted on request without the 
     assert.match((await grants.start(as(c))).text, /Pierwsza rozmowa/);
     assert.deepEqual(untrusted(await grants.start(as(c))), { twoja_firma: { firma: { nazwa: "Firma", nip: "5270010985" } } }); // never typed twice
     assert.deepEqual(await c.query("SELECT 1 FROM app.grant_item").then((r) => r.rowCount), 0);
+  });
+});
+
+test("the first grants talk starts from what the person told the tenders site: the profile's company and provinces, beside „Twoja firma”", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    const tenders = new store.UserStore(c, "user-a", NOW);
+    await tenders.saveProfile({ ...profile.example(), region: { provinces: ["PL12", "PL24"], outside: "lower" },
+      company: { executor: "Firma remontowa", competences: "", interests: "drogi gminne", references: ["remont szkoły"] } });
+    await tenders.saveDossier({ firma: { nazwa: "Firma" } });
+    const r = await grants.start(as(c));
+    assert.match(r.text, /Z przetargów wiem/);
+    assert.deepEqual(untrusted(r), { twoja_firma: { firma: { nazwa: "Firma" }, czym_sie_zajmuje: "Firma remontowa", zainteresowania: "drogi gminne",
+      referencje: ["remont szkoły"], wojewodztwa: ["małopolskie", "śląskie"] } }); // an empty field is left out, provinces by name
+    assert.equal(untrusted(await grants.start(as(c, "user-b"))), undefined); // another person's tenders data is not theirs
+    await grants.saveCompany(as(c), { dane: { zatrudnienie: 3 } });
+    assert.equal(untrusted(await grants.start(as(c))).twoja_firma.czym_sie_zajmuje, "Firma remontowa"); // still beside the saved grants data
   });
 });
 

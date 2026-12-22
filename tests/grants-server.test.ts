@@ -197,7 +197,7 @@ test("each site serves its own terms and the one privacy policy in its own masth
   const [gTerms, gPrivacy, tTerms, tPrivacy] = [await page("grants", "/terms"), await page("grants", "/privacy"), await page("tenders", "/terms"), await page("tenders", "/privacy")];
   assert.ok(gTerms.includes("<h1>Regulamin serwisu dotacje</h1>") && gTerms.includes("Wersja z 2026-12-21.") && !gTerms.includes("PROJEKT"), gTerms);
   assert.ok(tTerms.includes("<h1>Regulamin serwisu przetargi</h1>") && tTerms.includes("Wersja z 2026-12-18."));
-  for (const p of [gPrivacy, tPrivacy]) assert.ok(p.includes("Wersja z 2026-12-21.") && p.includes('<p id="scalanie"><strong>Scalanie kont.</strong>'));
+  for (const p of [gPrivacy, tPrivacy]) assert.ok(p.includes("Wersja z 2026-12-22.") && p.includes('<p id="scalanie"><strong>Scalanie kont.</strong>'));
   assert.match(gPrivacy, /<p id="dotacje"><strong>Dotacje\.<\/strong>.*delete_grants_data/s); // its other condition (ADR 0007 § 9)
   const GRANTS_MAST = ['dotacje<span>.</span></a>', "Nabory i wnioski dla małych i średnich firm", "Zamknięta beta, konto z zaproszeniem", "--stamp: #0F6B45;", "--stamp: #74CFA2;"];
   const TENDERS_MAST = ['przetargi<span>.</span></a>', "Przegląd zamówień publicznych, skrojony pod Twoją firmę", "Wydanie codzienne · 06:30", "--stamp: #B3261E;", "--stamp: #F2877B;", "Źródło: Biuletyn Zamówień Publicznych."];
@@ -207,7 +207,7 @@ test("each site serves its own terms and the one privacy policy in its own masth
   }
   for (const p of [tTerms, tPrivacy]) for (const w of TENDERS_MAST) assert.ok(p.includes(w), w);
   // the tenders pages are the same document as before but for the approved privacy additions
-  assert.equal(tPrivacy, web.privacyPage("2026-12-21"));
+  assert.equal(tPrivacy, web.privacyPage("2026-12-22"));
   assert.equal(gPrivacy, web.inGrantsChrome(tPrivacy));
   assert.throws(() => web.inGrantsChrome(tPrivacy.replace("Wydanie codzienne · 06:30", "")), /lost its chrome piece/);
 });
