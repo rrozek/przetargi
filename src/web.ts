@@ -5,8 +5,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import _ from "lodash";
 import { ConfigError } from "./config.ts";
 import { z } from "zod";
-import { CARDS_VIEW, PRODUCTS, WEB } from "./paths.ts";
-import type { ProductId } from "./store.ts";
+import { CARDS_VIEW, WEB } from "./paths.ts";
+import { PRODUCTS, type ProductId, WORDS } from "./products.ts";
 
 export const PRIVACY_KEYS = { controller: "PRZETARGI_CONTROLLER", contact: "PRZETARGI_CONTACT" } as const;
 
@@ -21,7 +21,7 @@ function fill(page: string, values: Record<string, string>): string {
 }
 
 const SITE = z.object({ terms: z.iso.date().optional(), privacy: z.iso.date() });
-const VERSIONS = z.object({ tenders: SITE, grants: SITE }).parse(JSON.parse(readFileSync(PRODUCTS, "utf8")));
+const VERSIONS = z.record(z.enum(PRODUCTS), SITE).parse(WORDS);
 
 /** The versions (dates) of the terms and the privacy policy that a sign-up on `product`'s site accepts and the auth
  * service records (app.terms_acceptance); the pages print them, so what was accepted is what was shown. A product

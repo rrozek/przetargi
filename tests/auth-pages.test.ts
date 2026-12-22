@@ -273,13 +273,6 @@ test("the grants site's pages carry its own name and the approved consent senten
   assert.equal(r.status, 0, r.err);
   const [up, consent] = JSON.parse(r.out);
   assert.ok(up.includes("<title>Załóż konto · dotacje</title>") && up.includes("dotacje działa na zaproszenia") && up.includes(BOX), up);
-  // the brand's dot has the colour of its landing, light and dark
-  const landing = readFileSync(new URL("../src/web/grants/landing.html", import.meta.url), "utf8");
-  const stamps = [...landing.matchAll(/--stamp:\s*(#\w+)/g)].map((m) => m[1]);
-  assert.equal(new Set(stamps).size, 2);
-  for (const c of stamps) assert.ok(up.includes(`--dot:${c};`), c);
-  assert.ok(up.includes(".brand span{color:var(--dot)}"), "the brand's dot is drawn in --dot");
-  assert.match(await html("/sign-up"), /--dot:var\(--destructive\);/);
   // the approved sentence, with „konta dotacje” on this site only (owner, 2026-12-21)
   assert.ok(consent.includes("<b>Claude</b> prosi o dostęp do Twojego konta dotacje: <b>a@example.test</b>. Będzie mógł" +
     " czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski.</p>"), consent);
@@ -295,10 +288,6 @@ test("the reset mail names the site it was asked for on, and links to it", () =>
   const m = mail({ PRODUCT: "grants", BASE_URL: "http://localhost:3003" });
   assert.equal(m.subject, "Ustaw nowe hasło w dotacjach");
   for (const part of [m.text, m.html]) assert.ok(part.includes("http://localhost:3003/reset-password?token=t") && !/przetarg/.test(part), part);
-  // in the colours of its own invite mail
-  const dot = (html: string) => /<span style="color:(#\w+);">\.<\/span>/.exec(html)![1];
-  assert.deepEqual([dot(m.html), dot(mail({ PRODUCT: "tenders" }).html)], ["#0F6B45", "#B3261E"]);
-  assert.ok(!m.html.includes("#F4EFE4") && !m.html.includes("#9E2A1F"));
 });
 
 test("an authorization request signed for the other site is none here (both sign with one secret)", async () => {

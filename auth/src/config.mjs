@@ -43,6 +43,7 @@ if (google.filter(Boolean).length === 1) {
 
 export const config = {
   ...env,
+  PRODUCTS, // every product's entry of products.json, by its id (the one list of products)
   SITE, // this product's entry of products.json
   // the versions of /terms and /privacy a sign-up or /join accepts here (the documents' dates; the app prints the same)
   TERMS: { terms: SITE.terms, privacy: SITE.privacy },

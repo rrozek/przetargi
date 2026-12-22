@@ -257,7 +257,7 @@ const BODIES = {
       `<dt>Zostaje</dt><dd><b>${escape(m.a.email)}</b>: logujesz się do niego jak dotąd (${m.a.signIns}).</dd>` +
       `<dt>Usuwamy</dt><dd><b>${escape(m.b.email)}</b> razem z adresem e-mail i logowaniem (${m.b.signIns}): przestanie działać.</dd></dl>` +
       `<p>Na konto <b>${escape(m.a.email)}</b> przejdą z konta <b>${escape(m.b.email)}</b>: ` +
-      [...m.moves.map((p) => MOVES[p]), "dostęp do serwisów, zaakceptowane dokumenty, historia tego, co Claude robił w serwisach, i rozmowy przesłane nam z panelu"].join("; ") + `.</p>` +
+      [...m.moves.map((p) => `dane z serwisu ${config.PRODUCTS[p].brand} (${config.PRODUCTS[p].data})`), "dostęp do serwisów, zaakceptowane dokumenty, historia tego, co Claude robił w serwisach, i rozmowy przesłane nam z panelu"].join("; ") + `.</p>` +
       (m.recordingOff ? `<p class="note">Na jednym z kont zapis przebiegu jest wyłączony: po scaleniu będzie wyłączony, a wcześniejszy zapis usuniemy.</p>` : "") +
       `<p class="note">Claude połączony z kontem <b>${escape(m.b.email)}</b> straci dostęp; połącz go znowu, logując się jako <b>${escape(m.a.email)}</b>.</p>` +
       `<p class="note"><b>Tego nie można cofnąć.</b></p>`,
@@ -269,7 +269,7 @@ const BODIES = {
     title: "Nie można scalić tych kont",
     action: "/merge",
     before: async (_q, { merging: m }) => `<p>${NO_MERGE_WITH_DATA}. Oba konta, <b>${escape(m.a.email)}</b> i <b>${escape(m.b.email)}</b>,` +
-      ` mają dane w serwisie <b>${BRAND[m.conflict]}</b>.</p>` +
+      ` mają dane w serwisie <b>${config.PRODUCTS[m.conflict].brand}</b>.</p>` +
       `<p class="note">Nic się nie zmieniło: dalej jesteś zalogowany jako <b>${escape(m.a.email)}</b>, a konto <b>${escape(m.b.email)}</b> działa jak dotąd.</p>` +
       `<p class="note">Co możesz zrobić: korzystać z obu kont osobno, jak dotąd, albo napisać do nas (adres jest w <a href="/privacy">polityce` +
       ` prywatności</a>) i powiedzieć, które dane zachować.</p>`,
@@ -300,8 +300,6 @@ const BODIES = {
 
 // the accepted words of the terms (§ 4) and the privacy policy, owner 2026-12-21
 export const NO_MERGE_WITH_DATA = "Nie scalamy kont, które mają dane w tym samym serwisie";
-const BRAND = { tenders: "przetargi", grants: "dotacje" };
-const MOVES = { tenders: "dane z serwisu przetargi (profil, opinie, analizy, teczka firmy i śledzone przetargi)", grants: "dane z serwisu dotacje (dane firmy i wnioski)" };
 
 // no script, no framing, no outside resource, no web font. No form-action: the forms' answers redirect to the OAuth
 // client (consent) and to Google, which form-action would have to list. The signed query, and on /sign-up the invite

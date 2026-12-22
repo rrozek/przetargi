@@ -4,13 +4,8 @@ import { config } from "./config.mjs";
 import { auth, pool } from "./auth.mjs";
 import { page } from "./pages.mjs";
 
-// The merge of two accounts (ADR 0008 § 5). Signed in as A (this site's session cookie, never touched here), the person
-// signs in as B on /merge, with B's password or Google; B's session is not given to the browser as its session: its
-// token waits in MERGE_COOKIE, sealed with the auth secret and bound to A's session. The page then names both accounts,
-// and „Scal konta” merges B into A (app.merge, one transaction) only when, in that one request: the Origin is this
-// site's, A's session is live, the sealed cookie is bound to it, B's session is live and was created in the last
-// FRESH_MS by that sign-in, and both account ids equal the ones the page named. Abandoned at any step, the browser is
-// still A's: B's short session ends with „Anuluj”, or by itself within FRESH_MS.
+// The merge of two accounts, ADR 0008 § 5 (the flow, its checks and the threat model): B's session never becomes the
+// browser's, it waits sealed in MERGE_COOKIE.
 
 export const MERGE_PATH = "/merge";
 export const FRESH_MS = 10 * 60 * 1000;
@@ -90,9 +85,10 @@ async function signIns(userId) {
 async function preview(a, b) {
   const { rows } = await pool.query("SELECT app.merge_preview($1, $2) AS p", [a.id, b.id]);
   const p = rows[0].p;
-  const conflict = ["tenders", "grants"].find((x) => p[x][0] && p[x][1]) ?? null;
+  const products = Object.keys(config.PRODUCTS);
+  const conflict = products.find((x) => p[x][0] && p[x][1]) ?? null;
   return { a: { id: a.id, email: a.email, signIns: await signIns(a.id) }, b: { id: b.id, email: b.email, signIns: await signIns(b.id) },
-    moves: ["tenders", "grants"].filter((x) => p[x][1]), recordingOff: p.recording_off, conflict };
+    moves: products.filter((x) => p[x][1]), recordingOff: p.recording_off, conflict };
 }
 
 /** GET and POST /merge. */

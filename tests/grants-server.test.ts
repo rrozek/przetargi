@@ -16,7 +16,7 @@ import * as db from "../src/db.ts";
 import * as calls from "../src/grants/calls.ts";
 import type { Grant } from "../src/grants/core.ts";
 import { GrantsPanelState, PanelCalls, PanelState } from "../src/panel-api.ts";
-import { PRODUCTS, ROOT } from "../src/paths.ts";
+import { PRODUCTS_JSON, ROOT } from "../src/paths.ts";
 import * as server from "../src/server.ts";
 import * as web from "../src/web.ts";
 import { fakeAuth, type FakeAuth, settings, token } from "./helpers/auth.ts";
@@ -228,6 +228,9 @@ test("with BGK switched off (as in production) no page of the grants site names 
   process.env.GRANTS_SOURCES_OFF = "bgk";
   try {
     assert.doesNotMatch(await landing(), LOANS);
+    process.env.GRANTS_SOURCES_OFF = "ncbr"; // any source: the landing names those read now
+    const page = await landing();
+    assert.ok(!/NCBR|Badań i Rozwoju/.test(page) && /Gospodarstwa Krajowego/.test(page));
   } finally {
     delete process.env.GRANTS_SOURCES_OFF;
   }
@@ -244,25 +247,11 @@ test("with BGK switched off (as in production) no page of the grants site names 
   // only where the replies say the source is not read now
   assert.doesNotMatch(off.stdout.replaceAll("Bank Gospodarstwa Krajowego (bgk.pl): tego źródła teraz nie odczytujemy", ""), /BGK|Gospodarstwa Krajowego/);
   // the auth service does not know the sources, so its words never name them
-  assert.doesNotMatch(JSON.stringify(JSON.parse(readFileSync(PRODUCTS, "utf8")).grants), LOANS);
+  assert.doesNotMatch(JSON.stringify(JSON.parse(readFileSync(PRODUCTS_JSON, "utf8")).grants), LOANS);
 });
 
-test("the grants landing names the sources read now, and „Odłącz” there names the dotacje connector", async () => {
-  process.env.GRANTS_SOURCES_OFF = "ncbr";
-  try {
-    be("grants");
-    const listener = server.createServer({ pool }).app.listen(0, "127.0.0.1");
-    await new Promise((r) => listener.once("listening", r));
-    try {
-      const page = await (await fetch(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/`)).text();
-      assert.doesNotMatch(page, /NCBR|Badań i Rozwoju/);
-      assert.match(page, /Gospodarstwa Krajowego/);
-    } finally {
-      listener.close();
-    }
-  } finally {
-    delete process.env.GRANTS_SOURCES_OFF;
-  }
+test("„Odłącz” on the grants site names the dotacje connector", async () => {
+  be("grants");
   fake.users.set("user-grants", { email: "g@example.test", clients: [{ client_id: "https://claude.ai/oauth/g", name: "Claude", consented_at: null, last_token_at: null, here: true }] });
   const done = await post("grants", "revoke", { client_id: "https://claude.ai/oauth/g" }, "user-grants");
   assert.equal(((await done.json()) as { text: string }).text, server.revoked("dotacje"));
@@ -283,7 +272,7 @@ function copy(t: { after: (fn: () => void) => void }, edit: (words: Record<strin
   for (const f of ["package.json", "profile.example.toml"]) cpSync(ROOT + f, path.join(d, f));
   symlinkSync(ROOT + "node_modules", path.join(d, "node_modules"));
   symlinkSync(ROOT + "panel", path.join(d, "panel"));
-  const words = JSON.parse(readFileSync(PRODUCTS, "utf8"));
+  const words = JSON.parse(readFileSync(PRODUCTS_JSON, "utf8"));
   edit(words);
   writeFileSync(path.join(d, "auth/src/products.json"), JSON.stringify(words));
   return d;

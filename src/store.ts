@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import * as db from "./db.ts";
 import { logFailure } from "./log.ts";
 import { MARKET, type Market, MARKET_SCHEMA } from "./market.ts";
+import { PRODUCTS, type ProductId } from "./products.ts";
 import { type Feedback, type Folded, foldFeedback, mergeFeedback, type Profile } from "./profile.ts";
 
 export const USER_LOCK = 0x75736572; // pg_advisory_xact_lock(USER_LOCK, hashtext(user_id)): a write against `delete`
@@ -30,9 +31,7 @@ export async function deleted(c: db.Queryable, userId: string): Promise<boolean>
   return (await db.one(c, "SELECT 1 FROM app.deleted_user WHERE sub = $1", [userId])) !== undefined;
 }
 
-/** The products an account may have access to (ADR 0008), as app.access's CHECK lists them. */
-export const PRODUCTS = ["tenders", "grants"] as const;
-export type ProductId = (typeof PRODUCTS)[number];
+export { PRODUCTS, type ProductId };
 
 /** Whether the account may use `product` (S1): app.join writes the row at sign-up, the auth service's role only. */
 export async function hasAccess(c: db.Queryable, userId: string, product: ProductId): Promise<boolean> {

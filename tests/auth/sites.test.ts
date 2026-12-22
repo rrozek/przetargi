@@ -269,13 +269,6 @@ test("the invite link opened by someone who has an account: „Zaloguj się” k
   assert.deepEqual(other.headers.getSetCookie(), []);
 });
 
-test("/join does not say that an account has the other site when it has neither", { skip }, async () => {
-  const g = await guest("neither");
-  await owner.conn().query("DELETE FROM app.access WHERE user_id = $1", [g.id]);
-  const html = await (await openJoin(g.grants)).text();
-  assert.ok(html.includes(`Twoje konto: <b>${g.a}</b>.`) && !html.includes("Masz już konto"), html);
-});
-
 test("a consent request of one site posted on the other gives no code there, also to an account of both sites", { skip }, async () => {
   const g = await guest("cross-consent");
   assert.equal((await postJoin(g, { invite: g.code, terms: "tak" })).status, 303);

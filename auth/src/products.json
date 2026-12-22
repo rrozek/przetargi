@@ -7,7 +7,8 @@
     "privacy": "2026-12-21",
     "signIn": "Zaloguj się do przetargi. Tym samym kontem łączysz Claude.",
     "signUp": "Przetargi publiczne z BZP dopasowane do Twojej firmy, z analizą AI w Twoim Claude.",
-    "consent": "czytać przetargi oraz zapisywać profil Twojej firmy i Twoje oceny"
+    "consent": "czytać przetargi oraz zapisywać profil Twojej firmy i Twoje oceny",
+    "data": "profil, opinie, analizy, teczka firmy i śledzone przetargi"
   },
   "grants": {
     "brand": "dotacje",
@@ -18,6 +19,7 @@
     "signIn": "Zaloguj się do serwisu dotacje. Tym samym kontem łączysz Claude.",
     "signUp": "Dotacje dla firm, z pomocą Twojego Claude.",
     "dot": { "light": "#0F6B45", "dark": "#74CFA2" },
-    "consent": "czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski"
+    "consent": "czytać nabory dotacji i dane Twojej firmy oraz zapisywać dane do dotacji i Twoje wnioski",
+    "data": "dane firmy i wnioski"
   }
 }

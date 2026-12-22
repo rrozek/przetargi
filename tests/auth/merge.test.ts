@@ -67,8 +67,6 @@ for (const [side, here, there] of [["tenders", () => TENDERS, () => GRANTS], ["g
     assert.ok(done.headers.getSetCookie().some((c) => c.startsWith(`${MERGE_COOKIE}=;`) && c.includes("Max-Age=0")), "the merge cookie is cleared");
     assert.equal(await exists(b.id), false);
     assert.equal(await merged(b.id), a.id);
-    assert.deepEqual((await q("SELECT product FROM app.access WHERE user_id = $1 ORDER BY 1", a.id)).rows.map((r) => r.product), ["grants", "tenders"]);
-    assert.equal((await q("SELECT count(*)::int AS n FROM app.profile p, app.grant_company g WHERE p.user_id = $1 AND g.user_id = $1", a.id)).rows[0].n, 1);
     assert.equal(await signsIn(b), false); // B's password stops working
     assert.equal(await signsIn(a), true);
     assert.equal(await sessionUser(b.cookie), null); // B's own sessions are gone

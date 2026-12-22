@@ -24,9 +24,6 @@ const about = (k: calls.Call, max: number, ...headings: RegExp[]) => {
 const kindOf = (k: calls.Call) => (k.kind === "grant" && /^(?:\d+\.\d+ )?Kredyt\b/.test(k.title) ? ("credit" as const) : k.kind);
 /** The fragments the rule on companies quotes („…”) are cut anywhere: here from a whole word to a whole word. */
 export const wholeWords = (why: string) => why.replace(/„…\S*\s+/g, "„… ").replace(/\s+\S*…”/g, " …”");
-/** Shorter than what Claude is told (service.gaps): the kinds of support a person may miss here. */
-const missing = () => [...calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => `${s.name}: tego źródła teraz nie odczytujemy`), "dofinansowanie szkoleń i dotacje z urzędów pracy", "wojewódzkie fundusze ochrony środowiska", "nabory tylko ze strony PARP i programy PFR",
-  "programy gmin", calls.lends() ? "pożyczki i gwarancje spoza funduszy UE" : "pożyczki i gwarancje", "ulgi podatkowe"];
 
 /** „Nabory”: every call that fits, the best first, and how many are left out for what reason (G2). */
 export async function list(c: Call, a: CallsBody): Promise<PanelCalls> {
@@ -43,7 +40,7 @@ export async function list(c: Call, a: CallsBody): Promise<PanelCalls> {
     }),
     left_out: _.orderBy(s.left_out, "count", "desc"),
     stale: (await service.stale(c)).map((x) => ({ source: calls.nameOf(x.source), listed_on: x.listed_at && day(x.listed_at) })),
-    missing: missing(),
+    missing: service.notInBase().map((x) => x.say),
   };
 }
 

@@ -22,12 +22,19 @@ const MAX_COMPANY = 12_000; // characters of the saved company data: grants_star
 export const MAX_HITS = 12; // fragments of one search in a document
 const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whole for this long is named in the replies
 
-/** What the replies say is not in the base, so that "nothing found" is never read as "nothing exists". */
-export const gaps = () =>
-  "Poza bazą są m.in.: " + calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => `${s.name}: tego źródła teraz nie odczytujemy, `).join("") + "dofinansowanie szkoleń z KFS i dotacje z urzędów pracy, wojewódzkie fundusze ochrony środowiska (WFOŚiGW), " +
-  "nabory ogłaszane tylko na stronie PARP, programy PFR (np. dla start-upów) i inwestycje kapitałowe, programy gmin i regionów spoza funduszy UE, " +
-  `pożyczki i gwarancje${calls.lends() ? " inne niż unijne z BGK" : ""} oraz ulgi podatkowe. ` +
-  "Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.";
+/** What the base does not hold, in the person's words (the panel's „Czego tu nie ma”), each with what Claude is told
+ * besides (`more`): so that "nothing found" is never read as "nothing exists". */
+export const notInBase = (): { say: string; more?: string }[] => [
+  ...calls.SOURCES.filter((s) => !calls.active().includes(s)).map((s) => ({ say: `${s.name}: tego źródła teraz nie odczytujemy` })),
+  { say: "dofinansowanie szkoleń i dotacje z urzędów pracy", more: " (KFS)" }, { say: "wojewódzkie fundusze ochrony środowiska", more: " (WFOŚiGW)" },
+  { say: "nabory tylko ze strony PARP" }, { say: "programy PFR i inwestycje kapitałowe", more: " (np. dla start-upów)" },
+  { say: "programy gmin i regionów spoza funduszy UE" }, { say: calls.lends() ? "pożyczki i gwarancje inne niż unijne z BGK" : "pożyczki i gwarancje" },
+  { say: "ulgi podatkowe" }];
+/** notInBase as the replies say it. */
+export const gaps = () => {
+  const all = notInBase().map((x) => x.say + (x.more ?? ""));
+  return `Poza bazą są m.in.: ${all.slice(0, -1).join(", ")} oraz ${all.at(-1)}. Bezpłatnie doradza o nich najbliższy Punkt Informacyjny Funduszy Europejskich.`;
+};
 
 // --- what the person saves ---
 

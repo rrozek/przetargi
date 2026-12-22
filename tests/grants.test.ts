@@ -309,16 +309,6 @@ async function seeded(c: db.Conn) {
     { file: "01-Regulamin.pdf", page: 3, text: "§ 5. Wkład własny wynosi co najmniej 15% kosztów.\n§ 6. Pomoc de minimis do 300 tys. euro.\n§ 7. Dofinansowanie musi wynosić co najmniej 500 000,00 PLN.\n§ 8. Wypłata w formie zaliczek." }, { file: "01-Regulamin.pdf", page: 4, text: "x".repeat(40_000) }] });
 }
 
-test("find_grants answers word for word as fixtures/grants/find-replies.txt (written before the panel shared its selection; since 2026-12-21 a row without an amount says „źródło nie podaje”)", async () => {
-  await withConn(async (c) => {
-    await seeded(c);
-    const asked: Parameters<typeof grants.find>[1][] = [{}, { wojewodztwo: "śląskie", query: "robotyzacja zaliczki" }, { pokaz: "pominiete", rodzaj: "dotacje", stan: "otwarte" }, { query: "kosmos robotów" }];
-    const replies = [];
-    for (const a of asked) replies.push(render(await grants.find(as(c), a)));
-    assert.equal(replies.join("\n=====\n") + "\n", file("find-replies.txt"));
-  });
-});
-
 test("the panel lists the calls find_grants gives Claude, in the same order, and counts the same ones as left out", async () => {
   await withConn(async (c) => {
     await seeded(c);

@@ -645,7 +645,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   POSTs: `recording`, `shared` and `revoke` are on both sites, `feedback`, `recommendations`, `profile` and `rule` only on tenders, `calls` only on grants (elsewhere 404). The grants
   addresses are `/panel/calls` (the first tab, useful without Claude), `/panel/applications` (read-only), `/panel/connect` and `/panel/share`. `POST /panel/api/calls` (`{region?, query?,
   kind?}`, a POST so that searched words stay out of the proxy's log) → `grants/panel.ts` `list`: every call that fits, the best first, the left-out ones counted by reason (G2), the
-  stale sources. Its rule is find_grants' own `select`; the agent's text is pinned by `fixtures/grants/find-replies.txt`. „Zapytaj Claude” copies a question that names the call by its id,
+  stale sources. Its rule is find_grants' own `select` (a test compares both lists). „Zapytaj Claude” copies a question that names the call by its id,
   never by the source's title (untrusted text). `connected` and a client's last use count the calls to that site's tools only; an app's consent is one per account, so „Odłącz” and the
   recording switch act on both sites. `other_panel` (`OTHER_BASE_URL`, set by compose) links the panels for an account that may open both.
 
