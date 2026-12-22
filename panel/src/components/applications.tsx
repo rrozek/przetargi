@@ -2,6 +2,7 @@ import { ExternalLinkIcon, InfoIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { CopyRow } from "@/components/connect.tsx";
+import { SharedFacts } from "@/components/shared.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -49,6 +50,7 @@ export function Applications({ state }: { state: GrantsPanelState }) {
           </CardContent>
         )}
       </Card>
+      <SharedFacts state={state} from="przetargi" />
     </div>
   );
 }

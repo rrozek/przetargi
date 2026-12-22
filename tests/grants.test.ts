@@ -699,6 +699,52 @@ test("each site tells the agent about the other one: its connector when the acco
   });
 });
 
+test("„Twoja firma” and both panels show what the other site saved about the company, read-only", async () => {
+  await withConn(async (c) => {
+    await seeded(c);
+    assert.equal(untrusted(await service.getDossier(as(c))), undefined);
+    assert.deepEqual([(await service.panel(as(c))).shared, (await panel.state(as(c))).shared], [[], []]);
+    await grants.saveCompany(as(c), { dane: { forma_prawna: "sp. z o.o.", obrot_pln: 900_000, plany: [{ co: "frezarka", wojewodztwo: "śląskie" }] } });
+    const tenders = new store.UserStore(c, "user-a", NOW);
+    await tenders.saveProfile({ ...profile.example(), region: { provinces: ["PL24"], outside: "lower" },
+      company: { executor: "Stolarnia", competences: "", interests: "meble", references: ["szkoła"] } });
+    const first = await service.getDossier(as(c));
+    assert.equal(untrusted(first).z_dotacji.obrot_pln, 900_000);
+    assert.match(first.text, /„Z dotacji wiem, że obrót/);
+    await tenders.saveDossier({ firma: { nazwa: "Stolarnia Sp. z o.o.", nip: "5270010985" } });
+    const saved = await service.getDossier(as(c));
+    assert.deepEqual([untrusted(saved).teczka.firma.nazwa, untrusted(saved).z_dotacji.forma_prawna], ["Stolarnia Sp. z o.o.", "sp. z o.o."]);
+    assert.match(saved.text, /zaproponuj uzupełnienie i zapisz je przez update_dossier dopiero po jej „tak”/);
+    assert.deepEqual((await service.panel(as(c))).shared, [{ label: "Forma prawna", values: ["sp. z o.o."] }, { label: "Obrót w ostatnim roku", values: [`${(900_000).toLocaleString("pl-PL")} zł`] },
+      { label: "Plany", values: ["frezarka; województwo śląskie"] }]);
+    assert.deepEqual((await panel.state(as(c))).shared, [{ label: "Firma", values: ["Stolarnia Sp. z o.o."] }, { label: "Czym się zajmujesz", values: ["Stolarnia"] },
+      { label: "Czego szukasz", values: ["meble"] }, { label: "Referencje", values: ["szkoła"] }, { label: "Gdzie pracujesz", values: ["śląskie"] }]); // an empty text is left out
+    assert.deepEqual([(await service.panel(as(c, "user-b"))).shared, (await panel.state(as(c, "user-b"))).shared], [[], []]);
+  });
+});
+
+test("the start replies stay within MAX_REPLY: far applications are named by id, then the other site's data gives way", async () => {
+  await withConn(async (c) => {
+    const many = Object.fromEntries(Array.from({ length: 30 }, (_x, i) => [`m${i}`, { title: `Nabór ${i} ` + "x".repeat(1500) }]));
+    await run(c, [source(many), source(CLOSED, { id: "ncbr" }), source(CLOSED, { id: "eu" }), source(CLOSED, { id: "bgk" })]);
+    for (let i = 0; i < 30; i++) await grants.save(as(c), { grant_id: `fe:m${i}`, pozycje: [REQ] });
+    const r = await grants.start(as(c));
+    assert.ok(render(r).length <= MAX_REPLY);
+    const shown = untrusted(r).wnioski.length;
+    assert.ok(shown > 0 && shown < 30);
+    assert.match(r.text, new RegExp(`Pokazano ${shown} z 30 wniosków.*fe:m`));
+    const long = (n: number) => "x".repeat(n);
+    const ex = profile.example();
+    await new store.UserStore(c, "user-a", NOW).saveProfile({ ...ex, company: { executor: long(4000), competences: long(4000), interests: long(4000),
+      references: Array.from({ length: 20 }, () => long(1000)) }, pools: { ...ex.pools, core: { ...ex.pools.core, keywords: Array.from({ length: 30 }, (_x, i) => `słowo${i} ${long(150)}`) } } });
+    await grants.saveCompany(as(c), { dane: { fakty: Array.from({ length: 18 }, () => long(490)), pkd: Array.from({ length: 10 }, () => long(195)) } });
+    const p = await service.getProfile(as(c));
+    assert.equal(untrusted(p)?.z_dotacji, undefined); // the whole profile stays, the grants data gives way
+    assert.doesNotMatch(p.text, /W `z_dotacji`/);
+    assert.equal((p.own as any).profil.company.executor.length, 4000); // served whole
+  });
+});
+
 // --- found missing by mutating the code (review of 2026-12-19) ---
 
 const swapped = (name: string, from: string | RegExp, to: string): Transport => async (url) =>

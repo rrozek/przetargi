@@ -6,6 +6,8 @@ import type { CallsBody, GrantsPanelState, PanelCalls, Served } from "../panel-a
 import type { Call } from "../service.ts";
 import * as calls from "./calls.ts";
 import * as service from "./service.ts";
+import { grantFacts, tendersFacts } from "../company-facts.ts";
+import type { Dossier } from "../profile.ts";
 
 const deadline = (k: Parameters<typeof service.due>[0], now: Temporal.Instant) => {
   const d = service.due(k, now);
@@ -44,21 +46,6 @@ export async function list(c: Call, a: CallsBody): Promise<PanelCalls> {
   };
 }
 
-const LABELS: Record<string, string> = { forma_prawna: "Forma prawna", pkd: "Czym firma się zajmuje (PKD)", rok_zalozenia: "Rok założenia", zatrudnienie: "Zatrudnienie (pełne etaty)",
-  obrot_pln: "Obrót w ostatnim roku", suma_bilansowa_pln: "Suma bilansowa", powiazania: "Powiązania z innymi firmami", pomoc_de_minimis: "Dotychczasowa pomoc de minimis",
-  plany: "Plany", fakty: "Fakty do wniosków" };
-const pln = (n: number) => `${n.toLocaleString("pl-PL")} zł`;
-type Plan = NonNullable<service.Company["plany"]>[number];
-const plan = (p: Plan) => [p.co, p.po_co && `po co: ${p.po_co}`, p.koszt_pln !== undefined && `koszt ok. ${pln(p.koszt_pln)}`, p.wklad_wlasny_pln !== undefined && `własne pieniądze: ${pln(p.wklad_wlasny_pln)}`,
-  p.wojewodztwo && `województwo ${p.wojewodztwo}`, p.start && `start: ${p.start}`, p.juz_zamowione && "coś już zamówiono albo zapłacono"].filter(Boolean).join("; ");
-
-/** The saved company data as lines to read, in the order of `LABELS`. */
-const facts = (doc: service.Company) =>
-  Object.entries(LABELS).filter(([key]) => key in doc).map(([key, label]) => {
-    const v = doc[key as keyof service.Company]!;
-    const values = key === "plany" ? (v as Plan[]).map(plan) : Array.isArray(v) ? (v as string[]) : [typeof v === "number" && key.endsWith("_pln") ? pln(v) : String(v)];
-    return { label, values };
-  }).filter((f) => f.values.length);
 
 // who does it, in Claude's words to the tool → as the person reads it; anything else (księgowość, bank) as it is
 const WHO: Record<string, string> = { osoba: "Ty", claude: "Claude", agent: "Claude", ai: "Claude" };
@@ -82,5 +69,6 @@ export async function state(c: Call): Promise<Omit<GrantsPanelState, Served>> {
     });
   }
   const company = await c.store.grantCompany<service.Company>();
-  return { company: company ? facts(company.doc) : [], applications, recording: await c.store.recording(), lends: calls.lends() };
+  const shared = tendersFacts((await c.store.profile())?.doc, (await c.store.dossier<Dossier>())?.doc);
+  return { company: company ? grantFacts(company.doc) : [], shared, applications, recording: await c.store.recording(), lends: calls.lends() };
 }

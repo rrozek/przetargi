@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { SharedFacts } from "@/components/shared.tsx";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { Cards } from "@/components/cards.tsx";
 import { Connect } from "@/components/connect.tsx";
@@ -92,7 +93,10 @@ function Panel({ state }: { state: PanelState }) {
         <Cards state={state} card={view.card} arrived={arrived} />
       </TabsContent>
       <TabsContent value="profil" className="pt-4">
-        <Profile profile={state.profile} />
+        <div className="grid gap-5">
+          <Profile profile={state.profile} />
+          <SharedFacts state={state} from="dotacje" />
+        </div>
       </TabsContent>
       <TabsContent value="raport" className="pt-4">
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>

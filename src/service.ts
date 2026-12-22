@@ -10,6 +10,8 @@ import { z } from "zod";
 import * as bids from "./bids.ts";
 import * as bk from "./bk.ts";
 import * as cards from "./cards.ts";
+import { grantFacts } from "./company-facts.ts";
+import type { Company } from "./grants/service.ts";
 import type { Json } from "./cards.ts";
 import * as config from "./config.ts";
 import * as db from "./db.ts";
@@ -509,7 +511,7 @@ export async function getProfile(c: Call): Promise<Reply> {
   const edited = await profileFromPanel(c);
   const untrusted = { ...(panel ? { z_panelu: panel.ratings } : {}), ...(edited ? { z_panelu_profil: edited.versions } : {}),
     ...(grants ? { z_dotacji: grants } : {}) };
-  return {
+  const reply: Reply = {
     text:
       head + (edited ? edited.note + "\n\n" : "") + (panel ? panel.note + "\n\n" : "") + `Twój profil, wersja ${row.version}. Zmiana: update_profile z całym profilem (nowa wersja). Twoje filtry ` +
       "(`reguly_z_ocen`, „Nie pokazuj: …”) ukrywają pasujące przetargi; filtr cofasz przez record_feedback dla przetargu " +
@@ -522,6 +524,10 @@ export async function getProfile(c: Call): Promise<Reply> {
     }),
     ...(_.isEmpty(untrusted) ? {} : { untrusted }),
   };
+  // the profile is served whole (update_profile takes all of it); the grants data beside it gives way first
+  if (!grants || render(reply).length <= MAX_REPLY) return reply;
+  const rest = _.omit(untrusted, "z_dotacji");
+  return { ...reply, text: reply.text.replace(" " + FROM_GRANTS, ""), untrusted: _.isEmpty(rest) ? undefined : rest };
 }
 
 /** The person's switch for recording their calls in full; false also deletes what was recorded. */
@@ -843,14 +849,19 @@ export function nicheStats(c: Call, a: { cpv?: string | null; buyer_id?: string 
 
 /** The company dossier that bid_plan checks a tender against; without one, the short interview that writes it. */
 export async function getDossier(c: Call): Promise<Reply> {
-  const row = await c.store.dossier();
-  if (!row) return { text: TECZKA, own: { schemat_teczki: DOSSIER_SCHEMA } };
+  const [row, grants] = [await c.store.dossier(), await fromGrants(c)];
+  const shared: { [k: string]: Json } = grants ? { z_dotacji: grants } : {};
+  if (!row) return { text: TECZKA, own: { schemat_teczki: DOSSIER_SCHEMA }, ...(grants ? { untrusted: shared } : {}) };
   return {
-    text: `Twoja firma, wersja ${row.version}. Zmiana: update_dossier ze wszystkimi danymi. Usunięcie: delete_dossier.`,
+    text: `Twoja firma, wersja ${row.version}. Zmiana: update_dossier ze wszystkimi danymi. Usunięcie: delete_dossier.` +
+      (grants ? " " + DOSSIER_FROM_GRANTS : ""),
     own: { wersja: row.version, schemat_teczki: DOSSIER_SCHEMA },
-    untrusted: cards.plain({ teczka: row.doc }),
+    untrusted: cards.plain({ teczka: row.doc, ...shared }),
   };
 }
+const DOSSIER_FROM_GRANTS =
+  "W `z_dotacji` jest to, co osoba zapisała o firmie przy dotacjach (to samo konto). Gdy czegoś z tego brakuje w danych " +
+  "„Twoja firma” (np. obrót w `finanse`), zaproponuj uzupełnienie i zapisz je przez update_dossier dopiero po jej „tak”.";
 
 /** A calendar day RRRR-MM-DD that exists, else null. */
 function plainDay(value: string): Temporal.PlainDate | null {
@@ -1211,6 +1222,7 @@ export async function panel(c: Call) {
       : null,
     report: rep ? { md: rep.md, profile_version: rep.profile_version, at: db.iso(rep.at)! } : null,
     market: mkt ? _.omit(mkt.doc, ["tables", "pool"]) : null,
+    shared: await c.store.grantCompany<Company>().then((g) => (g ? grantFacts(g.doc) : [])),
     recording: await c.store.recording(),
   };
 }

@@ -10,7 +10,7 @@ import type { Page } from "../extract.ts";
 import { WEB } from "../paths.ts";
 import { WARSAW } from "../platforms/match.ts";
 import { type Dossier, PROVINCES } from "../profile.ts";
-import { type Call, MAX_ARG, MAX_TEXT, otherSite, RECORDING, Refused, type Reply, schemaErrors } from "../service.ts";
+import { type Call, MAX_ARG, MAX_REPLY, MAX_TEXT, otherSite, RECORDING, Refused, render, type Reply, schemaErrors } from "../service.ts";
 import { Capped, type GrantApplication } from "../store.ts";
 import * as calls from "./calls.ts";
 import { listed, lookups, onlyCompanies, sha, type Source, words } from "./core.ts";
@@ -227,20 +227,26 @@ export async function start(c: Call): Promise<Reply> {
   if (!company && !applications.length) {
     return { text: INTERVIEW + tail, ...(firma ? { untrusted: cards.plain({ twoja_firma: firma }) } : {}) };
   }
-  const mine = [];
+  const mine: { grant_id: string; tytul: unknown; status: unknown; termin: unknown; nastepny_krok: unknown }[] = [];
   for (const a of applications) {
     const k = await calls.one(c.conn, a.call_key, c.now);
     const s = a.snapshot as Snapshot;
     mine.push({ grant_id: a.call_key, tytul: s.title, status: plainWords(a.status), termin: until(k ?? s, c.now), nastepny_krok: await nextStep(c, a, k) });
   }
-  return {
+  const reply = (shown: typeof mine, shared: typeof firma): Reply => ({
     text: (mine.length
       ? "Wnioski osoby są w `wnioski`, każdy z następnym krokiem: zacznij od tego z najbliższym terminem i zaproponuj jego krok."
       : "Osoba zapisała dane firmy, nie ma jeszcze wniosku: wywołaj find_grants i pokaż jej najlepsze nabory.") +
+      (shown.length < mine.length ? ` Pokazano ${shown.length} z ${mine.length} wniosków (odpowiedź byłaby za długa); pozostałe: my_application(grant_id).` +
+        ` Ich grant_id: ${mine.slice(shown.length).map((m) => m.grant_id).join(", ")}.` : "") +
       " Danych, które już są, nie zbieraj drugi raz." +
-      (firma ? " Co z `twoja_firma` (dane z przetargów) nie jest jeszcze w `dane_do_dotacji`, np. PKD albo województwo, przełóż na dane do dotacji i zapisz przez save_company, gdy osoba potwierdzi." : "") + tail,
-    untrusted: cards.plain({ dane_do_dotacji: company ?? {}, ...(firma ? { twoja_firma: firma } : {}), wnioski: mine }),
-  };
+      (shared ? " Co z `twoja_firma` (dane z przetargów) nie jest jeszcze w `dane_do_dotacji`, np. PKD albo województwo, przełóż na dane do dotacji i zapisz przez save_company, gdy osoba potwierdzi." : "") + tail,
+    untrusted: cards.plain({ dane_do_dotacji: company ?? {}, ...(shared ? { twoja_firma: shared } : {}), wnioski: shown }),
+  });
+  // within MAX_REPLY: the applications furthest down go first (named by id), then the tenders data
+  let shown = mine;
+  while (shown.length > 1 && render(reply(shown, firma)).length > MAX_REPLY) shown = shown.slice(0, -1);
+  return render(reply(shown, firma)).length > MAX_REPLY ? reply(shown, null) : reply(shown, firma);
 }
 
 /** Saves the given keys over the stored ones; a key with null is removed. */

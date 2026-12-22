@@ -47,6 +47,9 @@ export const PanelCard = z.looseObject({
   ocena: Rating.nullable(),
 });
 
+/** A line of company data to read: a label and its values. */
+export const Fact = z.object({ label: z.string(), values: z.array(z.string()) });
+
 /** The part of `GET /panel/api/state` that both sites' panels have. */
 export const PanelCommon = z.object({
   /** The signed-in account (the panel's header). */
@@ -76,10 +79,12 @@ export const PanelCommon = z.object({
   other_panel: z.string().nullable(),
   /** Whether the account's conversations are recorded in full: on unless the person switched it off. */
   recording: z.boolean(),
+  /** What the other site saved about the company (ADR 0008 § 4a), as lines to read; empty when nothing. */
+  shared: z.array(Fact),
 });
 export type PanelCommon = z.infer<typeof PanelCommon>;
 /** The keys server.ts fills for both sites; a site's own `state` gives the rest. */
-export type Served = Exclude<keyof PanelCommon, "recording">;
+export type Served = Exclude<keyof PanelCommon, "recording" | "shared">;
 
 /** `GET /panel/api/state` of the tenders site. */
 export const PanelState = PanelCommon.extend({
@@ -213,7 +218,7 @@ export const GrantsPanelState = PanelCommon.extend({
   /** Whether loans and guarantees are read too: the filter by kind. */
   lends: z.boolean(),
   /** The company data saved for grants, as lines to read. */
-  company: z.array(z.object({ label: z.string(), values: z.array(z.string()) })),
+  company: z.array(Fact),
   applications: z.array(GrantApplication),
 });
 export type GrantsPanelState = z.infer<typeof GrantsPanelState>;

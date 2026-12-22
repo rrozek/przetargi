@@ -60,11 +60,17 @@ into the other site's shape and saves it there only after the person's „tak”
   becomes a confirmation of it, and the person's answer goes into `company`; with one it is context only. The plans
   and their provinces are the company's investments, not its market: never carried into `core` or `region`.
 - `find_grants` with no province takes the plans' provinces, else the tenders profile's `region`.
+- `get_dossier` serves `z_dotacji` too: without a dossier the interview confirms what is there instead of asking, with
+  one the agent proposes what is missing (e.g. the turnover) and saves it after the person's „tak”.
+- Both panels show the other site's company data read-only (`shared`, `src/company-facts.ts`), with a link to the
+  other panel for an account of both.
+- Within `MAX_REPLY`: `grants_start` drops the applications furthest down (naming their ids), then `twoja_firma`;
+  `get_profile` serves the profile whole and drops `z_dotacji` first.
 - Each site's agent hears of the other (`service.otherSite`, at `grants_start` and `get_profile`): for an account of
   both, the other connector's address and that the company data is shared; otherwise only that the site exists and an
   invite code opens it, to say only when the person asks about it.
-- The privacy policy (2026-12-22) names both reads. Open risk: neither reply is capped as a whole (the stored profile
-  and the applications can be long on their own).
+- The privacy policy (2026-12-22) names both reads. Open risk: a stored profile alone can pass `MAX_REPLY` (up to 64 kB);
+  that was so before.
 
 ## 5. Merge (before the first invite: owner, 2026-12-21, "Robimy scalanie a potem wyślę kody do kolegi")
 
