@@ -93,8 +93,12 @@ write of B finds the tombstone.
 before every backup and, with the stack stopped, before a restore replaces the database. `restore.sh` replays them oldest first, then the
 deletions. The rule (`przetargi merge-replay B A`, decided 2026-12-22 from the privacy policy's promise that B never comes back from a backup):
 B in the restored database and the merge done again: merged. B there and the merge cannot be done again (both hold data of one product, A gone
-or tombstoned): B is deleted all the same (`merge-replay: NOT REPLAYED`), and `restore.sh` ends with `restore: N merge(s) could not be
-replayed; B deleted: …`, also when it fails later; the owner tells each person (runbook, Odtworzenie). B not in the restored database
+or tombstoned): B is deleted all the same (`merge-replay: NOT REPLAYED … <B's e-mail>`, the address read before the deletion: the
+restore output goes to the owner's terminal, never to a log), and `restore.sh` ends with `restore: N merge(s) could not be
+replayed; B deleted: <B> <e-mail> (into <A>[, now <C>]) …`, `now` naming where A was merged on later (the `merged/` keys), also when it fails
+later or that replay itself fails after its line (its exit code is kept, the line and the name collected, then it stops); the owner tells each
+person (runbook, Odtworzenie). B with no auth account but app rows and no tombstone (a replay that failed between deleting B's account and its
+rows) is deleted and named the same way on the rerun, its e-mail pointed to in the earlier run's output. B not in the restored database
 (made after the backup, merged or deleted before it), or B = A: nothing, and nothing printed. `delete-user.sh` also tombstones every account merged into the one deleted, also
 through an earlier merge (`przetargi merged-into`), so S8 holds for a backup from before a merge.
 

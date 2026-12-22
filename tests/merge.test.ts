@@ -149,7 +149,7 @@ test("the accounts merged into one, also through one merged into it, are found f
   });
 });
 
-test("merge-replay after a restore: B goes into A; B in the backup and not mergeable is deleted and named; B not in it, or the same, is nothing", async (t) => {
+test("merge-replay after a restore: B goes into A; B in the backup and not mergeable is deleted and named with its e-mail; B left halfway by a failed replay is deleted and named; B not in it, or the same, is nothing", async (t) => {
   const fake = await fakeAuth();
   t.after(async () => {
     mock.restoreAll();
@@ -182,15 +182,29 @@ test("merge-replay after a restore: B goes into A; B in the backup and not merge
       else await ins(c, "INSERT INTO app.deleted_user(sub, at) VALUES ('a', now())");
       const r = await replay(c);
       assert.deepEqual(r.deleted, ["b"], why);
-      assert.match(r.out, /^merge-replay: NOT REPLAYED b into a \((conflict:tenders|gone)\), deleting b$/m, why);
+      // with b's e-mail, read before the deletion: the owner's only way to reach the person (H2)
+      assert.match(r.out, /^merge-replay: NOT REPLAYED b into a \((conflict:tenders|gone)\), deleting b <b@example\.test>$/m, why);
       assert.equal(await count(c, "app.profile WHERE user_id = 'a'"), why === "conflict" ? 1 : 0, why); // a keeps its own
     });
   }
+  // b's account deleted by an earlier replay that failed before its app rows went (no tombstone yet): deleted now and
+  // named, the e-mail pointed to in the earlier run's output; a rerun after that says nothing
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    await grants(c, "b");
+    await ins(c, `DELETE FROM auth."user" WHERE id = 'b'`);
+    const r = await replay(c);
+    assert.deepEqual(r.deleted, ["b"]);
+    assert.equal(r.out.split("\n")[0], "merge-replay: NOT REPLAYED b into a (gone), deleting b <e-mail in the output of the earlier run>");
+    assert.deepEqual([await count(c, "app.grant_company WHERE user_id = 'b'"), await count(c, "app.access WHERE user_id = 'b'"), await store.deleted(c, "b")], [0, 0, true]);
+    assert.deepEqual(await replay(c), { out: "", deleted: [] });
+  });
   // b not in the backup (made after it, or merged or deleted before it), or the same account: nothing to do, nothing said
   for (const why of ["b made after the backup", "b merged before the backup", "same"]) {
     await withConn(async (c) => {
       await accounts(c, "a", "b");
       if (why !== "same") await ins(c, `DELETE FROM auth."user" WHERE id = 'b'`);
+      if (why === "b made after the backup") for (const t of ["access", "terms_acceptance"]) await ins(c, `DELETE FROM app.${t} WHERE user_id = 'b'`); // nothing of b at all
       if (why === "b merged before the backup") await ins(c, "INSERT INTO app.deleted_user(sub, at, merged_into) VALUES ('b', now(), 'a')");
       const r = why === "same" ? await replay(c, "a", "a") : await replay(c);
       assert.deepEqual([r.out, r.deleted], ["", []], why);
@@ -327,16 +341,20 @@ test("b's acceptances and access keep the time they were given, and recording st
     assert.equal(await count(c, "app.terms_acceptance WHERE user_id = 'a' AND product = 'grants' AND at = '2026-12-01T10:00:00Z'"), 1);
     assert.equal(await count(c, "app.access WHERE user_id = 'a' AND product = 'grants' AND at = '2026-12-02T10:00:00Z'"), 1);
   });
-  // [a's switch, b's switch] -> when a's is off since: b's time when only b switched it off, a's own when a did
+  // [a's switch, b's switch] -> when a's is off since: b's time when only b switched it off, a's own when a did; whichever
+  // row the table holds first (b's first: what a scan without an order would then pick)
   for (const [a, b, since] of [[null, false, "B"], [true, false, "B"], [false, false, "A"], [false, null, "A"], [false, true, "A"]] as const) {
-    await withConn(async (c) => {
-      await accounts(c, "a", "b");
-      const at = { A: "2026-11-01T10:00:00Z", B: "2026-11-02T10:00:00Z" };
-      if (a !== null) await ins(c, "INSERT INTO app.recording(user_id, enabled, at) VALUES ('a', $1, $2)", a, at.A);
-      if (b !== null) await ins(c, "INSERT INTO app.recording(user_id, enabled, at) VALUES ('b', $1, $2)", b, at.B);
-      assert.equal(await merge(c, "a", "b"), "merged");
-      assert.equal(await count(c, "app.recording WHERE user_id = 'a' AND NOT enabled AND at = $1", at[since]), 1, `${a} ${b}`);
-    });
+    for (const bFirst of [false, true]) {
+      await withConn(async (c) => {
+        await accounts(c, "a", "b");
+        const at = { A: "2026-11-01T10:00:00Z", B: "2026-11-02T10:00:00Z" };
+        const rows = [["a", a, at.A], ["b", b, at.B]] as const;
+        for (const [id, on, when] of bFirst ? [...rows].reverse() : rows)
+          if (on !== null) await ins(c, "INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, $3)", id, on, when);
+        assert.equal(await merge(c, "a", "b"), "merged");
+        assert.equal(await count(c, "app.recording WHERE user_id = 'a' AND NOT enabled AND at = $1", at[since]), 1, `${a} ${b} b first: ${bFirst}`);
+      });
+    }
   }
 });
 

@@ -255,18 +255,25 @@ async function inviteRevoke(arg: string | undefined): Promise<void> {
   io.out(`invite-revoke: ${revoked ? "revoked" : "no unused invite with this code"}`);
 }
 
-/** The line deploy/restore.sh counts for the summary it prints at its end. */
+/** The line deploy/restore.sh counts for the summary it prints at its end, the merged account's e-mail last. */
 const NOT_REPLAYED = "merge-replay: NOT REPLAYED";
+/** In place of the e-mail of an account the auth service deleted already: an earlier, failed run printed it. */
+const NO_EMAIL = "<e-mail in the output of the earlier run>";
 
 /** A merge after a restore (ADR 0008 § 5): the restored backup may be older than it, and the merged account never comes
  * back from it (the privacy policy). Merged again when both accounts are there. When that cannot be done (both hold data
- * of one product, or the remaining account is gone) the merged account is deleted all the same and the line says so:
- * the owner tells the person (deploy/README.md, Odtworzenie). Nothing when the backup has no account of `merged`. */
+ * of one product, or the remaining account is gone) the merged account is deleted all the same and the line says so,
+ * with its e-mail read before the deletion: the owner tells the person (deploy/README.md, Odtworzenie). So is an account
+ * a deletion here left halfway (no auth account, app rows and no tombstone: a rerun after a failed replay). Nothing
+ * when the backup has no account of `merged`. */
 async function mergeReplay(merged: string, into: string): Promise<void> {
+  const email = await withConn((c) => store.accountEmail(c, merged));
   const r = await withConn((c) => store.merge(c, into, merged));
   if (r === "merged") return io.out(`merge-replay: ${merged} merged into ${into}`);
-  if (r === "same" || !(await withConn((c) => store.hasAccount(c, merged)))) return;
-  io.out(`${NOT_REPLAYED} ${merged} into ${into} (${r}), deleting ${merged}`);
+  if (r === "same") return;
+  if (email === undefined && !(await withConn((c) => store.orphaned(c, merged)))) return;
+  const address = email === undefined ? NO_EMAIL : `<${email}>`;
+  io.out(`${NOT_REPLAYED} ${merged} into ${into} (${r}), deleting ${merged} ${address}`);
   return deleteUser(merged);
 }
 

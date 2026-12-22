@@ -510,9 +510,26 @@ export async function merge(c: db.Queryable, a: string, b: string): Promise<stri
   return (await db.one<{ r: string }>(c, "SELECT app.merge($1, $2) AS r", [a, b]))!.r;
 }
 
-/** Whether the auth service has an account `id` (merge-replay after a restore: an account the backup does not hold). Owner role. */
-export async function hasAccount(c: db.Queryable, id: string): Promise<boolean> {
-  return (await db.one(c, `SELECT 1 FROM auth."user" WHERE id = $1`, [id])) !== undefined;
+/** The e-mail of the auth service's account `id`, undefined when there is none (merge-replay after a restore: an account
+ * the backup does not hold; the address is read before the account is deleted, the owner's only way to reach the person).
+ * Owner role. */
+export async function accountEmail(c: db.Queryable, id: string): Promise<string | undefined> {
+  return (await db.one<{ email: string }>(c, `SELECT email FROM auth."user" WHERE id = $1`, [id]))?.email;
+}
+
+/** Whether `id` has rows in a table of schema `app` with a `user_id` and no tombstone: what an account deleted from the
+ * auth service but not yet from the app leaves (merge-replay after a deletion that failed halfway). Owner role. */
+export async function orphaned(c: db.Conn, id: string): Promise<boolean> {
+  if (await deleted(c, id)) return false;
+  const tables = await db.rows<{ table_name: string }>(
+    c,
+    "SELECT table_name FROM information_schema.columns WHERE table_schema = 'app' AND column_name = 'user_id' ORDER BY 1",
+  );
+  for (const { table_name } of tables) {
+    const r = await c.query(`SELECT 1 FROM app.${c.escapeIdentifier(table_name)} WHERE user_id = $1 LIMIT 1`, [id]);
+    if (r.rowCount) return true;
+  }
+  return false;
 }
 
 /** Every merged account with the one it went into and when (`at`: epoch milliseconds, 15 digits, so that the order of the

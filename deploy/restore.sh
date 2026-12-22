@@ -4,7 +4,7 @@
 #   deploy/restore.sh --replay     only the tombstone replay and the start (after a failed replay)
 # Replaces those schemas as they are now (users, invites, profiles, feedback, sessions made since the backup are lost),
 # then merges again every two accounts merged since, or deletes the merged one when that cannot be done (deploy/tombstones.sh,
-# ADR 0008 § 5; the count and the ids are the last line), and deletes again every
+# ADR 0008 § 5; the count, the ids and the e-mails are the last line), and deletes again every
 # account deleted since (the tombstones deploy/delete-user.sh writes). The index (`bzp`) is
 # not touched. The stack is stopped while the schemas are replaced, and started again after.
 set -euo pipefail
@@ -14,19 +14,40 @@ usage="usage: deploy/restore.sh <s3://…/przetargi.dump.age | file> <age identi
 dest=$(env_key PRZETARGI_S3_BACKUP)
 : "${dest:?set PRZETARGI_S3_BACKUP (s3://<bucket>/backup) in .env: the tombstones are there}"
 
+# where account $1 went when it was merged on later (`<when>/$1/<into>` among the keys $2), and on from there: the
+# person is reachable there (deploy/README.md, Odtworzenie); nothing when it was not
+follow() {
+  local at=$1 next seen=" $1 "
+  while next=$(sed -n "s|.*merged/[0-9]*/$at/||p" <<< "$2" | head -1) && [ -n "$next" ]; do
+    case $seen in *" $next "*) break ;; esac  # never a loop: a merged account is tombstoned for good
+    seen="$seen$next "
+    at=$next
+  done
+  [ "$at" = "$1" ] || echo "$at"
+}
+
 replay() {  # the auth service must run: delete-user deletes the account through its internal listener
   docker compose --profile auth up -d --wait auth
-  local ids merges out
+  local ids merges out rc email now
   # merges first, oldest first (the keys start with the time): a merged account deleted later is then deleted too.
-  # merge-replay merges again, or deletes the merged account when it cannot (`merge-replay: NOT REPLAYED`): it never
-  # comes back from the backup; those are summed up at the end (deploy/README.md, Odtworzenie)
+  # merge-replay merges again, or deletes the merged account when it cannot (`merge-replay: NOT REPLAYED … <e-mail>`):
+  # it never comes back from the backup; those are summed up at the end (deploy/README.md, Odtworzenie)
   merges=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/merged/" --prefix) --query 'Contents[].Key' --output text)
-  for key in $(tr '\t' '\n' <<< "$merges" | sort); do
+  merges=$(tr '\t' '\n' <<< "$merges" | sort)
+  for key in $merges; do
     [ "$key" = None ] && continue
     IFS=/ read -r -a part <<< "${key#*merged/}"  # <when>/<merged>/<into>
-    out=$(docker compose run --rm -T job przetargi merge-replay "${part[1]}" "${part[2]}")
+    # a replay that fails after its NOT REPLAYED line (B's account deleted, its rows not): the line and the name still
+    # reach the terminal and the summary, then the script stops
+    rc=0
+    out=$(docker compose run --rm -T job przetargi merge-replay "${part[1]}" "${part[2]}") || rc=$?
     [ -z "$out" ] || printf '%s\n' "$out"
-    if grep -q '^merge-replay: NOT REPLAYED' <<< "$out"; then not_replayed="$not_replayed ${part[1]} (into ${part[2]})"; fi
+    if grep -q '^merge-replay: NOT REPLAYED' <<< "$out"; then
+      email=$(sed -n 's/^merge-replay: NOT REPLAYED .*, deleting [^ ]* //p' <<< "$out" | head -1)
+      now=$(follow "${part[2]}" "$merges")
+      not_replayed="$not_replayed ${part[1]} $email (into ${part[2]}${now:+, now $now})"
+    fi
+    [ "$rc" = 0 ] || exit "$rc"
   done
   ids=$(aws s3api list-objects-v2 $(s3_args "${dest%/}/deleted/" --prefix) --query 'Contents[].Key' --output text)
   for key in $ids; do

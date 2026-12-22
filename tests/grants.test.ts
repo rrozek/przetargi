@@ -338,10 +338,12 @@ test("a panel card in plain words: a BGK credit is not a grant, „Na co” as f
       dotacja: { title: "Dotacja na kredyt dla rolnika", sections: [at("Na co", "n/d")] },
       // only a title that starts with „Kredyt” (after a call's number) names a credit; a loan stays a loan
       srodek: { title: "Wsparcie: Kredyt ekologiczny dla MŚP" }, numer: { title: "2.1 Kredyt na innowacje" }, pozyczka: { title: "Kredyt obrotowy", kind: "loan" },
+      // the word itself, not a longer one that starts with it
+      slowo: { title: "Kredytowanie inwestycji w regionie" },
     }, { id: "bgk" })]);
     const shown = (await panel.list(as(c), {})).calls;
     const card = (id: string) => shown.find((k) => k.id === `bgk:${id}`)!;
-    assert.deepEqual(["kredyt", "gwarancja", "dotacja", "srodek", "numer", "pozyczka"].map((id) => card(id).kind), ["credit", "guarantee", "grant", "grant", "credit", "loan"]);
+    assert.deepEqual(["kredyt", "gwarancja", "dotacja", "srodek", "numer", "pozyczka", "slowo"].map((id) => card(id).kind), ["credit", "guarantee", "grant", "grant", "credit", "loan", "grant"]);
     assert.deepEqual([card("kredyt").what, card("gwarancja").what, card("dotacja").what], ["Kredyt na nową technologię", "Zabezpiecza kredyt obrotowy", null]);
     assert.equal(card("kredyt").who, "wnioskodawcy: „… przedsiębiorstw mikro i małych, które …”");
     // what Claude reads stays the source's own words
