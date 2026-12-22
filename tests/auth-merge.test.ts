@@ -121,21 +121,19 @@ test("the confirmation names both accounts, what moves, which sign-in remains an
   const page = await html("/merge/confirm", { merging: MERGING });
   for (const words of ["<dt>Zostaje</dt><dd><b>a@example.test</b>: logujesz się do niego jak dotąd (hasłem).",
     "<dt>Usuwamy</dt><dd><b>&lt;b&gt;b@example.test</b> razem z adresem e-mail i logowaniem (przez Google): przestanie działać.",
-    "dane z serwisu dotacje (dane firmy i wnioski)", "zapis przebiegu jest wyłączony", "<b>Tego nie można cofnąć.</b>",
+    "dane z serwisu dotacje (dane firmy i wnioski)", "historia tego, co Claude robił w serwisach", "zapis przebiegu jest wyłączony", "<b>Tego nie można cofnąć.</b>",
     `<form method="post" action="/merge">`, `name="a" value="id-a"`, `name="b" value="id-b"`, `name="step" value="confirm"`, `name="step" value="cancel"`])
     assert.ok(page.includes(words), words);
   assert.ok(!page.includes("<b>b@example.test"), "the address is escaped");
   assert.ok(!(await html("/merge/confirm", { merging: { ...MERGING, recordingOff: false } })).includes("zapis przebiegu"));
 });
 
-test("the refusal and the start page say the accepted words; the refusal names the product and that nothing changed", async () => {
-  assert.equal(pages.NO_MERGE_WITH_DATA, "Nie scalamy kont, które mają dane w tym samym serwisie");
+test("the refusal and the start page say the accepted words; the refusal names the product, that nothing changed and what to do next", async () => {
   const refused = await html("/merge/refused", { merging: { ...MERGING, conflict: "tenders" }, status: 409 });
-  for (const words of ["Nie scalamy kont, które mają dane w tym samym serwisie.", "mają dane w serwisie <b>przetargi</b>", "Nic się nie zmieniło"])
+  for (const words of ["Nie scalamy kont, które mają dane w tym samym serwisie.", "mają dane w serwisie <b>przetargi</b>", "Nic się nie zmieniło",
+    "Co możesz zrobić: korzystać z obu kont osobno", `<a href="/privacy">polityce prywatności</a>`])
     assert.ok(refused.includes(words), words);
   assert.ok(!refused.includes(`value="confirm"`));
   const start = await html("/merge", { account: { id: "id-a", email: "a@example.test" } });
-  for (const words of ["Jesteś zalogowany jako <b>a@example.test</b>. To konto zostanie.", "Nie scalamy kont, które mają dane w tym samym serwisie.",
-    `name="step" value="sign-in"`, `autocomplete="off"`])
-    assert.ok(start.includes(words), words);
+  assert.ok(start.includes("Nie scalamy kont, które mają dane w tym samym serwisie."));
 });

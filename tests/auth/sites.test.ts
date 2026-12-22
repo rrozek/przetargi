@@ -235,6 +235,10 @@ test("a refresh token is bound to the site that issued it, also when the client 
       assert.deepEqual([res.status, ((await res.json()) as { error: string }).error], [400, "invalid_target"], `${path} ${asked}`);
     }
   }
+  // this site's address with a trailing slash is this site's
+  const slash = new URLSearchParams([["resource", `${mine}/`], ["client_id", "https://claude.ai/x"], ["response_type", "code"]]);
+  const res = await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${slash}`, { headers: { cookie: g.tenders, ...client() }, redirect: "manual" });
+  assert.notEqual((await res.json().catch(() => ({})) as { error?: string }).error, "invalid_target");
 });
 
 test("/join with an extra or broken query is the page without a request, never a consent or an error page", { skip }, async () => {

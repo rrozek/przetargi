@@ -16,7 +16,7 @@ export const PASSWORD_MAX = 128;
 /** Whether `q` is an authorization request Better Auth signed for this site. The two sites sign with one secret, so a request
  * for the other site's MCP server is told apart by its `resource`. */
 export const signedHere = async (q) => (await verifyOAuthQueryParams(q, config.BETTER_AUTH_SECRET)) &&
-  new URLSearchParams(q).getAll("resource").every((r) => r === config.MCP_RESOURCE_URL);
+  new URLSearchParams(q).getAll("resource").every((r) => r.replace(/\/+$/, "") === config.MCP_RESOURCE_URL);
 
 const withQuery = (path, q) => `${path}${q ? `?${escape(q)}` : ""}`;
 
@@ -257,7 +257,7 @@ const BODIES = {
       `<dt>Zostaje</dt><dd><b>${escape(m.a.email)}</b>: logujesz się do niego jak dotąd (${m.a.signIns}).</dd>` +
       `<dt>Usuwamy</dt><dd><b>${escape(m.b.email)}</b> razem z adresem e-mail i logowaniem (${m.b.signIns}): przestanie działać.</dd></dl>` +
       `<p>Na konto <b>${escape(m.a.email)}</b> przejdą z konta <b>${escape(m.b.email)}</b>: ` +
-      [...m.moves.map((p) => MOVES[p]), "dostęp do serwisów, zaakceptowane dokumenty, dziennik wywołań i przesłane rozmowy"].join("; ") + `.</p>` +
+      [...m.moves.map((p) => MOVES[p]), "dostęp do serwisów, zaakceptowane dokumenty, historia tego, co Claude robił w serwisach, i rozmowy przesłane nam z panelu"].join("; ") + `.</p>` +
       (m.recordingOff ? `<p class="note">Na jednym z kont zapis przebiegu jest wyłączony: po scaleniu będzie wyłączony, a wcześniejszy zapis usuniemy.</p>` : "") +
       `<p class="note">Claude połączony z kontem <b>${escape(m.b.email)}</b> straci dostęp; połącz go znowu, logując się jako <b>${escape(m.a.email)}</b>.</p>` +
       `<p class="note"><b>Tego nie można cofnąć.</b></p>`,
@@ -270,7 +270,9 @@ const BODIES = {
     action: "/merge",
     before: async (_q, { merging: m }) => `<p>${NO_MERGE_WITH_DATA}. Oba konta, <b>${escape(m.a.email)}</b> i <b>${escape(m.b.email)}</b>,` +
       ` mają dane w serwisie <b>${BRAND[m.conflict]}</b>.</p>` +
-      `<p class="note">Nic się nie zmieniło: dalej jesteś zalogowany jako <b>${escape(m.a.email)}</b>, a konto <b>${escape(m.b.email)}</b> działa jak dotąd.</p>`,
+      `<p class="note">Nic się nie zmieniło: dalej jesteś zalogowany jako <b>${escape(m.a.email)}</b>, a konto <b>${escape(m.b.email)}</b> działa jak dotąd.</p>` +
+      `<p class="note">Co możesz zrobić: korzystać z obu kont osobno, jak dotąd, albo napisać do nas (adres jest w <a href="/privacy">polityce` +
+      ` prywatności</a>) i powiedzieć, które dane zachować.</p>`,
     form: () => `<button class="secondary" name="step" value="cancel" formnovalidate>Wróć do panelu</button>`,
   },
   "/merge/done": {

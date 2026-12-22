@@ -109,7 +109,7 @@ async function join(request, search) {
   if (form && request.headers.get("origin") !== new URL(config.BASE_URL).origin) return new Response("Forbidden", { status: 403 });
   const asked = form ? queryOf(form) : search.slice(1);
   const q = asked && await signedHere(asked) ? asked : "";
-  if (form?.switch === "tak") return signOut(request, q);
+  if (form?.switch === "tak") return signOut(request, q, { orSignIn: true });
   const code = form ? form.invite?.trim() ?? "" : joinCodeOf(request.headers);
   const session = await auth.api.getSession({ headers: request.headers });
   // the code waits in the cookie: signing in leads back here, through the panel or the consent
@@ -252,9 +252,10 @@ async function consentFor(request, clientId) {
 }
 
 /** „Nie to konto?” on the consent page and /join: sign out, then the same authorization request again (without the signature
- * Better Auth added), so the authorize endpoint asks to sign in and comes back to the consent; without one, the sign-in. */
-async function signOut(request, q) {
-  if (q && !(await signedHere(q))) return page("/consent", { q });
+ * Better Auth added), so the authorize endpoint asks to sign in and comes back to the consent. Only /join (`orSignIn`)
+ * signs out without one, to the sign-in. */
+async function signOut(request, q, { orSignIn = false } = {}) {
+  if (!(orSignIn && !q) && !(await signedHere(q))) return page("/consent", { q });
   const headers = new Headers({ "content-type": "application/json", accept: "application/json" });
   for (const h of FORWARDED) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
   const res = await auth.handler(new Request(new URL("/api/auth/sign-out", config.BASE_URL), { method: "POST", headers, body: "{}" }));
@@ -276,7 +277,7 @@ async function bound(request) {
   if (inBody && !request.headers.get("content-type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) return auth.handler(request);
   const body = inBody ? new URLSearchParams(await request.text()) : null;
   const asked = [...url.searchParams.getAll("resource"), ...(body?.getAll("resource") ?? [])];
-  if (asked.some((r) => r !== config.MCP_RESOURCE_URL)) {
+  if (asked.some((r) => r.replace(/\/+$/, "") !== config.MCP_RESOURCE_URL)) {
     return Response.json({ error: "invalid_target", error_description: `the resource here is ${config.MCP_RESOURCE_URL}` }, { status: 400 });
   }
   (body ?? url.searchParams).set("resource", config.MCP_RESOURCE_URL);

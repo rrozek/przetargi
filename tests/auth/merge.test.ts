@@ -48,6 +48,7 @@ for (const [side, here, there] of [["tenders", () => TENDERS, () => GRANTS], ["g
     const a = await account(`merge-${side}-a`, here());
     const b = await account(`merge-${side}-b`, there());
     if (side === "tenders") { await profile(a.id); await company(b.id); } else { await company(a.id); await profile(b.id); }
+    if (side === "grants") await q("INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, false, now())", b.id); // B switched recording off
     const claude = await connect(b.cookie, b.base); // B's agent: its consent and tokens go with B
     assert.equal(await claude.refresh(), 200);
     assert.equal((await get(a)).status, 200);
@@ -56,10 +57,14 @@ for (const [side, here, there] of [["tenders", () => TENDERS, () => GRANTS], ["g
     const page = await (await get(a, sealed)).text();
     for (const words of [a.address, b.address, "Tego nie można cofnąć", `name="a" value="${a.id}"`, `name="b" value="${b.id}"`])
       assert.ok(page.includes(words), words);
+    // what moves is B's product, as app.merge_preview reads the database, and the recording note only when one switched it off
+    const [moves, stays] = side === "tenders" ? ["dane z serwisu dotacje", "dane z serwisu przetargi"] : ["dane z serwisu przetargi", "dane z serwisu dotacje"];
+    assert.ok(page.includes(moves) && !page.includes(stays), page);
+    assert.equal(page.includes("zapis przebiegu jest wyłączony"), side === "grants");
     const done = await post(a, { step: "confirm", a: a.id, b: b.id }, sealed);
     assert.equal(done.status, 200, await done.clone().text());
     assert.match(await done.text(), /Konta scalone/);
-    assert.equal(mergeCookieOf(done), "");
+    assert.ok(done.headers.getSetCookie().some((c) => c.startsWith(`${MERGE_COOKIE}=;`) && c.includes("Max-Age=0")), "the merge cookie is cleared");
     assert.equal(await exists(b.id), false);
     assert.equal(await merged(b.id), a.id);
     assert.deepEqual((await q("SELECT product FROM app.access WHERE user_id = $1 ORDER BY 1", a.id)).rows.map((r) => r.product), ["grants", "tenders"]);
@@ -73,6 +78,7 @@ for (const [side, here, there] of [["tenders", () => TENDERS, () => GRANTS], ["g
     assert.equal(await sessionUser(a.cookie), a.id);
     await q(`DELETE FROM app.profile WHERE user_id = $1; `.trim(), a.id);
     await q("DELETE FROM app.grant_company WHERE user_id = $1", a.id);
+    await q("DELETE FROM app.recording WHERE user_id = $1", a.id);
     await q("DELETE FROM app.deleted_user WHERE sub = $1", b.id);
   });
 }
@@ -112,6 +118,9 @@ test("confirming needs both live sessions in the one request, a fresh B from thi
   await unchanged("no A");
   // A's session without the merge cookie, with a changed one, or with one of another A session (another browser of A)
   const other = cookieOf(await postForm("/sign-in", { email: a.address, password: PASSWORD }, {}, TENDERS, TENDERS));
+  // the page itself: a cookie sealed for another session of A shows the start, never B
+  const elsewhere = await (await get({ ...a, cookie: other }, sealed)).text();
+  assert.ok(elsewhere.includes("Zaloguj się poniżej na drugie konto") && !elsewhere.includes(b.address), elsewhere);
   for (const [why, cookie, merge] of [["no cookie", a.cookie, ""], ["changed", a.cookie, sealed.slice(0, -3) + "AAA"], ["another session", other, sealed]] as const) {
     const res = await post({ ...a, cookie }, form, merge);
     assert.equal(res.headers.get("location"), "/merge?error=expired", why);

@@ -312,6 +312,9 @@ test("consent names the app and the signed-in account; „Nie to konto?” signs
     assert.ok(page.includes(`<p><b>Claude</b> prosi o dostęp do Twojego konta przetargi: <b>${a}</b>.`), page);
     assert.ok(page.includes(`<p class="hint consent-to">Po zgodzie wrócisz do localhost:9.</p>`), page);
     assert.match(page, /<button class="link" name="switch" value="tak">Wyloguj się i zaloguj innym<\/button>/);
+    // without the signed request nobody is signed out (a page of another site posting here)
+    assert.equal((await postForm("/consent", { switch: "tak" }, { cookie })).status, 400);
+    assert.notEqual(await sessionUser(cookie), null);
     const other = await postForm("/consent", { switch: "tak", oauth_query: consentUrl.search.slice(1) }, { cookie });
     assert.equal(other.status, 303, await other.text());
     const again = new URL(other.headers.get("location")!, publicUrl());
