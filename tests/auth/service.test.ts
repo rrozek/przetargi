@@ -66,10 +66,19 @@ test("session user and delete user through the internal listener", { skip }, asy
   assert.equal(await users(conn, a), 1);
   assert.equal(await sessionUser(cookie), id);
   assert.equal(await sessionUser(cookie.replace("=", "=x")), null); // a forged cookie is signed out
+  // a reset asked for and not used: Better Auth's row names the account by its id, the queued mail holds the address
+  assert.equal((await postForm("/forgot-password", { email: a })).status, 200);
+  const resets = (who: string) => conn.query("SELECT count(*)::int AS n FROM auth.verification WHERE value = $1 AND identifier LIKE 'reset-password:%'", [who]);
+  assert.equal((await resets(id)).rows[0].n, 1);
+  await conn.query(`INSERT INTO auth.verification(id, identifier, value, "expiresAt", "createdAt", "updatedAt")
+    VALUES ($1, 'reset-password:someone-else', $1, now() + interval '1 hour', now(), now())`, [`other-${id}`]);
   assert.equal((await internal(`/internal/users/${id}`, { method: "DELETE" })).status, 204);
   assert.equal(await users(conn, a), 0);
   const invites = await conn.query("SELECT count(*) FROM app.invite WHERE email IN ($1, $2)", [a, invited]);
   assert.equal(invites.rows[0].count, 0); // RODO
+  assert.equal((await conn.query("SELECT count(*)::int AS n FROM app.mail_outbox WHERE address = $1", [a])).rows[0].n, 0);
+  assert.deepEqual([(await resets(id)).rows[0].n, (await resets(`other-${id}`)).rows[0].n], [0, 1]); // nobody else's link
+  await conn.query("DELETE FROM auth.verification WHERE id = $1", [`other-${id}`]);
   assert.equal((await conn.query('SELECT count(*) FROM auth.session WHERE "userId" = $1', [id])).rows[0].count, 0);
   assert.equal(await sessionUser(cookie), null);
   assert.equal((await internal(`/internal/users/${id}`, { method: "DELETE" })).status, 404);
@@ -153,7 +162,7 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     for (const sql of ["SELECT 1 FROM app.invite LIMIT 1", "INSERT INTO app.invite(code_hash, email) VALUES ('h', 'e')",
       "UPDATE app.invite SET used_at = now()", "DELETE FROM app.deleted_user", "INSERT INTO app.deleted_user VALUES ('u', now())",
       "SELECT 1 FROM app.mail_outbox LIMIT 1", "DELETE FROM app.mail_outbox",
-      "SELECT 1 FROM app.terms_acceptance LIMIT 1", "SELECT app.accept_terms('u', 't', 'p')",
+      "SELECT 1 FROM app.terms_acceptance LIMIT 1",
       // ADR 0008: the app reads who may use what and gives access to nobody
       "INSERT INTO app.access VALUES ('u', 'grants', now())", "DELETE FROM app.access", "UPDATE app.access SET product = 'grants'",
       "SELECT app.join('c', 'grants', 'u', 'e', 't', 'p')"]) {
@@ -191,15 +200,11 @@ test("roles serve and auth reach only their schemas", { skip }, async () => {
     await auth.query("INSERT INTO app.mail_outbox(address, subject, text, html) VALUES ('a@example.test', 's', 't', 'h')");
     assert.equal((await auth.query("SELECT app.invite_unused('no-such-code', 'tenders') AS u")).rows[0].u, false);
     assert.equal((await auth.query("SELECT app.join('no-such-code', 'tenders', 'u', 'a@example.test', 't', 'p') AS j")).rows[0].j, false);
-    // what an auth image from before app.join calls until a deploy replaces it
-    assert.equal((await auth.query("SELECT app.invite_unused('no-such-code') AS u")).rows[0].u, false);
-    assert.equal((await auth.query("SELECT app.use_invite('no-such-code', 'a@example.test') AS u")).rows[0].u, false);
     assert.equal((await auth.query("SELECT app.has_access('u', 'tenders') AS a")).rows[0].a, false);
     await auth.query("SELECT app.forget_invites('nobody@example.test')");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)");
     await auth.query("SELECT app.record_signup_consent('u-signup', true)"); // a second yes: no error, no change
-    await auth.query("SELECT app.accept_terms('u-signup', '2026-12-18', '2026-12-18')");
-    await auth.query("SELECT app.accept_terms('u-signup', '2026-12-18', '2026-12-18')");
+    await auth.query("SELECT app.forget_mail('nobody@example.test')");
   } finally {
     await auth.end();
   }

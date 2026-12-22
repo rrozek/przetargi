@@ -255,14 +255,18 @@ async function inviteRevoke(arg: string | undefined): Promise<void> {
   io.out(`invite-revoke: ${revoked ? "revoked" : "no unused invite with this code"}`);
 }
 
-/** A merge after a restore (ADR 0008 § 5): the restored backup may be older than it, with both accounts as they were. Merged
- * again when both are there; otherwise (`into` deleted or not yet created at the backup, or both now hold data of one
- * product) the merged account is deleted: it never comes back, as the person was told. */
+/** A merge after a restore (ADR 0008 § 5): the restored backup may be older than it. Merged again when both accounts are
+ * there; the merged one is deleted when the restored database has a tombstone of either (it was merged or deleted
+ * before the backup). Otherwise (`into` created after the backup, or both hold data of one product) both are kept, as
+ * the backup has them, and the line says so for the owner (deploy/README.md, Odtworzenie). */
 async function mergeReplay(merged: string, into: string): Promise<void> {
   const r = await withConn((c) => store.merge(c, into, merged));
   if (r === "merged") return io.out(`merge-replay: ${merged} merged into ${into}`);
-  io.out(`merge-replay: ${merged} not merged (${r}), deleting it`);
-  await deleteUser(merged);
+  if (await withConn(async (c) => (await store.deleted(c, merged)) || (await store.deleted(c, into)))) {
+    io.out(`merge-replay: ${merged} not merged (${r}), deleting it`);
+    return deleteUser(merged);
+  }
+  io.out(`merge-replay: KEPT ${merged} and ${into} as the backup has them (${r}); deploy/README.md, Odtworzenie`);
 }
 
 /** The account (sessions, tokens and consents cascade) first, so no new token is issued, then every app row with the

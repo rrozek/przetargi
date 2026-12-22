@@ -1,5 +1,6 @@
--- Schema app: per-user data, the source of truth (backed up, never rebuilt). Read and written only by store.ts; every
--- key but the invite's starts with user_id (= the auth token's `sub`). Applied by db.applySchema after schema.sql,
+-- Schema app: per-user data, the source of truth (backed up, never rebuilt). Read and written only by store.ts; a row
+-- of a person names them by user_id (= the auth token's `sub`), apart from the invite and the queued mail (an address)
+-- and the tombstone (`sub`). Applied by db.applySchema after schema.sql,
 -- under the same lock, with qualified names (search_path is bzp or bzp_next). Not part of the index fingerprint, so a
 -- change here never rebuilds `bzp`, and nothing here is ever dropped and recreated. Changes are forward-only and
 -- idempotent: append a statement (`ALTER TABLE app.x ADD COLUMN IF NOT EXISTS …`), never edit an applied one.
@@ -169,17 +170,6 @@ CREATE OR REPLACE FUNCTION app.invite_email(email text) RETURNS text LANGUAGE sq
 CREATE OR REPLACE FUNCTION app.add_invite(code text, email text) RETURNS void LANGUAGE sql VOLATILE
   SET search_path = pg_catalog, pg_temp
   AS $$ INSERT INTO app.invite(code_hash, email) VALUES (app.invite_hash($1), app.invite_email($2)) $$;
--- whether `code` is an unused invite, without using it (auth's /sign-up before Google)
-CREATE OR REPLACE FUNCTION app.invite_unused(code text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, pg_temp
-  AS $$ SELECT EXISTS (SELECT 1 FROM app.invite WHERE code_hash = app.invite_hash($1) AND used_at IS NULL) $$;
--- the sign-up hook: check and mark in one UPDATE (two sign-ups racing on one code cannot both pass); the row then
--- holds the account's address, which account deletion erases (owner decision 2026-12-13)
-CREATE OR REPLACE FUNCTION app.use_invite(code text, email text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
-  SET search_path = pg_catalog, pg_temp
-  AS $$ WITH used AS (UPDATE app.invite SET used_at = now(), email = app.invite_email($2)
-                       WHERE code_hash = app.invite_hash($1) AND used_at IS NULL RETURNING 1)
-        SELECT count(*) = 1 FROM used $$;
 -- account deletion (auth's internal DELETE /internal/users/<id>): the invite rows holding the account's address
 CREATE OR REPLACE FUNCTION app.forget_invites(email text) RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
@@ -195,15 +185,13 @@ CREATE OR REPLACE FUNCTION app.record_signup_consent(user_id text, enabled boole
   SECURITY DEFINER SET search_path = pg_catalog, pg_temp
   AS $$ INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, $2, now()) ON CONFLICT (user_id) DO NOTHING $$;
 REVOKE ALL ON FUNCTION app.invite_hash(text), app.invite_email(text), app.add_invite(text, text),
-  app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text), app.record_consent(text, boolean),
-  app.record_signup_consent(text, boolean) FROM PUBLIC;
+  app.forget_invites(text), app.record_consent(text, boolean), app.record_signup_consent(text, boolean) FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
     -- the direct grants above (re-given on every apply) are taken back after them: the functions are auth's only way in
     REVOKE ALL ON app.invite, app.recording FROM auth;
     REVOKE ALL ON FUNCTION app.record_consent(text, boolean) FROM auth; -- granted before review m2
-    GRANT EXECUTE ON FUNCTION app.invite_unused(text), app.use_invite(text, text), app.forget_invites(text),
-      app.record_signup_consent(text, boolean) TO auth;
+    GRANT EXECUTE ON FUNCTION app.forget_invites(text), app.record_signup_consent(text, boolean) TO auth;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
     GRANT EXECUTE ON FUNCTION app.record_consent(text, boolean) TO serve;
@@ -228,19 +216,13 @@ END $$;
 -- tick acceptance of the terms (/regulamin) and the privacy policy (/privacy); the auth service's user-create hook
 -- refuses a sign-up without it and records here which versions were accepted (auth/src/products.json, the documents'
 -- dates, which the pages show). One row per acceptance; deleted with the account (UserStore.delete: every app table
--- with a user_id). Role auth writes only through app.accept_terms; serve gets nothing (the blanket grant above reaches
+-- with a user_id). Role auth writes only through app.join; serve gets nothing (the blanket grant above reaches
 -- this table on a later apply, so it is revoked by name)
 CREATE TABLE IF NOT EXISTS app.terms_acceptance(user_id text NOT NULL, terms_version text NOT NULL,
   privacy_version text NOT NULL, at timestamptz NOT NULL, PRIMARY KEY (user_id, terms_version, privacy_version));
-CREATE OR REPLACE FUNCTION app.accept_terms(user_id text, terms_version text, privacy_version text) RETURNS void
-  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-  AS $$ INSERT INTO app.terms_acceptance(user_id, terms_version, privacy_version, at) VALUES ($1, $2, $3, now())
-        ON CONFLICT DO NOTHING $$;
-REVOKE ALL ON FUNCTION app.accept_terms(text, text, text) FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
     REVOKE ALL ON app.terms_acceptance FROM auth;
-    GRANT EXECUTE ON FUNCTION app.accept_terms(text, text, text) TO auth;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'serve') THEN
     REVOKE ALL ON app.terms_acceptance FROM serve;
@@ -306,24 +288,9 @@ CREATE OR REPLACE FUNCTION app.join(code text, product text, user_id text, email
 CREATE OR REPLACE FUNCTION app.has_access(user_id text, product text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
   AS $$ SELECT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = $1 AND a.product = $2) $$;
--- app.invite_unused(text), app.use_invite and app.accept_terms stay only for an auth image from before app.join, which
--- runs between `migrate` and its replacement during a deploy: they serve tenders codes only, and accept_terms, which that
--- image calls after use_invite, gives the new account its access. Not covered: a sign-up that called the old accept_terms
--- just before the migration and wrote its account just after the backfill below has no access row until the next apply
--- (deploy/README.md has the check). Drop the three once no such image runs
-CREATE OR REPLACE FUNCTION app.invite_unused(code text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, pg_temp
-  AS $$ SELECT app.invite_unused($1, 'tenders') $$;
-CREATE OR REPLACE FUNCTION app.use_invite(code text, email text) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER
-  SET search_path = pg_catalog, pg_temp
-  AS $$ WITH used AS (UPDATE app.invite SET used_at = now(), email = app.invite_email($2)
-                       WHERE code_hash = app.invite_hash($1) AND product = 'tenders' AND used_at IS NULL RETURNING 1)
-        SELECT count(*) = 1 FROM used $$;
-CREATE OR REPLACE FUNCTION app.accept_terms(user_id text, terms_version text, privacy_version text) RETURNS void
-  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-  AS $$ INSERT INTO app.access(user_id, product, at) VALUES ($1, 'tenders', now()) ON CONFLICT DO NOTHING;
-        INSERT INTO app.terms_acceptance(user_id, terms_version, privacy_version, at) VALUES ($1, $2, $3, now())
-        ON CONFLICT DO NOTHING $$;
+-- the sign-up functions of the auth image from before app.join: both auth services are stopped while this applies
+-- (deploy/README.md), so none of them runs against app.access
+DROP FUNCTION IF EXISTS app.invite_unused(text), app.use_invite(text, text), app.accept_terms(text, text, text);
 REVOKE ALL ON FUNCTION app.add_invite(text, text, text), app.invite_unused(text, text),
   app.join(text, text, text, text, text, text), app.has_access(text, text) FROM PUBLIC;
 DO $$ BEGIN
@@ -336,23 +303,6 @@ DO $$ BEGIN
     REVOKE ALL ON app.access FROM serve;
     GRANT SELECT ON app.access TO serve;
     GRANT EXECUTE ON FUNCTION app.has_access(text, text) TO serve;
-  END IF;
-END $$;
--- S7: an account from before app.access (no row at all) gets tenders, and grants too when it saved anything for grants.
--- An account that joined has a row (app.join commits before the account is written), so a later apply never adds to it;
--- an erased one gets none.
--- Before the auth service's first start schema auth has no tables. No acceptance is invented
-DO $$ BEGIN
-  IF to_regclass('auth."user"') IS NOT NULL THEN
-    INSERT INTO app.access(user_id, product, at)
-      SELECT u.id, p.product, now() FROM auth."user" u CROSS JOIN (VALUES ('tenders'), ('grants')) AS p(product)
-       WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)
-         AND NOT EXISTS (SELECT 1 FROM app.deleted_user d WHERE d.sub = u.id)
-         AND (p.product = 'tenders'
-           OR EXISTS (SELECT 1 FROM app.grant_company g WHERE g.user_id = u.id)
-           OR EXISTS (SELECT 1 FROM app.grant_application g WHERE g.user_id = u.id)
-           OR EXISTS (SELECT 1 FROM app.grant_item g WHERE g.user_id = u.id))
-      ON CONFLICT DO NOTHING;
   END IF;
 END $$;
 -- ADR 0008 § 5: account b merged into account a. The tombstone of a merged account names the account it went into, so
@@ -370,18 +320,18 @@ BEGIN
   END LOOP;
   RETURN false;
 END $$;
--- The merge (S4 is the auth service's: both sessions; S5 is this): one transaction that locks both accounts, refuses
--- with a word and changes nothing when both hold data of the same product, else moves every app row of b to a, unites
--- access and acceptances, keeps recording off if either had it off (and then clears the recorded content of both),
--- erases b's invite rows, queued mail and reset tokens, deletes b's auth account (its sessions, password, Google link,
--- OAuth tokens and consents cascade) and tombstones b. Returns 'merged', 'same', 'gone' (either account deleted or
--- missing) or 'conflict:<product>'. Data of a product, per table (written in ADR 0008 § 5): tenders = the tables of
--- `tenders` below, grants = those of `grants`; access, acceptances, the recording switch, the call log and shared
--- conversations are no product's data. Every app table with a user_id must be named here: one that is not makes the
--- merge fail (closed), so a new table is never left behind with a deleted account's id.
--- The locks: store.ts's USER_LOCK, exclusive, in id order (two merges of one account wait for each other and the second
--- finds the tombstone); a write of either account waits and then sees the tombstone of b (store.ts, telemetry.ts); the
--- auth rows FOR UPDATE, so a deletion through the auth service is either done (missing: 'gone') or waits.
+-- the queued mails to `email` (account deletion and app.merge): a reset mail holds the address and a link
+CREATE OR REPLACE FUNCTION app.forget_mail(email text) RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$ DELETE FROM app.mail_outbox WHERE app.invite_email(address) = app.invite_email($1) $$;
+REVOKE ALL ON FUNCTION app.forget_mail(text) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
+    GRANT EXECUTE ON FUNCTION app.forget_mail(text) TO auth;
+  END IF;
+END $$;
+-- The merge, ADR 0008 § 5 (S5; S4 is the auth service's). Every app table with a user_id has a rule here, else the merge
+-- fails closed. Returns 'merged', 'same', 'gone' or 'conflict:<product>'.
 CREATE OR REPLACE FUNCTION app.merge_rules() RETURNS TABLE(rule text, tables text[]) LANGUAGE sql IMMUTABLE
   SET search_path = pg_catalog, pg_temp
   AS $$ VALUES ('tenders', ARRAY['assessment', 'bid', 'card_set', 'dossier', 'feedback', 'market_report', 'profile', 'report']),
@@ -402,6 +352,7 @@ DECLARE
   n int;
 BEGIN
   IF a IS NULL OR b IS NULL OR a = b THEN RETURN 'same'; END IF;
+  -- store.ts's USER_LOCK, then the auth rows, each in id order: two merges of one account cannot deadlock
   PERFORM pg_advisory_xact_lock(1970496882, hashtext(least(a, b)));
   PERFORM pg_advisory_xact_lock(1970496882, hashtext(greatest(a, b)));
   SELECT count(*) INTO n FROM (SELECT 1 FROM auth."user" WHERE id IN (a, b) ORDER BY id FOR UPDATE) u;
@@ -429,9 +380,10 @@ BEGIN
   DELETE FROM app.terms_acceptance WHERE user_id = b;
   DELETE FROM app.recording WHERE user_id = b;
   SELECT email INTO b_email FROM auth."user" WHERE id = b;
-  PERFORM app.forget_invites(b_email);
-  DELETE FROM app.mail_outbox WHERE app.invite_email(app.mail_outbox.address) = app.invite_email(b_email);
-  DELETE FROM auth.verification WHERE value = b; -- a reset link's token names the account
+  -- the used code holds b's address; an unused one sent to it is a code, and may still open a site for a
+  DELETE FROM app.invite WHERE email = app.invite_email(b_email) AND used_at IS NOT NULL;
+  PERFORM app.forget_mail(b_email);
+  DELETE FROM auth.verification WHERE value = b; -- a reset link's row names the account
   DELETE FROM auth."user" WHERE id = b;
   INSERT INTO app.deleted_user(sub, at, merged_into) VALUES (b, now(), a);
   RETURN 'merged';
@@ -449,5 +401,19 @@ REVOKE ALL ON FUNCTION app.merge_rules(), app.merge_holds(text[], text), app.mer
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth') THEN
     GRANT EXECUTE ON FUNCTION app.merge(text, text), app.merge_preview(text, text) TO auth;
+  END IF;
+END $$;
+-- S7: an account from before app.access (no row at all) gets tenders, and grants too when it holds grants data (the
+-- tables app.merge_rules() names). An account that joined has a row (app.join commits before the account is written),
+-- so a later apply never adds to it; an erased one gets none, and no acceptance is invented. Before the auth service's
+-- first start schema auth has no tables
+DO $$ BEGIN
+  IF to_regclass('auth."user"') IS NOT NULL THEN
+    INSERT INTO app.access(user_id, product, at)
+      SELECT u.id, p.product, now() FROM auth."user" u CROSS JOIN (VALUES ('tenders'), ('grants')) AS p(product)
+       WHERE NOT EXISTS (SELECT 1 FROM app.access a WHERE a.user_id = u.id)
+         AND NOT EXISTS (SELECT 1 FROM app.deleted_user d WHERE d.sub = u.id)
+         AND (p.product = 'tenders' OR app.merge_holds((SELECT tables FROM app.merge_rules() WHERE rule = 'grants'), u.id))
+      ON CONFLICT DO NOTHING;
   END IF;
 END $$;

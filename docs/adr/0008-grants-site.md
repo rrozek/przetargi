@@ -76,7 +76,7 @@ the page is shown again for the accounts signed in now, 409); B is not A. Only t
 **Data**, defined per table (`app.merge_rules()`, the only list): a product's data is any row of its tables. Tenders: `assessment`, `bid`,
 `card_set`, `dossier`, `feedback`, `market_report`, `profile`, `report`. Grants: `grant_application`, `grant_company`, `grant_item`. Not data of a
 product, moved to A: `shared_conversation`, `tool_call`. Not data, united: `access`, `terms_acceptance` (A keeps each of its own rows and gets
-B's for the other product), `recording`. Access alone, accepted documents, the call log and shared conversations never block a merge.
+each of B's it does not have, with the time B accepted), `recording`. Access alone, accepted documents, the call log and shared conversations never block a merge.
 
 **The transaction** (`app.merge`, `SECURITY DEFINER`, executable by role `auth` and the owner): advisory user locks of both ids, the smaller
 first (the lock every write and `delete` takes), then both `auth."user"` rows `FOR UPDATE` in id order; neither tombstoned and both present, else
@@ -84,14 +84,15 @@ first (the lock every write and `delete` takes), then both `auth."user"` rows `F
 closed and changes nothing until it gets one. Both holding data of one product: `conflict:<product>`, nothing written, the page says „Nie scalamy
 kont, które mają dane w tym samym serwisie” and names the product. Otherwise every data and moved row gets `user_id = A`; access and acceptances
 are united; recording off on either account sets A's off and clears the recorded content (`full_args`, `reply`, `context`) of every call of A
-(B's are A's now); B's united rows, invites, queued mail and reset links are deleted; `auth."user"` B is deleted (sessions, Google and password
+(B's are A's now); B's united rows, the invite code B used, B's queued mail and reset links are deleted (an unused code sent to B's address stays a code); `auth."user"` B is deleted (sessions, Google and password
 sign-ins, OAuth consents and tokens cascade); the tombstone `app.deleted_user(B, merged_into = A)` is written. B's auth account is deleted in the
 same transaction, so there is no state in between to retry. A token of B still within its lifetime is refused: B has no access row (S1), and a
 write of B finds the tombstone.
 
 **Backups.** The auth service cannot reach S3, so `deploy/tombstones.sh` copies every merge to `PRZETARGI_S3_BACKUP/merged/<epoch ms>/<B>/<A>`
-before every backup and before a restore replaces the database. `restore.sh` replays them oldest first (`przetargi merge-replay B A`: merges
-again, or deletes B when it cannot), then the deletions. `delete-user.sh` also tombstones every account merged into the one deleted, also
+before every backup and, with the stack stopped, before a restore replaces the database. `restore.sh` replays them oldest first (`przetargi merge-replay B A`: merges
+again; deletes B when the restored database has a tombstone of B or A; otherwise keeps both as the backup has them and says
+so), then the deletions. `delete-user.sh` also tombstones every account merged into the one deleted, also
 through an earlier merge (`przetargi merged-into`), so S8 holds for a backup from before a merge.
 
 **Threat model.**

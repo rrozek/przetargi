@@ -354,6 +354,8 @@ async function handleInternal(request) {
   // the invite row holds the email (RODO erasure). It goes first: if the account deletion then fails, a retry still
   // finds the user and deletes both; the other order would leave the email behind a 404
   await pool.query("SELECT app.forget_invites($1)", [String(user.email)]);
+  await pool.query("SELECT app.forget_mail($1)", [String(user.email)]); // a queued reset mail holds the address and a link
+  await pool.query("DELETE FROM verification WHERE value = $1", [userId]); // a reset link's row names the account
   await internalAdapter.deleteUser(userId); // sessions and accounts; OAuth tokens and consents cascade (FKs)
   return new Response(null, { status: 204 });
 }

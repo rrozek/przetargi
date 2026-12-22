@@ -2,10 +2,12 @@
 // united, the recording rule, the erasure of the merged account, the catalogue's fail-closed rule and the locks. The
 // auth service's side (both sessions, the page) is tests/auth/merge.test.ts. Each test name says the regression it catches.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type pg from "pg";
+import * as cli from "../src/cli.ts";
 import * as db from "../src/db.ts";
 import * as store from "../src/store.ts";
+import { fakeAuth, settings } from "./helpers/auth.ts";
 import { testDsn, withConn } from "./helpers/db.ts";
 
 const AT = Temporal.Instant.from("2026-12-21T12:00:00Z");
@@ -19,7 +21,7 @@ async function authSchema(c: pg.Client) {
     CREATE TABLE IF NOT EXISTS auth.verification(id text PRIMARY KEY, identifier text NOT NULL, value text NOT NULL)`);
 }
 
-/** Two accounts with a session and a sign-in each; `b` also a reset link, an invite row and a queued mail. */
+/** Two accounts with a session and a sign-in each; `b` also a reset link, the code it used and a queued mail. */
 async function accounts(c: pg.Client, a: string, b: string) {
   await authSchema(c);
   for (const id of [a, b]) {
@@ -31,6 +33,7 @@ async function accounts(c: pg.Client, a: string, b: string) {
   }
   await c.query(`INSERT INTO auth.verification(id, identifier, value) VALUES ('r', 'reset-password:x', $1), ('other', 'state', '{}')`, [b]);
   await c.query(`SELECT app.add_invite('code-b', $1 || '@example.test', 'grants')`, [b]);
+  await c.query(`UPDATE app.invite SET used_at = now() WHERE code_hash = app.invite_hash('code-b')`);
   await c.query(`INSERT INTO app.mail_outbox(address, subject, text, html) VALUES ($1 || '@example.test', 's', 't', 'h')`, [b]);
 }
 const ins = (c: pg.Client, sql: string, ...args: unknown[]) => c.query(sql, args);
@@ -146,6 +149,51 @@ test("the accounts merged into one, also through one merged into it, are found f
   });
 });
 
+test("merge-replay after a restore: B goes into A, B is deleted only when it or A has a tombstone, else both are kept", async (t) => {
+  const fake = await fakeAuth();
+  t.after(async () => {
+    mock.restoreAll();
+    await fake.close();
+  });
+  settings("https://przetargi.example.test", fake.url);
+  /** `przetargi merge-replay b a` on `c`: what it printed and whom it deleted through the auth service. */
+  const replay = async (c: pg.Client) => {
+    const out: string[] = [];
+    mock.method(cli.io, "connect", async () => c);
+    mock.method(cli.io, "close", async () => {});
+    mock.method(cli.io, "out", (line: string) => out.push(line));
+    fake.deleted.length = 0;
+    await cli.main(["merge-replay", "b", "a"]);
+    return { out: out.join("\n"), deleted: [...fake.deleted] };
+  };
+  await withConn(async (c) => { // both there: merged, in that direction
+    await accounts(c, "a", "b");
+    await grants(c, "b");
+    const r = await replay(c);
+    assert.deepEqual([r.deleted, await count(c, "app.grant_company WHERE user_id = 'a'"), await store.deleted(c, "b"), await store.deleted(c, "a")], [[], 1, true, false]);
+  });
+  await withConn(async (c) => { // the backup is from after the merge: b's tombstone is there, b is deleted (again)
+    await accounts(c, "a", "b");
+    await ins(c, "INSERT INTO app.deleted_user(sub, at, merged_into) VALUES ('b', now(), 'a')");
+    assert.deepEqual((await replay(c)).deleted, ["b"]);
+  });
+  await withConn(async (c) => { // a was deleted before the backup: b, merged into it, goes too
+    await accounts(c, "a", "b");
+    await ins(c, "INSERT INTO app.deleted_user(sub, at) VALUES ('a', now())");
+    assert.deepEqual((await replay(c)).deleted, ["b"]);
+  });
+  for (const why of ["conflict", "a missing"]) {
+    await withConn(async (c) => { // never a deletion of what the backup kept intact
+      await accounts(c, "a", "b");
+      if (why === "conflict") await tenders(c, "a").then(() => tenders(c, "b"));
+      else await ins(c, `DELETE FROM auth."user" WHERE id = 'a'`);
+      const r = await replay(c);
+      assert.deepEqual([r.deleted, await store.deleted(c, "b"), await count(c, `auth."user" WHERE id = 'b'`)], [[], false, 1], why);
+      assert.match(r.out, /KEPT b and a/, why);
+    });
+  }
+});
+
 /** Two connections on committed data of `ids` (unique per test), cleaned up after. */
 async function live<T>(ids: string[], fn: (one: pg.Client, two: pg.Client) => Promise<T>): Promise<T> {
   const [one, two] = [await db.connect(await testDsn()), await db.connect(await testDsn())];
@@ -163,13 +211,6 @@ async function live<T>(ids: string[], fn: (one: pg.Client, two: pg.Client) => Pr
     await two.end();
   }
 }
-
-test("two merges of one pair at once: one merges, the other finds it gone; neither deadlocks", async () => {
-  await live(["race-a", "race-b"], async (one, two) => {
-    const results = await Promise.all([merge(one, "race-a", "race-b"), merge(two, "race-b", "race-a")]);
-    assert.deepEqual(results.sort(), ["gone", "merged"]);
-  });
-});
 
 test("a write of the merged account waiting on the merge stores nothing; one of the remaining account lands after it", async () => {
   await live(["wr-a", "wr-b"], async (one, two) => {
@@ -215,5 +256,152 @@ test("a merge racing the deletion of the merged account by the auth service: the
     await one.query("COMMIT");
     assert.equal(await merged, "gone");
     assert.equal(await count(one, "app.grant_company WHERE user_id = 'auth-a'"), 0);
+  });
+});
+
+/** One row of `table` for `user`: the data tables of each product (app.merge_rules()) and the moved ones. */
+const ROW: Record<string, string> = {
+  assessment: "INSERT INTO app.assessment(user_id, bzp_number, company_sha, basis_published_at, answer, client, at) VALUES ($1, 'n', 's', now(), '{}', 'c', now())",
+  bid: "INSERT INTO app.bid(user_id, tender_id, line, at) VALUES ($1, 't', '{}', now())",
+  card_set: "INSERT INTO app.card_set(user_id, run_id, doc, reasons, at) VALUES ($1, 'r', '{}', '{}', now())",
+  dossier: "INSERT INTO app.dossier(user_id, version, doc, at) VALUES ($1, 1, '{}', now())",
+  feedback: "INSERT INTO app.feedback(user_id, line, at) VALUES ($1, '{}', now())",
+  market_report: "INSERT INTO app.market_report(user_id, at, profile_version, schema, doc, inputs) VALUES ($1, now(), 1, 1, '{}', '{}')",
+  profile: "INSERT INTO app.profile(user_id, version, doc, at) VALUES ($1, 1, '{}', now())",
+  report: "INSERT INTO app.report(user_id, profile_version, md, at) VALUES ($1, 1, 'm', now())",
+  grant_application: "INSERT INTO app.grant_application(user_id, call_key, snapshot, status, at) VALUES ($1, 'fe:1', '{}', 'rozwazam', now())",
+  grant_company: "INSERT INTO app.grant_company(user_id, version, doc, at) VALUES ($1, 1, '{}', now())",
+  grant_item: "INSERT INTO app.grant_item(user_id, call_key, key, doc, at) VALUES ($1, 'fe:1', 'p-1', '{}', now())",
+  shared_conversation: "INSERT INTO app.shared_conversation(user_id, url, at) VALUES ($1, 'https://claude.ai/share/x', now())",
+  tool_call: "INSERT INTO app.tool_call(user_id, at, tool, client, ms, outcome, args, full_args, reply, context) VALUES ($1, now(), 't', 'c', 1, 'ok', '{}', 'a', 'r', 'x')",
+};
+const PRODUCT_OF: Record<string, string> = {
+  assessment: "tenders", bid: "tenders", card_set: "tenders", dossier: "tenders", feedback: "tenders", market_report: "tenders", profile: "tenders",
+  report: "tenders", grant_application: "grants", grant_company: "grants", grant_item: "grants",
+};
+
+test("each table is data of its product as ADR 0008 § 5 lists it: one row of it on both accounts is a conflict, on b alone it moves", async () => {
+  for (const [table, product] of Object.entries(PRODUCT_OF)) {
+    await withConn(async (c) => {
+      await accounts(c, "a", "b");
+      await ins(c, ROW[table], "a");
+      await ins(c, ROW[table], "b");
+      assert.equal(await merge(c, "a", "b"), `conflict:${product}`, table);
+    });
+    await withConn(async (c) => {
+      await accounts(c, "a", "b");
+      await (product === "tenders" ? grants(c, "a") : tenders(c, "a")); // a holds the other product's data
+      await ins(c, ROW[table], "b");
+      assert.equal(await merge(c, "a", "b"), "merged", table);
+      assert.equal(await count(c, `app.${table} WHERE user_id = 'a'`), 1, table);
+    });
+  }
+});
+
+test("the call log, shared conversations, the recording switch and acceptances of one version on both accounts never block a merge", async () => {
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    for (const id of ["a", "b"]) {
+      await ins(c, ROW.shared_conversation, id);
+      await ins(c, ROW.tool_call, id);
+      await ins(c, "INSERT INTO app.recording(user_id, enabled, at) VALUES ($1, true, now())", id);
+      await ins(c, "INSERT INTO app.access(user_id, product, at) VALUES ($1, 'tenders', now()) ON CONFLICT DO NOTHING", id);
+      await ins(c, "INSERT INTO app.terms_acceptance(user_id, product, terms_version, privacy_version, at) VALUES ($1, 'tenders', 'v', 'p', now()) ON CONFLICT DO NOTHING", id);
+    }
+    assert.equal(await merge(c, "a", "b"), "merged");
+    assert.deepEqual([await count(c, "app.shared_conversation WHERE user_id = 'a'"), await count(c, "app.tool_call WHERE user_id = 'a'"),
+      await count(c, "app.recording WHERE user_id = 'a'"), await count(c, "app.terms_acceptance WHERE user_id = 'a'")], [2, 2, 1, 2]);
+  });
+});
+
+test("b's acceptances keep the time they were given", async () => {
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    await ins(c, "UPDATE app.terms_acceptance SET at = '2026-12-01T10:00:00Z' WHERE user_id = 'b'");
+    assert.equal(await merge(c, "a", "b"), "merged");
+    assert.equal(await count(c, "app.terms_acceptance WHERE user_id = 'a' AND product = 'grants' AND at = '2026-12-01T10:00:00Z'"), 1);
+  });
+});
+
+test("recording explicitly on for a and off for b ends off, and the recorded context goes with the arguments and replies", async () => {
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    await ins(c, ROW.tool_call, "a");
+    await ins(c, ROW.tool_call, "b");
+    await ins(c, "INSERT INTO app.recording(user_id, enabled, at) VALUES ('a', true, now()), ('b', false, now())");
+    assert.equal(await merge(c, "a", "b"), "merged");
+    assert.equal(await new store.UserStore(c, "a", AT).recording(), false);
+    assert.equal(await count(c, "app.tool_call WHERE user_id = 'a' AND (full_args IS NOT NULL OR reply IS NOT NULL OR context IS NOT NULL)"), 0);
+  });
+});
+
+test("a merge erases b's used code and reset link, and nobody else's reset link or b's unused code", async () => {
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    await c.query(`SELECT app.add_invite('code-b-2', 'b@example.test', 'tenders')`); // sent to b's address, not used yet
+    await ins(c, `INSERT INTO auth.verification(id, identifier, value) VALUES ('r-a', 'reset-password:y', 'a')`);
+    assert.equal(await merge(c, "a", "b"), "merged");
+    assert.deepEqual(await db.rows(c, "SELECT product FROM app.invite WHERE email = 'b@example.test'"), [{ product: "tenders" }]);
+    assert.deepEqual((await db.rows<{ id: string }>(c, "SELECT id FROM auth.verification ORDER BY id")).map((r) => r.id), ["other", "r-a"]);
+  });
+});
+
+test("a tombstoned a is no merge either, and nothing of b moves", async () => {
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    await grants(c, "b");
+    await ins(c, "INSERT INTO app.deleted_user(sub, at) VALUES ('a', now())");
+    assert.equal(await merge(c, "a", "b"), "gone");
+    assert.equal(await count(c, "app.grant_company WHERE user_id = 'b'"), 1);
+  });
+});
+
+test("merge_preview says per product which account holds data, in the order (a, b), and whether either switched recording off", async () => {
+  await withConn(async (c) => {
+    await accounts(c, "a", "b");
+    await tenders(c, "a");
+    await grants(c, "b");
+    const preview = async () => (await db.one<{ p: unknown }>(c, "SELECT app.merge_preview('a', 'b') AS p"))!.p;
+    assert.deepEqual(await preview(), { tenders: [true, false], grants: [false, true], recording_off: false });
+    await ins(c, "INSERT INTO app.recording(user_id, enabled, at) VALUES ('b', false, now())");
+    assert.deepEqual(await preview(), { tenders: [true, false], grants: [false, true], recording_off: true });
+  });
+});
+
+test("only role auth may run the merge and its preview; the app server's role serve may not", async () => {
+  await withConn(async (c) => {
+    const may = async (role: string, fn: string) => (await db.one<{ x: boolean }>(c, "SELECT has_function_privilege($1, $2, 'EXECUTE') AS x", [role, fn]))!.x;
+    for (const fn of ["app.merge(text, text)", "app.merge_preview(text, text)", "app.forget_mail(text)"]) {
+      assert.deepEqual([await may("auth", fn), await may("serve", fn), await may("public", fn)], [true, false, false], fn);
+    }
+  });
+});
+
+test("two merges of one pair in opposite directions behind a held lock: one merges, the other finds it gone, no deadlock", async () => {
+  await live(["dl-a", "dl-b"], async (one, two) => {
+    const three = await db.connect(await testDsn());
+    try {
+      await three.query("BEGIN");
+      await three.query("SELECT pg_advisory_xact_lock($1, hashtext('dl-a'))", [store.USER_LOCK]); // a write of dl-a in progress
+      const results = Promise.all([merge(one, "dl-a", "dl-b"), new Promise((r) => setTimeout(r, 100)).then(() => merge(two, "dl-b", "dl-a"))]);
+      await new Promise((r) => setTimeout(r, 300)); // both wait now, in that order
+      await three.query("COMMIT");
+      assert.deepEqual((await results).sort(), ["gone", "merged"]);
+    } finally {
+      await three.end();
+    }
+  });
+});
+
+test("a write of the remaining account in progress when the merge starts: the merge waits for it and then sees its data", async () => {
+  await live(["wa-a", "wa-b"], async (one, two) => {
+    await ins(one, ROW.profile, "wa-b");
+    await two.query("BEGIN");
+    await two.query("SELECT pg_advisory_xact_lock_shared($1, hashtext('wa-a'))", [store.USER_LOCK]); // as UserStore's write takes it
+    await ins(two, ROW.profile, "wa-a");
+    const merged = merge(one, "wa-a", "wa-b");
+    await new Promise((r) => setTimeout(r, 200));
+    await two.query("COMMIT");
+    assert.equal(await merged, "conflict:tenders");
   });
 });

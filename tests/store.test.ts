@@ -1,9 +1,11 @@
 // store.ts and the app.sql migrations on the compose Postgres. Each test name says the regression it catches.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import * as db from "../src/db.ts";
 import * as market from "../src/market.ts";
 import { ROOT, SQL } from "../src/paths.ts";
@@ -211,9 +213,14 @@ test("two accounts using one code at once: one gets access, the other nothing (A
   }
 });
 
-/** The SQL files of the last commit before app.access (4b0f64a). */
-const BEFORE_ACCESS = Object.fromEntries(Object.entries(db.FILES).map(([key, file]) =>
-  [key, `${ROOT}tests/fixtures/sql-before-access/${path.basename(file)}`])) as unknown as db.SchemaFiles;
+/** The SQL files of main's last commit before app.access (4b0f64a), as git has them, in a directory of their own. */
+const BEFORE_ACCESS_DIR = mkdtempSync(path.join(tmpdir(), "sql-before-access-"));
+after(() => rmSync(BEFORE_ACCESS_DIR, { recursive: true, force: true }));
+const BEFORE_ACCESS = Object.fromEntries(Object.entries(db.FILES).map(([key, file]) => {
+  const name = path.basename(file);
+  writeFileSync(path.join(BEFORE_ACCESS_DIR, name), execFileSync("git", ["-C", ROOT, "show", `4b0f64a:src/sql/${name}`]));
+  return [key, path.join(BEFORE_ACCESS_DIR, name)];
+})) as unknown as db.SchemaFiles;
 const accessRows = async (c: db.Queryable) =>
   (await db.rows<any>(c, "SELECT user_id, product FROM app.access ORDER BY 1, 2")).map((r) => `${r.user_id} ${r.product}`);
 
@@ -227,8 +234,7 @@ test("accounts from before access per product keep the tenders, and grants when 
       INSERT INTO app.grant_company VALUES ('company', 1, '{}', now()), ('no-account', 1, '{}', now());
       INSERT INTO app.grant_application VALUES ('application', 'fe:1', '{}', 'rozwazam', NULL, now());
       INSERT INTO app.grant_item VALUES ('item', 'fe:1', 'p-1', '{}', now());
-      INSERT INTO app.invite(code_hash, email, used_at) VALUES (app.invite_hash('used'), 'plain@example.com', now()), (app.invite_hash('sent'), 'b@example.com', NULL),
-        (app.invite_hash('sent-2'), 'c@example.com', NULL);
+      INSERT INTO app.invite(code_hash, email, used_at) VALUES (app.invite_hash('used'), 'plain@example.com', now()), (app.invite_hash('sent'), 'b@example.com', NULL);
       SELECT app.accept_terms('plain', '2026-12-18', '2026-12-18')`);
     const old = ["application grants", "application tenders", "company grants", "company tenders", "item grants", "item tenders", "plain tenders"];
     assert.deepEqual(await db.migrate(c), { rebuildPending: false });
@@ -238,20 +244,13 @@ test("accounts from before access per product keep the tenders, and grants when 
     assert.equal(await join(c, "sent", "tenders", "sent"), true); // a code sent before the change opens the tenders
     // a grants-only account made later never gets the tenders
     const code = await store.invite(c, "g@example.com", "grants");
-    // the functions an auth image from before app.join calls during the deploy: a grants code opens nothing, a tenders one the tenders
-    const says = async (sql: string, ...args: string[]) => (await db.one<{ x: boolean }>(c, `SELECT ${sql} AS x`, args))!.x;
-    assert.equal(await says("app.invite_unused($1)", code), false);
-    assert.equal(await says("app.invite_unused($1, 'tenders')", code), false);
-    assert.equal(await says("app.use_invite($1, 'g@example.com')", code), false);
-    assert.equal(await says("app.invite_unused($1, 'grants')", code), true);
-    assert.equal(await says("app.invite_unused($1)", "sent-2"), true);
-    assert.equal(await says("app.use_invite($1, 'c@example.com')", "sent-2"), true);
-    await c.query("SELECT app.accept_terms('old-image', '2026-12-18', '2026-12-18')");
-    assert.deepEqual((await accessRows(c)).filter((r) => r.startsWith("old-image")), ["old-image tenders"]);
+    // the sign-up functions of the auth image from before app.join are gone (both auth services stop during the migration)
+    assert.deepEqual(await db.rows(c, "SELECT proname FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('use_invite', 'accept_terms')"), []);
+    assert.equal(await db.one(c, "SELECT 1 FROM pg_proc WHERE oid = to_regprocedure('app.invite_unused(text)')"), undefined);
     assert.equal(await join(c, code, "grants", "grants-only"), true);
-    await c.query(`INSERT INTO auth."user" VALUES ('grants-only', 'g@example.com'), ('sent', 'b@example.com'), ('old-image', 'c@example.com')`);
+    await c.query(`INSERT INTO auth."user" VALUES ('grants-only', 'g@example.com'), ('sent', 'b@example.com')`);
     await db.applySchema(c);
-    assert.deepEqual(await accessRows(c), [...old, "grants-only grants", "old-image tenders", "sent tenders"].sort());
+    assert.deepEqual(await accessRows(c), [...old, "grants-only grants", "sent tenders"].sort());
   } finally {
     await c.end();
   }

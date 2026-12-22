@@ -192,16 +192,15 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   (the tombstone `delete-user` and a merge write, `merged_into` naming the account a merged one went into, ADR 0008 § 5; a write of a
   tombstoned user is refused under the user's advisory lock). `app.merge(a, b)` (`SECURITY DEFINER`, role `auth` and the owner) merges b
   into a in one transaction by the rules of `app.merge_rules()`; an `app` table with a `user_id` and no rule makes it fail.
-  Every key but the invite's, the outbox's and the tombstone's starts with `user_id`, and only `store.ts` (and
+  Every other table names the person by `user_id`, and only `store.ts` (and
   `telemetry.ts` for `tool_call`) reads or writes them (lint). The invite rule (a code stored as the sha256 hex of
   the trimmed code, an address trimmed and lower-cased; check and mark in one `UPDATE`) and the recording answer have
   one implementation, `app.sql`'s functions, which `store.ts` and the auth service both call: `app.invite_hash`,
-  `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.join`, `app.forget_invites`,
+  `app.invite_email`, `app.add_invite`, `app.invite_unused`, `app.join`, `app.forget_invites`, `app.forget_mail`,
   `app.record_consent`, `app.record_signup_consent` (the writers `SECURITY DEFINER` with a fixed `search_path`; no `EXECUTE` for `PUBLIC`). Role
   `auth`, when it exists, gets `EXECUTE` on `app.has_access` (the rule of S1, `serve` too), `app.invite_unused`, `app.join` (the sign-up hook and `/join`: in one transaction it marks the unused code of that
-  product with the account's email, writes `access` and the accepted versions, or changes nothing), `app.forget_invites` (account deletion erases the email), `app.merge` and `app.merge_preview` (`/merge`, ADR 0008 § 5) and `app.record_signup_consent` (the former sign-up
-  checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only), and on `app.use_invite`
-  and `app.accept_terms` (only for an auth image from before `app.join`, which runs until a deploy replaces it), `INSERT` on
+  product with the account's email, writes `access` and the accepted versions, or changes nothing), `app.forget_invites` and `app.forget_mail` (account deletion erases the email and the queued mail), `app.merge` and `app.merge_preview` (`/merge`, ADR 0008 § 5) and `app.record_signup_consent` (the former sign-up
+  checkbox: a first answer only, never over a later one; no caller since 2026-12-18, kept forward-only), `INSERT` on
   `app.mail_outbox`, and no grant on `app.access`, `app.invite`, `app.recording` or `app.terms_acceptance`. Role `serve` gets nothing on
   `app.invite` or `app.mail_outbox`, only `SELECT` on `app.access` and `app.deleted_user`, and a 30 s `statement_timeout`; it gets `SELECT, INSERT, DELETE` on `app.dossier`, `app.bid` and
   `app.tool_call` (there also `UPDATE`), `SELECT, INSERT, DELETE` on `app.shared_conversation` and `SELECT, INSERT, UPDATE` on `app.recording` by name (and `EXECUTE` on
