@@ -21,7 +21,7 @@ const SELECT = "h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm
 const EXAMPLES = ["maszyny", "cyfryzacja", "badania", "szkolenia", "targi"];
 const calls = (n: number) => count(n, "nabór", "nabory", "naborów");
 
-/** „Nabory”: the calls a company may apply to, by the same rule as Claude's find_grants, with what is left out and why. */
+/** „Nabory”: the calls a company may apply to, by the same rule as the assistant's find_grants, with what is left out and why. */
 export function Calls({ filters, onFilters, connected, lends }: { filters: CallsBody; onFilters: (f: CallsBody) => void; connected: boolean; lends: boolean }) {
   // the server answers a few requests of one person at a time (429): quick changes of the filters are asked once, after a pause
   const [asked, setAsked] = useState(filters);
@@ -49,7 +49,7 @@ export function Calls({ filters, onFilters, connected, lends }: { filters: Calls
             <>
               Gdy coś Cię zainteresuje,{" "}
               <Link to="/connect" className="text-foreground underline underline-offset-4">
-                połącz Claude
+                połącz asystenta AI
               </Link>
               : sprawdzi warunki i pomoże przygotować wniosek.
             </>
@@ -223,25 +223,25 @@ function Found(p: { found: PanelCalls; loading: boolean; filtered: boolean; conn
   );
 }
 
-function AskClaude({ id, connected }: { id: string; connected: boolean }) {
+function AskAssistant({ id, connected }: { id: string; connected: boolean }) {
   const text = askAbout(id);
   const navigate = useNavigate();
   const copy = () =>
     navigator.clipboard.writeText(text).then(
       () =>
         connected
-          ? toast.success("Pytanie skopiowane", { description: "Wklej je w czacie Claude z włączonym konektorem dotacje." })
+          ? toast.success("Pytanie skopiowane", { description: "Wklej je w czacie asystenta z włączonym konektorem dotacje." })
           : toast.success("Pytanie skopiowane", {
-              description: "Najpierw połącz Claude, potem wklej pytanie w czacie.",
+              description: "Najpierw połącz asystenta AI, potem wklej pytanie w czacie.",
               duration: 10_000,
-              action: { label: "Połącz Claude", onClick: () => void navigate("/connect") },
+              action: { label: "Połącz asystenta AI", onClick: () => void navigate("/connect") },
             }),
-      () => toast.error("Nie udało się skopiować. Wpisz w Claude:", { description: text, duration: 20_000 }),
+      () => toast.error("Nie udało się skopiować. Wpisz w czacie:", { description: text, duration: 20_000 }),
     );
   return (
     <Button variant="outline" size="sm" onClick={() => void copy()}>
       <MessageCircleQuestionIcon data-icon="inline-start" />
-      Zapytaj Claude
+      Zapytaj asystenta
     </Button>
   );
 }
@@ -306,7 +306,7 @@ function CallRow({ call: k, connected }: { call: GrantCall; connected: boolean }
           {k.source}, stan na {longDay(k.read_on)}
         </p>
         <div className="flex flex-wrap gap-2">
-          <AskClaude id={k.id} connected={connected} />
+          <AskAssistant id={k.id} connected={connected} />
           {url && (
             <a className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href={url} target="_blank" rel="noopener noreferrer">
               Strona naboru

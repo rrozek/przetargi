@@ -4,12 +4,12 @@ Finds the Polish public tenders worth bidding on for a small contractor. It read
 Publicznych), learns from years of results who wins what at which price, and hands you a short list of open tenders that
 fit **your** profile, each with sourced numbers and a reason to bid or not.
 
-It runs as a hosted service in a closed, invite-only beta. You use it from your own Claude (claude.ai, the Claude apps
-or Claude Code) through an MCP connector, and in a web panel.
+It runs as a hosted service in a closed, invite-only beta. You use it from your own AI assistant (Claude or ChatGPT)
+through an MCP connector, and in a web panel.
 
 > **Po polsku, w skrócie.** Serwis codziennie czyta ogłoszenia z BZP i robi z nich do 40 kart otwartych przetargów
 > dopasowanych do Twojego profilu oraz raport nisz (kto wygrywa, ile jest ofert, czy wygrywa najtańszy). Profil
-> ustawiasz w rozmowie ze swoim Claude, a każdą kartę ocenia Twój Claude. Zamknięta beta: potrzebny kod zaproszenia.
+> ustawiasz w rozmowie ze swoim asystentem AI (Claude albo ChatGPT), a każdą kartę ocenia Twój asystent. Zamknięta beta: potrzebny kod zaproszenia.
 > Niczego za Ciebie nie wysyła; ofertę zawsze składasz sam.
 
 ## Why
@@ -34,13 +34,13 @@ answers most of these questions, but nobody reads it by hand. This tool does, an
   or `brak_warunku`; cards without such a condition, then those you meet, come first. Every number names its source;
   estimates are labelled.
 - **Your agent's judgement**: the service calls an LLM only to pull quoted fields out of tender documents (see
-  Limits); judging a card is your agent's. Your own Claude reads each card's brief and returns fit,
+  Limits); judging a card is your agent's. Your own assistant reads each card's brief and returns fit,
   interest, hours, risks and what the experience condition asks in a fixed schema; the card labels those values with
   the agent's name and date. Money never comes from the agent.
 - **Niche report** (in the panel): CPV × buyer and CPV × region, number of offers, how often the
   cheapest offer wins, winning price vs. estimate, criteria weights. Opens with conclusions computed from the data.
-- **Learning from ratings**: you rate cards in Claude (buttons on the card list where Claude shows it), in the panel or
-  by telling Claude: „interesuje mnie” / „nie interesuje”, with optional chips (exclude or boost this CPV, buyer or
+- **Learning from ratings**: you rate cards in the chat (buttons on the card list where the assistant shows it), in the panel or
+  by telling the assistant: „interesuje mnie” / „nie interesuje”, with optional chips (exclude or boost this CPV, buyer or
   keyword), and separately „mogę startować” (whether you can bid). The next set hides what you rejected, ranks up what
   you boosted, and passes your reasons to the agent that judges the cards; „mogę startować” is only shown back.
 
@@ -52,7 +52,7 @@ page of the service.
 
 A second site runs from the same code for small and medium companies looking for grants („dotacje”, ADR 0007 and 0008: its own address, the same accounts; the operator
 starts it with `--profile grants`, `deploy/README.md`). It knows the open and planned calls of the Fundusze Europejskie portal, NCBR, BGK and the small grants of EU projects,
-and BGK's EU loans and guarantees (always named as such), refreshed daily. Tell Claude: „chcę kupić maszynę za 400 tys., jest na to dotacja?”. It finds the calls your company may apply to, says what it left out
+and BGK's EU loans and guarantees (always named as such), refreshed daily. Tell your assistant: „chcę kupić maszynę za 400 tys., jest na to dotacja?”. It finds the calls your company may apply to, says what it left out
 and why, reads the regulation and the form, and prepares the application question by question with you: what is missing, what to attach, what to do next.
 It never submits anything, and never promises money: every condition is quoted with its link and day.
 
@@ -64,21 +64,22 @@ It never submits anything, and never promises money: every condition is quoted w
 ## Getting started
 
 1. **Get an invite.** Ask the person who runs the service. The invite code works once; you sign up under any email address.
-2. **Connect your Claude.** The service's landing page shows its MCP address (`https://<service>/mcp`).
+2. **Connect your assistant.** The service's landing page shows its MCP address (`https://<service>/mcp`).
    - claude.ai or the Claude apps: Settings → Connectors → Add custom connector, with that address.
    - Claude Code: `claude mcp add --transport http przetargi https://<service>/mcp`, then `/mcp`, pick `przetargi` and
      Authenticate.
-3. **Create your account.** On the first connection Claude opens the sign-in page: choose „Załóż je z kodem
+   - ChatGPT (in the browser; proven on Plus, Free untested): Plugins → Add → Add custom MCP server, that address, OAuth. In a chat call it with `@przetargi`.
+3. **Create your account.** On the first connection the assistant opens the sign-in page: choose „Załóż je z kodem
    zaproszenia”, enter the code, your email and a password (or the code alone and „Załóż konto przez Google”, where
-   the service offers Google), then allow Claude access to your account. Forgot the password: „Nie pamiętasz hasła?”
+   the service offers Google), then allow the assistant access to your account. Forgot the password: „Nie pamiętasz hasła?”
    on the sign-in page sends a reset link.
-4. **Describe your company.** Tell Claude: „skonfiguruj mój profil przetargów”. It asks three questions (what you do and
+4. **Describe your company.** Tell your assistant: „skonfiguruj mój profil przetargów”. It asks three questions (what you do and
    do best, what you never want, the largest contract), checks the keywords against real tender titles, saves your
    profile and shows the first cards at once. The rest (licences, references, capacity, new areas) it asks one question
    at a time, as you rate cards.
-5. **Review and rate cards.** Ask Claude for tender recommendations, or open the panel (`/panel`): the latest card set,
+5. **Review and rate cards.** Ask your assistant for tender recommendations, or open the panel (`/panel`): the latest card set,
    your profile and your niche report, with one-click ratings. The panel also shows which account you are signed in
-   with, which Claude it is connected to and whether that Claude has called the service yet.
+   with, which assistants it is connected to and whether they have called the service yet.
 
 The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`, `update_profile`, `recommendations`, `rating_cards`,
 `submit_assessment`, `record_feedback`, `fetch_documents`, `set_recording`, `session_note`, and for a bid
@@ -86,10 +87,10 @@ The MCP tools: `search_tenders`, `tender_details`, `niche_stats`, `get_profile`,
 server records every tool call (tool, agent, time, outcome, arguments without your own text) for 90 days to improve
 the tools. Unless you switch it off in the panel (on by default: using the app is consent), it also keeps the full
 arguments and replies and your agent's notes about the session (`kontekst`, `session_note`); in the panel you can also
-send us a whole conversation as a claude.ai share link: see `/privacy`.
+send us a whole conversation as a Claude or ChatGPT share link: see `/privacy`.
 
 **Moving from the old local version.** The single-person mode (`profile.toml`, a local feedback file, the CLI cards and
-report) is gone. Paste your old `profile.toml` to Claude once and ask it to save it with `update_profile`.
+report) is gone. Paste your old `profile.toml` to your assistant once and ask it to save it with `update_profile`.
 
 ## How it works
 
@@ -140,7 +141,7 @@ test commands, lint rules and privacy hooks.
 `src/` (TypeScript, run directly by Node 26): `fetch` (BZP API), `bzp` (parsing), `db` (Postgres), `profile`,
 `eligibility`, `report`, `cards`, `bids`, `store` (per-user data), `service` (the MCP tools), `server` (MCP and web),
 `platforms/`, `docs`, `convert` and `extract` (tender documents), `grants/` (the grants product), `mcp` (both MCP servers), `auth`, `config`, `cli`. `src/sql/`: the schemas.
-`src/web/`: the landing page, `/privacy`, `/terms` (the terms, a draft), the card list shown in Claude, the invite e-mail and the interviews.
+`src/web/`: the landing page, `/privacy`, `/terms` (the terms, a draft), the card list shown in the chat, the invite e-mail and the interviews.
 `panel/`: the web panel (React, shadcn/ui). `auth/`: the account service. `deploy/`: the compose deploy. `tools/`:
 privacy scan, git hooks and the platform recorder. `referencje/`: how to get references that public buyers accept.
 

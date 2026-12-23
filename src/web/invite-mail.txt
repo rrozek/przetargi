@@ -1,7 +1,7 @@
 Zaproszenie do przetargi
 
 Zapraszamy Cię do przetargi: przetargi publiczne z Biuletynu Zamówień Publicznych (BZP) dopasowane do Twojej firmy,
-z analizą AI w Twoim Claude.
+z analizą AI Twojego asystenta.
 
 Załóż konto (kod zaproszenia jest już wpisany):
 
@@ -12,18 +12,19 @@ Gdyby link nie zadziałał, otwórz $base_url/sign-up i wpisz kod:
 
     $code
 
-Co dalej (około dziesięciu minut; wystarczy konto Claude, także darmowe):
+Co dalej (około dziesięciu minut; potrzebujesz konta w Claude albo w ChatGPT):
 
 1. Załóż konto: z linku powyżej, e-mailem i hasłem albo kontem Google.
-2. Połącz Claude: panel przeprowadzi Cię krok po kroku i poda adres konektora przetargi.
-3. Pierwsza rozmowa: napisz Claude „Skonfiguruj mój profil przetargów”. Claude zada dwa pytania o Twoją firmę
+2. Połącz asystenta AI: panel przeprowadzi Cię krok po kroku i poda adres konektora przetargi.
+3. Pierwsza rozmowa: napisz do asystenta „Skonfiguruj mój profil przetargów”. Asystent zada dwa pytania o Twoją firmę
    i pokaże pierwsze przetargi.
 
-Na darmowym planie Claude możesz mieć jeden własny konektor.
+Claude: wystarczy darmowe konto, mieści jeden własny konektor. ChatGPT: sprawdziliśmy
+płatny plan Plus, darmowego jeszcze nie; łączysz go w przeglądarce.
 
-Jedno konto to jedna firma: jeden profil i jedna lista przetargów. Możesz połączyć z nim dowolnie wiele aplikacji
-Claude (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo. Konto Claude może być na inny adres
-e-mail niż konto przetargi: to bez znaczenia.
+Jedno konto to jedna firma: jeden profil i jedna lista przetargów. Możesz połączyć z nim kilka asystentów
+(np. Claude i ChatGPT): każdy widzi to samo. Konto u asystenta może być na inny adres e-mail niż konto
+przetargi: to bez znaczenia.
 
 --
 Dostajesz tę wiadomość, bo zaproszono Cię do zamkniętej bety przetargi. Jeśli to pomyłka, zignoruj ją: bez

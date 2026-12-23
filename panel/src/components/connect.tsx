@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { postRevoke, type Client, type PanelCommon } from "@/lib/api.ts";
 import { when } from "@/lib/format.ts";
 import { allowedHere, loses } from "@/lib/consent.ts";
@@ -71,7 +72,7 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
   );
 }
 
-/** The account model, said once and plainly: one account is one company, any number of Claude apps see the same. */
+/** The account model, said once and plainly: one account is one company, any number of assistants see the same. */
 export function AccountModel({ email }: { email: string | null }) {
   const site = useSite();
   return (
@@ -80,15 +81,14 @@ export function AccountModel({ email }: { email: string | null }) {
       <AlertTitle>Jedno konto = jedna firma</AlertTitle>
       <AlertDescription>
         <p>
-          {site.connect.holds} Możesz połączyć z nim dowolnie wiele aplikacji Claude
-          (claude.ai i aplikacja Claude na komputer): wszystkie widzą to samo.
+          {site.connect.holds} Możesz połączyć z nim kilka asystentów (np. Claude i ChatGPT): każdy widzi to samo.
         </p>
         <p>
           Przy łączeniu zaloguj się tym samym {site.account}, na którym jesteś teraz:{" "}
           <b className="text-foreground">{email ?? "to konto"}</b>. {site.connect.another}
         </p>
         <p>
-          Konto Claude może być na inny adres e-mail: to bez znaczenia. Claude łączy się z kontem {site.brand}, którym
+          Konto u asystenta może być na inny adres e-mail: to bez znaczenia. Asystent łączy się z kontem {site.brand}, którym
           zalogujesz się w oknie otwartym po kliknięciu <b>Połącz</b>.
         </p>
       </AlertDescription>
@@ -102,36 +102,52 @@ export function ConnectSteps({ state }: { state: PanelCommon }) {
   const email = <b className="text-foreground">{state.account.email ?? "to samo konto"}</b>;
   return (
     <ol className="grid">
-      <Step n={1} done={state.connected} title="Skopiuj adres do wklejenia w Claude">
+      <Step n={1} done={state.connected} title="Skopiuj adres do wklejenia u asystenta">
         <CopyRow text={state.mcp_url} label="Kopiuj adres" />
       </Step>
-      <Step n={2} done={state.connected} title="Dodaj konektor w Claude">
-        <p>
-          W claude.ai albo w aplikacji Claude na komputer otwórz <b>Ustawienia</b> → <b>Konektory</b> →{" "}
-          <b>Dodaj własny konektor</b> (Settings → Connectors → Add custom connector). Nazwa: <code>{site.brand}</code>,
-          adres: wklej skopiowany. Na darmowym planie Claude możesz mieć jeden własny konektor.
-        </p>
-        <p>
-          Na planie Team lub Enterprise: poproś administratora o dodanie konektora {site.brand} z tym adresem, potem kliknij{" "}
-          <b>Połącz</b>.
-        </p>
+      <Step n={2} done={state.connected} title="Dodaj konektor u asystenta">
+        <Tabs defaultValue="claude">
+          <TabsList aria-label="Twój asystent">
+            <TabsTrigger value="claude">Claude</TabsTrigger>
+            <TabsTrigger value="chatgpt">ChatGPT</TabsTrigger>
+          </TabsList>
+          <TabsContent value="claude" className="grid gap-2 pt-2">
+            <p>
+              W claude.ai albo w aplikacji Claude na komputer otwórz <b>Ustawienia</b> → <b>Konektory</b> →{" "}
+              <b>Dodaj własny konektor</b> (Settings → Connectors → Add custom connector). Nazwa: <code>{site.brand}</code>,
+              adres: wklej skopiowany. Wystarczy darmowe konto; mieści jeden własny konektor.
+            </p>
+            <p>
+              Na planie Team lub Enterprise: poproś administratora o dodanie konektora {site.brand} z tym adresem, potem kliknij{" "}
+              <b>Połącz</b>.
+            </p>
+          </TabsContent>
+          <TabsContent value="chatgpt" className="grid gap-2 pt-2">
+            <p>
+              W przeglądarce, na chatgpt.com, otwórz <b>Plugins</b> → <b>Add</b> → <b>Add custom MCP server</b>. Name:{" "}
+              <code>{site.brand}</code>, Server URL: wklej skopiowany adres, Authentication: <b>OAuth</b>. Zaznacz „I understand and
+              want to continue” i kliknij <b>Create as a plugin</b>.
+            </p>
+            <p>Sprawdziliśmy płatny plan Plus, darmowego jeszcze nie. Na planie firmowym serwer dodaje zwykle administrator.</p>
+          </TabsContent>
+        </Tabs>
       </Step>
       <Step n={3} done={state.connected} title={`Zaloguj się ${site.account} i zezwól na dostęp`}>
         {/* an account made with Google has no password: the e-mail fields of the sign-in page are not its way in */}
         {state.account.google.linked ? (
           <p>
-            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie {site.signInTo}: kliknij{" "}
-            <b>Kontynuuj z Google</b> i wybierz {email}, potem kliknij <b>Zezwól</b>. Adres Twojego konta Claude nie
+            Kliknij przy konektorze <b>Połącz</b> (w ChatGPT: Connect {site.brand}). Otworzy się logowanie {site.signInTo}: kliknij{" "}
+            <b>Kontynuuj z Google</b> i wybierz {email}, potem kliknij <b>Zezwól</b>. Adres konta u asystenta nie
             ma znaczenia.
           </p>
         ) : (
           <p>
-            Kliknij przy konektorze <b>Połącz</b> (Connect). Otworzy się logowanie {site.signInTo}: zaloguj się kontem{" "}
-            {email}, potem kliknij <b>Zezwól</b>. Adres Twojego konta Claude nie ma znaczenia.
+            Kliknij przy konektorze <b>Połącz</b> (w ChatGPT: Connect {site.brand}). Otworzy się logowanie {site.signInTo}: zaloguj się kontem{" "}
+            {email}, potem kliknij <b>Zezwól</b>. Adres konta u asystenta nie ma znaczenia.
           </p>
         )}
       </Step>
-      <Step n={4} done={state.connected} title="Czy Claude jest połączony">
+      <Step n={4} done={state.connected} title="Czy asystent jest połączony">
         <Status state={state} />
       </Step>
     </ol>
@@ -148,11 +164,12 @@ function NoConnectionHint({ email }: { email: string | null }) {
       <AlertDescription>
         <ol className="list-decimal pl-5">
           <li>
-            przy łączeniu zalogowano się innym {site.account} niż <b className="text-foreground">{email ?? "to konto"}</b>: w Claude usuń
+            przy łączeniu zalogowano się innym {site.account} niż <b className="text-foreground">{email ?? "to konto"}</b>: u asystenta usuń
             konektor i dodaj go ponownie;
           </li>
           <li>
-            konektor nie jest włączony w czacie: przycisk <b>+</b> pod polem wiadomości.
+            konektor nie jest włączony w czacie: w Claude przycisk <b>+</b> pod polem wiadomości, w ChatGPT wpisz{" "}
+            <code>@{site.brand}</code>.
           </li>
         </ol>
       </AlertDescription>
@@ -160,7 +177,7 @@ function NoConnectionHint({ email }: { email: string | null }) {
   );
 }
 
-/** The live status: waiting for the first call of this account's Claude (after a while, the usual reasons), then
+/** The live status: waiting for the first call of this account's assistant (after a while, the usual reasons), then
  * which app was used and when. Screen readers hear only its changes (one live region that stays mounted), not the
  * polling. */
 export function Status({ state }: { state: PanelCommon }) {
@@ -174,7 +191,7 @@ export function Status({ state }: { state: PanelCommon }) {
     return () => window.clearTimeout(t);
   }, [state.connected]);
   const announce = state.connected
-    ? `Claude jest połączony z kontem ${state.account.email ?? ""}.`
+    ? `Asystent jest połączony z kontem ${state.account.email ?? ""}.`
     : late
       ? "Nadal brak połączenia. Poniżej najczęstsze powody."
       : "";
@@ -193,14 +210,14 @@ export function Status({ state }: { state: PanelCommon }) {
                     {lastUsed(c.last_call?.at)}
                   </span>
                 ))
-              : `Twój Claude już korzysta z ${site.using}.`}
+              : `Twój asystent już korzysta z ${site.using}.`}
           </AlertDescription>
         </Alert>
       ) : (
         <>
           <p className="flex items-center gap-2">
             <LoaderCircleIcon className="size-4 animate-spin" aria-hidden />
-            Czekam, aż Twój Claude pierwszy raz użyje {site.using}… Sprawdzam co chwilę.
+            Czekam, aż Twój asystent pierwszy raz użyje {site.using}… Sprawdzam co chwilę.
           </p>
           {allowed.length > 0 && (
             <p>
@@ -272,8 +289,8 @@ function ConnectedApps({ clients, otherPanel }: { clients: Client[]; otherPanel:
       <CardHeader>
         <CardTitle>Połączone aplikacje</CardTitle>
         <CardDescription>
-          Aplikacje Claude, którym dałeś dostęp do tego konta. Odłączona aplikacja traci dostęp w ciągu 15 minut. Żeby
-          połączyć ją znowu, kliknij w Claude <b>Połącz</b> przy konektorze {site.brand}.
+          Asystenci, którym dałeś dostęp do tego konta. Odłączona aplikacja traci dostęp w ciągu 15 minut. Żeby
+          połączyć ją znowu, kliknij u asystenta <b>Połącz</b> (Connect) przy konektorze {site.brand}.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -291,14 +308,14 @@ function ConnectedApps({ clients, otherPanel }: { clients: Client[]; otherPanel:
   );
 }
 
-/** „Połącz Claude”: the account model, where to click with the live status, the connected apps, the first prompts. */
+/** „Połącz asystenta AI”: the account model, where to click with the live status, the connected apps, the first prompts. */
 export function Connect({ state, onOpenGuide }: { state: PanelCommon; onOpenGuide?: () => void }) {
   const { connect } = useSite();
   return (
     <div className="grid gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Połącz Claude z tym kontem</CardTitle>
+          <CardTitle>Połącz asystenta AI z tym kontem</CardTitle>
           <CardDescription>
             {connect.intro}
           </CardDescription>

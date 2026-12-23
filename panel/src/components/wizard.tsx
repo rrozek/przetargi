@@ -8,9 +8,9 @@ import type { PanelState } from "@/lib/api.ts";
 import { FIRST_PROMPT } from "@/lib/site.ts";
 import { firstStep, type WizardStep } from "@/lib/wizard.ts";
 
-const STEPS = ["Połącz Claude", "Pierwsza rozmowa", "Gotowe"] as const;
-/** A new chat in claude.ai, the guide's last step: the person goes on there. */
-const NEW_CHAT = "https://claude.ai/new";
+const STEPS = ["Połącz asystenta AI", "Pierwsza rozmowa", "Gotowe"] as const;
+/** A new chat in each assistant, the guide's last step: the person goes on there. */
+const NEW_CHAT = [["Claude", "https://claude.ai/new"], ["ChatGPT", "https://chatgpt.com/"]] as const;
 
 /** The step indicator: done steps ticked, the current one marked for screen readers (aria-current). On a phone only
  * the current step's label shows next to the numbers (the others stay for screen readers): three would be clipped. */
@@ -49,8 +49,8 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-/** The start guide after sign-up: connect Claude (live status), the first conversation, done → the tenders.
- * `onClose(finished)` closes it for good in this browser (skipped or finished); the „Połącz Claude” tab reopens it. */
+/** The start guide after sign-up: connect the assistant (live status), the first conversation, done → the tenders.
+ * `onClose(finished)` closes it for good in this browser (skipped or finished); the „Połącz asystenta AI” tab reopens it. */
 export function Wizard({ state, onClose }: { state: PanelState; onClose: (finished: boolean) => void }) {
   const hasProfile = state.profile !== null;
   const [step, setStep] = useState<WizardStep>(() => firstStep({ connected: state.connected, hasProfile }));
@@ -61,7 +61,7 @@ export function Wizard({ state, onClose }: { state: PanelState; onClose: (finish
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="grid gap-1">
             <CardTitle className="text-xl">Witaj w przetargach</CardTitle>
-            <CardDescription>Trzy kroki i Twój Claude zacznie wybierać przetargi dla Twojej firmy.</CardDescription>
+            <CardDescription>Trzy kroki i Twój asystent zacznie wybierać przetargi dla Twojej firmy.</CardDescription>
           </div>
           <Button variant="ghost" size="sm" onClick={() => onClose(false)}>
             Pomiń przewodnik
@@ -82,19 +82,19 @@ export function Wizard({ state, onClose }: { state: PanelState; onClose: (finish
         {step === 1 && (
           <div className="grid gap-4 text-sm">
             <p>
-              Otwórz nowy czat w Claude, włącz w nim konektor <code>przetargi</code> (przycisk <b>+</b> albo menu narzędzi pod
-              polem wiadomości) i wyślij:
+              Otwórz nowy czat i włącz w nim konektor <code>przetargi</code>: w Claude przyciskiem <b>+</b> pod polem wiadomości, w ChatGPT
+              wpisz <code>@przetargi</code> i wybierz go z listy. Potem wyślij:
             </p>
             <CopyRow text={FIRST_PROMPT} label="Kopiuj wiadomość" />
             <p className="text-muted-foreground">
-              Claude zada dwa pytania o Twoją firmę (czym się zajmujesz, czego nie chcesz), zapisze profil i od razu pokaże
+              Asystent zada dwa pytania o Twoją firmę (czym się zajmujesz, czego nie chcesz), zapisze profil i od razu pokaże
               pierwsze przetargi z analizą AI. Profil uzupełnisz później, oceniając przetargi.
             </p>
             {hasProfile ? (
               <Alert className="border-green-600/40 text-green-800 dark:text-green-300">
                 <CheckIcon />
                 <AlertTitle>Profil zapisany</AlertTitle>
-                <AlertDescription>Claude zna już Twoją firmę. Przejdź dalej.</AlertDescription>
+                <AlertDescription>Asystent zna już Twoją firmę. Przejdź dalej.</AlertDescription>
               </Alert>
             ) : (
               <output className="flex items-center gap-2 text-muted-foreground">
@@ -107,16 +107,16 @@ export function Wizard({ state, onClose }: { state: PanelState; onClose: (finish
         {step === 2 && (
           <div className="grid gap-4 text-sm">
             <ul className="grid gap-2">
-              <Check ok={state.connected}>Claude połączony z kontem {state.account.email}</Check>
+              <Check ok={state.connected}>Asystent połączony z kontem {state.account.email}</Check>
               <Check ok={hasProfile}>Profil Twojej firmy zapisany</Check>
             </ul>
             <p>
-              Co dzień rano lista przetargów na dziś czeka w panelu i w Claude („Pokaż mi rekomendacje przetargów”). Oceniaj
+              Co dzień rano lista przetargów na dziś czeka w panelu i u asystenta („Pokaż mi rekomendacje przetargów”). Oceniaj
               przetargi: „pasuje” albo „nie pasuje, bo…”, a lista będzie coraz trafniejsza.
             </p>
             {!(state.connected && hasProfile) && (
               <p className="text-muted-foreground">
-                Brakujący krok możesz zrobić później: przewodnik otworzysz ponownie w zakładce „Połącz Claude”.
+                Brakujący krok możesz zrobić później: przewodnik otworzysz ponownie w zakładce „Połącz asystenta AI”.
               </p>
             )}
           </div>
@@ -138,11 +138,13 @@ export function Wizard({ state, onClose }: { state: PanelState; onClose: (finish
           </Button>
         ) : (
           <div className="flex flex-wrap justify-end gap-2">
-            <a className={buttonVariants({ variant: "outline" })} href={NEW_CHAT} target="_blank" rel="noopener noreferrer">
-              Otwórz Claude
-              <ExternalLinkIcon data-icon="inline-end" />
-              <span className="sr-only"> (nowa karta)</span>
-            </a>
+            {NEW_CHAT.map(([name, url]) => (
+              <a key={name} className={buttonVariants({ variant: "outline" })} href={url} target="_blank" rel="noopener noreferrer">
+                Otwórz {name}
+                <ExternalLinkIcon data-icon="inline-end" />
+                <span className="sr-only"> (nowa karta)</span>
+              </a>
+            ))}
             <Button onClick={() => onClose(true)}>
               Zobacz przetargi
               <ArrowRightIcon data-icon="inline-end" />

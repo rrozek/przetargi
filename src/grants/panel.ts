@@ -1,5 +1,5 @@
 // What the grants panel shows (ADR 0008 § 4): the calls, by the same `select` as find_grants, and the person's saved company data and
-// applications, read-only: they are prepared with the person's Claude. Only facts, in the shapes of panel-api.ts; the days are
+// applications, read-only: they are prepared with the person's assistant. Only facts, in the shapes of panel-api.ts; the days are
 // computed here, in Warsaw.
 import _ from "lodash";
 import type { CallsBody, GrantsPanelState, PanelCalls, Served } from "../panel-api.ts";
@@ -47,8 +47,8 @@ export async function list(c: Call, a: CallsBody): Promise<PanelCalls> {
 }
 
 
-// who does it, in Claude's words to the tool → as the person reads it; anything else (księgowość, bank) as it is
-const WHO: Record<string, string> = { osoba: "Ty", claude: "Claude", agent: "Claude", ai: "Claude" };
+// who does it, in the assistant's words to the tool → as the person reads it; anything else (księgowość, bank) as it is
+const WHO: Record<string, string> = { osoba: "Ty", claude: "Asystent", chatgpt: "Asystent", gpt: "Asystent", agent: "Asystent", asystent: "Asystent", ai: "Asystent" };
 
 /** „Moje wnioski”: every application with what is still open in it. */
 export async function state(c: Call): Promise<Omit<GrantsPanelState, Served>> {

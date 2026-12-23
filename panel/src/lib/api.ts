@@ -28,7 +28,7 @@ const STATUS_TEXT: Record<number, string> = {
   401: "Sesja wygasła. Zaloguj się ponownie.",
   403: "Odmowa: konto zostało usunięte albo żądanie nie przyszło z tej strony.",
   413: "Za długi tekst: skróć komentarz.",
-  429: "Masz już inne wywołania w toku (np. Twój Claude). Poczekaj chwilę i spróbuj ponownie.",
+  429: "Masz już inne wywołania w toku (np. Twój asystent). Poczekaj chwilę i spróbuj ponownie.",
   503: "Serwer jest zajęty. Spróbuj za chwilę.",
 };
 
@@ -69,7 +69,7 @@ export const getConnection = () => request<PanelConnection>("/panel/api/connecti
 export const postFeedback = (body: FeedbackBody) =>
   request<{ text: string }>("/panel/api/feedback", { method: "POST", body });
 
-/** `POST /panel/api/profile`: the keys edited in „Twoja firma”, on top of `base_version` (409 when Claude saved
+/** `POST /panel/api/profile`: the keys edited in „Twoja firma”, on top of `base_version` (409 when the assistant saved
  * meanwhile). */
 export const postProfile = (body: ProfilePatch) => request<{ text: string }>("/panel/api/profile", { method: "POST", body });
 
@@ -84,7 +84,7 @@ export const postRecommendations = () =>
 export const postRecording = (body: RecordingBody) =>
   request<{ text: string }>("/panel/api/recording", { method: "POST", body });
 
-/** `POST /panel/api/shared`: a claude.ai share link of a conversation, with an optional comment. */
+/** `POST /panel/api/shared`: a Claude or ChatGPT share link of a conversation, with an optional comment. */
 export const postShared = (body: SharedBody) => request<{ text: string }>("/panel/api/shared", { method: "POST", body });
 
 /** `POST /panel/api/revoke`: „Odłącz” one connected app of this account. */

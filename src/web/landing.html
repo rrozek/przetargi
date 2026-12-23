@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>przetargi: przetargi publiczne dopasowane do Twojej firmy</title>
-<meta name="description" content="Otwarte przetargi z Biuletynu Zamówień Publicznych dopasowane do Twojego profilu i analizowane przez Twojego Claude.">
+<meta name="description" content="Otwarte przetargi z Biuletynu Zamówień Publicznych dopasowane do Twojego profilu i analizowane przez Twojego asystenta AI.">
 <style>
   /* the brand fonts, served by the app (/fonts, web/fonts/README.md) */
   @font-face { font-family: "Fraunces"; font-weight: 600; font-display: swap; src: url(/fonts/Fraunces-SemiBold.woff2) format("woff2"); }
@@ -170,12 +170,12 @@
       <span class="badge">Zamknięta beta · z zaproszeniem</span>
       <h1>Co rano przetargi dopasowane do Twojej firmy</h1>
       <p class="lead">Każdego ranka czytamy nowe ogłoszenia z Biuletynu Zamówień Publicznych (BZP) i zestawiamy je
-        z profilem Twojej firmy. Każdą propozycję analizuje Twój własny Claude, z liczbami i ich źródłem. Ty decydujesz,
+        z profilem Twojej firmy. Każdą propozycję analizuje Twój własny asystent AI, z liczbami i ich źródłem. Ty decydujesz,
         czy warto złożyć ofertę.</p>
-      <p class="need">Serwis działa przez <strong>Twojego własnego Claude</strong> (claude.ai albo aplikacja Claude na
-        komputer): podłączasz go jako konektor, a Claude czyta przetargi, zadaje dwa pytania na start o firmę i analizuje
-        przetargi na Twoim koncie. Potrzebujesz konta Claude; własny konektor da się dodać na każdym planie, także
-        darmowym (tam najwyżej jeden).</p>
+      <p class="need">Serwis działa przez <strong>Twojego własnego asystenta AI</strong> (Claude albo ChatGPT):
+        podłączasz go jako konektor, a asystent czyta przetargi, zadaje dwa pytania na start o firmę i analizuje
+        przetargi na Twoim koncie. W Claude wystarczy darmowe konto (mieści jeden własny konektor), w ChatGPT
+        sprawdziliśmy płatny plan Plus, darmowego jeszcze nie.</p>
       <div class="actions">
         <a class="btn" href="#start">Jak zacząć</a>
         <a class="plain" href="/sign-up">Mam już kod zaproszenia</a>
@@ -207,7 +207,7 @@
         termin, szacunek zamawiającego, ceny zwycięskie w Twojej branży, kryteria oceny i warunki udziału.</p></li>
       <li><div class="rn" aria-hidden="true">II</div><h3>Liczby ze źródłem</h3><p>Każda liczba mówi, skąd pochodzi.
         Szacunek jest oznaczony jako szacunek, nigdy udawany jako fakt z ogłoszenia.</p></li>
-      <li><div class="rn" aria-hidden="true">III</div><h3>Analiza AI Twojego Claude</h3><p>Claude czyta ogłoszenie i sprawdza
+      <li><div class="rn" aria-hidden="true">III</div><h3>Analiza AI Twojego asystenta</h3><p>Asystent czyta ogłoszenie i sprawdza
         dopasowanie, pracochłonność i ryzyka, na Twoim koncie i z Twoim profilem firmy.</p></li>
       <li><div class="rn" aria-hidden="true">IV</div><h3>Uczy się z Twoich opinii</h3><p>Oznaczasz przetargi: interesuje mnie
         albo nie, i osobno, czy możesz startować; odrzucone nie wracają, a Twoje filtry zawężają kolejne listy.</p></li>
@@ -217,33 +217,38 @@
   <section id="start">
     <div>
       <h2>Jak zacząć</h2>
-      <p>Pięć kroków, około dziesięciu minut. Kilka pytań na start o firmę zadaje Claude.</p>
+      <p>Pięć kroków, około dziesięciu minut. Kilka pytań na start o firmę zadaje asystent.</p>
     </div>
     <ol class="steps">
       <li><span class="n" aria-hidden="true">1</span><div><h3>Poproś o zaproszenie</h3><p>Serwis jest w zamkniętej
         becie. Kod zaproszenia działa raz; konto zakładasz na dowolny adres e-mail.</p></div></li>
-      <li><span class="n" aria-hidden="true">2</span><div><h3>Dodaj konektor w Claude</h3>
-        <p class="label">claude.ai lub aplikacja Claude na komputer</p>
+      <li><span class="n" aria-hidden="true">2</span><div><h3>Dodaj konektor u asystenta</h3>
+        <p>Adres serwera, ten sam dla każdego asystenta:</p>
+        <div class="copyrow"><pre>$mcp_url</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj adres</button></div>
+        <p class="label">Claude: claude.ai lub aplikacja na komputer</p>
         <p>Otwórz <kbd>Ustawienia</kbd> albo <kbd>Dostosuj</kbd> (Settings, Customize) → <kbd>Konektory</kbd>
           (Connectors) → <kbd>Dodaj własny konektor</kbd> (Add custom connector). Nazwa: <code>przetargi</code>,
-          adres serwera:</p>
-        <div class="copyrow"><pre>$mcp_url</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj adres</button></div>
-        <p>Na planie Team lub Enterprise: poproś administratora o dodanie konektora przetargi z tym adresem, potem kliknij <kbd>Połącz</kbd>.</p></div></li>
-      <li><span class="n" aria-hidden="true">3</span><div><h3>Załóż konto z kodem</h3><p>Kliknij przy konektorze
-        <kbd>Połącz</kbd> (Connect): Claude otworzy stronę logowania tego serwisu. Wybierz „Załóż konto”, wpisz kod, swój adres
-        e-mail i hasło, a potem zgódź się na dostęp Claude do Twojego konta.</p></div></li>
+          adres: wklej skopiowany.</p>
+        <p>Na planie Team lub Enterprise: poproś administratora o dodanie konektora przetargi z tym adresem, potem kliknij <kbd>Połącz</kbd>.</p>
+        <p class="label">ChatGPT: chatgpt.com w przeglądarce</p>
+        <p>Otwórz <kbd>Plugins</kbd> → <kbd>Add</kbd> → <kbd>Add custom MCP server</kbd>. Name: <code>przetargi</code>, Server URL: wklej
+          skopiowany adres, Authentication: <kbd>OAuth</kbd>. Zaznacz <kbd>I understand and want to continue</kbd> i kliknij
+          <kbd>Create as a plugin</kbd>.</p></div></li>
+      <li><span class="n" aria-hidden="true">3</span><div><h3>Załóż konto z kodem</h3><p>Kliknij
+        <kbd>Połącz</kbd> (w ChatGPT <kbd>Connect przetargi</kbd>): asystent otworzy stronę logowania tego serwisu. Wybierz „Załóż konto”, wpisz kod, swój adres
+        e-mail i hasło, a potem zgódź się na dostęp asystenta do Twojego konta.</p></div></li>
       <li><span class="n" aria-hidden="true">4</span><div><h3>Pierwsza rozmowa</h3><p>Otwórz nowy czat i włącz
-        w nim konektor <code>przetargi</code> (przycisk <kbd>+</kbd> albo menu narzędzi pod polem wiadomości). Potem
+        w nim konektor <code>przetargi</code> (w Claude przycisk <kbd>+</kbd> pod polem wiadomości, w ChatGPT wpisz <code>@przetargi</code>). Potem
         wklej po kolei:</p>
         <ol class="prompts">
           <li><div class="copyrow"><pre>Skonfiguruj mój profil przetargów</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
-            <p>Claude zada dwa pytania o Twoją firmę (czym się zajmujesz, czego nie chcesz), zapisze profil i od razu pokaże pierwsze przetargi.</p></li>
+            <p>Asystent zada dwa pytania o Twoją firmę (czym się zajmujesz, czego nie chcesz), zapisze profil i od razu pokaże pierwsze przetargi.</p></li>
           <li><div class="copyrow"><pre>Pokaż mi rekomendacje przetargów na ten tydzień</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
-            <p>Claude pobierze listę na dziś i przeanalizuje każdy przetarg; to trwa do minuty.</p></li>
+            <p>Asystent pobierze listę na dziś i przeanalizuje każdy przetarg; to trwa do minuty.</p></li>
           <li><div class="copyrow"><pre>Ten przetarg mi nie pasuje, bo [powód]</pre><button type="button" class="copy" hidden aria-live="polite">Kopiuj</button></div>
-            <p>Claude zapisze Twoją opinię; podobne przetargi nie wrócą.</p></li>
+            <p>Asystent zapisze Twoją opinię; podobne przetargi nie wrócą.</p></li>
         </ol></div></li>
-      <li><span class="n" aria-hidden="true">5</span><div><h3>Zobacz przykład</h3><p>Poproś Claude
+      <li><span class="n" aria-hidden="true">5</span><div><h3>Zobacz przykład</h3><p>Poproś asystenta
         o rekomendacje albo otwórz <a href="/panel">panel</a>: listę na dziś, Twój profil i rynek w Twojej branży,
         a opinię o każdym przetargu dasz jednym kliknięciem.</p></div></li>
     </ol>

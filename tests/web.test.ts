@@ -1,6 +1,7 @@
 // web.ts: the invite e-mail that deploy/invite.sh sends through SES, /privacy and the landing filled from the
 // deployment's values, and the card list page of the MCP host. Each test name says the regression it catches.
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import _ from "lodash";
 import * as mcp from "../src/mcp.ts";
@@ -54,18 +55,31 @@ test("the invite names no address and says the code is one-time and works under 
   }
 });
 
-test("the invite names the guide's steps, two start questions, the free plan's one connector, and only the clients that connected", () => {
+test("the invite names the guide's steps, two start questions, what each assistant needs, and only the clients that connected", () => {
   for (const part of parts()) {
     const flat = part.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     // the connector's address is the guide's (next to where to paste it), not the mail's
     assert.ok(!part.includes("/mcp"), part);
-    for (const step of ["Załóż konto", "Połącz Claude", "Pierwsza rozmowa"]) assert.ok(flat.includes(step), step);
-    assert.ok(flat.indexOf("Załóż konto") < flat.indexOf("Połącz Claude") && flat.indexOf("Połącz Claude") < flat.indexOf("Pierwsza rozmowa"));
-    assert.ok(flat.includes("Claude zada dwa pytania o Twoją firmę") && !flat.includes("kilka pytań"));
-    assert.ok(flat.includes("Na darmowym planie Claude możesz mieć jeden własny konektor."));
-    // Claude Code never connected for real (docs/todo.md): the mail names claude.ai and the desktop app only
-    assert.ok(flat.includes("claude.ai i aplikacja Claude na komputer") && !part.includes("Claude Code"));
+    for (const step of ["Załóż konto", "Połącz asystenta AI", "Pierwsza rozmowa"]) assert.ok(flat.includes(step), step);
+    assert.ok(flat.indexOf("Załóż konto") < flat.indexOf("Połącz asystenta AI") && flat.indexOf("Połącz asystenta AI") < flat.indexOf("Pierwsza rozmowa"));
+    assert.ok(flat.includes("Asystent zada dwa pytania o Twoją firmę") && !flat.includes("kilka pytań"));
+    assert.ok(flat.includes("Claude: wystarczy darmowe konto, mieści jeden własny konektor. ChatGPT: sprawdziliśmy płatny plan Plus, darmowego jeszcze nie"));
+    // Claude Code never connected for real (docs/todo.md): the mail does not name it
+    assert.ok(!part.includes("Claude Code"));
   }
+});
+
+test("no page or mail presumes one assistant: whichever names Claude names ChatGPT too (owner 2026-12-23)", () => {
+  const all: [string, string][] = ["landing.html", "regulamin.html", "invite-mail.txt", "invite-mail.html"]
+    .flatMap((f) => [f, `grants/${f}`]).map((f) => [f, readFileSync(new URL(`../src/web/${f}`, import.meta.url), "utf8")]);
+  for (const [name, text] of all) assert.ok(text.includes("Claude") && text.includes("ChatGPT"), name);
+  // the usual ways a sentence would presume Claude, in the panel, the sign-in pages and the replies too
+  const root = new URL("..", import.meta.url);
+  const code = [...globSync("panel/src/**/*.{ts,tsx}", { cwd: root }), "auth/src/products.json", "auth/src/pages.mjs",
+    ...globSync("src/{*,grants/*}.ts", { cwd: root })].map((f): [string, string] => [f, readFileSync(new URL(f, root), "utf8")]);
+  assert.ok(code.length > 40);
+  for (const [name, text] of [...all, ...code]) assert.doesNotMatch(text.replace(/\s+/g, " "),
+    /(Twój|Twojego|Twoim|swoim|[Pp]ołącz|[Zz]apytaj|[Pp]oproś|\bdo|\bz|\bbez|\bdla|przez) Claude\b|Claude (zada|czyta|zapisze|pobierze|zapyta|pyta|widzi|zobaczy|może|jest połączony)/, name);
 });
 
 test("the invite names no one who invites (owner 2026-12-18), and the subject stays", () => {

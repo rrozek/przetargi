@@ -27,7 +27,7 @@ export const MAX_HITS = 12; // fragments of one search in a document
 const STALE = Temporal.Duration.from({ hours: 72 }); // a source not listed whole for this long is named in the replies
 
 /** What the base does not hold, so that "nothing found" is never read as "nothing exists": `panel` in the panel's
- * „Czego tu nie ma” (shorter), `agent` in what Claude is told (gaps). */
+ * „Czego tu nie ma” (shorter), `agent` in what the assistant is told (gaps). */
 export const notInBase = (): { panel: string; agent: string }[] => {
   const same = (words: string) => ({ panel: words, agent: words });
   return [

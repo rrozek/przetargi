@@ -39,7 +39,7 @@ function errorReturn(path, f) {
   if (path === "/sign-up" && f.invite?.trim()) back.set("code", f.invite.trim());
   return back.size ? `${path}?${back}` : path;
 }
-// where a person who signed up on their own lands: the panel's start guide (connect Claude, the first conversation)
+// where a person who signed up on their own lands: the panel's start guide (connect the assistant, the first conversation)
 const WELCOME = "/panel?start";
 const FORMS = {
   "/sign-in": (f) => f.via === "google" ? social("/sign-in", f)

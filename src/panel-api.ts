@@ -59,7 +59,7 @@ export const PanelCommon = z.object({
      * `linked` once this account is linked to Google. */
     google: z.object({ enabled: z.boolean(), linked: z.boolean() }),
   }),
-  /** The OAuth clients (Claude) this account authorised, newest token first, each with its latest tool call. */
+  /** The OAuth clients (Claude, ChatGPT) this account authorised, newest token first, each with its latest tool call. */
   clients: z.array(
     z.object({
       client_id: z.string(),
@@ -73,7 +73,7 @@ export const PanelCommon = z.object({
   ),
   /** True once any agent of this account made a tool call: the connect step's live status. */
   connected: z.boolean(),
-  /** The MCP endpoint to connect Claude to. */
+  /** The MCP endpoint to connect the assistant to. */
   mcp_url: z.string(),
   /** The other site's panel, when this account may open it too (ADR 0008 § 4); else null. */
   other_panel: z.string().nullable(),
@@ -195,7 +195,7 @@ export const PanelCalls = z.object({
 export type PanelCalls = z.infer<typeof PanelCalls>;
 
 const Count = z.object({ done: z.number(), total: z.number() });
-/** One application in „Moje wnioski”, read-only: the person prepares it with Claude. */
+/** One application in „Moje wnioski”, read-only: the person prepares it with the assistant. */
 export const GrantApplication = z.object({
   id: z.string(),
   title: z.string(),
@@ -290,14 +290,14 @@ export type RecordingBody = z.infer<typeof RecordingBody>;
 export const RevokeBody = z.object({ client_id: z.string().min(1).max(2048) });
 export type RevokeBody = z.infer<typeof RevokeBody>;
 
-/** A claude.ai share link (in Claude: Share → Copy link), nothing else: no query, no fragment. */
-export const SHARE_LINK = /^https:\/\/claude\.ai\/share\/[A-Za-z0-9-]{8,64}$/;
+/** A public share link of a conversation in Claude or ChatGPT, nothing else: no query, no fragment. */
+export const SHARE_LINK = /^https:\/\/(claude\.ai|chatgpt\.com)\/share\/[A-Za-z0-9-]{8,64}$/;
 export const MAX_SHARE_COMMENT = 2000;
 
 /** `POST /panel/api/shared` (JSON): a conversation the person sends us („Prześlij nam rozmowę”), with an optional
  * comment. */
 export const SharedBody = z.object({
-  url: z.string().trim().regex(SHARE_LINK, "To nie jest link do udostępnionej rozmowy z Claude (https://claude.ai/share/…)."),
+  url: z.string().trim().regex(SHARE_LINK, "To nie jest link do udostępnionej rozmowy (https://claude.ai/share/… albo https://chatgpt.com/share/…)."),
   comment: z.string().max(MAX_SHARE_COMMENT, `Komentarz: najwyżej ${MAX_SHARE_COMMENT} znaków.`).optional(),
 });
 export type SharedBody = z.infer<typeof SharedBody>;

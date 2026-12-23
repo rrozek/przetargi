@@ -257,9 +257,9 @@ const BODIES = {
       `<dt>Zostaje</dt><dd><b>${escape(m.a.email)}</b>: logujesz się do niego jak dotąd (${m.a.signIns}).</dd>` +
       `<dt>Usuwamy</dt><dd><b>${escape(m.b.email)}</b> razem z adresem e-mail i logowaniem (${m.b.signIns}): przestanie działać.</dd></dl>` +
       `<p>Na konto <b>${escape(m.a.email)}</b> przejdą z konta <b>${escape(m.b.email)}</b>: ` +
-      [...m.moves.map((p) => `dane z serwisu ${config.PRODUCTS[p].brand} (${config.PRODUCTS[p].data})`), "dostęp do serwisów, zaakceptowane dokumenty, historia tego, co Claude robił w serwisach, i rozmowy przesłane nam z panelu"].join("; ") + `.</p>` +
+      [...m.moves.map((p) => `dane z serwisu ${config.PRODUCTS[p].brand} (${config.PRODUCTS[p].data})`), "dostęp do serwisów, zaakceptowane dokumenty, historia tego, co asystent robił w serwisach, i rozmowy przesłane nam z panelu"].join("; ") + `.</p>` +
       (m.recordingOff ? `<p class="note">Na jednym z kont zapis przebiegu jest wyłączony: po scaleniu będzie wyłączony, a wcześniejszy zapis usuniemy.</p>` : "") +
-      `<p class="note">Claude połączony z kontem <b>${escape(m.b.email)}</b> straci dostęp; połącz go znowu, logując się jako <b>${escape(m.a.email)}</b>.</p>` +
+      `<p class="note">Asystent połączony z kontem <b>${escape(m.b.email)}</b> straci dostęp; połącz go znowu, logując się jako <b>${escape(m.a.email)}</b>.</p>` +
       `<p class="note"><b>Tego nie można cofnąć.</b></p>`,
     form: ({ merging: m }) => `<input type="hidden" name="a" value="${escape(m.a.id)}"><input type="hidden" name="b" value="${escape(m.b.id)}">` +
       `<div class="actions"><button class="primary" name="step" value="confirm">Scal konta</button>` +

@@ -11,7 +11,7 @@ import { postRecording, postShared, type PanelCommon } from "@/lib/api.ts";
 import { recordingCovers } from "@/lib/consent.ts";
 import { useSite } from "@/lib/site.ts";
 
-/** „Prześlij nam rozmowę”: a claude.ai share link and an optional comment (the server checks the link), and the switch
+/** „Prześlij nam rozmowę”: a Claude or ChatGPT share link and an optional comment (the server checks the link), and the switch
  * of full recording (owner decision 2026-12-18: on by default, one switch turns it off). */
 export function Share({ state }: { state: PanelCommon }) {
   return (
@@ -44,17 +44,17 @@ function SendConversation() {
       <CardHeader>
         <CardTitle>Prześlij nam rozmowę</CardTitle>
         <CardDescription>
-          Rozmowa z Claude o {site.about} bardzo pomaga nam ulepszać aplikację: widzimy, o co prosisz i gdzie coś nie działa.
+          Rozmowa z asystentem o {site.about} bardzo pomaga nam ulepszać aplikację: widzimy, o co prosisz i gdzie coś nie działa.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>W Claude otwórz rozmowę i kliknij „Share” (Udostępnij) w prawym górnym rogu.</li>
+          <li>Otwórz rozmowę, którą chcesz przesłać. Link pokaże ją każdemu, kto go ma.</li>
           <li>
-            W polu dostępu wybierz „Anyone with the link” (Każdy, kto ma link), nie „Only invited”: inaczej nie
-            otworzymy rozmowy.
+            W Claude: kliknij „Share” (Udostępnij) w prawym górnym rogu, wybierz „Anyone with the link” (Każdy, kto ma
+            link), nie „Only invited”, i kliknij „Copy link” (Kopiuj link).
           </li>
-          <li>Kliknij „Copy link” (Kopiuj link).</li>
+          <li>W ChatGPT: kliknij „Share”. Uwaga: to kliknięcie od razu tworzy publiczny link i go kopiuje.</li>
           <li>Wklej link niżej i kliknij „Wyślij”.</li>
         </ol>
         <form className="grid gap-3" onSubmit={submit}>
@@ -64,7 +64,7 @@ function SendConversation() {
               id="share-url"
               type="url"
               inputMode="url"
-              placeholder="https://claude.ai/share/…"
+              placeholder="https://claude.ai/share/… albo https://chatgpt.com/share/…"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               required
@@ -107,7 +107,7 @@ function RecordingSwitch({ on, covers }: { on: boolean; covers: string | null })
       <CardHeader>
         <CardTitle>Zapisywanie przebiegu rozmów do ulepszania aplikacji: {on ? "włączone" : "wyłączone"}</CardTitle>
         <CardDescription>
-          Zapisujemy, o co Twój Claude prosi aplikację i co od niej dostaje, z krótkimi notatkami, po co. Całej rozmowy nie
+          Zapisujemy, o co Twój asystent prosi aplikację i co od niej dostaje, z krótkimi notatkami, po co. Całej rozmowy nie
           widzimy. Wyłączenie usuwa też to, co już zapisaliśmy. Szczegóły:{" "}
           <a href="/privacy" className="text-primary underline underline-offset-4">
             Prywatność

@@ -81,7 +81,7 @@ export function Market({ state }: { state: PanelState }) {
           <li>Gdy przypadków jest mniej niż 5, piszemy „{TOO_FEW}” zamiast liczby.</li>
           <li>„≈ przybliżenie” znaczy, że liczbę wyliczamy z założeniem (VAT 23%), a nie wprost z ogłoszenia.</li>
           <li>
-            Twój Claude zna te same liczby (narzędzie niche_stats) i pełne tabele niszy: napisz „pokaż statystyki mojej
+            Twój asystent zna te same liczby (narzędzie niche_stats) i pełne tabele niszy: napisz „pokaż statystyki mojej
             niszy”.
           </li>
         </ul>

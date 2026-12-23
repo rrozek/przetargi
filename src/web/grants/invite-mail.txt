@@ -1,7 +1,7 @@
 Zaproszenie do serwisu dotacje
 
 Zapraszamy Cię do serwisu dotacje. Zobaczysz w nim otwarte i planowane nabory wniosków o pieniądze dla firm, a wniosek
-przygotujesz ze swoim Claude.
+przygotujesz ze swoim asystentem AI.
 
 Załóż konto (kod zaproszenia jest już wpisany):
 
@@ -14,13 +14,14 @@ Gdyby link nie zadziałał, otwórz $base_url/sign-up i wpisz kod:
 
 Masz już konto w serwisie przetargi? Nie zakładaj drugiego: zaloguj się nim na $base_url/sign-in i wpisz ten kod.
 
-Co dalej (nabory przejrzysz od razu, bez Claude):
+Co dalej (nabory przejrzysz od razu, bez asystenta):
 
 1. Załóż konto: z linku powyżej, na swój adres e-mail.
 2. Przejrzyj nabory w panelu: przy każdym termin, województwo i kto może się zgłosić, jeśli źródło je podaje, oraz
    link do źródła.
-3. Połącz Claude, gdy zechcesz pracować nad wnioskiem: zakładka „Połącz Claude” poda adres i kroki. Potem napisz
-   do niego „Znajdź dotację dla mojej firmy”. Wystarczy darmowe konto Claude; możesz w nim mieć jeden własny konektor.
+3. Połącz asystenta AI, gdy zechcesz pracować nad wnioskiem: zakładka „Połącz asystenta AI” poda adres i kroki. Potem napisz
+   do niego „Znajdź dotację dla mojej firmy”. W Claude wystarczy darmowe konto (mieści jeden
+   własny konektor), w ChatGPT sprawdziliśmy płatny plan Plus, darmowego jeszcze nie.
 
 Serwis niczego nie składa za Ciebie i nie obiecuje dotacji: wniosek podpisujesz i wysyłasz samodzielnie,
 a o pieniądzach decyduje instytucja.

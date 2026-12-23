@@ -469,7 +469,8 @@ test("a conversation link sent from the panel is checked and stored for the owne
   assert.equal(sent.status, 200, await sent.clone().text());
   assert.match(PanelReply.parse(await sent.json()).text, /Dziękujemy/);
   assert.equal((await panel("user-b", "/panel/api/shared", { url: LINK })).status, 200); // the comment is optional
-  for (const bad of ["http://claude.ai/share/0b1c2d3e-4f5a", "https://claude.ai/chat/0b1c2d3e-4f5a", "https://evil.example.test/share/0b1c2d3e",
+  assert.ok(SHARE_LINK.test("https://chatgpt.com/share/0b1c2d3e-4f5a-83ed-8d9e-0f1a2b3c4d5e")); // ChatGPT's public link
+  for (const bad of ["https://chatgpt.com/c/0b1c2d3e-4f5a-83ed", "https://chatgpt.com.evil.example.test/share/0b1c2d3e", "http://claude.ai/share/0b1c2d3e-4f5a", "https://claude.ai/chat/0b1c2d3e-4f5a", "https://evil.example.test/share/0b1c2d3e",
     "https://claude.ai.evil.example.test/share/0b1c2d3e", `${LINK}?x=1`, `${LINK}#a`, "https://claude.ai/share/", "claude.ai/share/0b1c2d3e-4f5a"]) {
     assert.ok(!SHARE_LINK.test(bad), bad);
     const res = await panel("user-a", "/panel/api/shared", { url: bad });
@@ -528,7 +529,7 @@ test("a card list stored by an older version (no kwalifikacja) still reads as a 
   await s.saveCardSet(set.run_id, doc, set.reasons);
   const got = PanelState.parse(await (await panel("user-a", "/panel/api/state")).json());
   assert.ok(got.card_set!.cards.length > 0);
-  assert.ok(got.card_set!.cards.every((c) => c.kwalifikacja.werdykt === "niejasne" && /poproś Claude/.test(c.kwalifikacja.powod)));
+  assert.ok(got.card_set!.cards.every((c) => c.kwalifikacja.werdykt === "niejasne" && /poproś asystenta/.test(c.kwalifikacja.powod)));
 });
 
 test("the panel has the tools' protections: chips of the card, busy user, deleted user", async () => {

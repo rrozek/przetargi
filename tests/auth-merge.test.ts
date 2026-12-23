@@ -121,7 +121,7 @@ test("the confirmation names both accounts, what moves, which sign-in remains an
   const page = await html("/merge/confirm", { merging: MERGING });
   for (const words of ["<dt>Zostaje</dt><dd><b>a@example.test</b>: logujesz się do niego jak dotąd (hasłem).",
     "<dt>Usuwamy</dt><dd><b>&lt;b&gt;b@example.test</b> razem z adresem e-mail i logowaniem (przez Google): przestanie działać.",
-    "dane z serwisu dotacje (dane firmy i wnioski)", "historia tego, co Claude robił w serwisach", "zapis przebiegu jest wyłączony", "<b>Tego nie można cofnąć.</b>",
+    "dane z serwisu dotacje (dane firmy i wnioski)", "historia tego, co asystent robił w serwisach", "zapis przebiegu jest wyłączony", "<b>Tego nie można cofnąć.</b>",
     `<form method="post" action="/merge">`, `name="a" value="id-a"`, `name="b" value="id-b"`, `name="step" value="confirm"`, `name="step" value="cancel"`])
     assert.ok(page.includes(words), words);
   assert.ok(!page.includes("<b>b@example.test"), "the address is escaped");

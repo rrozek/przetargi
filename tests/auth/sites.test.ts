@@ -135,7 +135,7 @@ test("/join gives access only for this site's unused code, with the box ticked, 
   assert.deepEqual([await unused(g.code), await access(g.id)], [false, ["grants", "tenders"]]);
   assert.equal((await acceptances(conn, g.a)).length, 2);
   assert.deepEqual((await conn.query("SELECT terms_version FROM app.terms_acceptance WHERE user_id = $1 AND product = 'grants'", [g.id])).rows,
-    [{ terms_version: "2026-12-21" }]);
+    [{ terms_version: "2026-12-23" }]);
   // it has access now: on to the panel, and a further code stays unused
   const spare = await invite(conn, g.a, "grants");
   assert.equal((await openJoin(g.grants)).headers.get("location"), "/panel");

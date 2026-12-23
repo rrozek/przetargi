@@ -4,8 +4,8 @@ Ideas and known gaps to come back to. Not scheduled.
 
 ## Claude Code as a named client (UX review, 2026-12-18)
 
-The invite mail and the panel name only claude.ai and the Claude desktop app: Claude Code was never connected for
-real (ADR 0001 risk 41), `architecture.md` calls it not an allowed client and the landing's test guards against it.
+The invite mail and the panel name Claude and ChatGPT, not Claude Code: it was never connected for
+real (ADR 0001 risk 41) and the landing's test guards against it.
 Once it connects live (OAuth through `/mcp`, each tool called once), add it back in the mail, `AccountModel` and
 `ConnectSteps` (with `claude mcp add --transport http przetargi <MCP_RESOURCE_URL>`), the landing and its test.
 

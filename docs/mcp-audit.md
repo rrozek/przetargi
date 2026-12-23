@@ -75,7 +75,7 @@ token**, not the usual 4 (so a 45,000-character reply is ≈ 23,000 tokens).
 | Reply format | `service.render` | server text, then the caller's own data as JSON, then untrusted values as JSON inside `<dane_bzp>` (`cards.fence_json`) |
 | Identity | `server.current_user` | user = token `sub`, agent = `azp`, verified against Better Auth's JWKS (`auth.py`); never an argument |
 | Isolation | `store.UserStore(conn, user_id)` | every `app` row keyed by `user_id`; only `store.py` touches schema `app`; the index `bzp` is shared and public |
-| Clients | `ALLOWED_CLIENT_HOSTS` (`.env.example`: `claude.ai`) | CIMD only, no DCR (ADR 0001 risk 16): **today only Claude's connector backend can connect** |
+| Clients | `ALLOWED_CLIENT_HOSTS` (`.env.example`: `claude.ai`) | CIMD only, no DCR (ADR 0001 risk 16): at the time of the audit only Claude's connector backend could connect; ChatGPT since 2026-12-23 |
 | Bounds | `server.py`, `service.py`, role `serve`, nginx | 2 calls in flight per user, 4 workers, 60 s worker wait, 30 s statement timeout, `limit_req` per token and address, body ≤ 256 KB, argument lengths, reply ≤ 45,000 characters (`MAX_REPLY`), ≤ 1000 rated cards, ≤ 100 rule values |
 | Search | `service.search_tenders` | loads every open CN (`cards.open_cns`, 5,064 rows, 226 ms [measured]) and filters in Python: title word-beginnings, main-CPV prefix, province; newest first; ≤ 50; says "N z M pasujących" |
 | Matching and rank | `profile.screen`, `cards.select`, `cards.decide` | deterministic: pools by CPV/keyword, exclusions counted by reason (I7), rank boosts, quota, a decision rule over the agent's stored answer; comparables and statistics in `report.py` with `MIN_N` = 5 |
@@ -259,8 +259,8 @@ How the pieces answer the brief's questions [code unless marked]:
 | Client | Can connect to us today | Remote HTTP + OAuth | Annotations used | `instructions` to model | Tool search | Code calling MCP tools | Result / time limits |
 |---|---|---|---|---|---|---|---|
 | Claude.ai web, Desktop, mobile, Cowork | **yes** (CIMD from `claude.ai`) | yes; CIMD and DCR | read-only may run without per-call approval; per-tool Always allow / Needs approval / Blocked | **not documented; community reports: dropped** | yes, default "only when a chat needs them" | no (PTC excludes connector tools) | ≈ 150,000 characters, 240 s |
-| Claude Code | **unclear**: its CIMD document is served from `claude.ai` (ADR 0001 risk 16), so the allow-list passes it, but `architecture.md` says "not an allowed client", the panel says "wkrótce" and README lists it; never connected for real (ADR 0001 risk 41) | yes | `readOnlyHint` → parallel, safe retry | yes, ≤ 4,096 characters | yes, all MCP tools deferred | **experimental Code Mode** (off by default, terminal) | 25,000 tokens (warning at 10,000) |
-| ChatGPT | **no** (needs its host in `ALLOWED_CLIENT_HOSTS`; DCR off) | yes; CIMD preferred, DCR | **yes: no `readOnlyHint` = write, confirmation by default** | yes, first 512 characters | not documented | not documented | not documented; full MCP on Business/Enterprise/Edu, web only |
+| Claude Code | **unclear**: its CIMD document is served from `claude.ai` (ADR 0001 risk 16), so the allow-list passes it, but `architecture.md` says never tried for real, the panel says "wkrótce" and README lists it; never connected for real (ADR 0001 risk 41) | yes | `readOnlyHint` → parallel, safe retry | yes, ≤ 4,096 characters | yes, all MCP tools deferred | **experimental Code Mode** (off by default, terminal) | 25,000 tokens (warning at 10,000) |
+| ChatGPT | **yes** since 2026-12-23 (CIMD from `chatgpt.com`; Plus proven live) | yes; CIMD preferred, DCR | **yes: no `readOnlyHint` = write, confirmation by default** | yes, first 512 characters | not documented | not documented | not documented; full MCP on Business/Enterprise/Edu, web only |
 | Gemini app | no | yes | writes always confirmed | recommended | ? | ? | US, personal accounts, English only |
 | VS Code Copilot, Grok Build (ex-Cursor), Copilot Studio, Le Chat | no | yes | partial or ignored | partial | partial | no | various; Le Chat has no resources/prompts/dynamic tools |
 
@@ -276,7 +276,7 @@ What this means for us [inference]:
   tools", and it is not needed for our scenarios (§ 8).
 - **Fallback is the default:** every proposal below is plain tools; a client that ignores annotations, instructions or
   structured output still works.
-- Opening ChatGPT is an owner decision (§ 15): it needs its CIMD host (or DCR) allowed, read-only annotations to avoid a
+- Opening ChatGPT was an owner decision (§ 15, taken 2026-12-23): it needed its CIMD host (or DCR) allowed, read-only annotations to avoid a
   confirmation per call, and the first 512 characters of `instructions` self-contained.
 
 ## 7. Alternatives compared
@@ -543,7 +543,7 @@ mishandle long replies). No infrastructure change, no new dependency.
 4. ~~**Telemetry**~~ decided 2026-12-15: per-call metadata and arguments (the person's text and whole documents as
    their size only), keyed by `user_id`, 90 days, in `/privacy`. Extended 2026-12-17: full arguments, replies and the
    agent's `kontekst` and `session_note`, only for an account that consented (`set_recording`).
-5. **Clients:** open ChatGPT by allowing its CIMD host, and settle Claude Code (README says yes, `architecture.md` no,
+5. **Clients:** ~~open ChatGPT by allowing its CIMD host~~ decided and live 2026-12-23 (a Plus account reads and writes, in the browser); settle Claude Code (README says yes, `architecture.md` no,
    the panel "wkrótce")? ChatGPT custom MCP is officially
    Business/Enterprise/Edu, web only.
 6. **`requires_license` tri-state** (`niejasne` shown, not hidden)?

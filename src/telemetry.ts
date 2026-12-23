@@ -88,7 +88,7 @@ export async function record(c: db.Conn, call: Call): Promise<void> {
 }
 
 /** The latest recorded call of `user` to `product`'s tools per client (the agent's `azp`, or „panel”), newest first: that
- * product's panel's „Połączony Claude” status (ADR 0004 § 3.3, 3.4; ADR 0008 § 4). */
+ * product's panel's connected status (ADR 0004 § 3.3, 3.4; ADR 0008 § 4). */
 export interface LastCall {
   client: string;
   tool: string;

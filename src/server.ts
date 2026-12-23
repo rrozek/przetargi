@@ -44,7 +44,7 @@ export const BUSY_USER = `Masz już ${PER_USER} wywołania w toku: poczekaj na i
 /** The panel's „Odłącz” done, on the site whose connector is `connector`: the app's refresh tokens and consent are gone, an access token it holds lives out its
  * 15 minutes (auth.revokeClient). */
 export const revoked = (connector: string) => "Odłączono. Ta aplikacja traci dostęp do Twojego konta w ciągu 15 minut. Żeby połączyć ją znowu," +
-  ` kliknij w Claude Połącz przy konektorze ${connector}.`;
+  ` kliknij u asystenta Połącz (Connect) przy konektorze ${connector}.`;
 export const BUSY = "Serwer zajęty, spróbuj za chwilę.";
 export const TOO_LONG = "Zapytanie trwało za długo i zostało przerwane; spróbuj za chwilę.";
 export const GONE = "To konto zostało usunięte; nic nie zapisano.";
@@ -428,7 +428,7 @@ const says = (r: { text: string }) => ({ text: r.text });
 const words = (r: { text: string }) => r.text;
 const recorded = (args: Record<string, unknown>) => ({ args, reply: words });
 
-/** What both panels have: the recording switch, a shared conversation, „Odłącz”; `connector` is the site's name in Claude. */
+/** What both panels have: the recording switch, a shared conversation, „Odłącz”; `connector` is the site's name in the assistant. */
 const accountPosts = (connector: string): Record<string, PanelPost> => ({
   recording: post({ tool: "set_recording", body: RecordingBody, invalid: "Oczekiwane pole enabled: true albo false.", run: service.panelRecording, answer: says, work: recorded }),
   shared: post({ tool: "share_conversation", body: SharedBody, invalid: (e) => e.issues[0]?.message ?? "Niepoprawny link.", run: service.shareConversation, answer: says,
@@ -493,7 +493,7 @@ const SITES: Record<store.ProductId, Site> = {
     terms: web.termsPage,
     panel: TENDERS_PANEL,
     noPanel: web.placeholderPage("przetargi", "panel",
-      "<p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój Claude (recommendations, get_profile).</p>"),
+      "<p>Panel jest w przygotowaniu. Przetargi na dziś i profil pokazuje Twój asystent (recommendations, get_profile).</p>"),
     other: "grants",
   },
   grants: {
@@ -503,7 +503,7 @@ const SITES: Record<store.ProductId, Site> = {
     terms: web.grantsTermsPage,
     privacySection: 'id="dotacje"', // ADR 0007 § 9: the server stores new things about a person
     panel: GRANTS_PANEL,
-    noPanel: web.placeholderPage("dotacje", "panel", "<p>Panel jest w przygotowaniu. Nabory i Twoje wnioski pokazuje Twój Claude (find_grants, my_application).</p>"),
+    noPanel: web.placeholderPage("dotacje", "panel", "<p>Panel jest w przygotowaniu. Nabory i Twoje wnioski pokazuje Twój asystent (find_grants, my_application).</p>"),
     other: "tenders",
   },
 };

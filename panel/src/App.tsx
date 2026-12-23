@@ -16,7 +16,7 @@ import { DISMISSED_KEY, START_PARAM, wizardOpens } from "@/lib/wizard.ts";
 // the market tab (and in it the report's markdown renderer) loads only when the tab opens
 const Market = lazy(() => import("@/components/market.tsx").then((m) => ({ default: m.Market })));
 
-/** The tab a visit opens on: connecting Claude while the person has no profile or no connected agent. */
+/** The tab a visit opens on: connecting the assistant while the person has no profile or no connected agent. */
 const firstTab = (s: PanelState): Tab => (!s.profile || !s.connected ? "polacz" : "karty");
 
 // the start guide's memory in this browser (lib/wizard.ts); storage may be off (private mode): then it is not kept
@@ -58,7 +58,7 @@ export function App() {
 function Panel({ state }: { state: PanelState }) {
   const location = useLocation();
   const navigate = useNavigate();
-  // the tender the visit opened on (a link from Claude, also the older `#card=<id>` form), highlighted once
+  // the tender the visit opened on (a link from the assistant, also the older `#card=<id>` form), highlighted once
   const [arrived] = useState(() => viewOf(legacyLink(location.hash) ?? location.pathname).card);
   const [guide, setGuide] = useState(() => opensOnGuide(state));
   const legacy = legacyLink(location.hash);
@@ -80,7 +80,7 @@ function Panel({ state }: { state: PanelState }) {
   return (
     <Tabs value={view.tab} onValueChange={(v) => void navigate(TAB_PATH[v as Tab])}>
       <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
-        <TabsTrigger value="polacz">Połącz Claude</TabsTrigger>
+        <TabsTrigger value="polacz">Połącz asystenta AI</TabsTrigger>
         <TabsTrigger value="karty">Przetargi</TabsTrigger>
         <TabsTrigger value="profil">Twoja firma</TabsTrigger>
         <TabsTrigger value="raport">Rynek</TabsTrigger>

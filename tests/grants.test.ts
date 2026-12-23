@@ -691,7 +691,7 @@ test("each site tells the agent about the other one: its connector when the acco
     const both = (site: "przetargi" | "dotacje"): Call => ({ ...as(c), other: { name: site, mcp: `https://${site}.example/mcp`, access: async () => access } });
     assert.match((await grants.start(both("przetargi"))).text, /Istnieje też serwis przetargi na tych samych kontach \(https:\/\/przetargi\.example\); dostęp daje kod/);
     access = true;
-    assert.match((await grants.start(both("przetargi"))).text, /To konto ma też serwis przetargi: drugi konektor w Claude pod adresem https:\/\/przetargi\.example\/mcp/);
+    assert.match((await grants.start(both("przetargi"))).text, /To konto ma też serwis przetargi: drugi konektor pod adresem https:\/\/przetargi\.example\/mcp/);
     assert.match((await service.getProfile(both("dotacje"))).text, /To konto ma też serwis dotacje: drugi konektor/); // without a profile
     await new store.UserStore(c, "user-a", NOW).saveProfile(profile.example());
     assert.match((await service.getProfile(both("dotacje"))).text, /To konto ma też serwis dotacje: drugi konektor/); // and with one

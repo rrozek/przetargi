@@ -185,7 +185,7 @@ na produkcji robi to `przetargi-compose.service`. Port `PRZETARGI_AUTH_PORT` (na
 Wewnętrzne wejście aplikacji (port 3001 kontenera: JWKS, sesja panelu, usuwanie kont) nie jest wystawione na hoście,
 osiąga je tylko sieć compose, i każde żądanie musi nieść `AUTH_INTERNAL_TOKEN` (inaczej 401). **Nigdy** nie kieruj na
 nie proxy i nie podłączaj kontenera proxy do sieci compose (ADR 0001, ryzyko 23). Klienci MCP: tylko dokumenty CIMD z
-hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai`); aplikacja przyjmuje też nagłówek `Origin: https://<host>` z tej listy.
+hostów `ALLOWED_CLIENT_HOSTS` (`claude.ai,chatgpt.com`); aplikacja przyjmuje też nagłówek `Origin: https://<host>` z tej listy.
 
 ### Proxy (istniejące nginx z certbotem na hoście)
 
@@ -240,7 +240,8 @@ konfigurację proxy uruchom je na stosie:
 ```sh
 export COMPOSE_PROJECT_NAME=przetargi-authtest PRZETARGI_DB_PORT=55433 PRZETARGI_AUTH_PORT=53001 \
   PRZETARGI_AUTH_INTERNAL_PORT=53002 BASE_URL=http://localhost:53001 MCP_RESOURCE_URL=http://localhost:53001/mcp \
-  GRANTS_BASE_URL=http://localhost:53003 PRZETARGI_GRANTS_AUTH_PORT=53003 PRZETARGI_GRANTS_AUTH_INTERNAL_PORT=53005
+  GRANTS_BASE_URL=http://localhost:53003 PRZETARGI_GRANTS_AUTH_PORT=53003 PRZETARGI_GRANTS_AUTH_INTERNAL_PORT=53005 \
+  ALLOWED_CLIENT_HOSTS=claude.ai,chatgpt.com
 docker compose -f compose.yaml -f compose.test.yaml --profile auth --profile grants up -d --build --wait auth-grants   # z nim auth, db, dbinit i migrate
 docker compose -f compose.yaml -f compose.test.yaml --profile auth run -d --name przetargi-authtest-google \
   -p 127.0.0.1:53004:3000 -e GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com \
@@ -317,7 +318,7 @@ Uruchomienie, gdy przetargi działają na tym samym kodzie i są sprawdzone, a i
 Zaproszenie do dotacji: `deploy/invite.sh --grants <email>` (sekcja „Zaproszenia”). Ręcznie, bez e-maila: `docker compose run --rm -T job przetargi
 invite --product grants <email>` (kod wypisany raz; link to `https://<grants-host>/sign-up?code=<kod>`).
 
-Dawny adres `<host>/mcp/grants` już nie działa. Dane zostały na koncie; jego właściciel dodaje w Claude konektor
+Dawny adres `<host>/mcp/grants` już nie działa. Dane zostały na koncie; jego właściciel dodaje u swojego asystenta konektor
 `https://<grants-host>/mcp`. `GRANTS_MCP_RESOURCE_URL` w `.env` nic już nie robi: usuń go.
 
 Wycofanie: usuń blok `<grants-host>` z nginx, `docker compose --profile auth --profile grants stop auth-grants app-grants`, usuń
@@ -460,7 +461,7 @@ opinie są od początku konta; argumenty wywołań 90 dni wstecz; wyniki wyszuki
 Konta jako id użytkownika; powody opinii to słowa osoby: kopii nie do repozytorium. `usage` kończy się jednym
 wierszem z tymi liczbami.
 
-Rozmowy, które osoby przesłały z panelu („Prześlij nam rozmowę”: link `https://claude.ai/share/…` i komentarz,
+Rozmowy, które osoby przesłały z panelu („Prześlij nam rozmowę”: link `https://claude.ai/share/…` albo `https://chatgpt.com/share/…` i komentarz,
 `app.shared_conversation`, też 90 dni i z kontem): `docker compose run --rm -T job przetargi shared --days 7`, jeden
 obiekt JSON na link. To dane osobowe: nie do repozytorium, a kopię po analizie usuń.
 

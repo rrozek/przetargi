@@ -2,22 +2,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { PanelCommon } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 
-/** What the other site saved about the company (ADR 0008 § 4a), read-only: Claude uses it here too, so nothing is said twice. */
+/** What the other site saved about the company (ADR 0008 § 4a), read-only: the assistant uses it here too, so nothing is said twice. */
 export function SharedFacts({ state, from }: { state: Pick<PanelCommon, "shared" | "other_panel">; from: "przetargi" | "dotacje" }) {
   if (!state.shared.length) return null;
   const [of, at] = from === "dotacje" ? ["dotacji", "dotacjach"] : ["przetargów", "przetargach"];
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Z {of}: co Claude już wie o firmie</CardTitle>
+        <CardTitle>Z {of}: co asystent już wie o firmie</CardTitle>
         <CardDescription>
-          Zapisane przy {at} (to samo konto). Claude korzysta z tego także tutaj, żeby nie pytać drugi raz.
+          Zapisane przy {at} (to samo konto). Asystent korzysta z tego także tutaj, żeby nie pytać drugi raz.
           {state.other_panel ? (
             <>
-              {" "}Zmienisz to w <a href={state.other_panel} className="underline underline-offset-4">panelu {of}</a> albo w rozmowie z Claude.
+              {" "}Zmienisz to w <a href={state.other_panel} className="underline underline-offset-4">panelu {of}</a> albo w rozmowie z asystentem.
             </>
           ) : (
-            " Zmienisz to w rozmowie z Claude."
+            " Zmienisz to w rozmowie z asystentem."
           )}
         </CardDescription>
       </CardHeader>

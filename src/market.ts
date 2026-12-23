@@ -284,7 +284,7 @@ export function segment(key: SegmentKey, name: string, cns: CnRow[], lots: LotRo
     : "Brak zamawiających w Twojej specjalności w ostatnich 12 miesiącach.";
   const buyersSoWhat = buyers.rows.length
     ? (withOpen ? `${withOpen} z nich ma teraz otwarte przetargi. ` : "") +
-      "Zapytaj Claude o historię zamawiającego przed ofertą: ile płacił i kto u niego wygrywał."
+      "Zapytaj asystenta o historię zamawiającego przed ofertą: ile płacił i kto u niego wygrywał."
     : null;
 
   // 6. winners

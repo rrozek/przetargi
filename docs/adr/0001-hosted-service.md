@@ -490,8 +490,11 @@ the next backup + 30 days).
     [estimate].
 15. **`numeric(15,2)` overflow** on a typo ≥ 10¹³ stops the ingest at its page (every later page waits). Revisit on
     the first one.
-16. **No DCR**: only CIMD clients from `ALLOWED_CLIENT_HOSTS` connect (claude.ai serves both S1 clients' documents).
-    A new MCP client host needs a `.env` change and `docker compose up -d auth`.
+16. **No DCR**: only CIMD clients from `ALLOWED_CLIENT_HOSTS` connect (claude.ai serves both S1 clients' documents,
+    chatgpt.com ChatGPT's: allowed 2026-12-23, owner: no vendor lock-in; proven live on a Plus account, reads and writes. ChatGPT
+    signs its token requests, `private_key_jwt`, with keys at `https://chatgpt.com/oauth/jwks.json`).
+    A new MCP client host needs a `.env` change and a recreate of every service that reads it: `auth` and `app`, and with the
+    grants profile `auth-grants` and `app-grants`.
 17. **Environment facts**: `tzdata` in the slim image is checked (commit 6: `Europe/Warsaw` resolves in the app
     image from the locked `tzdata` package, also with the system zoneinfo path off). S3 credentials of the host user
     are checked at the first VPS deploy (`deploy/README.md` checklist), since the host is not reachable from dev.

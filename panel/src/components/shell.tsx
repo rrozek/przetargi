@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnection, getState, type PanelCommon } from "@/lib/api.ts";
 
-// the connect step's live status: asked after 2 s, then twice as long each time up to 30 s, until Claude has called
+// the connect step's live status: asked after 2 s, then twice as long each time up to 30 s, until the assistant has called
 const pollMs = (polls: number) => Math.min(2000 * 2 ** polls, 30_000);
 
 /** What both sites' panels are built in: the header, the state with its loading and error, the footer. `children` draws the tabs. */

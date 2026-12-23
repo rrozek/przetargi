@@ -37,7 +37,7 @@ function SourceBadge({ s }: { s: Source }) {
   const [label, tone] = SOURCE[s];
   return <span className={cn("rounded-md px-2 py-px text-xs font-semibold whitespace-nowrap", tone)}>{label}</span>;
 }
-/** One section's source from its key paths: open question first, then a panel edit, else the person through Claude. */
+/** One section's source from its key paths: open question first, then a panel edit, else the person through the assistant. */
 function sourceOf(p: ProfileView, prefixes: string[]): Source {
   const hits = Object.entries(p.sources).filter(([k]) => prefixes.some((x) => k === x || k.startsWith(x + ".")));
   if (hits.some(([, s]) => s === "domyslne")) return "domyslne";
@@ -45,9 +45,9 @@ function sourceOf(p: ProfileView, prefixes: string[]): Source {
   return "agent";
 }
 
-// --- „Popraw w rozmowie z Claude”: a ready sentence to paste ---
+// --- „Popraw w rozmowie z asystentem”: a ready sentence to paste ---
 
-function AskClaude({ text, label = "Popraw w rozmowie z Claude", className }: { text: string; label?: string; className?: string }) {
+function AskAssistant({ text, label = "Popraw w rozmowie z asystentem", className }: { text: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -56,11 +56,11 @@ function AskClaude({ text, label = "Popraw w rozmowie z Claude", className }: { 
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(
           () => setCopied(true),
-          () => toast.error("Nie udało się skopiować. Napisz do Claude: " + text),
+          () => toast.error("Nie udało się skopiować. Napisz do asystenta: " + text),
         );
       }}
     >
-      <span aria-live="polite">{copied ? "Skopiowano: wklej w rozmowie z Claude" : label}</span>
+      <span aria-live="polite">{copied ? "Skopiowano: wklej w rozmowie z asystentem" : label}</span>
     </Button>
   );
 }
@@ -106,7 +106,7 @@ function Section(p: {
         )}
       </div>
       {editing && p.form ? p.form(() => setEditing(false)) : p.view}
-      {p.ask && !editing && <AskClaude text={p.ask} />}
+      {p.ask && !editing && <AskAssistant text={p.ask} />}
     </section>
   );
 }
@@ -313,7 +313,7 @@ function ExcludeForm({ p, close }: { p: ProfileView; close: () => void }) {
           </Label>
         ))}
       </fieldset>
-      <p className="text-sm text-muted-foreground">Resztę (wyjątki, co pokazujemy niżej) zmienisz w rozmowie z Claude.</p>
+      <p className="text-sm text-muted-foreground">Resztę (wyjątki, co pokazujemy niżej) zmienisz w rozmowie z asystentem.</p>
       <Actions pending={save.isPending} onCancel={close} />
     </form>
   );
@@ -323,7 +323,7 @@ function ExcludeForm({ p, close }: { p: ProfileView; close: () => void }) {
 
 const KIND: Record<string, string> = { cpv: "rodzaj (CPV)", buyer_id: "zamawiający", keyword: "słowa w tytule" };
 const types = (xs: string[]) => xs.map((x) => say(ORDER_TYPE, x)).join(", ");
-const authorText = (p: ProfileView) => (p.author === "panel" ? "zmieniona w panelu" : "zmieniona przez Claude");
+const authorText = (p: ProfileView) => (p.author === "panel" ? "zmieniona w panelu" : "zmieniona przez asystenta");
 
 /** „W skrócie”: the profile in sentences, from its own values; nothing written by hand. */
 function Summary({ p }: { p: ProfileView }) {
@@ -356,13 +356,13 @@ function Summary({ p }: { p: ProfileView }) {
 }
 
 /** „Twoja firma” (ADR 0006 § 8, direction A): the profile as sentences and cards with their sources, edited here or in
- * the conversation with Claude; the rules learned from ratings with „Cofnij”; the questions still open. */
+ * the conversation with the assistant; the rules learned from ratings with „Cofnij”; the questions still open. */
 export function Profile({ profile: p }: { profile: ProfileView | null }) {
   if (!p) {
     return (
       <Alert>
         <AlertTitle>Nie masz jeszcze profilu</AlertTitle>
-        <AlertDescription>Napisz do Claude: „Skonfiguruj mój profil przetargów”.</AlertDescription>
+        <AlertDescription>Napisz do asystenta: „Skonfiguruj mój profil przetargów”.</AlertDescription>
       </Alert>
     );
   }
@@ -381,9 +381,9 @@ export function Profile({ profile: p }: { profile: ProfileView | null }) {
             Wersja {p.version}, {authorText(p)} {when(p.at)}
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Twoja firma</h1>
-          <p className="text-muted-foreground">Tak Claude widzi Twoją firmę i według tego wybiera przetargi. Coś się nie zgadza? Popraw to.</p>
+          <p className="text-muted-foreground">Tak asystent widzi Twoją firmę i według tego wybiera przetargi. Coś się nie zgadza? Popraw to.</p>
         </div>
-        <AskClaude text="Zmień mój profil przetargów: " className="border border-opinion-fill bg-opinion-fill px-4 text-opinion-fill-foreground hover:bg-opinion-fill/90" />
+        <AskAssistant text="Zmień mój profil przetargów: " className="border border-opinion-fill bg-opinion-fill px-4 text-opinion-fill-foreground hover:bg-opinion-fill/90" />
       </div>
       <Summary p={p} />
       <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(34rem,100%),1fr))]">
@@ -429,7 +429,7 @@ export function Profile({ profile: p }: { profile: ProfileView | null }) {
               ["Co ciekawe, co nudne", str(d, "company.interests") || "—"],
               ["Czas i stawka", `${numAt(d, "limits.hours_per_month") ?? "—"} godzin w miesiącu, ${numAt(d, "limits.rate_pln_h") ?? "—"} zł/h`],
             ]} />
-            <p className="text-sm text-muted-foreground">Z tego Claude liczy, ile godzin zajmie zlecenie i czy się zmieścicie.</p>
+            <p className="text-sm text-muted-foreground">Z tego asystent liczy, ile godzin zajmie zlecenie i czy się zmieścicie.</p>
           </>} />
         <Section id="s-phrases" title="Uprawnienia, których nie masz" source={sourceOf(p, ["exclude.phrases"])}
           ask="Mam uprawnienia: "
@@ -444,7 +444,7 @@ export function Profile({ profile: p }: { profile: ProfileView | null }) {
             {refs.length ? (
               <ul className="grid list-disc gap-1.5 pl-5">{refs.map((r, i) => <li key={i}>{r}</li>)}</ul>
             ) : <p className="text-muted-foreground">Brak referencji.</p>}
-            <p className="text-sm text-muted-foreground">Z nich Claude ocenia, czy spełniasz warunek doświadczenia. Kwoty i daty do oferty są w teczce firmy.</p>
+            <p className="text-sm text-muted-foreground">Z nich asystent ocenia, czy spełniasz warunek doświadczenia. Kwoty i daty do oferty są w teczce firmy.</p>
           </>} />
         <Section id="s-exclude" title="Czego nie chcesz" source={sourceOf(p, ["exclude.order_types", "exclude.order_types_unless_main_cpv_in_pool", "exclude.main_cpv", "rank"])}
           ask="Zmień w moim profilu przetargów, czego nie chcę: "
@@ -463,11 +463,11 @@ export function Profile({ profile: p }: { profile: ProfileView | null }) {
         <section aria-labelledby="s-questions" className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-card px-5 py-5">
           <div className="grid min-w-0 flex-[1_1_30rem] gap-1">
             <h2 id="s-questions" className="text-lg font-bold">
-              Claude zapyta jeszcze o {p.questions.length} {p.questions.length === 1 ? "rzecz" : p.questions.length < 5 ? "rzeczy" : "rzeczy"}
+              Asystent zapyta jeszcze o {p.questions.length} {p.questions.length === 1 ? "rzecz" : p.questions.length < 5 ? "rzeczy" : "rzeczy"}
             </h2>
             <ul className="grid gap-1">{p.questions.map((q) => <li key={q.id}>{q.pytanie}</li>)}</ul>
           </div>
-          <AskClaude text="Zadaj mi następne pytanie do mojego profilu przetargów." label="Odpowiedz w rozmowie z Claude" className="border border-control" />
+          <AskAssistant text="Zadaj mi następne pytanie do mojego profilu przetargów." label="Odpowiedz w rozmowie z asystentem" className="border border-control" />
         </section>
       )}
     </div>
@@ -504,7 +504,7 @@ function Rules({ p }: { p: ProfileView }) {
         <SourceBadge s="oceny" />
       </div>
       <p>
-        Gdy oceniasz przetarg „Nie interesuje” i podajesz powód, Claude może dodać regułę. Te reguły ukrywają przetargi;
+        Gdy oceniasz przetarg „Nie interesuje” i podajesz powód, asystent może dodać regułę. Te reguły ukrywają przetargi;
         cofnięta przestaje działać od następnej listy.
       </p>
       {rows.length ? (
@@ -549,7 +549,7 @@ function Rules({ p }: { p: ProfileView }) {
       )}
       <p className="text-sm text-muted-foreground">
         Cofnięcie zapisuje nową ocenę tego samego przetargu, bez reguły. Reguły z przetargów spoza dwóch ostatnich list cofniesz w
-        rozmowie z Claude.
+        rozmowie z asystentem.
       </p>
     </section>
   );

@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils.ts";
 
 const OPEN = 5; // open items shown before „Pokaż wszystkie”
 
-/** „Moje wnioski”, read-only: what the person prepares with Claude, and the company data saved for it. */
+/** „Moje wnioski”, read-only: what the person prepares with the assistant, and the company data saved for it. */
 export function Applications({ state }: { state: GrantsPanelState }) {
   return (
     <div className="grid gap-6">
@@ -29,8 +29,8 @@ export function Applications({ state }: { state: GrantsPanelState }) {
           <CardTitle>Dane firmy do wniosków</CardTitle>
           <CardDescription>
             {state.company.length
-              ? "Zapisał je Claude z rozmowy z Tobą. Żeby coś zmienić albo usunąć, powiedz mu o tym w czacie."
-              : "Jeszcze pusto. Claude zapisze tu to, co powiesz mu o firmie i planach, żeby przy kolejnym wniosku nie pytać drugi raz."}
+              ? "Zapisał je asystent z rozmowy z Tobą. Żeby coś zmienić albo usunąć, powiedz mu o tym w czacie."
+              : "Jeszcze pusto. Asystent zapisze tu to, co powiesz mu o firmie i planach, żeby przy kolejnym wniosku nie pytać drugi raz."}
           </CardDescription>
         </CardHeader>
         {state.company.length > 0 && (
@@ -61,18 +61,18 @@ function Empty({ connected }: { connected: boolean }) {
       <CardHeader>
         <CardTitle>Nie masz jeszcze wniosku</CardTitle>
         <CardDescription>
-          Wniosek przygotowujesz w rozmowie z Claude. Tutaj zobaczysz jego stan: co gotowe, czego brakuje, kto ma to zrobić i ile zostało czasu.
+          Wniosek przygotowujesz w rozmowie z asystentem. Tutaj zobaczysz jego stan: co gotowe, czego brakuje, kto ma to zrobić i ile zostało czasu.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
         <p>
           {connected ? (
-            "Zacznij od tego zdania w czacie Claude:"
+            "Zacznij od tego zdania w czacie asystenta:"
           ) : (
             <>
               Najpierw{" "}
               <Link to="/connect" className="underline underline-offset-4">
-                połącz Claude
+                połącz asystenta AI
               </Link>
               , potem napisz do niego:
             </>
@@ -84,7 +84,7 @@ function Empty({ connected }: { connected: boolean }) {
           <Link to="/calls" className="text-foreground underline underline-offset-4">
             listy
           </Link>{" "}
-          i kliknąć przy nim „Zapytaj Claude”.
+          i kliknąć przy nim „Zapytaj asystenta”.
         </p>
       </CardContent>
     </Card>
@@ -124,7 +124,7 @@ function Application({ application: a }: { application: GrantApplication }) {
           <Alert role="note" className="border-warn/40 text-warn">
             <InfoIcon />
             <AlertTitle>Ogłoszenie się zmieniło</AlertTitle>
-            <AlertDescription>{a.changed}. Poproś Claude, żeby przeczytał zmiany.</AlertDescription>
+            <AlertDescription>{a.changed}. Poproś asystenta, żeby przeczytał zmiany.</AlertDescription>
           </Alert>
         )}
         <dl className="grid gap-3 sm:grid-cols-2">

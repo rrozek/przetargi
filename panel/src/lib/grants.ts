@@ -22,7 +22,7 @@ export const KIND: Record<GrantCall["kind"], string> = { grant: "Dotacja", credi
 
 /** How long the filters rest before the list is asked for: quick changes are asked once (the server limits each person's requests). */
 export const DEBOUNCE_MS = 300;
-/** Whether the list is asked again: once, after a refusal for too many requests at once (429; the person's Claude may be asking too). */
+/** Whether the list is asked again: once, after a refusal for too many requests at once (429; the person's assistant may be asking too). */
 export const retryBusy = (failures: number, e: Error) => failures < 1 && e instanceof Error && (e as Error & { status?: number }).status === 429;
 
 /** „Ile można otrzymać” in the source's words, with the pool of the whole call when it states one; never computed. */
@@ -35,7 +35,7 @@ export const COMPANY: Record<GrantCall["company"], string> = {
   check: "Nie wiadomo: źródło nie mówi tego jasno. Sprawdź przed przygotowaniem wniosku.",
 };
 
-/** What „Zapytaj Claude” copies. It names the call by its id alone: the title is the source's text, not ours to put in the person's
+/** What „Zapytaj asystenta” copies. It names the call by its id alone: the title is the source's text, not ours to put in the person's
  * mouth. */
 export const askAbout = (id: string) =>
   `Sprawdź w dotacjach nabór ${id}. Powiedz mi prostymi słowami, na co są pieniądze, czy moja firma może się zgłosić i co trzeba przygotować.`;

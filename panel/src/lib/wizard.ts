@@ -1,4 +1,4 @@
-// When the panel opens on its start guide (connect Claude, the first conversation, done) instead of the tabs. Pure,
+// When the panel opens on its start guide (connect the assistant, the first conversation, done) instead of the tabs. Pure,
 // so tests/panel-wizard.test.ts runs it under node:test; the component (components/wizard.tsx) only renders.
 
 /** The query the auth service's sign-up sends a new account to: `/panel?start` (auth/src/server.mjs, WELCOME). */
@@ -11,14 +11,14 @@ export interface WizardInput {
   start: boolean;
   /** The guide was skipped or finished in this browser. */
   dismissed: boolean;
-  /** Any Claude of this account has called a tool. */
+  /** Any assistant of this account has called a tool. */
   connected: boolean;
   /** The account has a profile (the first conversation happened). */
   hasProfile: boolean;
 }
 
-/** The guide opens right after sign-up, and on later visits while Claude is not connected or there is no profile yet,
- * unless the person skipped it; the panel's „Połącz Claude” tab reopens it any time. */
+/** The guide opens right after sign-up, and on later visits while no assistant is connected or there is no profile yet,
+ * unless the person skipped it; the panel's „Połącz asystenta AI” tab reopens it any time. */
 export function wizardOpens({ start, dismissed, connected, hasProfile }: WizardInput): boolean {
   if (start) return true;
   return !dismissed && (!connected || !hasProfile);

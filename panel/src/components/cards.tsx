@@ -40,7 +40,7 @@ const HIGHLIGHT_MS = 2500;
 
 /** „Przetargi”: the latest list as an inbox (compact rows, one tender's details beside them), rated with the mouse or
  * the keyboard; „Wygeneruj rekomendacje” asks for a new set. `card`: the tender the address names (`/panel/przetargi/<id>`),
- * selected; `arrived`: the one the visit opened on (a link from Claude or a note), scrolled to and highlighted once. */
+ * selected; `arrived`: the one the visit opened on (a link from the assistant or a note), scrolled to and highlighted once. */
 export function Cards({ state, card = null, arrived = null }: { state: PanelState; card?: string | null; arrived?: string | null }) {
   const set = state.card_set;
   const queryClient = useQueryClient();
@@ -70,7 +70,7 @@ export function Cards({ state, card = null, arrived = null }: { state: PanelStat
         <Button
           className="min-h-11 px-4"
           disabled={!state.profile || generate.isPending}
-          title={state.profile ? undefined : "Najpierw zapisz profil w rozmowie z Claude."}
+          title={state.profile ? undefined : "Najpierw zapisz profil w rozmowie z asystentem."}
           onClick={() => generate.mutate()}
         >
           <RefreshCwIcon data-icon="inline-start" className={generate.isPending ? "animate-spin" : undefined} />
@@ -84,8 +84,8 @@ export function Cards({ state, card = null, arrived = null }: { state: PanelStat
           <AlertTitle>{state.profile ? "Nie ma jeszcze listy na dziś" : "Najpierw profil"}</AlertTitle>
           <AlertDescription>
             {state.profile
-              ? "Kliknij „Wygeneruj rekomendacje” albo poproś o nie Claude."
-              : "Napisz do Claude „Skonfiguruj mój profil przetargów” (zakładka Połącz Claude). Potem wygeneruj rekomendacje."}
+              ? "Kliknij „Wygeneruj rekomendacje” albo poproś o nie asystenta."
+              : "Napisz do asystenta „Skonfiguruj mój profil przetargów” (zakładka Połącz asystenta AI). Potem wygeneruj rekomendacje."}
           </AlertDescription>
         </Alert>
       )}
@@ -256,7 +256,7 @@ function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arri
   const row = (c: PanelCard) => (
     <li key={c.card_id} className="min-w-0">
       {/* one card the panel cannot draw (an older stored format) never blanks the whole list */}
-      <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś Claude o nowe przetargi.</p>}>
+      <ErrorBoundary fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{c.title}: nie udało się pokazać tej karty. Poproś asystenta o nowe przetargi.</p>}>
         <Row
           card={c}
           selected={c.card_id === current?.card_id}
@@ -278,7 +278,7 @@ function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arri
       {missing && (
         <Alert>
           <AlertTitle>Tego przetargu nie ma na obecnej liście</AlertTitle>
-          <AlertDescription>Link prowadzi do przetargu z wcześniejszej listy. Zapytaj o niego Claude albo wybierz przetarg z listy poniżej.</AlertDescription>
+          <AlertDescription>Link prowadzi do przetargu z wcześniejszej listy. Zapytaj o niego asystenta albo wybierz przetarg z listy poniżej.</AlertDescription>
         </Alert>
       )}
     <div ref={top} className="grid scroll-mt-4 items-start gap-6 lg:grid-cols-[minmax(22rem,5fr)_minmax(0,7fr)]">
@@ -328,7 +328,7 @@ function Inbox({ set, card, arrived }: { set: CardSet; card: string | null; arri
         <div className={cn("min-w-0", !detailOpen && "max-lg:hidden")}>
           <ErrorBoundary
             resetKeys={[current.card_id]}
-            fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{current.title}: nie udało się pokazać szczegółów tej karty. Poproś Claude o nowe przetargi.</p>}
+            fallback={<p className="rounded-md border p-3 text-sm text-muted-foreground">{current.title}: nie udało się pokazać szczegółów tej karty. Poproś asystenta o nowe przetargi.</p>}
           >
             <Detail
               key={current.card_id}
@@ -604,7 +604,7 @@ function Detail(p: DetailProps) {
               <ReqIcon className="size-4.5 shrink-0" aria-hidden />
               Wymagania: {say(ELIGIBILITY, werdykt)}
             </h4>
-            <p>{card.kwalifikacja?.powod || "Ta lista powstała w starszej wersji: poproś Claude o nowe przetargi."}</p>
+            <p>{card.kwalifikacja?.powod || "Ta lista powstała w starszej wersji: poproś asystenta o nowe przetargi."}</p>
             <p className="text-xs font-semibold text-muted-foreground">Warunki udziału ({say(CONDITIONS, card.conditions.status)})</p>
             <blockquote className="rounded-md bg-card p-3 whitespace-pre-wrap break-words">
               {card.kwalifikacja?.warunki || card.conditions.text || "—"}
@@ -626,11 +626,11 @@ function Detail(p: DetailProps) {
             ) : (
               <p>
                 {card.judgement === "awaiting_agent"
-                  ? "Napisz do Claude „przeanalizuj nowe przetargi”, a analiza pojawi się tutaj."
+                  ? "Napisz do asystenta „przeanalizuj nowe przetargi”, a analiza pojawi się tutaj."
                   : "Brak uzasadnienia."}
               </p>
             )}
-            <p className="text-xs text-muted-foreground">Ocena Twojego Claude na podstawie ogłoszenia i profilu Twojej firmy.</p>
+            <p className="text-xs text-muted-foreground">Ocena Twojego asystenta na podstawie ogłoszenia i profilu Twojej firmy.</p>
           </section>
         </div>
 
@@ -671,7 +671,7 @@ function Detail(p: DetailProps) {
   );
 }
 
-/** „Twoja opinia”: the two ratings (a click saves at once, with the comment as typed) and the comment for Claude. */
+/** „Twoja opinia”: the two ratings (a click saves at once, with the comment as typed) and the comment for the assistant. */
 function Opinion(p: DetailProps) {
   const { card } = p;
   const verdict = card.ocena?.verdict ?? null;
@@ -709,7 +709,7 @@ function Opinion(p: DetailProps) {
       </div>
       <div className="grid gap-2">
         <Label htmlFor={id} className="font-semibold">
-          Komentarz dla Claude <span className="font-normal text-muted-foreground">(opcjonalnie)</span>
+          Komentarz dla asystenta <span className="font-normal text-muted-foreground">(opcjonalnie)</span>
         </Label>
         <Textarea
           id={id}
@@ -740,7 +740,7 @@ function Opinion(p: DetailProps) {
                 <strong>
                   Zapisano {when(card.ocena?.at)}: {opinionSummary(card.ocena)}.
                 </strong>{" "}
-                Claude zobaczy Twoją opinię w następnej rozmowie.
+                Asystent zobaczy Twoją opinię w następnej rozmowie.
               </span>
             </span>
           )}

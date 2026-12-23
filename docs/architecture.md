@@ -184,7 +184,7 @@ criterion(bzp_number TEXT, part_no INT, idx INT, name TEXT, weight REAL, is_pric
   row per tool call, `telemetry.ts`; written outside `store.ts` but under the same user lock and tombstone), `recording` (the person's switch for
   recording calls in full; no row counts as on, owner decision 2026-12-18: using the app is consent, the panel's switch
   or `set_recording` turns it off; `setRecording` takes the user lock exclusively and off clears the content already in
-  `tool_call`), `shared_conversation` (a claude.ai share link and optional comment the person sends from the panel,
+  `tool_call`), `shared_conversation` (a Claude or ChatGPT share link and optional comment the person sends from the panel,
   `przetargi shared`; 90 days like `tool_call`, `telemetry.prune`), `terms_acceptance` (which versions of /terms and
   /privacy the account accepted for which product and when, `auth/src/products.json`; written only by role `auth` through
   `app.join`, no grant for `serve`; kept until the account is deleted), `mail_outbox` (password-reset mails the auth service appends and `przetargi
@@ -582,16 +582,16 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   button „Załóż konto”; the code printed too, as the fallback; it names no one who invites),
   `BASE_URL` and `PRZETARGI_CONTACT`; only the HTML part escaped; not the connector's address,
   which the panel's start guide gives). The mail names no address: the code is one-time and works under any e-mail or
-  Google account, and the mail says so, with the steps named as the guide names them (1 Załóż konto, 2 Połącz Claude,
-  3 Pierwsza rozmowa: two questions), that the free Claude plan allows one custom connector, and the account model
-  (one account = one company, any number of Claude apps: claude.ai and the desktop app) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
+  Google account, and the mail says so, with the steps named as the guide names them (1 Załóż konto, 2 Połącz asystenta AI,
+  3 Pierwsza rozmowa: two questions), what each assistant needs (Claude: a free account, one custom connector; ChatGPT: proven on Plus, Free untested, in the browser), and the account model
+  (one account = one company, several assistants, e.g. Claude and ChatGPT) and sends it with `aws sesv2 send-email` on the host (the instance role; containers do
   not reach IMDS), From `PRZETARGI_MAIL_FROM`. The code is never printed; a failed send revokes it
   (`store.revokeInvite`, by its hash, unused rows only) rather than show it, so no valid code exists that nobody
   received. `--grants` does the same for the grants site: a grants code, `src/web/grants/invite-mail.*`, links to `GRANTS_BASE_URL`, the sender's display
   name „dotacje”; a mail for a site without approved terms is refused (`cli.inviteMail`) and the code revoked. The reset mail names the site it was asked for on.
 - **Landing (`/`)**: `src/web/landing.html` (Polish, the brand fonts) says what the service is and
-  how to connect Claude to `MCP_RESOURCE_URL` (claude.ai or the desktop app, custom connector; Claude Code is not an
-  allowed client) and the first prompts to send; its CSP is `/privacy`'s plus `script-src 'self'` for `/copy.js`
+  how to connect Claude (claude.ai or the desktop app, custom connector; Claude Code is not named, never tried for real) or ChatGPT (chatgpt.com,
+  Plugins → Add custom MCP server) to `MCP_RESOURCE_URL`. No text presumes one vendor: „asystent AI”, a product's name only where the steps or plans differ (owner, 2026-12-23) and the first prompts to send; its CSP is `/privacy`'s plus `script-src 'self'` for `/copy.js`
   (the copy buttons, revalidated, hidden without it). Fonts are served from `/fonts/<name>` (woff2 only, cached for a
   year, `src/web/fonts/README.md`). The grants site's is `src/web/grants/landing.html`: the same type and system in its own green, the sources it names come from
   `calls.active()`, no example call or figure.
@@ -606,15 +606,15 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   session (`auth.sessionUser`: the browser's cookie sent to get-session on the internal listener; a session Better Auth
   extends gets its new cookie). A visit opens on the start guide (`components/wizard.tsx`, the rule in
   `lib/wizard.ts`, tests in `tests/panel-wizard.test.ts`) right after sign-up (`?start`, then dropped from the address)
-  and later while Claude is not connected or there is no profile, unless skipped („Pomiń przewodnik”, kept in the
-  browser's localStorage): 1 „Połącz Claude” (the account model: one account = one company, one profile, any number
-  of Claude apps, sign in with this account's e-mail, or „Kontynuuj z Google” for an account linked to Google; the
-  address to paste in Claude; where to click; „Czy Claude jest połączony”, naming the app and when it was last used,
+  and later while no assistant is connected or there is no profile, unless skipped („Pomiń przewodnik”, kept in the
+  browser's localStorage): 1 „Połącz asystenta AI” (the account model: one account = one company, one profile, several
+  assistants, sign in with this account's e-mail, or „Kontynuuj z Google” for an account linked to Google; the
+  address to paste; where to click, per assistant (tabs Claude, ChatGPT); „Czy asystent jest połączony”, naming the app and when it was last used,
   never a tool's name, announced to screen readers only when it changes; after 2 minutes without a call the usual
   reasons: another account chosen when connecting, the connector not enabled in the chat), 2 „Pierwsza rozmowa” (the message to paste, the profile's arrival), 3 „Gotowe” → the tenders. The
-  „Połącz Claude” tab says the same account model, reopens the guide and lists the connected apps with „Odłącz” (the
-  confirmation says Claude in that app stops seeing the tenders; access ends within 15 minutes, „Połącz” in Claude
-  connects it again). Step 3 offers „Zobacz przetargi” and „Otwórz Claude” (a new chat in claude.ai). On a phone the
+  „Połącz asystenta AI” tab says the same account model, reopens the guide and lists the connected apps with „Odłącz” (the
+  confirmation says the assistant in that app stops seeing the tenders; access ends within 15 minutes, „Połącz” there
+  connects it again). Step 3 offers „Zobacz przetargi” and „Otwórz Claude” / „Otwórz ChatGPT” (a new chat). On a phone the
   step indicator shows the numbers and only the current step's label.
   `GET /panel/api/state` → the account's e-mail and Google state, the OAuth clients it
   authorised with each client's latest tool call, `connected` (any agent of this account made a call: the connect
@@ -626,7 +626,7 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
   and/or `can_bid`, `run_id` and `at` set by the server) → `service.recordFeedback`; `POST
   /panel/api/recommendations` → `service.recommendations`; `POST /panel/api/recording` (`{enabled}`) →
   `service.panelRecording` (the switch „Zapisywanie przebiegu rozmów do ulepszania aplikacji”); `POST
-  /panel/api/shared` (`{url, comment?}`: `url` only `https://claude.ai/share/<id>`, `panel-api.SHARE_LINK`, comment ≤
+  /panel/api/shared` (`{url, comment?}`: `url` only `https://claude.ai/share/<id>` or `https://chatgpt.com/share/<id>`, `panel-api.SHARE_LINK`, comment ≤
   2000) → `service.shareConversation` (the tab „Prześlij rozmowę”); `POST /panel/api/revoke` (`{client_id}`) →
   `auth.revokeClient` for the session's user (tool `revoke_client` in telemetry); `POST /panel/api/profile`
   (`panel-api.ProfilePatch`: `base_version` and the keys the panel edits) → `service.panelProfile` (validated as
@@ -643,9 +643,9 @@ minute. The host needs no Node or Python: `flock`, `jq`, `age` and the AWS CLI.
 - **The two panels (ADR 0008 § 4)**: one `panel/` with two pages, `index.html` (tenders, `App.tsx`) and `grants.html` (`GrantsApp.tsx`), over one shell (`components/shell.tsx`:
   header, loading, error, the connection poll); what they say differently is one record per site (`lib/site.ts`). In `server.ts` a site's `Panel` holds its addresses, page, `state` and
   POSTs: `recording`, `shared` and `revoke` are on both sites, `feedback`, `recommendations`, `profile` and `rule` only on tenders, `calls` only on grants (elsewhere 404). The grants
-  addresses are `/panel/calls` (the first tab, useful without Claude), `/panel/applications` (read-only), `/panel/connect` and `/panel/share`. `POST /panel/api/calls` (`{region?, query?,
+  addresses are `/panel/calls` (the first tab, useful without an assistant), `/panel/applications` (read-only), `/panel/connect` and `/panel/share`. `POST /panel/api/calls` (`{region?, query?,
   kind?}`, a POST so that searched words stay out of the proxy's log) → `grants/panel.ts` `list`: every call that fits, the best first, the left-out ones counted by reason (G2), the
-  stale sources. Its rule is find_grants' own `select` (a test compares both lists). „Zapytaj Claude” copies a question that names the call by its id,
+  stale sources. Its rule is find_grants' own `select` (a test compares both lists). „Zapytaj asystenta” copies a question that names the call by its id,
   never by the source's title (untrusted text). `connected` and a client's last use count the calls to that site's tools only; an app's consent is one per account, so „Odłącz” and the
   recording switch act on both sites. `other_panel` (`OTHER_BASE_URL`, set by compose) links the panels for an account that may open both.
 

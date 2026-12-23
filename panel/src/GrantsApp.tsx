@@ -8,7 +8,7 @@ import { Shell } from "@/components/shell.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CallsBody, GrantsPanelState } from "@/lib/api.ts";
 
-/** The grants panel (ADR 0008 § 4): „Nabory” first, useful before Claude is connected. */
+/** The grants panel (ADR 0008 § 4): „Nabory” first, useful before an assistant is connected. */
 export function GrantsApp() {
   return <Shell<GrantsPanelState>>{(state) => <Panel state={state} />}</Shell>;
 }
@@ -17,7 +17,7 @@ export function GrantsApp() {
 const TABS = [
   ["/calls", "Nabory"],
   ["/applications", "Moje wnioski"],
-  ["/connect", "Połącz Claude"],
+  ["/connect", "Połącz asystenta AI"],
   ["/share", "Prześlij rozmowę"],
 ] as const;
 

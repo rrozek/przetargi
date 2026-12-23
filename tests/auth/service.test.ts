@@ -1,7 +1,9 @@
 // The auth service's invite gate, internal listener, rate limit, OAuth client
 // lockdown, CIMD allowlist and the database roles (helpers.ts says how the tests reach the service).
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import { test } from "node:test";
+import * as jose from "jose";
 import pg from "pg";
 import * as db from "../../src/db.ts";
 import { createDatabase, setting } from "../helpers/db.ts";
@@ -123,6 +125,41 @@ test("only allowlisted CIMD clients, and only signed consent queries", { skip },
   assert.equal(forged.status, 400);
   assert.ok(!text.includes("claude.ai") && !text.includes("<form"));
   assert.match(forged.headers.get("content-security-policy")!, /frame-ancestors 'none'/);
+});
+
+test("ChatGPT's published client reaches the consent and a code, and its token request must be signed by its keys", { skip }, async () => {
+  const conn = owner.conn();
+  const a = email("chatgpt");
+  owner.emails.push(a);
+  const cookie = cookieOf(await signUp(a, await invite(conn, a)));
+  // the service fetches the real documents: the client's metadata, and its keys for the signature
+  const CHATGPT = "https://chatgpt.com/oauth/client.json";
+  const redirect = "https://chatgpt.com/connector_platform_oauth_redirect";
+  const verifier = randomBytes(32).toString("base64url");
+  const resource = setting("MCP_RESOURCE_URL", "the auth settings in .env");
+  const query = new URLSearchParams({ response_type: "code", client_id: CHATGPT, redirect_uri: redirect, state: "s", resource,
+    scope: "openid email offline_access profile", code_challenge_method: "S256",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url") });
+  const authorized = await fetch(`${publicUrl()}/api/auth/oauth2/authorize?${query}`, { headers: { cookie, ...client() }, redirect: "manual" });
+  const consent = new URL(((await authorized.json()) as { url: string }).url, publicUrl());
+  assert.equal(consent.pathname, "/consent");
+  // a browser's navigation: the page names the app, the account and where it returns
+  const page = await (await fetch(consent, { headers: { cookie, ...client() } })).text();
+  assert.ok(page.includes("<b>ChatGPT</b> prosi o dostęp") && page.includes("Po zgodzie wrócisz do chatgpt.com."), page);
+  const consented = await postForm("/consent", { accept: "tak", oauth_query: consent.search.slice(1) }, { cookie });
+  const to = new URL(consented.headers.get("location")!);
+  assert.equal(to.origin + to.pathname, redirect);
+  const token = (extra: Record<string, string>) => fetch(`${publicUrl()}/api/auth/oauth2/token`, { method: "POST", headers: client(),
+    body: new URLSearchParams({ grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: redirect, code_verifier: verifier,
+      client_id: CHATGPT, resource, ...extra }) });
+  // the code alone is worth nothing, nor is a signature by anyone else's key
+  assert.equal((await token({})).status, 400);
+  const { privateKey } = await jose.generateKeyPair("RS256");
+  const forged = await new jose.SignJWT({}).setProtectedHeader({ alg: "RS256", kid: "forged" }).setIssuer(CHATGPT).setSubject(CHATGPT)
+    .setAudience(`${publicUrl()}/api/auth/oauth2/token`).setJti(randomBytes(8).toString("hex")).setIssuedAt().setExpirationTime("1m").sign(privateKey);
+  const refused = await token({ client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", client_assertion: forged });
+  assert.equal(refused.status, 401);
+  assert.match(await refused.text(), /signature verification failed/);
 });
 
 test("roles serve and auth reach only their schemas", { skip }, async () => {

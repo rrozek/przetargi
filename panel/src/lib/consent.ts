@@ -1,4 +1,4 @@
-// What „Połącz Claude” may say about the apps of an account (no DOM): one consent table serves both sites.
+// What „Połącz asystenta AI” may say about the apps of an account (no DOM): one consent table serves both sites.
 import type { PanelCommon } from "../../../src/panel-api.ts"; // not ./api.ts: the root tests import this file without the DOM
 
 type Client = PanelCommon["clients"][number];

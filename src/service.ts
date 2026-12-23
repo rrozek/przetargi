@@ -65,7 +65,7 @@ const PANEL_READS = ["get_profile", "recommendations"] as const;
 export const MAX_PANEL_RATINGS = 20; // newest panel ratings shown in one reply; the rest is counted
 /** A panel edit of a profile the agent saved since the panel read it (ADR 0006 § 3): 409. */
 export const PROFILE_CONFLICT =
-  "Profil zmienił się w międzyczasie (zapisał go Twój Claude): odśwież panel i wprowadź zmianę jeszcze raz.";
+  "Profil zmienił się w międzyczasie (zapisał go Twój asystent): odśwież panel i wprowadź zmianę jeszcze raz.";
 /** The agent's read that shows it the profile: a panel version saved after it is new to the agent (ADR 0006 § 4). */
 const PROFILE_READS = ["get_profile"] as const;
 // a value changed as a whole, not key by key: the region, the licence phrases (a label → regex map)
@@ -102,7 +102,7 @@ export async function otherSite(c: Call): Promise<string> {
   if (!c.other) return "";
   const { name, mcp } = c.other;
   return (await c.other.access())
-    ? `\n\nTo konto ma też serwis ${name}: drugi konektor w Claude pod adresem ${mcp}, z tymi samymi danymi firmy. Gdy osoba pyta o ${name}, powiedz jej, że to tamten konektor, a gdy go nie ma w Claude, jak go dodać (Ustawienia albo Dostosuj → Konektory, ten adres).`
+    ? `\n\nTo konto ma też serwis ${name}: drugi konektor pod adresem ${mcp}, z tymi samymi danymi firmy. Gdy osoba pyta o ${name}, powiedz jej, że to tamten konektor, a gdy nie jest tu dodany, jak go dodać pod tym adresem (w Claude: Ustawienia albo Dostosuj → Konektory; w ChatGPT: Plugins → Add → Add custom MCP server).`
     : `\n\nIstnieje też serwis ${name} na tych samych kontach (${new URL(mcp).origin}); dostęp daje kod zaproszenia. Wspomnij o nim tylko, gdy osoba pyta o ${name}.`;
 }
 
@@ -1094,7 +1094,7 @@ export type Rating = { verdict: "good" | "bad" | null; can_bid: (typeof prof.CAN
 /** What the panel shows from the store (the server adds the account and its clients): the latest served set with
  * the person's latest rating of each of its cards, the profile to read (the agent changes it, ADR 0001 § 2), the
  * latest niche report, whether full recording is on, and the latest call per client. */
-const OLD_LIST = "Lista sprzed aktualizacji serwisu: poproś Claude o nowe przetargi, żeby zobaczyć ocenę wymagań.";
+const OLD_LIST = "Lista sprzed aktualizacji serwisu: poproś asystenta o nowe przetargi, żeby zobaczyć ocenę wymagań.";
 
 /** Where each value of the latest profile comes from (ADR 0006 § 5): `domyslne` when a question still open in
  * `domyslne` covers the key, else the author of the newest stored version that changed it (the oldest stored version
@@ -1147,7 +1147,7 @@ async function panelProfileView(c: Call, rows: Feedback[], sets: store.CardSet[]
  * it sets answer their open questions (dropped from `domyslne`). */
 export async function panelProfile(c: Call, patch: { base_version: number; [section: string]: unknown }): Promise<Reply> {
   const row = await c.store.profile();
-  if (!row) throw new Refused("Nie masz jeszcze profilu: napisz do Claude „Skonfiguruj mój profil przetargów”.");
+  if (!row) throw new Refused("Nie masz jeszcze profilu: napisz do asystenta „Skonfiguruj mój profil przetargów”.");
   if (row.version !== patch.base_version) throw new Refused(PROFILE_CONFLICT);
   const doc = _.cloneDeep(row.doc) as Doc;
   const set: string[] = [];
@@ -1173,7 +1173,7 @@ export async function panelProfile(c: Call, patch: { base_version: number; [sect
     throw e;
   }
   const version = await c.store.saveProfile(doc, PANEL_CLIENT);
-  return { text: `Zapisano profil, wersja ${version}. Następna lista przetargów uwzględni zmianę; Twój Claude zobaczy ją w profilu.` };
+  return { text: `Zapisano profil, wersja ${version}. Następna lista przetargów uwzględni zmianę; Twój asystent zobaczy ją w profilu.` };
 }
 
 /** „Cofnij regułę” / „Przywróć” in the panel (ADR 0006 § 5): a new rating of the rule's card, as `recordFeedback`
@@ -1189,7 +1189,7 @@ export async function panelRule(c: Call, a: { card_id: string; kind: prof.Chip; 
       await served(c, a.card_id);
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
-      throw new Refused("Tego przetargu nie ma już na ostatnich listach: regułę przywrócisz w rozmowie z Claude.");
+      throw new Refused("Tego przetargu nie ma już na ostatnich listach: regułę przywrócisz w rozmowie z asystentem.");
     }
   }
   const values = a.action === "undo" ? had.filter((x) => x !== a.value) : _.uniq([...had, a.value]);
