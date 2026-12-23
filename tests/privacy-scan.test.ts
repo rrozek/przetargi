@@ -64,6 +64,22 @@ function tree(tmp: string, files: Record<string, string>): string {
 const commit = (r: string, msg: string, { flags = [] as string[], gitleaks = null as string | null, name = "t" } = {}) =>
   run("git", ["-C", r, "-c", `user.name=${name}`, "-c", "user.email=t@t", "commit", "-q", ...flags, "-m", msg], hookEnv(gitleaks));
 
+test("an allowed phrase passes in its own file only, and lets nothing else through there", (t) => {
+  const tmp = tmpDir(t);
+  const r = repo(tmp);
+  const status = (files: Record<string, string>) => {
+    fs.rmSync(path.join(tmp, "tree"), { recursive: true, force: true });
+    return scan(r, tree(tmp, files)).status;
+  };
+  fs.appendFileSync(path.join(r, "private", "denylist.txt"), "+README.md www.acme.example\n");
+  assert.equal(status({ "README.md": "See https://www.acme.example/privacy\n" }), 0);
+  assert.equal(status({ "other.md": "See https://www.acme.example\n" }), 3);
+  assert.equal(status({ "README.md": "See www.acme.example, by Acme\n" }), 3);
+  assert.equal(status({ "README.md": "db.acme.example\n" }), 3);
+  fs.appendFileSync(path.join(r, "private", "denylist.txt"), "+README.md\n");
+  assert.equal(status({ "README.md": "clean\n" }), 2); // a malformed line fails closed
+});
+
 test("a denylisted word is found and a clean tree passes", (t) => {
   const tmp = tmpDir(t);
   const r = repo(tmp);

@@ -4,7 +4,8 @@
 //
 // Usage: node tools/privacy-scan.ts DENYLIST DIR    exit 0 clean, 3 private data found, 2 cannot check (fail closed)
 // Denylist: one word or phrase per line, '#' comments. A line matches as a word beginning, case-insensitive
-// („Kowalsk” also catches „Kowalskiego”); a stem that changes under inflection needs its own line.
+// („Kowalsk” also catches „Kowalskiego”); a stem that changes under inflection needs its own line. `+PATH PHRASE` lets that
+// exact phrase through in that one file (the public sites' addresses in README.md, owner 2026-12-23).
 //
 // Node built-ins only: the hooks run it before `npm ci` and in a checkout without node_modules.
 import fs from "node:fs";
@@ -29,7 +30,9 @@ try {
 } catch (e) {
   fail(`privacy_scan: cannot read the denylist: ${(e as Error).message}`, 2);
 }
-const words = listed.split(LINES).map((w) => w.trim()).filter((w) => w && !w.startsWith("#"));
+const entries = listed.split(LINES).map((w) => w.trim()).filter((w) => w && !w.startsWith("#"));
+const words = entries.filter((w) => !w.startsWith("+"));
+const allowed = entries.filter((w) => w.startsWith("+")).map((w) => /^\+(\S+)\s+(.+)$/u.exec(w)?.slice(1) ?? fail(`privacy_scan: bad line: ${w}`, 2));
 if (!words.length) fail("privacy_scan: the denylist has no words", 2);
 // a word begins where no letter precedes it
 const rx = new RegExp(`(?<!\\p{L})(?:${words.map((w) => RegExp.escape(w)).join("|")})`, "iu");
@@ -59,7 +62,8 @@ function walk(dir: string): void {
     if (!e.isFile()) continue; // a link is checked by its name only
     const lines = fs.readFileSync(full).toString("utf8").split(LINES);
     lines.forEach((line, i) => {
-      if (hit(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 160)}`);
+      const rest = allowed.reduce((s, [file, phrase]) => (file === rel ? s.replaceAll(phrase, " ") : s), line);
+      if (hit(rest)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 160)}`);
     });
   }
 }

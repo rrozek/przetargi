@@ -70,4 +70,5 @@ backup: `deploy/README.md` is the runbook (first deploy, units, account deletion
 The repo is public. `setup.sh` sets `core.hooksPath tools/hooks`: `pre-commit` and `pre-push` run
 `tools/privacy-scan.ts` (Node 26) (words from `private/denylist.txt`, private paths such as `.env`, `private/`, `data/`) and
 gitleaks. Tracked files, tests, fixtures and commit messages carry generic placeholders for every host, domain,
-bucket, account, secret, person and client name. A blocked commit means removing the word and committing again.
+bucket, account, secret, person and client name. One exception: the two public sites' addresses in `README.md` (owner,
+2026-12-23), let through by `+README.md <address>` lines in the denylist. A blocked commit means removing the word and committing again.
